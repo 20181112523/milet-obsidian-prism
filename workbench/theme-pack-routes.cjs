@@ -14,11 +14,13 @@ const ASSET_MIME = Object.freeze({
 const ASSET_MAX_BYTES = 8 * 1024 * 1024;
 const BOREALIS_SOURCE_FILES = Object.freeze([
   'vendor/borealis/borealis-styles-tokens.css',
-  'vendor/borealis/borealis-styles-workspace.css',
   'vendor/borealis/borealis-styles-host-native.css',
-  'vendor/borealis/borealis-styles-prism-addons.css',
+  'vendor/borealis/borealis-styles-workspace.css',
+  'vendor/borealis/borealis-styles-composer.css',
+  'vendor/borealis/borealis-styles-sidebar.css',
   'vendor/borealis/borealis-styles-home.css',
   'vendor/borealis/borealis-styles-islands.css',
+  'vendor/borealis/borealis-styles-prism-addons.css',
   'vendor/borealis/borealis-asset-bridge.js',
   'vendor/borealis/engines/borealis-orb-v7.bundle.js',
   'vendor/borealis/engines/borealis-props-3d.bundle.js',

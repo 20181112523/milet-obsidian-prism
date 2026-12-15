@@ -11,9 +11,25 @@
     '[data-testid="quote-scope-pill"]',
     '[data-ag-attachment-chip="1"]',
   ].join(', ');
+  const KIND_ATTR = 'data-ag-br-chip-kind';
+  const ENTER_ATTR = 'data-ag-br-chip-enter';
+  const ARMED_ATTR = 'data-ag-br-chip-armed';
   const ATTACH_MS = 320;
+  const ENTER_MS = 320;
   const FLIP_MS = 220;
   const FLIP_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+  function classifyChipKind(chip) {
+    if (!chip) return 'code';
+    const tid = String(chip.getAttribute?.('data-testid') || '');
+    const txt = String(chip.textContent || '').trim();
+    const low = txt.toLowerCase();
+    if (tid === 'quote-scope-pill' || /quote|引用|摘录/.test(low)) return 'quote';
+    if (chip.querySelector?.('img, canvas, video') || /\.(?:png|jpe?g|webp|gif|svg|avif|bmp)\b/i.test(low)) return 'image';
+    if (/^\/[a-z0-9_-]+/i.test(txt) || /\bskill\b|技能|workflow/i.test(low)) return 'skill';
+    if (tid === 'user-message-document-chip' || /\.(?:md|txt|pdf|docx?|rtf|org)\b|readme|charter|spec|doc/i.test(low)) return 'doc';
+    return 'code';
+  }
 
   function queryChips(box) {
     if (!box || typeof box.querySelectorAll !== 'function') return [];
@@ -42,14 +58,59 @@
     return map;
   }
 
+  function isCaretAtStart(ed) {
+    if (!ed) return false;
+    if (typeof ed.selectionStart === 'number' && typeof ed.selectionEnd === 'number') {
+      return ed.selectionStart === 0 && ed.selectionEnd === 0;
+    }
+    const sel = root.getSelection?.();
+    if (!sel || !sel.isCollapsed || sel.rangeCount === 0) return false;
+    const range = sel.getRangeAt(0);
+    if (!ed.contains(range.startContainer)) return false;
+    if (range.startOffset !== 0) return false;
+    try {
+      const pre = range.cloneRange();
+      pre.selectNodeContents(ed);
+      pre.setEnd(range.startContainer, range.startOffset);
+      return pre.toString().length === 0;
+    } catch {
+      return String(ed.textContent || '').length === 0;
+    }
+  }
+
   function createComposerAttachmentsController(doc, hooks = {}) {
     const isSuspended = typeof hooks.isSuspended === 'function' ? hooks.isSuspended : () => false;
     const boxes = new Map();
     const timers = new Set();
     const activeSurfaces = new Set();
+    const taggedChips = new Set();
+    let armedChip = null;
     let destroyed = false;
     let attachPulseCount = 0;
     let flipCount = 0;
+
+    function disarm() {
+      if (!armedChip) return;
+      try { armedChip.removeAttribute(ARMED_ATTR); } catch {}
+      armedChip = null;
+    }
+
+    function tagChipShapes(chips, newSet, allowEnter) {
+      for (let i = 0; i < chips.length; i += 1) {
+        const chip = chips[i];
+        const kind = classifyChipKind(chip);
+        if (chip.getAttribute(KIND_ATTR) !== kind) chip.setAttribute(KIND_ATTR, kind);
+        taggedChips.add(chip);
+        if (allowEnter && newSet && newSet.has(chip) && !isSuspended()) {
+          chip.setAttribute(ENTER_ATTR, '1');
+          const tid = root.setTimeout?.(() => {
+            timers.delete(tid);
+            try { chip.removeAttribute(ENTER_ATTR); } catch {}
+          }, ENTER_MS);
+          if (tid) timers.add(tid);
+        }
+      }
+    }
 
     function triggerAttachCatch(box) {
       if (destroyed || isSuspended() || !box) return;
@@ -98,18 +159,22 @@
       const prevChips = entry.chips;
       const prevRects = entry.rects;
 
+      const prevSet = new Set(prevChips);
+      const nowSet = new Set(nowChips);
+      const addedSet = new Set();
+      let removed = false;
+      for (let i = 0; i < nowChips.length; i += 1) {
+        if (!prevSet.has(nowChips[i])) addedSet.add(nowChips[i]);
+      }
+      for (let i = 0; i < prevChips.length; i += 1) {
+        if (!nowSet.has(prevChips[i])) { removed = true; break; }
+      }
+
+      if (armedChip && !nowSet.has(armedChip)) disarm();
+      tagChipShapes(nowChips, addedSet, allowEffects);
+
       if (allowEffects && (nowChips.length > 0 || prevChips.length > 0)) {
-        const prevSet = new Set(prevChips);
-        const nowSet = new Set(nowChips);
-        let added = false;
-        let removed = false;
-        for (let i = 0; i < nowChips.length; i += 1) {
-          if (!prevSet.has(nowChips[i])) { added = true; break; }
-        }
-        for (let i = 0; i < prevChips.length; i += 1) {
-          if (!nowSet.has(prevChips[i])) { removed = true; break; }
-        }
-        if (added) triggerAttachCatch(box);
+        if (addedSet.size > 0) triggerAttachCatch(box);
         if (removed && nowChips.length > 0) runSurvivorFlip(nowChips, prevRects);
       }
 
@@ -128,6 +193,7 @@
     function attachBox(box) {
       if (!box || boxes.has(box)) return;
       const chips = queryChips(box);
+      tagChipShapes(chips, null, false);
       const entry = { chips, rects: snapshotRects(chips), observer: null };
       if (typeof root.MutationObserver === 'function') {
         const obs = new root.MutationObserver((mutations) => {
@@ -165,6 +231,7 @@
         else {
           const entry = boxes.get(box);
           entry.chips = queryChips(box);
+          tagChipShapes(entry.chips, null, false);
           entry.rects = snapshotRects(entry.chips);
         }
       }
@@ -176,6 +243,7 @@
     /* Fresh pre-removal rect snapshot on pointerdown before React unmounts a chip */
     const onPointerDown = (ev) => {
       if (destroyed) return;
+      disarm();
       const t = ev?.target;
       const box = t && typeof t.closest === 'function' ? t.closest(BOX_SEL) : null;
       if (!box) return;
@@ -186,7 +254,39 @@
       entry.rects = snapshotRects(entry.chips);
     };
 
+    /* 2-Stage Leading Backspace Arm -> Delete with High-Contrast Inversion */
+    const onKeyDown = (ev) => {
+      if (destroyed || ev.isComposing || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      const t = ev?.target;
+      const box = t && typeof t.closest === 'function' ? t.closest(BOX_SEL) : null;
+      if (!box) { disarm(); return; }
+      if (ev.key !== 'Backspace') { disarm(); return; }
+      const ed = box.querySelector?.('[contenteditable="true"], textarea');
+      if (!ed || !isCaretAtStart(ed)) { disarm(); return; }
+      const chips = queryChips(box);
+      if (chips.length === 0) { disarm(); return; }
+      const last = chips[chips.length - 1];
+      if (armedChip === last) {
+        disarm();
+        const entry = boxes.get(box);
+        if (entry) { entry.chips = chips; entry.rects = snapshotRects(chips); }
+        const removeBtn = last.querySelector?.('button');
+        if (removeBtn) {
+          ev.preventDefault?.();
+          ev.stopPropagation?.();
+          removeBtn.click();
+        }
+        return;
+      }
+      disarm();
+      armedChip = last;
+      last.setAttribute(ARMED_ATTR, '1');
+      ev.preventDefault?.();
+      ev.stopPropagation?.();
+    };
+
     doc?.addEventListener?.('pointerdown', onPointerDown, true);
+    doc?.addEventListener?.('keydown', onKeyDown, true);
 
     return {
       sync,
@@ -203,14 +303,25 @@
         observedBoxes: boxes.size,
         attachPulseCount,
         flipCount,
+        armed: Boolean(armedChip),
       }),
       destroy() {
         destroyed = true;
+        disarm();
         doc?.removeEventListener?.('pointerdown', onPointerDown, true);
+        doc?.removeEventListener?.('keydown', onKeyDown, true);
         for (const tid of timers) root.clearTimeout?.(tid);
         timers.clear();
         for (const sc of activeSurfaces) sc.classList?.remove?.('is-fluid-attach');
         activeSurfaces.clear();
+        for (const chip of taggedChips) {
+          try {
+            chip?.removeAttribute?.(KIND_ATTR);
+            chip?.removeAttribute?.(ENTER_ATTR);
+            chip?.removeAttribute?.(ARMED_ATTR);
+          } catch {}
+        }
+        taggedChips.clear();
         for (const box of Array.from(boxes.keys())) detachBox(box);
       },
     };

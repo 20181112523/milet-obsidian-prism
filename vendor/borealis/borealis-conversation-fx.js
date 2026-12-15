@@ -6,8 +6,29 @@
   const OWNED_ATTR = 'data-ag-prism-theme-pack-owned';
   const HIDDEN_ICON_ATTR = 'data-ag-br-orig-icon-hidden';
   const KIT_SVG_ATTR = 'data-ag-br-kit-svg';
-  const THINK_SEL = '[data-testid="conversation-view"] [data-testid="worked-for-collapsible"], [data-testid="conversation-view"] [data-testid="thinking-collapsible-trigger"]';
-  const TOOL_SEL = '[data-testid="conversation-view"] [data-testid="tool-call-row"]';
+  const TOOL_CAP_ATTR = 'data-ag-br-tool-capsule';
+  const MSG_FOOTER_ATTR = 'data-ag-br-msg-footer';
+
+  const THINK_SEL = [
+    '[data-testid="conversation-view"] [data-testid="worked-for-collapsible"]',
+    '[data-testid="conversation-view"] [data-testid="thinking-collapsible-trigger"]',
+  ].join(', ');
+
+  /* Real Antigravity 2.41.1 + offline replica tool call / command / task rows */
+  const TOOL_SEL = [
+    '[data-testid="conversation-view"] [data-testid="tool-call-row"]',
+    '[data-testid="conversation-view"] [data-testid="tool-group-collapsible"]',
+    '[data-testid="conversation-view"] [data-testid="running-row"]',
+    '[data-testid="conversation-view"] [data-testid="background-task-row"]',
+    '[data-testid="conversation-view"] [data-testid="step-plan-item"]',
+    '[data-testid="conversation-view"] [data-testid="tool-group-collapsible"] + div > div[aria-expanded]',
+    '[data-testid="conversation-view"] [data-testid="tool-group-collapsible"] + div button[aria-expanded]:not([data-testid])',
+    '[data-testid="conversation-view"] [data-testid="worked-for-collapsible"] + div button[aria-expanded]:not([data-testid])',
+  ].join(', ');
+
+  const DONE_THINK_TEXT_RE = /^(?:worked|thought)\s+for\s+\d|^(?:已思考|已工作|已探索|已检查|已读取)\s*\d*/i;
+  const LIVE_THINK_TEXT_RE = /\b(?:thinking|working|exploring|searching|analyzing|planning|running)\b|正在思考|思考中|正在探索|运行中/i;
+  const CHEVRON_CLASS_RE = /chevron|caret|arrow-down|arrow-right/i;
 
   function tagKitSvgs(node) {
     if (!node) return;
@@ -18,17 +39,72 @@
     }
   }
 
+  function isLikelyChevronSvg(svg, container) {
+    if (!svg) return false;
+    const cls = String(svg.getAttribute?.('class') || '');
+    if (CHEVRON_CLASS_RE.test(cls)) return true;
+    /* Check if SVG sits after the primary text node (trailing disclosure chevron) */
+    if (container && typeof container.compareDocumentPosition === 'function' && container.firstChild) {
+      const text = String(container.textContent || '').trim();
+      if (text.length > 0 && svg === container.lastElementChild) return true;
+    }
+    const paths = svg.querySelectorAll?.('path, polyline');
+    if (paths && paths.length === 1) {
+      const d = String(paths[0].getAttribute?.('d') || paths[0].getAttribute?.('points') || '');
+      if (/[mM]\s*[0-9.\s,-]+(?:[lL]|(?:\s+[0-9.-]+){3,})/.test(d) && d.length < 36) {
+        /* Small single-stroke V/chevron path */
+        if (/6\s*9|9\s*18|6\s*15|15\s*18|8\s*6/.test(d)) return true;
+      }
+    }
+    return false;
+  }
+
   function classifyToolKind(row) {
     const raw = [
       row.getAttribute?.('data-tool-name'),
       row.getAttribute?.('data-tool-kind'),
+      row.getAttribute?.('data-testid'),
       row.getAttribute?.('aria-label'),
-      String(row.textContent || '').slice(0, 120),
+      String(row.textContent || '').slice(0, 140),
     ].filter(Boolean).join(' ').toLowerCase();
-    if (/terminal|command|shell|bash|powershell|cmd|exec|\brun\b|npm |git /.test(raw)) return 'terminal-run';
-    if (/search|web|browser|fetch|url|grep|find|read_file|list_dir|view_file/.test(raw)) return 'web-research';
-    if (/approv|confirm|accept|verified|passed|complete/.test(raw)) return 'approval-confirmed';
+    if (/terminal|command|shell|bash|powershell|cmd|exec|background-task|\brun\b|npm |git |运行|命令|终端/.test(raw)) return 'terminal-run';
+    if (/search|web|browser|fetch|url|grep|find|read_file|list_dir|view_file|explor|inspect|read|搜索|探索|检查|读取|查看|扫描/.test(raw)) return 'web-research';
+    if (/approv|confirm|accept|verified|passed|complete|已确认|通过|完成/.test(raw)) return 'approval-confirmed';
     return 'code-edit';
+  }
+
+  function hasFollowingAssistantProse(hostEl) {
+    let cur = hostEl;
+    for (let depth = 0; depth < 4 && cur; depth += 1) {
+      let sib = cur.nextElementSibling;
+      while (sib) {
+        if (sib.matches?.('[data-testid="planner-response-text"], [data-testid="agent-response"]') ||
+            sib.querySelector?.('[data-testid="planner-response-text"], [data-testid="agent-response"]')) {
+          return true;
+        }
+        sib = sib.nextElementSibling;
+      }
+      cur = cur.parentElement;
+    }
+    return false;
+  }
+
+  function resolveThinkingLiveState(hostEl, idx, total, streaming) {
+    if (hostEl.getAttribute?.('data-op-thought-state') === 'streaming') return true;
+    if (hostEl.getAttribute?.('data-ag-cs-spark-streaming') === '1') return true;
+    if (hostEl.getAttribute?.('data-ag-cs-thought-streaming') === '1') return true;
+    if (hostEl.getAttribute?.('data-streaming') === 'true') return true;
+
+    const txt = String(hostEl.textContent || '').replace(/\s+/g, ' ').trim();
+    const looksDone = DONE_THINK_TEXT_RE.test(txt);
+    const looksLive = LIVE_THINK_TEXT_RE.test(txt);
+
+    if (!streaming) return false;
+    if (idx !== total - 1) return false;
+    if (looksLive && !looksDone) return true;
+    if (looksDone && hasFollowingAssistantProse(hostEl)) return false;
+    if (looksDone) return false;
+    return !hasFollowingAssistantProse(hostEl);
   }
 
   function createConversationFxController(doc, opts = {}) {
@@ -42,9 +118,10 @@
     const theaters = new Map();
     const toolIcons = new Map();
     const hiddenSvgs = new Set();
+    const markedFooters = new Set();
 
-    function hideLeadingNativeSvg(container, keepTrailingChevron) {
-      if (!container || typeof container.querySelectorAll !== 'function') return null;
+    function hideLeadingNativeSvg(container) {
+      if (!container || typeof container.querySelectorAll !== 'function') return;
       const all = container.querySelectorAll('svg');
       const nativeSvgs = [];
       for (let i = 0; i < all.length; i += 1) {
@@ -53,10 +130,17 @@
         if (s.closest && s.closest(`[${OWNED_ATTR}="1"]`)) continue;
         nativeSvgs.push(s);
       }
-      if (nativeSvgs.length === 0) return null;
-      const limit = keepTrailingChevron && nativeSvgs.length >= 2 ? nativeSvgs.length - 1 : 1;
+      if (nativeSvgs.length === 0) return;
+
+      /* Preserve trailing disclosure chevron; only hide leading non-chevron icon */
+      const first = nativeSvgs[0];
+      if (nativeSvgs.length === 1 && isLikelyChevronSvg(first, container)) return;
+      const limit = nativeSvgs.length >= 2 && isLikelyChevronSvg(nativeSvgs[nativeSvgs.length - 1], container)
+        ? nativeSvgs.length - 1
+        : 1;
       for (let i = 0; i < limit; i += 1) {
         const svg = nativeSvgs[i];
+        if (isLikelyChevronSvg(svg, container)) continue;
         if (svg.getAttribute(HIDDEN_ICON_ATTR) !== '1') svg.setAttribute(HIDDEN_ICON_ATTR, '1');
         try {
           svg.style?.setProperty?.('display', 'none', 'important');
@@ -64,7 +148,6 @@
         } catch {}
         hiddenSvgs.add(svg);
       }
-      return nativeSvgs[0];
     }
 
     function stopRaf() {
@@ -98,6 +181,7 @@
             try { rec.theater.tick(ts, dt, false); } catch {}
             const nextPh = rec.theater.getPhase?.() || 'done';
             rec.prefixWrap.setAttribute('data-phase', nextPh);
+            if (rec.wavyRail) rec.wavyRail.setAttribute('data-active', nextPh === 'done' ? 'false' : 'true');
             if (nextPh === 'thinking' || nextPh === 'settling') stillRunning = true;
           }
         }
@@ -110,6 +194,7 @@
     function unmountTheater(hostEl) {
       const rec = theaters.get(hostEl);
       if (!rec) return;
+      try { hostEl.removeAttribute?.('data-ag-br-thinking-live'); } catch {}
       try { rec.theater?.destroy?.(); } catch {}
       try { rec.prefixWrap?.remove?.(); } catch {}
       try { rec.wavyRail?.remove?.(); } catch {}
@@ -122,7 +207,6 @@
 
       const streaming = Boolean(doc.querySelector('[data-testid="input-cancel-button"]'));
       const rawNodes = Array.from(doc.querySelectorAll(THINK_SEL));
-      /* Deduplicate when worked-for-collapsible wraps thinking-collapsible-trigger */
       const targets = [];
       for (let i = 0; i < rawNodes.length; i += 1) {
         const el = rawNodes[i];
@@ -141,12 +225,9 @@
 
       for (let i = 0; i < targets.length; i += 1) {
         const hostEl = targets[i];
-        const isLive = Boolean(
-          (streaming && i === targets.length - 1) ||
-          hostEl.getAttribute?.('data-ag-br-thinking-live') === '1' ||
-          hostEl.getAttribute?.('data-ag-cs-thought-streaming') === '1' ||
-          hostEl.getAttribute?.('data-streaming') === 'true'
-        );
+        const isLive = resolveThinkingLiveState(hostEl, i, targets.length, streaming);
+        if (isLive) hostEl.setAttribute('data-ag-br-thinking-live', '1');
+        else hostEl.removeAttribute('data-ag-br-thinking-live');
 
         let rec = theaters.get(hostEl);
         if (!rec) {
@@ -182,17 +263,14 @@
           if (wavyRail) {
             wavyRail.setAttribute(OWNED_ATTR, '1');
             wavyRail.setAttribute('data-testid', 'borealis-thinking-wavy');
+            wavyRail.setAttribute('data-active', isLive ? 'true' : 'false');
             tagKitSvgs(wavyRail);
           }
 
-          const firstHidden = hideLeadingNativeSvg(hostEl, true);
-          if (firstHidden && firstHidden.parentNode === hostEl) {
-            hostEl.insertBefore(prefixWrap, firstHidden);
-          } else if (hostEl.firstChild) {
-            hostEl.insertBefore(prefixWrap, hostEl.firstChild);
-          } else {
-            hostEl.appendChild(prefixWrap);
-          }
+          hideLeadingNativeSvg(hostEl);
+          /* Always prepend to leading edge so core never jumps right of label */
+          if (hostEl.firstChild) hostEl.insertBefore(prefixWrap, hostEl.firstChild);
+          else hostEl.appendChild(prefixWrap);
 
           if (wavyRail && hostEl.parentNode) {
             hostEl.parentNode.insertBefore(wavyRail, hostEl.nextSibling || null);
@@ -201,15 +279,20 @@
           rec = { theater, prefixWrap, wavyRail, wasLive: isLive };
           theaters.set(hostEl, rec);
         } else {
-          hideLeadingNativeSvg(hostEl, true);
+          hideLeadingNativeSvg(hostEl);
+          if (rec.prefixWrap.parentNode === hostEl && hostEl.firstChild !== rec.prefixWrap) {
+            hostEl.insertBefore(rec.prefixWrap, hostEl.firstChild);
+          }
           const curPh = rec.theater.getPhase?.() || 'done';
           if (isLive && !rec.wasLive) {
             try { rec.theater.replay?.(600000); } catch {}
-          } else if (!isLive && rec.wasLive && curPh === 'thinking') {
+          } else if (!isLive && (rec.wasLive || curPh === 'thinking')) {
             try { rec.theater.finishNow?.(); } catch {}
           }
           rec.wasLive = isLive;
-          rec.prefixWrap.setAttribute('data-phase', rec.theater.getPhase?.() || 'done');
+          const nowPh = rec.theater.getPhase?.() || 'done';
+          rec.prefixWrap.setAttribute('data-phase', nowPh);
+          if (rec.wavyRail) rec.wavyRail.setAttribute('data-active', nowPh === 'done' ? 'false' : 'true');
         }
       }
 
@@ -220,6 +303,7 @@
     function unmountToolIcon(row) {
       const rec = toolIcons.get(row);
       if (!rec) return;
+      try { row.removeAttribute?.(TOOL_CAP_ATTR); } catch {}
       try { rec.wrap?.remove?.(); } catch {}
       toolIcons.delete(row);
     }
@@ -229,7 +313,18 @@
       if (!kit || typeof kit.createToolIconEl !== 'function' || !doc?.querySelectorAll) return;
       if (typeof root.DOMParser !== 'function' || typeof doc.importNode !== 'function') return;
 
-      const rows = Array.from(doc.querySelectorAll(TOOL_SEL));
+      const rawRows = Array.from(doc.querySelectorAll(TOOL_SEL));
+      const rows = [];
+      const seen = new Set();
+      for (let i = 0; i < rawRows.length; i += 1) {
+        const r = rawRows[i];
+        if (!r || seen.has(r) || r.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
+        if (r.closest?.('[data-testid="overview-panel"]')) continue;
+        if (r.matches?.('[data-testid="worked-for-collapsible"], [data-testid="thinking-collapsible-trigger"]')) continue;
+        seen.add(r);
+        rows.push(r);
+      }
+
       const alive = new Set(rows);
       for (const row of Array.from(toolIcons.keys())) {
         if (!alive.has(row) || row.isConnected === false || forceRebuild) unmountToolIcon(row);
@@ -237,9 +332,13 @@
 
       for (let i = 0; i < rows.length; i += 1) {
         const row = rows[i];
-        if (!row || row.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
+        row.setAttribute(TOOL_CAP_ATTR, '1');
         if (toolIcons.has(row)) {
-          hideLeadingNativeSvg(row, true);
+          hideLeadingNativeSvg(row);
+          const rec = toolIcons.get(row);
+          if (rec?.wrap && rec.wrap.parentNode === row && row.firstChild !== rec.wrap) {
+            row.insertBefore(rec.wrap, row.firstChild);
+          }
           continue;
         }
         const kind = classifyToolKind(row);
@@ -251,21 +350,31 @@
         }
         if (!iconEl) continue;
         tagKitSvgs(iconEl);
-        const firstHidden = hideLeadingNativeSvg(row, true);
+        hideLeadingNativeSvg(row);
         const wrap = doc.createElement('span');
         wrap.className = 'ag-br-tool-icon';
         wrap.setAttribute(OWNED_ATTR, '1');
         wrap.setAttribute('data-tool-kind', kind);
         wrap.setAttribute('aria-hidden', 'true');
         wrap.appendChild(iconEl);
-        if (firstHidden && firstHidden.parentNode === row) {
-          row.insertBefore(wrap, firstHidden);
-        } else if (row.firstChild) {
-          row.insertBefore(wrap, row.firstChild);
-        } else {
-          row.appendChild(wrap);
-        }
+        if (row.firstChild) row.insertBefore(wrap, row.firstChild);
+        else row.appendChild(wrap);
         toolIcons.set(row, { wrap, kind });
+      }
+    }
+
+    function syncMessageFooters() {
+      if (!doc?.querySelectorAll) return;
+      const responses = doc.querySelectorAll('[data-testid="conversation-view"] :is([data-testid="planner-response-text"], [data-testid="agent-response"])');
+      for (let i = 0; i < responses.length; i += 1) {
+        const sib = responses[i]?.nextElementSibling;
+        if (!sib || sib.getAttribute?.(MSG_FOOTER_ATTR) === '1') continue;
+        if (sib.matches?.('[data-testid="user-input-step"], [data-testid="agent-input-box"]')) continue;
+        const btns = sib.querySelectorAll?.('button');
+        if (btns && btns.length >= 1 && btns.length <= 6 && String(sib.textContent || '').trim().length < 48) {
+          sib.setAttribute(MSG_FOOTER_ATTR, '1');
+          markedFooters.add(sib);
+        }
       }
     }
 
@@ -283,6 +392,7 @@
       }
       syncThinkingTheaters();
       syncToolIcons(polChanged);
+      syncMessageFooters();
       if (suspended || isSuspendedFn()) stopRaf();
     }
 
@@ -300,6 +410,10 @@
       stopRaf();
       for (const hostEl of Array.from(theaters.keys())) unmountTheater(hostEl);
       for (const row of Array.from(toolIcons.keys())) unmountToolIcon(row);
+      for (const el of markedFooters) {
+        try { el?.removeAttribute?.(MSG_FOOTER_ATTR); } catch {}
+      }
+      markedFooters.clear();
       for (const svg of hiddenSvgs) {
         try {
           svg?.removeAttribute?.(HIDDEN_ICON_ATTR);

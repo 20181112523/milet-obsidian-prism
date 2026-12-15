@@ -43,6 +43,22 @@
     let destroyed = false;
     let activeKind = null;
     const listeners = [];
+    const timers = new Set();
+
+    function addTrackedListener(target, type, fn, capture) {
+      if (!target || typeof target.addEventListener !== 'function') return;
+      target.addEventListener(type, fn, capture);
+      listeners.push([target, type, fn, capture]);
+    }
+
+    function scheduleTimer(fn, ms) {
+      if (typeof root.setTimeout !== 'function') return;
+      const id = root.setTimeout(() => {
+        timers.delete(id);
+        if (!destroyed) fn();
+      }, ms);
+      timers.add(id);
+    }
 
     /* Pass isCaptureMode: () => true so internal hardcoded 78%/91% count-up timers NEVER overwrite real data */
     const raw = eng.createHomeV4StatsPopovers({
@@ -59,8 +75,93 @@
     const quotasDock = opts.hostEl.querySelector?.('.hv4-island-stack.is-quotas') || null;
     const overviewDock = opts.hostEl.querySelector?.('.hv4-island-stack.is-overview') || null;
     const tooltipEl = opts.hostEl.querySelector?.('.hv4-island-tooltip') || null;
+    const tooltipTitle = tooltipEl?.querySelector?.('.hv4-island-tooltip-title') || null;
+    const tooltipSub = tooltipEl?.querySelector?.('.hv4-island-tooltip-sub') || null;
     for (const node of [quotasDock, overviewDock, tooltipEl]) {
       node?.setAttribute?.('data-ag-prism-theme-pack-owned', '1');
+    }
+
+    function showRealTooltip(title, sub, clientX, clientY) {
+      if (!tooltipEl || destroyed) return;
+      if (tooltipTitle) tooltipTitle.textContent = title || '';
+      if (tooltipSub) tooltipSub.textContent = sub || '';
+      tooltipEl.setAttribute('data-visible', 'true');
+      const vw = Number(root.innerWidth) || 1280;
+      const estW = Math.max(Number(tooltipEl.offsetWidth) || 168, 148);
+      const estH = Number(tooltipEl.offsetHeight) || 42;
+      const clampedX = Math.max(estW * 0.5 + 12, Math.min(vw - estW * 0.5 - 12, clientX));
+      const clampedY = Math.max(estH + 14, clientY - 12);
+      tooltipEl.style.left = `${clampedX.toFixed(1)}px`;
+      tooltipEl.style.top = `${clampedY.toFixed(1)}px`;
+    }
+
+    function hideRealTooltip() {
+      tooltipEl?.setAttribute?.('data-visible', 'false');
+    }
+
+    /* Capture-phase interceptor: 100% blocks concept-site hardcoded tooltip closures on wavy bars & heatmap dots */
+    function bindRealTooltipIntercept(dockEl) {
+      if (!dockEl) return;
+      const findTipHost = (target) => {
+        if (!target || typeof target.closest !== 'function') return null;
+        return target.closest('.hv4-m3e-wavy-bar, .hv4-pixel-dot');
+      };
+      const showForEvent = (ev, isClick) => {
+        const el = findTipHost(ev?.target);
+        if (!el) return;
+        ev.stopImmediatePropagation?.();
+        ev.stopPropagation?.();
+        const title = el.getAttribute('data-real-tip-title') || '';
+        const sub = el.getAttribute('data-real-tip-sub') || '';
+        if (!title && !sub) {
+          hideRealTooltip();
+          return;
+        }
+        const rect = el.getBoundingClientRect?.();
+        const cx = ev && typeof ev.clientX === 'number' && ev.clientX > 0
+          ? ev.clientX
+          : (rect ? rect.left + rect.width * 0.5 : (Number(root.innerWidth) || 1280) * 0.5);
+        const cy = rect ? rect.top : (ev?.clientY || 200);
+        showRealTooltip(title, sub, cx, cy);
+        if (isClick && el.classList?.contains?.('hv4-m3e-wavy-bar')) {
+          el.setAttribute('data-tapped', 'true');
+          scheduleTimer(() => el.removeAttribute('data-tapped'), 240);
+        }
+      };
+      const onLeave = (ev) => {
+        const el = findTipHost(ev?.target);
+        if (!el) return;
+        ev.stopImmediatePropagation?.();
+        ev.stopPropagation?.();
+        hideRealTooltip();
+      };
+      addTrackedListener(dockEl, 'pointerenter', (ev) => showForEvent(ev, false), true);
+      addTrackedListener(dockEl, 'pointerover', (ev) => showForEvent(ev, false), true);
+      addTrackedListener(dockEl, 'pointermove', (ev) => showForEvent(ev, false), true);
+      addTrackedListener(dockEl, 'focus', (ev) => showForEvent(ev, false), true);
+      addTrackedListener(dockEl, 'focusin', (ev) => showForEvent(ev, false), true);
+      addTrackedListener(dockEl, 'click', (ev) => showForEvent(ev, true), true);
+      addTrackedListener(dockEl, 'pointerleave', onLeave, true);
+      addTrackedListener(dockEl, 'pointerout', onLeave, true);
+      addTrackedListener(dockEl, 'blur', onLeave, true);
+      addTrackedListener(dockEl, 'focusout', onLeave, true);
+    }
+
+    bindRealTooltipIntercept(quotasDock);
+    bindRealTooltipIntercept(overviewDock);
+
+    function syncIslandGeometry() {
+      if (destroyed) return;
+      raw.syncPosition?.();
+      const stageRect = opts.hostEl?.getBoundingClientRect?.();
+      if (!stageRect || stageRect.width < 120) return;
+      const cx = stageRect.left + stageRect.width * 0.5;
+      const safeW = Math.min(692, Math.max(280, Math.floor(stageRect.width - 28)));
+      for (const dock of [quotasDock, overviewDock]) {
+        if (!dock) continue;
+        dock.style.left = `${cx.toFixed(1)}px`;
+        dock.style.width = `${safeW}px`;
+      }
     }
 
     function hydrateQuotas() {
@@ -85,8 +186,10 @@
         const nameEl = card.querySelector?.('.hv4-pool-name');
         if (nameEl) nameEl.textContent = sp.title;
 
+        const h5Val = q ? (q.pct5h != null ? q.pct5h : q.pct) : null;
+        const wVal = q && q.pctWeek != null ? q.pctWeek : null;
         const statusTxt = card.querySelector?.('.hv4-pool-status span:last-child');
-        if (statusTxt) statusTxt.textContent = poolStatusLabel(q ? q.pct : null);
+        if (statusTxt) statusTxt.textContent = poolStatusLabel(h5Val);
 
         const resetShort = card.querySelector?.('.hv4-pool-reset-short');
         if (resetShort) {
@@ -95,8 +198,18 @@
             : '—';
         }
 
+        const ringFill = card.querySelector?.('.hv4-ring-fill');
+        const ringHand = card.querySelector?.('.hv4-ring-hand');
+        const ratio = h5Val != null ? Math.max(0, Math.min(1, h5Val / 100)) : 0;
+        if (ringFill) {
+          const circum = 2 * Math.PI * 8.5;
+          ringFill.setAttribute('stroke-dasharray', `${(circum * ratio).toFixed(2)} ${circum.toFixed(2)}`);
+        }
+        if (ringHand) {
+          ringHand.setAttribute('transform', `rotate(${(ratio * 360).toFixed(1)} 11 11)`);
+        }
+
         const pctEl = card.querySelector?.('.hv4-pool-hero-pct');
-        const h5Val = q ? (q.pct5h != null ? q.pct5h : q.pct) : null;
         if (pctEl) {
           const txt = h5Val != null ? `${h5Val}%` : '—';
           pctEl.textContent = txt;
@@ -111,7 +224,14 @@
 
         const barBtn = card.querySelector?.('.hv4-m3e-wavy-bar');
         if (barBtn) {
-          barBtn.setAttribute('aria-label', q ? `${sp.title} ${q.text}` : `${sp.title} 暂无实时配额`);
+          const tipParts = [];
+          if (h5Val != null) tipParts.push(`5h 剩余 ${h5Val}%`);
+          if (q?.eta5h) tipParts.push(`${q.eta5h} 后重置`);
+          if (wVal != null) tipParts.push(`周余量 ${wVal}%`);
+          const tipSub = tipParts.length > 0 ? tipParts.join(' · ') : '等待 Antigravity 实时配额同步';
+          barBtn.setAttribute('aria-label', `${sp.title} ${tipSub}`);
+          barBtn.setAttribute('data-real-tip-title', sp.title);
+          barBtn.setAttribute('data-real-tip-sub', tipSub);
         }
 
         const weekLabel = card.querySelector?.('.hv4-pool-week-label');
@@ -120,7 +240,6 @@
         }
 
         const weekPctEl = card.querySelector?.('.hv4-pool-week-pct');
-        const wVal = q && q.pctWeek != null ? q.pctWeek : null;
         if (weekPctEl) weekPctEl.textContent = wVal != null ? `${wVal}%` : '—';
 
         const weekFill = card.querySelector?.('.hv4-week-fill');
@@ -153,7 +272,6 @@
       const periodLabel = PERIOD_LABELS[period] || '近 30 天';
       const usage = mods.prismCompat?.readRealUsageBreakdown?.() || null;
 
-      /* Aggregate strictly from real local Prism usage records */
       let winSessions = 0;
       let winTokens = 0;
       let winInput = 0;
@@ -207,29 +325,33 @@
           : '等待本地用量同步';
       }
 
-      /* Overwrite every heatmap dot with real daily levels (0 when no real records) */
       const dots = overviewDock.querySelectorAll?.('.hv4-pixel-dot') || [];
       const totalDots = dots.length;
       for (let i = 0; i < totalDots; i += 1) {
         const dot = dots[i];
         let lv = 0;
-        let tip = '暂无本地记录';
-        if (dayEntries.length > 0 && maxDayTok > 0) {
+        let tipTitle = '本地脉搏';
+        let tipSub = '暂无本地记录';
+        if (dayEntries.length > 0) {
           const srcIdx = Math.min(dayEntries.length - 1, Math.floor((i / Math.max(1, totalDots)) * dayEntries.length));
           const de = dayEntries[srcIdx];
-          if (de && de.tokens > 0) {
-            const ratio = de.tokens / maxDayTok;
-            lv = ratio > 0.75 ? 4 : ratio > 0.45 ? 3 : ratio > 0.2 ? 2 : 1;
-            tip = `${de.label}：${de.sessions} 次会话 · ${formatTok(de.tokens)} tokens`;
-          } else if (de) {
-            tip = `${de.label}：0 次会话`;
+          if (de) {
+            tipTitle = de.label;
+            if (de.tokens > 0 && maxDayTok > 0) {
+              const ratio = de.tokens / maxDayTok;
+              lv = ratio > 0.75 ? 4 : ratio > 0.45 ? 3 : ratio > 0.2 ? 2 : 1;
+              tipSub = `${de.sessions} 次会话 · ${formatTok(de.tokens)} tokens`;
+            } else {
+              tipSub = '0 次本地会话';
+            }
           }
         }
         dot.setAttribute('data-lv', String(lv));
-        dot.setAttribute('aria-label', tip);
+        dot.setAttribute('aria-label', `${tipTitle}：${tipSub}`);
+        dot.setAttribute('data-real-tip-title', tipTitle);
+        dot.setAttribute('data-real-tip-sub', tipSub);
       }
 
-      /* Overwrite model share bars strictly from real model usage breakdown */
       const modelsTag = overviewDock.querySelector?.('.hv4-subcard-pill');
       if (modelsTag) modelsTag.textContent = periodLabel;
       const rows = overviewDock.querySelectorAll?.('.hv4-model-bar-row') || [];
@@ -269,26 +391,25 @@
       hydrateOverview();
     }
 
-    /* Re-hydrate immediately whenever user switches 7d / 30d / 26w inside Overview island */
     if (overviewDock) {
-      const onPeriodClick = (ev) => {
+      addTrackedListener(overviewDock, 'click', (ev) => {
         const btn = ev?.target?.closest?.('.hv4-period-btn');
         if (!btn) return;
         hydrateOverview();
         if (typeof root.requestAnimationFrame === 'function') {
           root.requestAnimationFrame(() => hydrateOverview());
         }
-      };
-      overviewDock.addEventListener('click', onPeriodClick);
-      listeners.push([overviewDock, 'click', onPeriodClick]);
+      }, false);
     }
 
     function open(kind) {
       if (destroyed) return;
       const next = kind === activeKind ? null : kind;
       activeKind = next;
+      hideRealTooltip();
       raw.open(next);
       hydrateAll();
+      syncIslandGeometry();
       if (next === 'overview') {
         mods.prismCompat?.requestUsageSummary?.(() => hydrateOverview());
       }
@@ -298,11 +419,13 @@
     function close() {
       if (destroyed || activeKind === null) return;
       activeKind = null;
+      hideRealTooltip();
       raw.open(null);
       opts.onStateChange?.(null);
     }
 
     hydrateAll();
+    syncIslandGeometry();
 
     return {
       open,
@@ -311,9 +434,9 @@
       refresh() {
         if (destroyed) return;
         hydrateAll();
-        raw.syncPosition?.();
+        syncIslandGeometry();
       },
-      syncPosition: () => { if (!destroyed) raw.syncPosition?.(); },
+      syncPosition: syncIslandGeometry,
       contains(target) {
         if (!target) return false;
         return Boolean(quotasDock?.contains?.(target) || overviewDock?.contains?.(target));
@@ -322,8 +445,11 @@
         if (destroyed) return;
         destroyed = true;
         activeKind = null;
-        for (const [el, evt, fn] of listeners) {
-          try { el?.removeEventListener?.(evt, fn); } catch {}
+        hideRealTooltip();
+        for (const id of timers) root.clearTimeout?.(id);
+        timers.clear();
+        for (const [el, evt, fn, cap] of listeners) {
+          try { el?.removeEventListener?.(evt, fn, cap); } catch {}
         }
         listeners.length = 0;
         try { raw.destroy?.(); } catch {}
@@ -333,6 +459,12 @@
 
   const PRESET_IDS = ['terracotta', 'porcelain', 'lilac_mint', 'deep_night'];
   const CLOCK_SHAPES = ['cookie7', 'clover4', 'softSquare', 'circle'];
+  const CLOCK_SHAPE_LABELS = {
+    cookie7: '七瓣柔饼',
+    clover4: '四叶花朵',
+    softSquare: '柔圆方砖',
+    circle: '极简正圆',
+  };
   const WING_CHAR_DEFS = [
     { ch: 'M', gapBefore: false }, { ch: 'a', gapBefore: false }, { ch: 'k', gapBefore: false }, { ch: 'e', gapBefore: false },
     { ch: 'i', gapBefore: true }, { ch: 't', gapBefore: false },
@@ -341,63 +473,63 @@
 
   const PRESET_SPECS = {
     terracotta: {
-      label: 'Terracotta', swatch: '#ee9b6b', defaultClockShape: 0, studioId: 'terracotta', leftArchRotDeg: 22,
+      label: '暖陶阳光', swatch: '#ee9b6b', defaultClockShape: 0, studioId: 'terracotta', leftArchRotDeg: 22,
       light: {
         baseBg: '#f6efe7', leftArch: '#efd7b2', podiumColor: '#ee9b6b',
         surgeM3E: ['#ee9b6b', '#3a6fe6', '#efd7b2'], surgeRim: 'rgba(255, 251, 245, 0.72)',
-        rimTint: [0.96, 0.72, 0.56], propsEnv: 'terracotta',
+        rimTint: [0.96, 0.72, 0.56], rimStrength: 0.36, propsEnv: 'terracotta',
         wingRestRgba: [34, 26, 23, 0.98], wingDyeRgb: [58, 111, 230],
       },
       dark: {
-        baseBg: '#171312', leftArch: '#2b201b', podiumColor: '#b9653f',
-        surgeM3E: ['#b9653f', '#5b9bff', '#2b201b'], surgeRim: 'rgba(245, 237, 232, 0.45)',
-        rimTint: [0.78, 0.46, 0.34], propsEnv: 'midnight',
+        baseBg: '#171312', leftArch: '#2b201b', podiumColor: '#ee9b6b',
+        surgeM3E: ['#ee9b6b', '#5c8fee', '#2b201b'], surgeRim: 'rgba(245, 237, 232, 0.45)',
+        rimTint: [0.84, 0.52, 0.38], rimStrength: 0.34, propsEnv: 'midnight',
         wingRestRgba: [245, 237, 232, 0.98], wingDyeRgb: [238, 155, 107],
       },
     },
     porcelain: {
-      label: 'Porcelain', swatch: '#8fb9fa', defaultClockShape: 2, studioId: 'mint', leftArchRotDeg: 22,
+      label: '冰霜薄荷', swatch: '#6acbae', defaultClockShape: 2, studioId: 'mint', leftArchRotDeg: 22,
       light: {
-        baseBg: '#f3f6fb', leftArch: '#dce8fc', podiumColor: '#8fb9fa',
-        surgeM3E: ['#8fb9fa', '#246bfd', '#dce8fc'], surgeRim: 'rgba(255, 255, 255, 0.72)',
-        rimTint: [0.62, 0.80, 0.92], propsEnv: 'mint',
-        wingRestRgba: [22, 29, 44, 0.98], wingDyeRgb: [36, 107, 253],
+        baseBg: '#ecf7f2', leftArch: '#eccdb8', podiumColor: '#6acbae',
+        surgeM3E: ['#6acbae', '#3e78ea', '#eccdb8'], surgeRim: 'rgba(255, 255, 255, 0.72)',
+        rimTint: [0.52, 0.86, 0.84], rimStrength: 0.34, propsEnv: 'mint',
+        wingRestRgba: [19, 43, 37, 0.98], wingDyeRgb: [62, 120, 234],
       },
       dark: {
-        baseBg: '#13161e', leftArch: '#1e2638', podiumColor: '#3b64b8',
-        surgeM3E: ['#3b64b8', '#5b9bff', '#1e2638'], surgeRim: 'rgba(230, 238, 255, 0.42)',
-        rimTint: [0.36, 0.56, 0.90], propsEnv: 'midnight',
-        wingRestRgba: [236, 242, 252, 0.98], wingDyeRgb: [143, 185, 250],
+        baseBg: '#0f1917', leftArch: '#1c2e29', podiumColor: '#6acbae',
+        surgeM3E: ['#6acbae', '#5c98f5', '#1c2e29'], surgeRim: 'rgba(220, 246, 238, 0.42)',
+        rimTint: [0.36, 0.72, 0.66], rimStrength: 0.32, propsEnv: 'midnight',
+        wingRestRgba: [236, 247, 243, 0.98], wingDyeRgb: [106, 203, 174],
       },
     },
     lilac_mint: {
-      label: 'Lilac Mint', swatch: '#b399f4', defaultClockShape: 1, studioId: 'lilac', leftArchRotDeg: 24,
+      label: '晴空丁香', swatch: '#b399f4', defaultClockShape: 1, studioId: 'lilac', leftArchRotDeg: 24,
       light: {
         baseBg: '#f3eefa', leftArch: '#ecc8dd', podiumColor: '#b399f4',
         surgeM3E: ['#b399f4', '#1da9a0', '#ecc8dd'], surgeRim: 'rgba(255, 255, 255, 0.72)',
-        rimTint: [0.72, 0.66, 0.98], propsEnv: 'lilac',
+        rimTint: [0.72, 0.66, 0.98], rimStrength: 0.34, propsEnv: 'lilac',
         wingRestRgba: [30, 23, 51, 0.98], wingDyeRgb: [29, 169, 160],
       },
       dark: {
-        baseBg: '#15121d', leftArch: '#281d36', podiumColor: '#6f55b8',
-        surgeM3E: ['#6f55b8', '#52c48a', '#281d36'], surgeRim: 'rgba(240, 234, 255, 0.42)',
-        rimTint: [0.56, 0.46, 0.90], propsEnv: 'midnight',
-        wingRestRgba: [241, 236, 252, 0.98], wingDyeRgb: [179, 153, 244],
+        baseBg: '#15121d', leftArch: '#281d36', podiumColor: '#b399f4',
+        surgeM3E: ['#b399f4', '#4ecdc4', '#281d36'], surgeRim: 'rgba(240, 234, 255, 0.42)',
+        rimTint: [0.56, 0.46, 0.90], rimStrength: 0.32, propsEnv: 'midnight',
+        wingRestRgba: [242, 238, 252, 0.98], wingDyeRgb: [179, 153, 244],
       },
     },
     deep_night: {
-      label: 'Deep Night', swatch: '#2654f0', defaultClockShape: 0, studioId: 'midnight', leftArchRotDeg: 24,
+      label: '深海极光夜', swatch: '#2654f0', defaultClockShape: 0, studioId: 'midnight', leftArchRotDeg: 22,
       light: {
-        baseBg: '#060810', leftArch: '#142654', podiumColor: '#2654f0',
-        surgeM3E: ['#2654f0', '#5b9bff', '#142654'], surgeRim: 'rgba(180, 210, 255, 0.42)',
-        rimTint: [0.22, 0.50, 0.94], propsEnv: 'midnight',
-        wingRestRgba: [236, 242, 255, 0.98], wingDyeRgb: [91, 155, 255],
+        baseBg: '#060810', leftArch: '#113250', podiumColor: '#2654f0',
+        surgeM3E: ['#2654f0', '#1ec2d6', '#705cf2'], surgeRim: 'rgba(190, 238, 255, 0.36)',
+        rimTint: [0.22, 0.54, 0.92], rimStrength: 0.26, propsEnv: 'midnight',
+        wingRestRgba: [244, 247, 255, 0.98], wingDyeRgb: [30, 194, 214],
       },
       dark: {
-        baseBg: '#060810', leftArch: '#142654', podiumColor: '#2654f0',
-        surgeM3E: ['#2654f0', '#5b9bff', '#142654'], surgeRim: 'rgba(180, 210, 255, 0.42)',
-        rimTint: [0.22, 0.50, 0.94], propsEnv: 'midnight',
-        wingRestRgba: [236, 242, 255, 0.98], wingDyeRgb: [91, 155, 255],
+        baseBg: '#060810', leftArch: '#113250', podiumColor: '#2654f0',
+        surgeM3E: ['#2654f0', '#1ec2d6', '#705cf2'], surgeRim: 'rgba(190, 238, 255, 0.36)',
+        rimTint: [0.22, 0.54, 0.92], rimStrength: 0.26, propsEnv: 'midnight',
+        wingRestRgba: [244, 247, 255, 0.98], wingDyeRgb: [30, 194, 214],
       },
     },
   };
@@ -407,8 +539,10 @@
     const isLight = pol === 'light';
     const tone = isLight ? spec.light : spec.dark;
     return {
+      label: spec.label,
       baseBg: tone.baseBg,
       rimTint: tone.rimTint,
+      rimStrength: tone.rimStrength ?? 0.34,
       propsEnv: tone.propsEnv,
       defaultClockShape: spec.defaultClockShape,
       wingRestRgba: tone.wingRestRgba,
@@ -426,23 +560,40 @@
     };
   }
 
+  function sampleClockRadius(shapeName, angle) {
+    if (shapeName === 'cookie7') return (0.89 + 0.095 * Math.cos(7 * angle)) * 44;
+    if (shapeName === 'clover4') return (0.82 + 0.175 * Math.cos(4 * angle)) * 44;
+    if (shapeName === 'softSquare') {
+      const c = Math.abs(Math.cos(angle));
+      const s = Math.abs(Math.sin(angle));
+      return (0.92 / Math.pow(Math.pow(c, 3.6) + Math.pow(s, 3.6), 1 / 3.6)) * 44;
+    }
+    return 0.96 * 44;
+  }
+
   function buildClockPath(shapeName) {
+    return interpolateClockPath(shapeName, shapeName, 1);
+  }
+
+  function interpolateClockPath(fromShape, toShape, t) {
+    const p = Math.max(0, Math.min(1, t));
     const samples = 72;
     const pts = [];
     for (let i = 0; i < samples; i += 1) {
       const a = (i / samples) * Math.PI * 2 - Math.PI * 0.5;
-      let k = 0.96;
-      if (shapeName === 'cookie7') k = 0.89 + 0.095 * Math.cos(7 * a);
-      else if (shapeName === 'clover4') k = 0.82 + 0.175 * Math.cos(4 * a);
-      else if (shapeName === 'softSquare') {
-        const c = Math.abs(Math.cos(a));
-        const s = Math.abs(Math.sin(a));
-        k = 0.92 / Math.pow(Math.pow(c, 3.6) + Math.pow(s, 3.6), 1 / 3.6);
-      }
-      const r = k * 44;
+      const r0 = sampleClockRadius(fromShape, a);
+      const r1 = sampleClockRadius(toShape, a);
+      const r = r0 + (r1 - r0) * p;
       pts.push(`${(50 + Math.cos(a) * r).toFixed(2)},${(50 + Math.sin(a) * r).toFixed(2)}`);
     }
     return `M ${pts[0]} L ${pts.slice(1).join(' L ')} Z`;
+  }
+
+  function computeAnalogDotAvoidDeg(hDeg, mDeg) {
+    const a = ((hDeg % 360) + 360) % 360;
+    const b = ((mDeg % 360) + 360) % 360;
+    const cwDiff = (b - a + 360) % 360;
+    return cwDiff >= 180 ? (a + cwDiff * 0.5) % 360 : (b + (360 - cwDiff) * 0.5) % 360;
   }
 
   /* 10-letter 6-axis Variable Font Piano Key Ripple Engine (auto-sleeps to 0fps when settled) */
@@ -469,7 +620,7 @@
         titleEl.appendChild(gap);
       }
       const chEl = doc.createElement('span');
-      chEl.className = 'ag-br-wing-char';
+      chEl.className = i === WING_CHAR_DEFS.length - 1 ? 'ag-br-wing-char is-tail' : 'ag-br-wing-char';
       chEl.setAttribute('data-ag-prism-theme-pack-owned', '1');
       chEl.textContent = def.ch;
       titleEl.appendChild(chEl);
@@ -591,6 +742,16 @@
     };
   }
 
-  mods.homeHelpers = { PRESET_IDS, PRESET_SPECS, CLOCK_SHAPES, resolveStudio, buildClockPath, createWingPianoController };
+  mods.homeHelpers = {
+    PRESET_IDS,
+    PRESET_SPECS,
+    CLOCK_SHAPES,
+    CLOCK_SHAPE_LABELS,
+    resolveStudio,
+    buildClockPath,
+    interpolateClockPath,
+    computeAnalogDotAvoidDeg,
+    createWingPianoController,
+  };
   mods.createHomeStatsPopoversController = createHomeStatsPopoversController;
 })(typeof window !== 'undefined' ? window : globalThis);

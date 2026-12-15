@@ -47,12 +47,18 @@
       const k = normalizeEffortKey(inner);
       if (k) return k;
     }
+    const tail = raw.match(/\s+(extra\s+high|xhigh|extra|max|high|medium|med|low|minimal)(?:\s+thinking)?\s*$/i);
+    if (tail) {
+      const k2 = normalizeEffortKey(tail[1]);
+      if (k2) return k2;
+    }
     return '';
   }
 
   function stripEffortSuffix(label) {
     return String(label || '')
       .replace(/\s*\((?:low|minimal|medium|med|high|extra|extra\s+high|xhigh|max)(?:\s+thinking)?\)\s*$/i, '')
+      .replace(/\s+(?:extra\s+high|xhigh|high|medium|low|minimal)(?:\s+thinking)?\s*$/i, '')
       .replace(/\s+/g, ' ')
       .trim();
   }
@@ -69,6 +75,58 @@
     return Boolean(val && typeof val === 'object' && !Array.isArray(val) && typeof val.get === 'function' && typeof val.forEach === 'function');
   }
 
+  function slugId(s, fallback) {
+    return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || fallback;
+  }
+
+  /* Upstream-aligned effortIndex normalization (guarantees exact 3-tier Carbon / 4-tier Neon / locked tiers) */
+  function normalizeEffortIndex(rawIndex, optionList) {
+    const out = new Map();
+    if (Array.isArray(optionList)) {
+      for (let i = 0; i < optionList.length; i += 1) {
+        const opt = optionList[i];
+        if (!opt || opt.isCustom || typeof opt.label !== 'string' || isOrchestratorOpt(opt)) continue;
+        const ef = parseEffortFromLabel(opt.label, opt.effort);
+        if (!ef) continue;
+        const base = stripEffortSuffix(opt.label);
+        if (!base) continue;
+        let bucket = out.get(base);
+        if (!bucket) { bucket = new Map(); out.set(base, bucket); }
+        if (!bucket.has(ef)) bucket.set(ef, opt);
+      }
+    }
+    if (!isMapLike(rawIndex)) return out;
+    rawIndex.forEach((inner, rawKey) => {
+      let derivedBase = '';
+      const entries = [];
+      if (isMapLike(inner)) {
+        inner.forEach((o, ek) => {
+          if (!o || typeof o !== 'object') return;
+          if (!derivedBase && typeof o.label === 'string') derivedBase = stripEffortSuffix(o.label);
+          const nk = normalizeEffortKey(ek) || parseEffortFromLabel(o.label, o.effort);
+          if (nk) entries.push([nk, o]);
+        });
+      } else if (Array.isArray(inner)) {
+        for (let i = 0; i < inner.length; i += 1) {
+          const o = inner[i];
+          if (!o || typeof o !== 'object') continue;
+          if (!derivedBase && typeof o.label === 'string') derivedBase = stripEffortSuffix(o.label);
+          const nk = parseEffortFromLabel(o.label, o.effort);
+          if (nk) entries.push([nk, o]);
+        }
+      }
+      const key = derivedBase || String(rawKey || '').trim();
+      if (!key || entries.length === 0) return;
+      let merged = out.get(key);
+      if (!merged) { merged = new Map(); out.set(key, merged); }
+      for (let i = 0; i < entries.length; i += 1) {
+        const [nk, opt] = entries[i];
+        if (!merged.has(nk)) merged.set(nk, opt);
+      }
+    });
+    return out;
+  }
+
   function collectOptionsFromIndexEntry(entry) {
     if (Array.isArray(entry)) return entry;
     if (isMapLike(entry)) {
@@ -81,10 +139,6 @@
       return out;
     }
     return [];
-  }
-
-  function slugId(s, fallback) {
-    return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || fallback;
   }
 
   /* Alternate-safe React Fiber traversal matching upstream-client.js:836-870 */
@@ -156,14 +210,15 @@
     const selectedModel = outerPopover?.selectedModel || innerPopover?.selectedModel || selectorCtx?.selectedModel ||
       (globalModelCtx ? (hasConvSelector && typeof globalModelCtx.getModelConfigForConversation === 'function'
         ? globalModelCtx.getModelConfigForConversation(conversationId) : globalModelCtx.currentModelConfig) : null);
+    const planners = Array.isArray(selectorCtx?.orchestratorPlanners) ? selectorCtx.orchestratorPlanners : [];
 
     return {
       isReplicaFiber: found.isReplica,
-      effortIndex: isMapLike(selectorCtx?.effortIndex) ? selectorCtx.effortIndex : null,
+      effortIndex: normalizeEffortIndex(selectorCtx?.effortIndex, modelOptions),
       modelOptions: Array.isArray(modelOptions) ? modelOptions : [],
       selectedModel: selectedModel || null,
-      orchestratorPlanners: Array.isArray(selectorCtx?.orchestratorPlanners) ? selectorCtx.orchestratorPlanners : [],
-      orchestratorPlannerIndex: isMapLike(selectorCtx?.orchestratorPlannerIndex) ? selectorCtx.orchestratorPlannerIndex : null,
+      orchestratorPlanners: planners,
+      orchestratorPlannerIndex: normalizeEffortIndex(selectorCtx?.orchestratorPlannerIndex, planners),
       orchestratorDefaultPlanner: selectorCtx?.orchestratorDefaultPlanner || null,
       orchestratorPref: orchPref || null,
       orchestratorPick: selectorCtx?.orchestratorPick && typeof selectorCtx.orchestratorPick === 'object' ? selectorCtx.orchestratorPick : null,
@@ -266,17 +321,18 @@
     const seenKeys = new Set();
     const plannerFamilies = buildPlannerFamilies(ctx);
 
-    /* 1. Emit ALL real Orchestrator entries from host modelOptions (Neon / Carbon / Argon, etc.) */
+    /* 1. Preserve ALL distinct real Orchestrator entries (keyed by label + modelId/value to prevent collapsing) */
     const orchSeen = new Set();
     for (let i = 0; i < ctx.modelOptions.length; i += 1) {
       const opt = ctx.modelOptions[i];
       if (!opt || typeof opt !== 'object' || !opt.label || !isOrchestratorOpt(opt)) continue;
-      const cleanName = stripEffortSuffix(opt.label) || String(opt.label).trim();
-      const dedupeKey = `orch:${cleanName.toLowerCase()}`;
+      const cleanName = String(opt.label).replace(/\s+/g, ' ').trim();
+      const distinctId = String(opt.modelId ?? opt.value ?? opt.model ?? '').trim().toLowerCase();
+      const dedupeKey = distinctId ? `orch:${cleanName.toLowerCase()}::${distinctId}` : `orch:${cleanName.toLowerCase()}`;
       if (orchSeen.has(dedupeKey)) continue;
       orchSeen.add(dedupeKey);
       models.push({
-        id: slugId(cleanName, `orch-${models.length}`),
+        id: slugId(`${cleanName}-${distinctId}`, `orch-${models.length}`),
         pool: 'gemini',
         icon: 'orch',
         name: cleanName,
@@ -290,7 +346,7 @@
       });
     }
 
-    /* 2. Group all non-Orchestrator standard models preserving real host order */
+    /* 2. Group all standard models preserving exact host effort matrix (4-tier Neon / 3-tier Carbon / fixed) */
     const pushStd = (displayName, optionList) => {
       const cleanName = String(displayName || '').trim();
       if (!cleanName || !Array.isArray(optionList) || optionList.length === 0) return;
@@ -371,14 +427,21 @@
   function matchActiveState(ctx, trigger, models, plannerFamilies) {
     const selLabel = String(ctx?.selectedModel?.label || trigger?.textContent || '').replace(/\s+/g, ' ').trim();
     const selLow = selLabel.toLowerCase();
+    const selVal = ctx?.selectedModel?.value;
+    const selMid = ctx?.selectedModel?.modelId;
     let idx = -1;
     let eff = parseEffortFromLabel(selLabel, ctx?.selectedModel?.effort) || 'high';
 
     for (let i = 0; i < models.length; i += 1) {
       const m = models[i];
-      if (m.isOrchEntry && m.orchOption?.label && String(m.orchOption.label).toLowerCase() === selLow) {
-        idx = i;
-        break;
+      if (m.isOrchEntry && m.orchOption) {
+        const sameVal = selVal !== undefined && m.orchOption.value === selVal;
+        const sameMid = selMid && m.orchOption.modelId === selMid;
+        const sameLbl = m.orchOption.label && String(m.orchOption.label).toLowerCase() === selLow;
+        if (sameVal || sameMid || sameLbl) {
+          idx = i;
+          break;
+        }
       }
       const byEf = m.optionsByEffort || {};
       for (const [ef, opt] of Object.entries(byEf)) {
@@ -413,7 +476,6 @@
     return { idx, pIdx: plannerMatch.pIdx, eff };
   }
 
-  /* Exact _commitAgOpt priority from vendor/effort-slider/upstream-client.js:918-958 */
   function commitStandardOption(ctx, targetOption, triggerEl) {
     if (!ctx || !targetOption || !targetOption.label) return false;
     try {
@@ -478,6 +540,7 @@
     EFFORT_ORDER,
     EFFORT_LABELS,
     POOL_TITLES,
+    classifyModelMeta,
     readRealHostModelContext,
     buildCatalogFromFiber,
     matchActiveState,

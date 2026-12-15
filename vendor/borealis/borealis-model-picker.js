@@ -5,6 +5,7 @@
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const TRIGGER_SEL = '[data-testid="model-selector-trigger"]';
+  const OWNED_ATTR = 'data-ag-prism-theme-pack-owned';
 
   function svgEl(doc, tag, attrs) {
     const el = doc.createElementNS(SVG_NS, tag);
@@ -12,9 +13,9 @@
     return el;
   }
 
-  function buildModelIcon(doc, kind) {
+  function buildModelIcon(doc, kind, cls) {
     const svg = svgEl(doc, 'svg', {
-      class: 'ag-br-mp-icon', viewBox: '0 0 16 16', width: '14', height: '14', fill: 'none', 'aria-hidden': 'true',
+      class: cls || 'ag-br-mp-icon', viewBox: '0 0 16 16', width: '14', height: '14', fill: 'none', 'aria-hidden': 'true',
     });
     if (kind === 'orch') {
       const pts = [[4.5, 4.5], [11.5, 4.5], [4.5, 11.5], [11.5, 11.5]];
@@ -36,9 +37,22 @@
       svg.appendChild(svgEl(doc, 'circle', { cx: '8', cy: '8', r: '5.2', stroke: 'currentColor', 'stroke-width': '1.3', 'stroke-dasharray': '2.6 1.5' }));
       svg.appendChild(svgEl(doc, 'circle', { cx: '8', cy: '8', r: '2.1', stroke: 'currentColor', 'stroke-width': '1.3' }));
     } else {
-      svg.appendChild(svgEl(doc, 'path', { d: 'M8 1.6L9.7 6.3L14.4 8L9.7 9.7L8 14.4L6.3 9.7L1.6 8L6.3 6.3Z', fill: 'currentColor' }));
+      svg.appendChild(svgEl(doc, 'path', { d: 'M8 1.6L9.7 6.3L14.4 8L9.7 9.7L8 14.4L6.3 9.7L1.6 8L6.3 6.3Z', stroke: 'currentColor', 'stroke-width': '1.3', 'stroke-linejoin': 'round' }));
     }
     return svg;
+  }
+
+  function buildCheckIcon(doc) {
+    const wrap = doc.createElement('span');
+    wrap.className = 'ag-br-mp-check';
+    wrap.setAttribute('aria-hidden', 'true');
+    const svg = svgEl(doc, 'svg', { viewBox: '0 0 14 14', width: '13', height: '13', fill: 'none' });
+    svg.appendChild(svgEl(doc, 'path', {
+      d: 'M2.6 7.3L5.6 10.3L11.5 4.1',
+      stroke: 'currentColor', 'stroke-width': '1.75', 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+    }));
+    wrap.appendChild(svg);
+    return wrap;
   }
 
   function buildLockIcon(doc) {
@@ -67,11 +81,14 @@
     };
 
     const rememberedEffort = new Map();
+    const triggerIcons = new Map();
+    const hiddenTrigIcons = new Set();
     let portal = null;
     let dom = null;
     let activeTrigger = null;
     let hostCtx = null;
     let open = false;
+    let closeTimer = 0;
     let catalog = [];
     let plannerFamilies = [];
     let selectedModelIdx = 0;
@@ -81,6 +98,43 @@
     let passthroughOnce = false;
     let suppressClickUntil = 0;
     let destroyed = false;
+
+    function syncTriggerIcons() {
+      if (destroyed || !doc?.querySelectorAll) return;
+      const triggers = doc.querySelectorAll(TRIGGER_SEL);
+      for (let i = 0; i < triggers.length; i += 1) {
+        const trig = triggers[i];
+        const text = String(trig.textContent || '');
+        const meta = mf?.classifyModelMeta ? mf.classifyModelMeta(text, /orchestrator|编排/i.test(text)) : { icon: 'gemini' };
+        const kind = meta.icon || 'gemini';
+
+        const orig = trig.querySelector?.('[data-testid="model-selector-icon"], img, svg:not(.ag-br-mp-trig-icon):not(.lucide-chevron-down):not(.lucide-chevron-up)');
+        if (orig && !orig.closest?.(`[${OWNED_ATTR}="1"]`)) {
+          if (orig.getAttribute('data-ag-br-orig-trig-icon') !== '1') {
+            orig.setAttribute('data-ag-br-orig-trig-icon', '1');
+            hiddenTrigIcons.add(orig);
+          }
+        }
+        trig.setAttribute('data-ag-br-trig-icon', '1');
+        const prev = triggerIcons.get(trig);
+        if (prev && prev.kind === kind && prev.el.parentNode === trig) continue;
+        if (prev?.el) { try { prev.el.remove(); } catch {} }
+        const wrap = doc.createElement('span');
+        wrap.className = 'ag-br-mp-trig-icon';
+        wrap.setAttribute(OWNED_ATTR, '1');
+        wrap.setAttribute('aria-hidden', 'true');
+        wrap.appendChild(buildModelIcon(doc, kind, 'ag-br-mp-trig-svg'));
+        if (trig.firstChild) trig.insertBefore(wrap, trig.firstChild);
+        else trig.appendChild(wrap);
+        triggerIcons.set(trig, { el: wrap, kind });
+      }
+      for (const [trig, rec] of Array.from(triggerIcons.entries())) {
+        if (!trig || trig.isConnected === false) {
+          try { rec.el?.remove?.(); } catch {}
+          triggerIcons.delete(trig);
+        }
+      }
+    }
 
     function getActiveEffortOwner() {
       const cur = catalog[selectedModelIdx];
@@ -125,21 +179,28 @@
       const anchorTop = composerHost ? composerHost.getBoundingClientRect().top : r.top;
       const vw = Number(root.innerWidth) || 1280;
       const vh = Number(root.innerHeight) || 720;
-      const pw = Math.min(326, vw - 24);
+      const pw = Math.min(328, vw - 24);
       const left = Math.max(12, Math.min(vw - pw - 12, r.left));
-      const bottom = Math.max(16, vh - anchorTop + 8);
+      const bottom = Math.max(16, vh - anchorTop + 10);
       portal.style.left = `${Math.round(left)}px`;
       portal.style.bottom = `${Math.round(bottom)}px`;
     }
 
-    function syncMercuryPill() {
+    function syncMercuryPill(instant) {
       if (!dom?.mercury || !dom?.rows) return;
       const target = dom.rows[selectedModelIdx]?.btn;
       if (!target) return;
-      const topOffset = target.offsetTop || 8;
-      const h = target.offsetHeight || 34;
-      dom.mercury.style.transform = `translateY(${Math.max(0, topOffset - 8)}px)`;
+      if (instant) dom.mercury.setAttribute('data-instant', 'true');
+      else dom.mercury.removeAttribute('data-instant');
+      const y = target.offsetTop || 9;
+      const h = target.offsetHeight || 32;
+      dom.mercury.style.transform = `translate3d(0, ${y}px, 0)`;
       dom.mercury.style.height = `${h}px`;
+      dom.mercury.setAttribute('data-ready', 'true');
+      if (instant) {
+        void dom.mercury.offsetWidth;
+        dom.mercury.removeAttribute('data-instant');
+      }
     }
 
     function syncEffortControls(owner) {
@@ -174,8 +235,17 @@
       }
     }
 
-    function syncPortalInPlace() {
+    function syncPortalInPlace(instantMercury) {
       if (!dom || !portal || catalog.length === 0) return;
+      const curModel = catalog[selectedModelIdx] || catalog[0];
+      const activePool = curModel?.pool || 'gemini';
+
+      if (dom.poolHeads) {
+        for (const [pk, headEl] of dom.poolHeads.entries()) {
+          headEl.setAttribute('data-active-pool', pk === activePool ? 'true' : 'false');
+        }
+      }
+
       for (let i = 0; i < dom.rows.length; i += 1) {
         const entry = dom.rows[i];
         const m = catalog[i];
@@ -183,11 +253,10 @@
         entry.btn.setAttribute('aria-selected', String(isSel));
         if (i === kbdFocusIdx && kbdFocusIdx !== selectedModelIdx) entry.btn.setAttribute('data-kbd-focus', 'true');
         else entry.btn.removeAttribute('data-kbd-focus');
-        entry.rightSpan.className = isSel ? 'ag-br-mp-check' : 'ag-br-mp-tag';
-        entry.rightSpan.textContent = isSel ? '✓' : (m.tag || '');
+        entry.tagSpan.textContent = m.tag || '';
+        entry.tagSpan.hidden = !m.tag;
       }
 
-      const curModel = catalog[selectedModelIdx] || catalog[0];
       const showPlanners = Boolean(curModel?.isOrchEntry && plannerFamilies.length > 0);
       if (dom.plannerWrap) {
         dom.plannerWrap.setAttribute('data-open', showPlanners ? 'true' : 'false');
@@ -199,8 +268,11 @@
 
       syncEffortControls(getActiveEffortOwner());
       positionPortal();
-      if (typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(syncMercuryPill);
-      else syncMercuryPill();
+      if (typeof root.requestAnimationFrame === 'function') {
+        root.requestAnimationFrame(() => syncMercuryPill(Boolean(instantMercury)));
+      } else {
+        syncMercuryPill(Boolean(instantMercury));
+      }
     }
 
     function selectModelIndex(idx) {
@@ -218,7 +290,9 @@
         const opt = (nextModel.optionsByEffort && nextModel.optionsByEffort[selectedEffort]) || nextModel.defaultOption;
         mf?.commitStandardOption?.(hostCtx, opt, activeTrigger);
       }
-      syncPortalInPlace();
+      closeCompetingPopups(hostCtx);
+      syncPortalInPlace(false);
+      syncTriggerIcons();
     }
 
     function selectPlannerIndex(pIdx) {
@@ -229,7 +303,8 @@
       if (fam.efforts.length > 1) rememberedEffort.set(fam.id, selectedEffort);
       const opt = (fam.optionsByEffort && fam.optionsByEffort[selectedEffort]) || fam.defaultOption;
       mf?.commitOrchestratorPlanner?.(hostCtx, catalog[selectedModelIdx], opt, activeTrigger);
-      syncPortalInPlace();
+      closeCompetingPopups(hostCtx);
+      syncPortalInPlace(false);
     }
 
     function selectEffortKey(ef) {
@@ -244,13 +319,15 @@
       } else {
         mf?.commitStandardOption?.(hostCtx, opt, activeTrigger);
       }
-      syncPortalInPlace();
+      closeCompetingPopups(hostCtx);
+      syncPortalInPlace(false);
     }
 
     function appendPoolHeader(parent, poolKey, addSpacer, liveQuotas) {
       const meta = POOL_TITLES[poolKey] || POOL_TITLES.other;
       const head = doc.createElement('div');
       head.className = addSpacer ? 'ag-br-mp-pool-head is-spaced' : 'ag-br-mp-pool-head';
+      head.setAttribute('data-pool', poolKey);
       const title = doc.createElement('span');
       title.className = 'ag-br-mp-pool-title';
       title.textContent = meta.title;
@@ -264,7 +341,7 @@
         const track = doc.createElement('span');
         track.className = 'ag-br-mp-pool-bar';
         const fill = doc.createElement('span');
-        fill.className = `ag-br-mp-pool-fill is-${meta.tone}`;
+        fill.className = 'ag-br-mp-pool-fill';
         fill.style.width = `${Math.max(0, Math.min(100, qInfo.pct))}%`;
         track.appendChild(fill);
         right.appendChild(qTxt);
@@ -272,9 +349,9 @@
         head.appendChild(right);
       }
       parent.appendChild(head);
+      return head;
     }
 
-    /* Build DOM shell ONCE per open; all subsequent model/planner/effort clicks mutate attributes in place */
     function buildPortalShell() {
       if (!portal || catalog.length === 0) return;
       const topSheet = doc.createElement('div');
@@ -287,12 +364,14 @@
 
       const liveQuotas = mods.prismCompat?.readLiveQuotas?.(activeTrigger) || { gemini: null, partner: null };
       const rows = [];
+      const poolHeads = new Map();
       let lastPool = '';
       for (let idx = 0; idx < catalog.length; idx += 1) {
         const m = catalog[idx];
         const poolKey = m.pool || 'gemini';
         if (poolKey !== lastPool) {
-          appendPoolHeader(topSheet, poolKey, lastPool !== '', liveQuotas);
+          const headEl = appendPoolHeader(topSheet, poolKey, lastPool !== '', liveQuotas);
+          poolHeads.set(poolKey, headEl);
           lastPool = poolKey;
         }
         const row = doc.createElement('button');
@@ -300,22 +379,31 @@
         row.className = 'ag-br-mp-row';
         row.setAttribute('role', 'option');
         row.setAttribute('data-model-id', m.id);
+
         const leftWrap = doc.createElement('span');
         leftWrap.className = 'ag-br-mp-row-left';
-        leftWrap.appendChild(buildModelIcon(doc, m.icon || 'gemini'));
+        leftWrap.appendChild(buildModelIcon(doc, m.icon || 'gemini', 'ag-br-mp-icon'));
         const nameSpan = doc.createElement('span');
+        nameSpan.className = 'ag-br-mp-row-name';
         nameSpan.textContent = m.name;
         leftWrap.appendChild(nameSpan);
-        const rightSpan = doc.createElement('span');
+
+        const rightWrap = doc.createElement('span');
+        rightWrap.className = 'ag-br-mp-row-right';
+        const tagSpan = doc.createElement('span');
+        tagSpan.className = 'ag-br-mp-tag';
+        rightWrap.appendChild(tagSpan);
+        rightWrap.appendChild(buildCheckIcon(doc));
+
         row.appendChild(leftWrap);
-        row.appendChild(rightSpan);
+        row.appendChild(rightWrap);
         row.addEventListener('click', (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
           selectModelIndex(idx);
         });
         topSheet.appendChild(row);
-        rows.push({ btn: row, rightSpan });
+        rows.push({ btn: row, tagSpan });
       }
 
       const botSheet = doc.createElement('div');
@@ -410,23 +498,45 @@
 
       portal.appendChild(topSheet);
       portal.appendChild(botSheet);
-      dom = { topSheet, botSheet, mercury, rows, plannerWrap, plannerPills, effortHint, effortStage, effortSegs };
+      dom = { topSheet, botSheet, mercury, rows, poolHeads, plannerWrap, plannerPills, effortHint, effortStage, effortSegs };
     }
 
-    function close(focusTrigger) {
-      if (!open) return;
-      open = false;
-      kbdFocusIdx = -1;
-      clearNeighborPush();
+    function teardownPortalImmediate() {
+      if (closeTimer) {
+        root.clearTimeout?.(closeTimer);
+        closeTimer = 0;
+      }
       portal?.remove();
       portal = null;
       dom = null;
+    }
+
+    function close(focusTrigger) {
+      if (!open && !portal) return;
+      open = false;
+      kbdFocusIdx = -1;
+      clearNeighborPush();
+      doc?.documentElement?.removeAttribute?.('data-ag-br-mp-open');
       if (activeTrigger) {
         activeTrigger.setAttribute('aria-expanded', 'false');
         if (focusTrigger) activeTrigger.focus?.();
       }
       activeTrigger = null;
       hostCtx = null;
+      if (portal) {
+        const deadPortal = portal;
+        deadPortal.setAttribute('data-open', '0');
+        portal = null;
+        dom = null;
+        if (typeof root.setTimeout === 'function') {
+          closeTimer = root.setTimeout(() => {
+            closeTimer = 0;
+            try { deadPortal.remove(); } catch {}
+          }, 150);
+        } else {
+          deadPortal.remove();
+        }
+      }
     }
 
     function tryOpenOrPassthrough(trigger) {
@@ -443,7 +553,9 @@
         return false;
       }
 
+      teardownPortalImmediate();
       closeCompetingPopups(ctx);
+      doc?.documentElement?.setAttribute?.('data-ag-br-mp-open', '1');
       activeTrigger = trigger;
       hostCtx = ctx;
       catalog = built.models;
@@ -458,12 +570,19 @@
 
       portal = doc.createElement('div');
       portal.className = 'ag-br-mp-portal';
-      portal.setAttribute('data-ag-prism-theme-pack-owned', '1');
+      portal.setAttribute(OWNED_ATTR, '1');
       portal.setAttribute('data-testid', 'borealis-model-picker');
-      portal.setAttribute('data-open', '1');
+      portal.setAttribute('data-open', '0');
       (doc.body || doc.documentElement).appendChild(portal);
       buildPortalShell();
-      syncPortalInPlace();
+      syncPortalInPlace(true);
+      if (typeof root.requestAnimationFrame === 'function') {
+        root.requestAnimationFrame(() => {
+          if (portal && open) portal.setAttribute('data-open', '1');
+        });
+      } else {
+        portal.setAttribute('data-open', '1');
+      }
       return true;
     }
 
@@ -519,7 +638,7 @@
       if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
         stopEvent(ev);
         kbdFocusIdx = (kbdFocusIdx + (ev.key === 'ArrowDown' ? 1 : -1) + catalog.length) % catalog.length;
-        syncPortalInPlace();
+        syncPortalInPlace(false);
         dom?.rows?.[kbdFocusIdx]?.btn?.scrollIntoView?.({ block: 'nearest' });
         return;
       }
@@ -547,9 +666,14 @@
     captureHost?.addEventListener?.('keydown', onKeyDown, true);
     root.addEventListener?.('pointerup', onPointerUp);
     root.addEventListener?.('resize', onResize, { passive: true });
+    syncTriggerIcons();
 
     return {
       isOpen: () => open,
+      refreshPolarity() {
+        syncTriggerIcons();
+        if (open) syncPortalInPlace(false);
+      },
       getDebugState: () => ({
         open,
         catalogCount: catalog.length,
@@ -558,12 +682,24 @@
         selectedPlannerIdx,
         selectedEffort,
         kbdFocusIdx,
+        styledTriggers: triggerIcons.size,
       }),
       close,
       destroy() {
         destroyed = true;
-        close(false);
+        teardownPortalImmediate();
+        doc?.documentElement?.removeAttribute?.('data-ag-br-mp-open');
+        open = false;
         rememberedEffort.clear();
+        for (const [trig, rec] of triggerIcons.entries()) {
+          try { trig?.removeAttribute?.('data-ag-br-trig-icon'); } catch {}
+          try { rec.el?.remove?.(); } catch {}
+        }
+        triggerIcons.clear();
+        for (const orig of hiddenTrigIcons) {
+          try { orig?.removeAttribute?.('data-ag-br-orig-trig-icon'); } catch {}
+        }
+        hiddenTrigIcons.clear();
         captureHost?.removeEventListener?.('pointerdown', onCapturePointerDown, true);
         captureHost?.removeEventListener?.('mousedown', onCaptureMouseDown, true);
         captureHost?.removeEventListener?.('click', onCaptureClick, true);

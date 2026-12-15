@@ -8,9 +8,11 @@
   const RMAX = 1 / RAD;
   const SETTLE_MS = 420;
 
+  /* 7-State Fluid Targets aligned with .concept-site V6.14 Action Orb */
   const TARGETS = {
     idle: { aspectX: 1.0, scale: 0.88, wobble: 0.0, speed: 0.05, chroma: 0.3, inner: 0.0, rim: 0.0, spec: 0.0, aberr: 0.0, shift: 0.0, dormant: 1.0 },
     ready: { aspectX: 1.0, scale: 1.04, wobble: 0.2, speed: 0.8, chroma: 1.24, inner: 0.44, rim: 1.26, spec: 0.4, aberr: 0.72, shift: 0.08, dormant: 0.0 },
+    voice: { aspectX: 1.0, scale: 1.04, wobble: 0.44, speed: 1.25, chroma: 1.26, inner: 0.46, rim: 1.24, spec: 0.38, aberr: 0.76, shift: 0.16, dormant: 0.0 },
     running: { aspectX: 1.0, scale: 1.0, wobble: 0.72, speed: 1.45, chroma: 1.24, inner: 0.42, rim: 1.2, spec: 0.36, aberr: 0.78, shift: 0.22, dormant: 0.0 },
     steer: { aspectX: 1.38, scale: 1.02, wobble: 0.54, speed: 1.85, chroma: 1.28, inner: 0.44, rim: 1.18, spec: 0.38, aberr: 0.85, shift: 0.34, dormant: 0.0 },
     waiting: { aspectX: 1.0, scale: 0.96, wobble: 0.05, speed: 0.22, chroma: 0.64, inner: 0.16, rim: 0.38, spec: 0.1, aberr: 0.16, shift: 0.05, dormant: 0.34 },
@@ -22,9 +24,10 @@
     dark: ['#3B8BFF', '#FF5495', '#FFD22E', '#19F0B2'],
   };
 
+  /* 4323 V4.2 Pure Neutral Zero-Tint Dormant Pebble Palettes */
   const DORMANT_WS = {
-    light: ['#D5D7FA', '#C3C8F6'],
-    dark: ['#3A3E52', '#494F68'],
+    light: ['#DCDFE6', '#CFD3DC'],
+    dark: ['#323338', '#3F4149'],
   };
 
   const DORMANT_HOME = {
@@ -191,6 +194,11 @@ void main(){
     gArrow.appendChild(svgEl(doc, 'path', { d: 'M9 13.75V4.45', stroke: '#ffffff', 'stroke-width': 2.15, 'stroke-linecap': 'round' }));
     gArrow.appendChild(svgEl(doc, 'path', { d: 'M5.15 8.15L9 4.2L12.85 8.15', stroke: '#ffffff', 'stroke-width': 2.15, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
 
+    const gVoice = svgEl(doc, 'svg', { class: 'ag-br-orb-glyph ag-br-orb-g-voice', width: 16, height: 16, viewBox: '0 0 18 18', fill: 'none' });
+    gVoice.appendChild(svgEl(doc, 'rect', { class: 'ag-br-voice-bar ag-br-vb1', x: 3.35, y: 6.1, width: 2.35, height: 5.8, rx: 1.18, fill: '#ffffff' }));
+    gVoice.appendChild(svgEl(doc, 'rect', { class: 'ag-br-voice-bar ag-br-vb2', x: 7.82, y: 3.6, width: 2.35, height: 10.8, rx: 1.18, fill: '#ffffff' }));
+    gVoice.appendChild(svgEl(doc, 'rect', { class: 'ag-br-voice-bar ag-br-vb3', x: 12.3, y: 6.1, width: 2.35, height: 5.8, rx: 1.18, fill: '#ffffff' }));
+
     const gStop = svgEl(doc, 'svg', { class: 'ag-br-orb-glyph ag-br-orb-g-stop', width: 16, height: 16, viewBox: '0 0 18 18', fill: 'none' });
     gStop.appendChild(svgEl(doc, 'rect', { x: 5, y: 5, width: 8, height: 8, rx: 2.15, fill: '#ffffff' }));
 
@@ -201,14 +209,14 @@ void main(){
     gSteer.appendChild(svgEl(doc, 'path', { d: 'M11.6 7.85L14.7 4.55L17.8 7.85', stroke: '#ffffff', 'stroke-width': 2.05, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
 
     const gWait = svgEl(doc, 'svg', { class: 'ag-br-orb-glyph ag-br-orb-g-waiting', width: 16, height: 16, viewBox: '0 0 18 18', fill: 'none' });
-    gWait.appendChild(svgEl(doc, 'circle', { class: 'ag-br-wait-d1', cx: 4.5, cy: 9, r: 1.5, fill: '#ffffff' }));
-    gWait.appendChild(svgEl(doc, 'circle', { class: 'ag-br-wait-d2', cx: 9, cy: 9, r: 1.5, fill: '#ffffff' }));
-    gWait.appendChild(svgEl(doc, 'circle', { class: 'ag-br-wait-d3', cx: 13.5, cy: 9, r: 1.5, fill: '#ffffff' }));
+    gWait.appendChild(svgEl(doc, 'circle', { class: 'ag-br-wait-dot ag-br-wait-d1', cx: 4.5, cy: 9, r: 1.5, fill: '#ffffff' }));
+    gWait.appendChild(svgEl(doc, 'circle', { class: 'ag-br-wait-dot ag-br-wait-d2', cx: 9, cy: 9, r: 1.5, fill: '#ffffff' }));
+    gWait.appendChild(svgEl(doc, 'circle', { class: 'ag-br-wait-dot ag-br-wait-d3', cx: 13.5, cy: 9, r: 1.5, fill: '#ffffff' }));
 
     const gCheck = svgEl(doc, 'svg', { class: 'ag-br-orb-glyph ag-br-orb-g-check', width: 16, height: 16, viewBox: '0 0 18 18', fill: 'none' });
     gCheck.appendChild(svgEl(doc, 'path', { d: 'M4.5 9.35L7.6 12.4L13.65 6.05', stroke: '#ffffff', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
 
-    layer.appendChild(gArrow); layer.appendChild(gStop); layer.appendChild(gSteer); layer.appendChild(gWait); layer.appendChild(gCheck);
+    layer.appendChild(gArrow); layer.appendChild(gVoice); layer.appendChild(gStop); layer.appendChild(gSteer); layer.appendChild(gWait); layer.appendChild(gCheck);
     return layer;
   }
 
@@ -220,6 +228,15 @@ void main(){
     return false;
   }
 
+  function isVoiceRecording(box) {
+    const pill = box.querySelector?.('[data-testid="voice-live-pill"]');
+    if (!pill) return false;
+    if (pill.classList?.contains('bg-red-600')) return true;
+    const rec = pill.getAttribute?.('data-recording');
+    const ph = pill.getAttribute?.('data-phase');
+    return rec === 'true' || ph === 'recording' || ph === 'paused';
+  }
+
   function getComposerText(box) {
     const ed = box.querySelector?.('[contenteditable="true"], textarea');
     if (!ed) return '';
@@ -229,10 +246,21 @@ void main(){
   function createActionOrbController(ctx) {
     const doc = root.document;
     const instances = new Map();
+    const timers = new Set();
     let rafId = 0;
     let lastMs = 0;
     let drawCount = 0;
     let destroyed = false;
+
+    function triggerLaunchOut(inst) {
+      if (!inst || !inst.slot) return;
+      inst.slot.setAttribute('data-launch-out', 'true');
+      const tid = root.setTimeout?.(() => {
+        timers.delete(tid);
+        inst.slot?.removeAttribute?.('data-launch-out');
+      }, 280);
+      if (tid) timers.add(tid);
+    }
 
     function createSlot(box) {
       const slot = doc.createElement('div');
@@ -289,6 +317,12 @@ void main(){
           return;
         }
         inst.pulseAt = typeof root.performance?.now === 'function' ? root.performance.now() : Date.now();
+        if (inst.state === 'voice') {
+          const stopVoiceBtn = box.querySelector?.('[data-testid="voice-live-pill"] button, [data-testid="voice-live-pill"]');
+          stopVoiceBtn?.click?.();
+          ctx.triggerSendRipple?.(box);
+          return;
+        }
         if (inst.state === 'running') {
           inst.settleReason = 'abort';
           const cancelBtn = box.querySelector?.('[data-testid="input-cancel-button"]');
@@ -337,9 +371,15 @@ void main(){
 
     function setInstState(inst, next, reason) {
       if (reason) inst.settleReason = reason;
-      if (inst.state === next) return;
+      const prev = inst.state;
+      if (prev === next) return;
       const now = typeof root.performance?.now === 'function' ? root.performance.now() : Date.now();
       inst.state = next;
+      if ((prev === 'ready' || prev === 'voice') && next === 'running') {
+        triggerLaunchOut(inst);
+      } else if (next !== 'running') {
+        inst.slot.removeAttribute('data-launch-out');
+      }
       if (next === 'settling') {
         inst.settledAt = now;
         inst.slot.removeAttribute('data-settle-anim');
@@ -352,6 +392,7 @@ void main(){
       const titles = {
         idle: 'Type a message to send',
         ready: 'Send message (Enter)',
+        voice: 'Stop voice recording and send',
         running: 'Stop generation',
         steer: 'Steer / queue follow-up (Enter)',
         waiting: 'Pending approval card',
@@ -374,6 +415,10 @@ void main(){
       }
       if (inst.state === 'running' || inst.state === 'steer') {
         setInstState(inst, 'settling', 'done');
+        return;
+      }
+      if (isVoiceRecording(box)) {
+        setInstState(inst, 'voice');
         return;
       }
       if (hasDraft) {
@@ -441,13 +486,15 @@ void main(){
         const u = pAge / 280;
         pulse = -0.16 * Math.sin(u * Math.PI) * (1 - u * 0.35);
       }
-      const breath = !reduced && inst.state === 'waiting' ? 0.026 * Math.sin(nowMs * 0.0022) : 0;
+      const breath = !reduced && inst.state === 'waiting'
+        ? 0.028 * Math.sin(nowMs * 0.0022)
+        : (!reduced && inst.state === 'voice' ? 0.022 * Math.sin(nowMs * 0.0068) : 0);
       const effScale = Math.max(0.2, cur.scale + pulse + breath);
 
       const isWide = inst.state === 'steer' || cur.aspectX > 1.04;
       inst.slot.setAttribute('data-orb-wide', isWide ? '1' : '0');
-      const cssW = isWide ? 54 : 36;
-      const cssH = 34;
+      const cssW = isWide ? 62 : 44;
+      const cssH = 40;
       const preset = ctx.getPreset();
       const pol = inst.isHome && preset === 'deep_night' ? 'dark' : ctx.getPolarity();
       const homeMap = DORMANT_HOME[pol] || DORMANT_HOME.dark;
@@ -463,7 +510,7 @@ void main(){
           inst.ctx2d.clearRect(0, 0, cssW, cssH);
           inst.ctx2d.fillStyle = cur.dormant > 0.7 ? dormPair[0] : '#246BFD';
           inst.ctx2d.beginPath();
-          inst.ctx2d.ellipse(cssW / 2, cssH / 2, 12.5 * cur.aspectX * effScale, 12.5 * effScale, 0, 0, TAU);
+          inst.ctx2d.ellipse(cssW / 2, cssH / 2, 14.5 * cur.aspectX * effScale, 14.5 * effScale, 0, 0, TAU);
           inst.ctx2d.fill();
           drawCount += 1;
         }
@@ -570,6 +617,8 @@ void main(){
       destroy() {
         destroyed = true;
         pause();
+        for (const tid of timers) root.clearTimeout?.(tid);
+        timers.clear();
         doc?.removeEventListener?.('input', onInput, true);
         doc?.removeEventListener?.('keyup', onInput, true);
         for (const inst of instances.values()) inst.cleanup();
