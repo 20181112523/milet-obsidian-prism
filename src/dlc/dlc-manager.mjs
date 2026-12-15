@@ -20,6 +20,7 @@ import {
   DLC_PACK_ID_RE, SHA256_HEX_RE, isWithinDir, sha256Hex, validateDlcPackManifest, verifyInstalledPackDir,
 } from './dlc-integrity.mjs';
 import { readPackMetaLocal } from './dlc-state.mjs';
+import { BOREALIS_THEME_MANIFEST, cloneBorealisThemeManifest } from './theme-builtins.mjs';
 import {
   UA, MAX_DLC_ZIP_BYTES, MAX_DLC_MANIFEST_BYTES,
   cancelRes, getHeaderVal, isTrustedDlcUrl, validateZipEntryPath, parseSafeZipBuffer, readResWithLimit, safeTrustedFetch,
@@ -44,6 +45,7 @@ export const CLASSIC_THEME_MANIFEST = Object.freeze({
   id: 'classic', kind: 'theme', name: 'Obsidian Classic', version: '1.0.0', minPrismVersion: '1.0.9', license: 'GPL-3.0-only', builtin: true,
   capabilities: Object.freeze({ palette: true, lightPreset: true, darkAura: true, accentTone: true, cornerStyle: true, logoInk: true }),
 });
+export { BOREALIS_THEME_MANIFEST };
 const LOCAL_BRIDGE_RECEIPT_SHA256 = crypto.createHash('sha256').update(LOCAL_BRIDGE_RECEIPT).digest('hex');
 export const WALLPAPER_SCENE_ENGINE_PACK = Object.freeze({
   compat: Object.freeze({ platforms: Object.freeze(['win32']), arch: Object.freeze(['x64']) }),
@@ -196,6 +198,7 @@ export function verifyDlcPackage(packId, opts = {}) {
 
 export function getThemeManifest(themeId = 'classic', opts = {}) {
   const id = strT(themeId);
+  if (id === 'borealis') return cloneBorealisThemeManifest();
   if (!id || id === 'classic' || !DLC_PACK_ID_RE.test(id)) return cloneClassic();
   try {
     if (opts.legacyDlcDir || opts.pluginDir) migrateLegacyDlcPacks(opts);

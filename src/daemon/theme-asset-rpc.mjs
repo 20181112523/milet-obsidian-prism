@@ -1,0 +1,160 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { DEFAULT_ROOT_DIR, THEME_ASSET_MAX_PAYLOAD_BYTES } from './constants.mjs';
+import { formatJsonArgForEval } from './fs-atomic.mjs';
+import { verifyDlcPackage } from './dlc-manager-service.mjs';
+
+const THEME_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
+const ASSET_EXTENSIONS = new Set(['.webp', '.png', '.woff2', '.glsl']);
+const MAX_ASSET_BYTES = 8 * 1024 * 1024;
+
+function normalizeAssetPath(raw, themeId) {
+  if (typeof raw !== 'string' || !raw || raw.length > 240) return '';
+  if (raw.includes('\\') || /[\0-\x1f\x7f]/.test(raw) || /^(?:[a-z][a-z\d+.-]*:|\/\/|\/|[a-z]:)/i.test(raw)) return '';
+  if (!/^[a-zA-Z0-9._/-]+$/.test(raw) || raw.split('/').some((part) => !part || part === '.' || part === '..')) return '';
+  const normalized = themeId === 'borealis' ? raw.replace(/^assets\//, '') : raw;
+  if (!normalized || !ASSET_EXTENSIONS.has(path.posix.extname(normalized).toLowerCase())) return '';
+  return normalized;
+}
+
+function isWithin(root, target) {
+  const relative = path.relative(root, target);
+  return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+}
+
+function assertSafeDirectoryTree(rootDir, relativePath) {
+  let current = path.resolve(rootDir);
+  const rootStat = fs.lstatSync(current);
+  if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) throw new Error('unsafe_root');
+  for (const segment of relativePath.split('/')) {
+    current = path.join(current, segment);
+    const stat = fs.lstatSync(current);
+    if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error('unsafe_root');
+  }
+  return current;
+}
+
+function readRegularFile(rootDir, relativePath) {
+  const root = path.resolve(rootDir);
+  let current = root;
+  const rootStat = fs.lstatSync(root);
+  if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) throw new Error('unsafe_root');
+  const parts = relativePath.split('/');
+  for (let index = 0; index < parts.length; index += 1) {
+    current = path.join(current, parts[index]);
+    const stat = fs.lstatSync(current);
+    if (stat.isSymbolicLink()) throw new Error('asset_symlink');
+    if (index < parts.length - 1 && !stat.isDirectory()) throw new Error('asset_path_invalid');
+    if (index === parts.length - 1 && (!stat.isFile() || stat.nlink > 1)) {
+      throw new Error('asset_file_invalid');
+    }
+    if (index === parts.length - 1 && stat.size > MAX_ASSET_BYTES) throw new Error('asset_too_large');
+  }
+  const realRoot = fs.realpathSync(root);
+  const realFile = fs.realpathSync(current);
+  if (!isWithin(realRoot, realFile) || realRoot === realFile) throw new Error('asset_path_escape');
+  return fs.readFileSync(current);
+}
+
+function resolveThemeAssetPayloadUnsafe({ themeId, assetPath, rootDir, dlcOpts }) {
+  if (typeof themeId !== 'string' || !THEME_ID_RE.test(themeId) || themeId === 'classic') {
+    return { ok: false, error: 'invalid_theme_id' };
+  }
+  const relative = normalizeAssetPath(assetPath, themeId);
+  if (!relative) return { ok: false, error: 'invalid_asset_path' };
+
+  let fileRoot;
+  let declaredDigest = '';
+  let responsePath = relative;
+  if (themeId === 'borealis') {
+    fileRoot = assertSafeDirectoryTree(rootDir || DEFAULT_ROOT_DIR, 'vendor/borealis/assets');
+  } else {
+    const verified = verifyDlcPackage(themeId, dlcOpts && typeof dlcOpts === 'object' ? dlcOpts : {});
+    if (!verified?.ok || verified.manifest?.kind !== 'theme' || verified.manifest?.id !== themeId) {
+      return { ok: false, error: 'theme_unverified' };
+    }
+    const files = verified.manifest?.integrity?.files;
+    if (verified.manifest?.integrity?.algorithm !== 'sha256' || !files || !Object.hasOwn(files, relative)) {
+      return { ok: false, error: 'asset_not_declared' };
+    }
+    fileRoot = verified.installDir;
+    declaredDigest = String(files[relative] || '').toLowerCase();
+  }
+
+  let bytes;
+  try {
+    bytes = readRegularFile(fileRoot, relative);
+  } catch (error) {
+    return { ok: false, error: error?.message === 'asset_too_large' ? 'asset_too_large' : 'asset_unavailable' };
+  }
+  if (bytes.byteLength > MAX_ASSET_BYTES) return { ok: false, error: 'asset_too_large' };
+  if (declaredDigest) {
+    const digest = crypto.createHash('sha256').update(bytes).digest('hex');
+    if (digest !== declaredDigest) return { ok: false, error: 'asset_integrity_mismatch' };
+  }
+  const extension = path.posix.extname(responsePath).toLowerCase();
+  const mimeType = extension === '.webp' ? 'image/webp'
+    : extension === '.png' ? 'image/png'
+      : extension === '.woff2' ? 'font/woff2' : 'text/plain';
+  return {
+    ok: true,
+    themeId,
+    assetPath: responsePath,
+    mimeType,
+    bytes: bytes.byteLength,
+    base64: bytes.toString('base64'),
+  };
+}
+
+export function resolveThemeAssetPayload(input = {}) {
+  try {
+    return resolveThemeAssetPayloadUnsafe(input);
+  } catch {
+    return { ok: false, error: 'asset_unavailable' };
+  }
+}
+
+export async function handleThemeAssetBinding(
+  rpc,
+  entry,
+  payload,
+  executionContextId,
+  { isTrustedHostContext, sendFireAndForgetEval } = {},
+) {
+  if (typeof isTrustedHostContext !== 'function' || typeof sendFireAndForgetEval !== 'function') return;
+  const initialContext = typeof executionContextId === 'number'
+    ? entry?.contextFrames?.get?.(executionContextId)
+    : undefined;
+  const expectedDocGen = typeof entry?.sidebarDocument === 'number' ? entry.sidebarDocument : null;
+  const isTrusted = () => isTrustedHostContext(entry, executionContextId, expectedDocGen, {
+    expectedContext: initialContext,
+    requireTrackedFrames: true,
+  });
+  if (!isTrusted() || typeof payload !== 'string' ||
+      Buffer.byteLength(payload, 'utf8') > THEME_ASSET_MAX_PAYLOAD_BYTES) return;
+
+  let parsed;
+  try { parsed = JSON.parse(payload); } catch { return; }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+  const reqId = Number.isSafeInteger(parsed.reqId) && parsed.reqId >= 0
+    ? parsed.reqId
+    : Number.isSafeInteger(parsed.id) && parsed.id >= 0 ? parsed.id : null;
+  if (reqId === null) return;
+
+  const result = resolveThemeAssetPayload({
+    themeId: parsed.themeId,
+    assetPath: parsed.assetPath,
+    rootDir: rpc?.channelOrchestrator?._rootDir,
+    dlcOpts: rpc?.channelOrchestrator?._deps?.dlcOpts,
+  });
+  if (!isTrusted() || entry?.session?.closed) return result;
+  await sendFireAndForgetEval(
+    entry.session,
+    `window.__agPrismThemeAssetResolve?.(${reqId},${formatJsonArgForEval(result)})`,
+    executionContextId,
+  );
+  return result;
+}
+
+export const handleThemeAssetRpcBinding = handleThemeAssetBinding;

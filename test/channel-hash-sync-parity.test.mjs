@@ -52,6 +52,7 @@ const ALL_ENABLED_CFG = Object.freeze({
   codexFlow: 'on',
   sideStage: 'on',
   nativeSkin: 'on',
+  themeId: 'borealis',
 });
 
 const FORMERLY_MISMATCHED_IDS = Object.freeze([
@@ -239,8 +240,8 @@ function makeHostVmSandbox(extra = {}) {
   return { doc, sandbox, ctx, cleanup };
 }
 
-test('1. All 29 CHANNEL_REGISTRY channels (+ periodicStub & mascotBondCore) extract exact codeHash without sha256 fallback and match runtime probe', () => {
-  assert.equal(cdp.CHANNEL_REGISTRY.length, 29, 'Expected all 29 registered channels');
+test('1. All 30 CHANNEL_REGISTRY channels (+ periodicStub & mascotBondCore) extract exact codeHash without sha256 fallback and match runtime probe', () => {
+  assert.equal(cdp.CHANNEL_REGISTRY.length, 30, 'Expected all 30 registered channels');
 
   const extractedById = new Map();
   const exprById = new Map();

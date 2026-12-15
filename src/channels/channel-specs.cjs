@@ -13,6 +13,7 @@ const {
   gExpr,
   stdProbe,
 } = require('./channel-specs-assets.cjs');
+const { THEME_PACK_SPECS } = require('./channel-specs-theme-pack.cjs');
 
 // 静态元数据清单（全部 26 条延迟/按需通道 Ch2~Ch26 唯一真相源）
 const CHANNEL_STATIC_SPECS = Object.freeze([
@@ -555,6 +556,7 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     defaultShouldEnable: (cfg) => cfg?.nativeSkin !== 'off' && cfg?.nativeSkin !== false,
     cfgSig: (cfg) => (cfg?.nativeSkin === 'off' || cfg?.nativeSkin === false ? 'off' : `on:${String(cfg?.palette || 'obsidian')}:${String(cfg?.themeOverride || 'auto')}:${String(cfg?.lightPreset || 'crystal')}:${String(cfg?.accentTone || 'follow')}:${String(cfg?.cornerStyle || 'balanced')}`),
   }),
+  ...THEME_PACK_SPECS,
 ]);
 
 // 从唯一真相源自动派生：磁盘缓存键清单、缓存格式映射、Runtime 下沉通道 ID 清单

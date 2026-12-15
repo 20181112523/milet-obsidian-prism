@@ -1,0 +1,341 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
+import { handleThemeAssetBinding, resolveThemeAssetPayload } from '../src/daemon/theme-asset-rpc.mjs';
+import { getThemeManifest } from '../src/dlc/dlc-manager.mjs';
+import { createWorkbenchServer } from '../workbench/server.cjs';
+
+const require = createRequire(import.meta.url);
+const cdp = require('../cdp.js');
+const ch30 = require('../src/channels/builders-ch30.cjs');
+const ROOT = path.resolve(import.meta.dirname, '..');
+
+function writePack(dlcDir, id, cssText, { extraFiles = {}, tamperCss = false } = {}) {
+  const packDir = path.join(dlcDir, id);
+  fs.mkdirSync(packDir, { recursive: true });
+  const files = { 'theme.css': Buffer.from(cssText, 'utf8'), ...extraFiles };
+  for (const [rel, value] of Object.entries(files)) {
+    const absolute = path.join(packDir, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(absolute), { recursive: true });
+    fs.writeFileSync(absolute, value);
+  }
+  const digests = Object.fromEntries(Object.entries(files).map(([rel, value]) => [
+    rel,
+    crypto.createHash('sha256').update(value).digest('hex'),
+  ]));
+  const manifest = {
+    id,
+    name: 'Test Theme',
+    kind: 'theme',
+    version: '1.0.0',
+    minPrismVersion: '1.0.9',
+    license: 'MIT',
+    entry: 'theme.css',
+    integrity: { algorithm: 'sha256', files: digests },
+  };
+  fs.writeFileSync(path.join(packDir, 'dlc.manifest.json'), JSON.stringify(manifest), 'utf8');
+  if (tamperCss) fs.appendFileSync(path.join(packDir, 'theme.css'), '\nhtml{color:red}');
+  return { packDir, manifest };
+}
+
+function createFakeDocument() {
+  const elements = new Set();
+  class FakeElement {
+    constructor(tagName = 'div') {
+      this.tagName = tagName;
+      this.id = '';
+      this.textContent = '';
+      this.children = [];
+      this.parentNode = null;
+      this._attributes = new Map();
+      this.classList = { contains: (name) => name === 'theme-standalone' };
+    }
+    get attributes() {
+      return [...this._attributes].map(([name, value]) => ({ name, value }));
+    }
+    setAttribute(name, value) { this._attributes.set(name, String(value)); }
+    getAttribute(name) { return this._attributes.get(name) ?? null; }
+    removeAttribute(name) { this._attributes.delete(name); }
+    appendChild(child) { child.parentNode = this; this.children.push(child); elements.add(child); return child; }
+    remove() {
+      if (this.parentNode) this.parentNode.children = this.parentNode.children.filter((item) => item !== this);
+      elements.delete(this);
+    }
+  }
+  const html = new FakeElement('html');
+  const head = new FakeElement('head');
+  const body = new FakeElement('body');
+  const document = {
+    title: 'Antigravity',
+    readyState: 'complete',
+    documentElement: html,
+    head,
+    body,
+    createElement: (tagName) => new FakeElement(tagName),
+    getElementById: (id) => [...elements].find((element) => element.id === id) || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  return { document, html, elements };
+}
+
+function runExpression(expression, { assetCall = null } = {}) {
+  const { document, html, elements } = createFakeDocument();
+  const revoked = [];
+  const root = {
+    document,
+    location: { href: 'file:///C:/Antigravity/index.html' },
+    addEventListener() {},
+    removeEventListener() {},
+    cancelAnimationFrame() {},
+    URL: {
+      createObjectURL: () => 'blob:theme-asset-1',
+      revokeObjectURL: (value) => revoked.push(value),
+    },
+    __agPrismThemeAssetCall: assetCall,
+  };
+  root.window = root;
+  root.self = root;
+  root.top = root;
+  const context = {
+    window: root,
+    globalThis: root,
+    document,
+    URL: root.URL,
+    URLSearchParams,
+    Blob,
+    atob,
+    setTimeout,
+    clearTimeout,
+    fetch: async () => { throw new Error('unexpected_fetch'); },
+    console,
+  };
+  const result = vm.runInNewContext(expression, context);
+  return { result, root, html, elements, revoked, document, context };
+}
+
+test('classic themePack stays zero bytes and Borealis registers in Ch30 within budget', () => {
+  const spec = cdp.findChannel('themePack');
+  assert.equal(spec.channelNumber, 30);
+  assert.equal(spec.order, 300);
+  assert.deepEqual(spec.configKeys, ['themeId', 'borealisHomePreset', 'themeOverride', 'language', 'motionLevel', 'performanceMode']);
+  assert.equal(ch30.shouldEnableThemePack({ themeId: 'classic' }), false);
+  assert.equal(ch30.buildThemePackChannel({ themeId: 'classic' }), '');
+  const report = cdp.getChannelBudgetReport({ ...cdp.DEFAULT_CONFIG, themeId: 'classic' }, { noDiskCache: true });
+  const themeRow = report.channels.find((row) => row.id === 'themePack');
+  assert.equal(themeRow.enabled, false);
+  assert.equal(themeRow.bytes, 0);
+
+  const config = { ...cdp.DEFAULT_CONFIG, themeId: 'borealis', borealisHomePreset: 'porcelain' };
+  assert.equal(ch30.shouldEnableThemePack(config), true);
+  const expression = ch30.buildThemePackChannel(config, { rootDir: ROOT, noCache: true });
+  assert.ok(expression);
+  assert.ok(Buffer.byteLength(expression, 'utf8') <= 384 * 1024);
+  assert.match(expression, /data-ag-borealis-preset/);
+});
+
+test('Borealis mounts its preset, loads assets through the binding, and removes styles, globals, and blob URLs', async () => {
+  const requests = [];
+  const expression = ch30.buildThemePackChannel({
+    ...cdp.DEFAULT_CONFIG,
+    themeId: 'borealis',
+    borealisHomePreset: 'porcelain',
+  }, { rootDir: ROOT, noCache: true });
+  const runtime = runExpression(expression, {
+    assetCall(raw) {
+      const request = JSON.parse(raw);
+      requests.push(request);
+      runtime.root.__agPrismThemeAssetResolve(request.reqId, {
+        ok: true,
+        mimeType: 'image/png',
+        base64: Buffer.from('asset').toString('base64'),
+      });
+    },
+  });
+  assert.equal(runtime.result.status, 'mounted');
+  assert.equal(runtime.html.getAttribute('data-ag-theme-id'), 'borealis');
+  assert.equal(runtime.html.getAttribute('data-ag-borealis-preset'), 'porcelain');
+  assert.ok(runtime.document.getElementById('ag-prism-theme-pack-css'));
+  await runtime.root.__agPrismBorealisAssetBridge.loadAssetObjectUrl('sticker_banana.png');
+  assert.equal(requests[0].themeId, 'borealis');
+  assert.equal(requests[0].assetPath, 'sticker_banana.png');
+  vm.runInNewContext(ch30.THEME_PACK_REMOVE_EXPRESSION, runtime.context);
+  assert.equal(runtime.document.getElementById('ag-prism-theme-pack-css'), null);
+  assert.equal(runtime.html.getAttribute('data-ag-theme-id'), null);
+  assert.equal(runtime.html.getAttribute('data-ag-borealis-preset'), null);
+  assert.equal(runtime.root.__agPrismThemePack, undefined);
+  assert.equal(runtime.root.__agPrismBorealisAssetBridge, undefined);
+  assert.deepEqual(runtime.revoked, ['blob:theme-asset-1']);
+});
+
+test('external theme CSS is integrity checked, static only, and local asset URLs are routed through the asset bridge', () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-theme-pack-'));
+  const dlcDir = path.join(tempDir, 'dlc');
+  fs.mkdirSync(dlcDir);
+  try {
+    const image = Buffer.from('webp-static-asset');
+    const valid = writePack(dlcDir, 'sample-theme', 'html { background-image: url("assets/tile.webp"); }', {
+      extraFiles: { 'assets/tile.webp': image },
+    });
+    const cfg = { ...cdp.DEFAULT_CONFIG, themeId: 'sample-theme' };
+    const expression = ch30.buildThemePackChannel(cfg, { rootDir: ROOT, dlcDir, noCache: true });
+    assert.ok(expression);
+    assert.match(expression, /ag-prism-theme-pack-css/);
+    assert.match(expression, /loadAssetObjectUrl/);
+    assert.match(expression, /__AG_THEME_ASSET_0__/);
+    assert.doesNotMatch(expression, /sample-theme-pack-executable/);
+
+    const manifest = JSON.parse(fs.readFileSync(path.join(valid.packDir, 'dlc.manifest.json'), 'utf8'));
+    manifest.integrity.files['theme.css'] = '0'.repeat(64);
+    fs.writeFileSync(path.join(valid.packDir, 'dlc.manifest.json'), JSON.stringify(manifest));
+    assert.equal(ch30.buildThemePackChannel(cfg, { rootDir: ROOT, dlcDir, noCache: true }), '');
+
+    for (const css of [
+      'html:has(body) { color: red; }',
+      'html { color: red; } /* snowman: \u2603 */',
+      'html { background: url(http://example.invalid/theme.png); }',
+      '@import url(https://example.invalid/theme.css);',
+    ]) {
+      writePack(dlcDir, 'sample-theme', css);
+      assert.equal(ch30.buildThemePackChannel(cfg, { rootDir: ROOT, dlcDir, noCache: true }), '');
+    }
+    writePack(dlcDir, 'sample-theme', 'html { color: red; }', {
+      extraFiles: { 'theme-client.js': Buffer.from('window.sampleThemeExecuted=true;') },
+    });
+    assert.equal(ch30.buildThemePackChannel(cfg, { rootDir: ROOT, dlcDir, noCache: true }), '');
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+    ch30.clearThemePackMemCache();
+  }
+});
+
+test('theme asset RPC resolves Borealis and verified DLC blobs and rejects unsafe paths, extensions, size, context, and classic', async () => {
+  const sticker = resolveThemeAssetPayload({ themeId: 'borealis', assetPath: 'sticker_banana.png', rootDir: ROOT });
+  assert.equal(sticker.ok, true);
+  assert.equal(sticker.mimeType, 'image/png');
+  assert.ok(sticker.base64.length > 100);
+  assert.equal(resolveThemeAssetPayload({ themeId: 'classic', assetPath: 'sticker_banana.png', rootDir: ROOT }).ok, false);
+  assert.equal(resolveThemeAssetPayload({ themeId: 'borealis', assetPath: '../package.json', rootDir: ROOT }).ok, false);
+  assert.equal(resolveThemeAssetPayload({ themeId: 'borealis', assetPath: 'client.js', rootDir: ROOT }).ok, false);
+
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-theme-asset-'));
+  const dlcDir = path.join(tempDir, 'dlc');
+  const rootDir = path.join(tempDir, 'repo');
+  fs.mkdirSync(dlcDir);
+  fs.mkdirSync(path.join(rootDir, 'vendor', 'borealis', 'assets'), { recursive: true });
+  try {
+    const externalBytes = Buffer.from('verified external image');
+    writePack(dlcDir, 'external-theme', 'html { color: #333; }', {
+      extraFiles: { 'assets/mark.png': externalBytes },
+    });
+    const external = resolveThemeAssetPayload({
+      themeId: 'external-theme',
+      assetPath: 'assets/mark.png',
+      dlcOpts: { dlcDir },
+      rootDir,
+    });
+    assert.equal(external.ok, true);
+    assert.equal(Buffer.from(external.base64, 'base64').toString(), externalBytes.toString());
+
+    fs.writeFileSync(path.join(rootDir, 'vendor', 'borealis', 'assets', 'large.webp'), Buffer.alloc(8 * 1024 * 1024 + 1));
+    assert.equal(resolveThemeAssetPayload({ themeId: 'borealis', assetPath: 'large.webp', rootDir }).error, 'asset_too_large');
+
+    const calls = [];
+    const context = { isDefault: true, type: 'default', frameId: 'main' };
+    const entry = {
+      sidebarDocument: 4,
+      contextFrames: new Map([[7, context]]),
+      session: { closed: false },
+    };
+    const rpc = { channelOrchestrator: { _rootDir: ROOT, _deps: { dlcOpts: { dlcDir } } } };
+    const helpers = {
+      isTrustedHostContext: (_entry, _ctx, _doc, options) => {
+        calls.push(options);
+        return options.expectedContext === context && options.requireTrackedFrames === true;
+      },
+      sendFireAndForgetEval: async (_session, expression) => calls.push(expression),
+    };
+    const result = await handleThemeAssetBinding(
+      rpc,
+      entry,
+      JSON.stringify({ reqId: 17, themeId: 'borealis', assetPath: 'sticker_banana.png' }),
+      7,
+      helpers,
+    );
+    assert.equal(result.ok, true);
+    assert.ok(calls.some((item) => typeof item === 'string' && item.includes('__agPrismThemeAssetResolve?.(17')));
+    const blocked = await handleThemeAssetBinding(
+      rpc,
+      entry,
+      JSON.stringify({ reqId: 18, themeId: 'classic', assetPath: 'sticker_banana.png' }),
+      7,
+      helpers,
+    );
+    assert.equal(blocked.error, 'invalid_theme_id');
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('Borealis is a builtin theme and all dock v3 locales expose its labels and presets', () => {
+  const first = getThemeManifest('borealis');
+  assert.deepEqual(first.capabilities, {
+    palette: false,
+    lightPreset: false,
+    darkAura: false,
+    accentTone: false,
+    cornerStyle: false,
+    logoInk: true,
+  });
+  first.capabilities.logoInk = false;
+  assert.equal(getThemeManifest('borealis').capabilities.logoInk, true);
+  const appearance = fs.readFileSync(path.join(ROOT, 'vendor/prism-dock/dock-tab-appearance.js'), 'utf8');
+  assert.match(appearance, /id:'borealis',value:'borealis'/);
+  assert.match(appearance, /borealisHomePreset/);
+  assert.match(appearance, /palette:(?:false|!1),lightPreset:(?:false|!1),darkAura:(?:false|!1),accentTone:(?:false|!1),cornerStyle:(?:false|!1)/);
+  const required = [
+    'appThemeBorealis',
+    'appBorealisHomePreset',
+    'ao.borealisTerracotta',
+    'ao.borealisPorcelain',
+    'ao.borealisLilacMint',
+    'ao.borealisDeepNight',
+  ];
+  for (const file of ['dock-i18n-v3-cjk.js', 'dock-i18n-v3-latin.js']) {
+    const source = fs.readFileSync(path.join(ROOT, 'vendor/prism-dock', file), 'utf8');
+    for (const key of required) assert.ok(source.includes(key), `${file} missing ${key}`);
+  }
+  const latin = fs.readFileSync(path.join(ROOT, 'vendor/prism-dock/dock-i18n-v3-latin.js'), 'utf8');
+  assert.doesNotMatch(latin, /[\u4e00-\u9fff]/);
+});
+
+test('offline Workbench injects Ch30, serves Borealis assets, and rejects traversal', async () => {
+  const server = createWorkbenchServer({ watch: false });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const address = server.address();
+    const base = `http://127.0.0.1:${address.port}`;
+    const bundle = await fetch(`${base}/api/prism-inject.js?themeId=borealis&borealisHomePreset=porcelain`);
+    assert.equal(bundle.status, 200);
+    const expression = await bundle.text();
+    assert.match(expression, /data-ag-borealis-preset/);
+    assert.match(expression, /porcelain/);
+
+    const asset = await fetch(`${base}/api/theme-asset?themeId=borealis&path=velvet_micro_pile_2k.webp`);
+    assert.equal(asset.status, 200);
+    assert.equal(asset.headers.get('content-type'), 'image/webp');
+    assert.ok(Number(asset.headers.get('content-length')) > 100);
+
+    const traversal = await fetch(`${base}/api/theme-asset?themeId=borealis&path=..%2Fpackage.json`);
+    assert.ok([400, 403].includes(traversal.status));
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

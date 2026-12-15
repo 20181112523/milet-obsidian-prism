@@ -1966,12 +1966,29 @@ test('22. H2 Audit-Zero regressions: AI modal inline dirty confirm & copy guard,
   const themeSel = appHost.querySelector('[data-testid="prism-dock-themeId-select"]');
   assert.ok(themeSel, 'Theme selector must render when a kind==="theme" pack is installed');
   const themeOpts = Array.from(themeSel.querySelectorAll('option')).map((o) => o.value);
-  assert.deepEqual(themeOpts, ['classic', 'custom-theme'], 'Only strict kind==="theme" packs may appear in theme selector');
+  assert.deepEqual(themeOpts, ['classic', 'borealis', 'custom-theme'], 'Only built-in Borealis and strict kind==="theme" packs may appear in theme selector');
 
   appCtx.state.dlcEpoch = 2;
   appCtx.state.dlcState = { installed: [] };
   appMod.render(appHost, appCtx);
-  assert.equal(appHost.querySelector('[data-testid="prism-dock-themeId-select"]'), null, 'Uninstalling last theme pack must hide selector immediately');
+  assert.deepEqual(
+    Array.from(appHost.querySelector('[data-testid="prism-dock-themeId-select"]').querySelectorAll('option')).map((o) => o.value),
+    ['classic', 'borealis'],
+    'Built-in Borealis remains available after external themes are removed'
+  );
+
+  appCtx.state.config.themeId = 'borealis';
+  appCtx.state.config.borealisHomePreset = 'porcelain';
+  appMod.render(appHost, appCtx);
+  const borealisPreset = appHost.querySelector('[data-testid="prism-dock-borealisHomePreset-select"]');
+  assert.ok(borealisPreset, 'Borealis must expose its home palette selector');
+  assert.equal(borealisPreset.value, 'porcelain');
+  assert.deepEqual(Array.from(borealisPreset.querySelectorAll('option')).map((o) => o.value), [
+    'terracotta', 'porcelain', 'lilac_mint', 'deep_night',
+  ]);
+  assert.equal(appHost.querySelector('[data-testid="prism-dock-ctrl-palette"]'), null, 'Borealis hides legacy palette controls');
+  assert.ok(appHost.querySelector('[data-testid="prism-dock-theme-cap-notice"]'), 'Borealis explains the hidden legacy theme controls');
+  assert.equal(appMod.getSearchItems(appCtx).some((i) => i.key === 'borealisHomePreset'), true);
 
   // 5) Workspace 3D DLC inline uninstall requires modal confirmation with freed size
   const wsHost = doc.createElement('div');
@@ -2439,11 +2456,14 @@ test('26. Phase 2 UI/UX closure: Ch22 Appearance controls, stale themeId fallbac
   const sysMod = win.__agPrismDockSystemModules;
   const weMod = win.__agPrismDockWeProps;
 
-  // 1) Ch22 visualAccents in Appearance -> Color & Atmosphere + hot-apply + search + modified pill + stale themeId zero-exposure
+  // 1) Ch22 visualAccents in Appearance -> Color & Atmosphere + hot-apply + search + stale theme fallback
   dock.sync({ language: 'zh-CN', themeId: 'removed-stale-theme', userBubbleStyle: 'classic', permissionIconTone: 'off' });
   dock.open({ tab: 'appearance' });
   const hostEl = doc.querySelector('[data-testid="ag-prism-dock-host"]');
-  assert.equal(hostEl.querySelector('[data-testid="prism-dock-themeId-select"]'), null, 'Stale/uninstalled themeId must smoothly fall back to classic without exposing theme dropdown');
+  const staleThemeSelect = hostEl.querySelector('[data-testid="prism-dock-themeId-select"]');
+  assert.ok(staleThemeSelect, 'Classic and built-in Borealis remain selectable when a saved theme ID is stale');
+  assert.equal(staleThemeSelect.value, 'classic', 'Stale theme IDs must fall back to classic');
+  assert.deepEqual(Array.from(staleThemeSelect.querySelectorAll('option')).map((o) => o.value), ['classic', 'borealis']);
   const bubCtrl = hostEl.querySelector('[data-testid="prism-dock-ctrl-userBubbleStyle"]');
   const permCtrl = hostEl.querySelector('[data-testid="prism-dock-ctrl-permissionIconTone"]');
   assert.ok(bubCtrl && permCtrl, 'Appearance Color & Atmosphere must render userBubbleStyle and permissionIconTone');
@@ -2462,7 +2482,7 @@ test('26. Phase 2 UI/UX closure: Ch22 Appearance controls, stale themeId fallbac
   const appSearch = appMod.getSearchItems({ state: { lang: 'zh-CN', config: dock.getState().config }, t: bridges.createTranslator({ lang: 'zh-CN' }) });
   assert.ok(appSearch.some((i) => i.key === 'userBubbleStyle'), 'userBubbleStyle must be searchable');
   assert.ok(appSearch.some((i) => i.key === 'permissionIconTone'), 'permissionIconTone must be searchable');
-  assert.equal(appSearch.some((i) => i.key === 'themeId'), false, 'Stale themeId must not appear in search when <=1 theme installed');
+  assert.equal(appSearch.some((i) => i.key === 'themeId'), true, 'Built-in theme selection must remain searchable');
 
   // 2) Dock shell IME guard: isComposing=true / keyCode=229 must ignore Escape, '/', and 1-6
   for (const fn of winListeners.get('keydown') || []) {
@@ -3725,8 +3745,10 @@ test('29. P0-B frontend broken-link regressions: allowInsecureHttp & HTTP errors
     };
     const appHost = doc.createElement('div');
     sandbox.__agPrismDockModules.appearance.render(appHost, ctx);
-    assert.equal(appHost.querySelector('[data-testid="prism-dock-themeId-select"]'), null, 'Corrupted/sleeping theme packs must NOT expose themeId dropdown');
-    assert.equal(sandbox.__agPrismDockModules.appearance.getSearchItems(ctx).some((i) => i.key === 'themeId'), false);
+    const themeSelect = appHost.querySelector('[data-testid="prism-dock-themeId-select"]');
+    assert.ok(themeSelect, 'Built-in themes remain selectable if external packs are corrupted or sleeping');
+    assert.deepEqual(Array.from(themeSelect.querySelectorAll('option')).map((o) => o.value), ['classic', 'borealis']);
+    assert.equal(sandbox.__agPrismDockModules.appearance.getSearchItems(ctx).some((i) => i.key === 'themeId'), true);
 
     const wsHost = doc.createElement('div');
     sandbox.__agPrismDockModules.workspace.render(wsHost, ctx);

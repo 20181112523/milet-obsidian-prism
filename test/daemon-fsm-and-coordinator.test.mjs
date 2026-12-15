@@ -835,6 +835,7 @@ test('Phase 4D: all 16 channel builders wrap execution in structured try/catch e
     codexFlow: 'on',
     sideStage: 'on',
     nativeSkin: 'on',
+    themeId: 'borealis',
   };
 
   for (const ch of cdp.CHANNEL_REGISTRY) {
