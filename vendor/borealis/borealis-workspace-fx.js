@@ -3,10 +3,17 @@
   if (!root) return;
   const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
 
-  function createWorkspaceFxController() {
+  const TRANSITION_MS = 280;
+  const TRANSITION_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+  function createWorkspaceFxController(hooks = {}) {
     const doc = root.document;
+    const isSuspended = typeof hooks.isSuspended === 'function' ? hooks.isSuspended : () => false;
+    const onHomeReturn = typeof hooks.onHomeReturn === 'function' ? hooks.onHomeReturn : null;
     const timers = new Set();
     let destroyed = false;
+    let lastViewKey = '';
+    let transitionCount = 0;
 
     function ensureRipples() {
       if (destroyed || !doc?.querySelectorAll) return;
@@ -29,6 +36,51 @@
         if (streaming && idx === headers.length - 1) h.setAttribute('data-ag-br-thinking-live', '1');
         else h.removeAttribute('data-ag-br-thinking-live');
       });
+    }
+
+    function resolveActiveView() {
+      if (!doc?.querySelector) return { key: '', el: null, isHome: false };
+      const homeEl = doc.querySelector('.agy-home');
+      if (homeEl) return { key: 'home', el: homeEl, isHome: true };
+      const convEl = doc.querySelector('[data-testid="conversation-view"]');
+      if (convEl) {
+        const cid = convEl.getAttribute?.('data-cascade-id') ||
+          convEl.closest?.('[data-cascade-id]')?.getAttribute?.('data-cascade-id') ||
+          doc.querySelector('[data-testid="conversation-row-sidebar"][data-selected="true"]')?.getAttribute?.('data-cascade-id') ||
+          'active';
+        return { key: `conv:${cid}`, el: convEl, isHome: false };
+      }
+      return { key: '', el: null, isHome: false };
+    }
+
+    /* Pure GPU transform + opacity WAAPI entrance (NEVER calls Document.startViewTransition) */
+    function syncViewTransitions() {
+      if (destroyed) return;
+      const view = resolveActiveView();
+      if (!view.key || !view.el) return;
+      if (!lastViewKey) {
+        lastViewKey = view.key;
+        return;
+      }
+      if (view.key === lastViewKey) return;
+      lastViewKey = view.key;
+
+      if (isSuspended()) return;
+      if (view.isHome) {
+        try { onHomeReturn?.(); } catch {}
+      }
+      if (typeof view.el.animate === 'function') {
+        try {
+          view.el.animate(
+            [
+              { opacity: 0.01, transform: 'translate3d(0, 10px, 0) scale(0.992)' },
+              { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+            ],
+            { duration: TRANSITION_MS, easing: TRANSITION_EASING }
+          );
+          transitionCount += 1;
+        } catch {}
+      }
     }
 
     function triggerSendRipple(box) {
@@ -66,8 +118,10 @@
       sync() {
         ensureRipples();
         syncThinkingAndSidebar();
+        syncViewTransitions();
       },
       triggerSendRipple,
+      getDebugState: () => ({ lastViewKey, transitionCount }),
       destroy() {
         destroyed = true;
         doc?.removeEventListener?.('focusin', onFocusIn, true);

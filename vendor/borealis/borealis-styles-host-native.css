@@ -92,6 +92,8 @@ html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-te
 /* 3. Kit Dual-State Rounded Icons & 6-State Pixel Living Sidebar Status Indicators (High specificity beats style.css:566) */
 html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-ag-br-orig-icon-hidden="1"],
 html[data-ag-theme-id="borealis"]:not(#_):not(#_) [data-ag-br-orig-icon-hidden="1"],
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-ag-br-icon-swapped="1"] svg:not([data-ag-br-kit-svg="1"]),
+html[data-ag-theme-id="borealis"]:not(#_):not(#_) [data-ag-br-icon-swapped="1"] svg:not([data-ag-br-kit-svg="1"]),
 html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="status-loading-spinner"][data-ag-br-status-replaced="1"],
 html[data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="status-loading-spinner"][data-ag-br-status-replaced="1"],
 html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="conversation-row-sidebar"] [data-testid="status-loading-spinner"],
@@ -147,30 +149,30 @@ html[data-ag-theme-id="borealis"] .v4-micro-layer {
 }
 
 html[data-ag-theme-id="borealis"] .v4-micro-layer.is-outline {
-  opacity: 1;
-  visibility: visible;
+  opacity: 1 !important;
+  visibility: visible !important;
   transform: scale(1);
 }
 
 html[data-ag-theme-id="borealis"] .v4-micro-layer.is-filled {
   position: absolute;
   inset: 0;
-  opacity: 0;
-  visibility: hidden;
+  opacity: 0 !important;
+  visibility: hidden !important;
   transform: scale(0.94);
   transition: opacity 180ms var(--ag-borealis-spring-fast), transform 180ms var(--ag-borealis-spring-fast), visibility 0ms linear 180ms;
 }
 
 html[data-ag-theme-id="borealis"] :is(button:hover, button:focus-visible, button[aria-pressed="true"], button[aria-expanded="true"], a:hover, .is-active) .v4-micro-dual > .v4-micro-layer.is-outline {
-  opacity: 0;
-  visibility: hidden;
+  opacity: 0 !important;
+  visibility: hidden !important;
   transform: scale(0.94);
   transition: opacity 180ms var(--ag-borealis-spring-fast), transform 180ms var(--ag-borealis-spring-fast), visibility 0ms linear 180ms;
 }
 
 html[data-ag-theme-id="borealis"] :is(button:hover, button:focus-visible, button[aria-pressed="true"], button[aria-expanded="true"], a:hover, .is-active) .v4-micro-dual > .v4-micro-layer.is-filled {
-  opacity: 1;
-  visibility: visible;
+  opacity: 1 !important;
+  visibility: visible !important;
   transform: scale(1);
   transition: opacity 180ms var(--ag-borealis-spring-fast), transform 180ms var(--ag-borealis-spring-fast), visibility 0ms linear 0ms;
 }

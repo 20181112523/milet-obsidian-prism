@@ -1,0 +1,596 @@
+(function (root) {
+  'use strict';
+  if (!root) return;
+  const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
+
+  const PERIOD_DAYS = { '7d': 7, '30d': 30, '26w': 182 };
+  const PERIOD_LABELS = { '7d': '近 7 天', '30d': '近 30 天', '26w': '近 26 周' };
+
+  function isoDateOffset(daysAgo) {
+    const d = new Date(Date.now() - daysAgo * 86400000);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return { iso: `${y}-${m}-${dd}`, label: `${d.getMonth() + 1}月${d.getDate()}日` };
+  }
+
+  function formatTok(n) {
+    const fn = mods.prismCompat?.formatCompactTokens;
+    if (typeof fn === 'function') return fn(n) || '0';
+    if (!Number.isFinite(n) || n <= 0) return '0';
+    if (n >= 1e6) return `${(n / 1e6).toFixed(2).replace(/\.?0+$/, '')}M`;
+    if (n >= 1e3) return `${Math.round(n / 1e3)}K`;
+    return String(Math.round(n));
+  }
+
+  function poolStatusLabel(pct) {
+    if (pct == null) return '等待同步';
+    if (pct >= 50) return '充裕';
+    if (pct >= 20) return '适中';
+    return '偏紧';
+  }
+
+  function readPoolModelsFallback(poolKey) {
+    return poolKey === 'gemini'
+      ? ['Gemini 4', 'Orchestrator']
+      : ['Claude / GPT'];
+  }
+
+  function createHomeStatsPopoversController(doc, opts = {}) {
+    const eng = root.__agPrismBorealisFluidEngine;
+    if (!eng || typeof eng.createHomeV4StatsPopovers !== 'function' || !opts.hostEl) return null;
+
+    let destroyed = false;
+    let activeKind = null;
+    const listeners = [];
+
+    /* Pass isCaptureMode: () => true so internal hardcoded 78%/91% count-up timers NEVER overwrite real data */
+    const raw = eng.createHomeV4StatsPopovers({
+      hostEl: opts.hostEl,
+      getStageCenterX: typeof opts.getStageCenterX === 'function' ? opts.getStageCenterX : () => (Number(root.innerWidth) || 1280) * 0.5,
+      isReducedMotion: typeof opts.isReducedMotion === 'function' ? opts.isReducedMotion : () => false,
+      isCaptureMode: () => true,
+      onRequestClose() {
+        close();
+        opts.onStateChange?.(null);
+      },
+    });
+
+    const quotasDock = opts.hostEl.querySelector?.('.hv4-island-stack.is-quotas') || null;
+    const overviewDock = opts.hostEl.querySelector?.('.hv4-island-stack.is-overview') || null;
+    const tooltipEl = opts.hostEl.querySelector?.('.hv4-island-tooltip') || null;
+    for (const node of [quotasDock, overviewDock, tooltipEl]) {
+      node?.setAttribute?.('data-ag-prism-theme-pack-owned', '1');
+    }
+
+    function hydrateQuotas() {
+      if (!quotasDock || destroyed) return;
+      const quotas = mods.prismCompat?.readLiveQuotas?.(null) || { gemini: null, partner: null };
+      const hasAny = Boolean(quotas.gemini || quotas.partner);
+      const liveMeta = quotasDock.querySelector?.('.hv4-island-live-meta span:last-child');
+      if (liveMeta) {
+        liveMeta.textContent = hasAny ? '5h / 周双窗 · 实时同步' : '5h / 周双窗 · 等待配额快照';
+      }
+
+      const cards = quotasDock.querySelectorAll?.('.hv4-island-card.is-pool') || [];
+      const specs = [
+        { key: 'gemini', title: 'Gemini 共享池', data: quotas.gemini },
+        { key: 'partner', title: 'Claude / GPT 共享池', data: quotas.partner },
+      ];
+
+      for (let i = 0; i < cards.length && i < specs.length; i += 1) {
+        const card = cards[i];
+        const sp = specs[i];
+        const q = sp.data;
+        const nameEl = card.querySelector?.('.hv4-pool-name');
+        if (nameEl) nameEl.textContent = sp.title;
+
+        const statusTxt = card.querySelector?.('.hv4-pool-status span:last-child');
+        if (statusTxt) statusTxt.textContent = poolStatusLabel(q ? q.pct : null);
+
+        const resetShort = card.querySelector?.('.hv4-pool-reset-short');
+        if (resetShort) {
+          resetShort.textContent = q
+            ? (q.eta5h ? `${q.eta5h} 后重置` : '窗口活跃')
+            : '—';
+        }
+
+        const pctEl = card.querySelector?.('.hv4-pool-hero-pct');
+        const h5Val = q ? (q.pct5h != null ? q.pct5h : q.pct) : null;
+        if (pctEl) {
+          const txt = h5Val != null ? `${h5Val}%` : '—';
+          pctEl.textContent = txt;
+          if (pctEl.dataset) pctEl.dataset.rollVal = txt;
+        }
+
+        const primaryFill = card.querySelector?.('.hv4-wavy-fill');
+        if (primaryFill) {
+          const barPct = h5Val != null ? Math.max(4, Math.min(100, h5Val)) : 0;
+          primaryFill.style.setProperty('--pct', `${barPct}%`);
+        }
+
+        const barBtn = card.querySelector?.('.hv4-m3e-wavy-bar');
+        if (barBtn) {
+          barBtn.setAttribute('aria-label', q ? `${sp.title} ${q.text}` : `${sp.title} 暂无实时配额`);
+        }
+
+        const weekLabel = card.querySelector?.('.hv4-pool-week-label');
+        if (weekLabel) {
+          weekLabel.textContent = q && q.etaWeek ? `周累计窗 · ${q.etaWeek} 后重置` : '周累计窗';
+        }
+
+        const weekPctEl = card.querySelector?.('.hv4-pool-week-pct');
+        const wVal = q && q.pctWeek != null ? q.pctWeek : null;
+        if (weekPctEl) weekPctEl.textContent = wVal != null ? `${wVal}%` : '—';
+
+        const weekFill = card.querySelector?.('.hv4-week-fill');
+        if (weekFill) {
+          const wp = wVal != null ? Math.max(4, Math.min(100, wVal)) : 0;
+          weekFill.style.setProperty('--pct', `${wp}%`);
+        }
+
+        const modelsRow = card.querySelector?.('.hv4-pool-models');
+        if (modelsRow) {
+          const pills = modelsRow.querySelectorAll?.('.hv4-pool-model-pill') || [];
+          const names = readPoolModelsFallback(sp.key);
+          for (let m = 0; m < pills.length; m += 1) {
+            const labelSpan = pills[m].querySelector?.('span:last-child');
+            if (m < names.length) {
+              pills[m].hidden = false;
+              if (labelSpan) labelSpan.textContent = names[m];
+            } else {
+              pills[m].hidden = true;
+            }
+          }
+        }
+      }
+    }
+
+    function hydrateOverview() {
+      if (!overviewDock || destroyed) return;
+      const period = raw.getOverviewPeriod?.() || '30d';
+      const daysCount = PERIOD_DAYS[period] || 30;
+      const periodLabel = PERIOD_LABELS[period] || '近 30 天';
+      const usage = mods.prismCompat?.readRealUsageBreakdown?.() || null;
+
+      /* Aggregate strictly from real local Prism usage records */
+      let winSessions = 0;
+      let winTokens = 0;
+      let winInput = 0;
+      let winCacheRead = 0;
+      const dayEntries = [];
+      let maxDayTok = 0;
+
+      if (usage && usage.dailyMap && typeof usage.dailyMap.get === 'function') {
+        for (let d = daysCount - 1; d >= 0; d -= 1) {
+          const info = isoDateOffset(d);
+          const rec = usage.dailyMap.get(info.iso) || null;
+          const tok = rec ? rec.tokens : 0;
+          const ses = rec ? rec.sessions : 0;
+          if (tok > maxDayTok) maxDayTok = tok;
+          winSessions += ses;
+          winTokens += tok;
+          winInput += rec ? rec.input : 0;
+          winCacheRead += rec ? rec.cacheRead : 0;
+          dayEntries.push({ label: info.label, sessions: ses, tokens: tok });
+        }
+      }
+
+      const hasDayData = winSessions > 0 || winTokens > 0;
+      const displaySessions = hasDayData ? winSessions : (usage?.sessions || 0);
+      const displayTokens = hasDayData ? winTokens : (usage?.totalTokens || 0);
+      const cacheDenom = winInput + winCacheRead;
+      const displayCachePct = cacheDenom > 0
+        ? Math.round((winCacheRead / cacheDenom) * 100)
+        : (usage?.cachePct ?? null);
+
+      const kpiVals = overviewDock.querySelectorAll?.('.hv4-kpi-val') || [];
+      const kpiDeltas = overviewDock.querySelectorAll?.('.hv4-kpi-delta') || [];
+      const kpiOut = [
+        { val: displaySessions > 0 ? String(displaySessions) : '—', delta: hasDayData ? periodLabel : (displaySessions > 0 ? '累计' : '暂无') },
+        { val: displayTokens > 0 ? formatTok(displayTokens) : '—', delta: hasDayData ? periodLabel : (displayTokens > 0 ? '累计' : '暂无') },
+        { val: displayCachePct != null ? `${displayCachePct}%` : '—', delta: displayCachePct != null ? '实测命中' : '暂无' },
+      ];
+      for (let i = 0; i < kpiVals.length && i < kpiOut.length; i += 1) {
+        kpiVals[i].textContent = kpiOut[i].val;
+        if (kpiVals[i].dataset) kpiVals[i].dataset.rollVal = kpiOut[i].val;
+        if (kpiDeltas[i]) kpiDeltas[i].textContent = kpiOut[i].delta;
+      }
+
+      const heatTitle = overviewDock.querySelector?.('.is-heatmap .hv4-subcard-title');
+      const heatSub = overviewDock.querySelector?.('.is-heatmap .hv4-subcard-sub');
+      if (heatTitle) heatTitle.textContent = `${periodLabel}活跃脉搏`;
+      if (heatSub) {
+        const activeDays = dayEntries.filter((e) => e.tokens > 0 || e.sessions > 0).length;
+        heatSub.textContent = activeDays > 0
+          ? `活跃 ${activeDays} 天 · 共 ${formatTok(winTokens)} tokens`
+          : '等待本地用量同步';
+      }
+
+      /* Overwrite every heatmap dot with real daily levels (0 when no real records) */
+      const dots = overviewDock.querySelectorAll?.('.hv4-pixel-dot') || [];
+      const totalDots = dots.length;
+      for (let i = 0; i < totalDots; i += 1) {
+        const dot = dots[i];
+        let lv = 0;
+        let tip = '暂无本地记录';
+        if (dayEntries.length > 0 && maxDayTok > 0) {
+          const srcIdx = Math.min(dayEntries.length - 1, Math.floor((i / Math.max(1, totalDots)) * dayEntries.length));
+          const de = dayEntries[srcIdx];
+          if (de && de.tokens > 0) {
+            const ratio = de.tokens / maxDayTok;
+            lv = ratio > 0.75 ? 4 : ratio > 0.45 ? 3 : ratio > 0.2 ? 2 : 1;
+            tip = `${de.label}：${de.sessions} 次会话 · ${formatTok(de.tokens)} tokens`;
+          } else if (de) {
+            tip = `${de.label}：0 次会话`;
+          }
+        }
+        dot.setAttribute('data-lv', String(lv));
+        dot.setAttribute('aria-label', tip);
+      }
+
+      /* Overwrite model share bars strictly from real model usage breakdown */
+      const modelsTag = overviewDock.querySelector?.('.hv4-subcard-pill');
+      if (modelsTag) modelsTag.textContent = periodLabel;
+      const rows = overviewDock.querySelectorAll?.('.hv4-model-bar-row') || [];
+      const realModels = Array.isArray(usage?.models) ? usage.models : [];
+      const modelSum = realModels.reduce((acc, m) => acc + (m.tokens || 0), 0);
+      for (let i = 0; i < rows.length; i += 1) {
+        const row = rows[i];
+        const nameEl = row.querySelector?.('.hv4-model-bar-name');
+        const pctEl = row.querySelector?.('.hv4-model-bar-pct');
+        const fillEl = row.querySelector?.('.hv4-model-bar-fill');
+        const item = realModels[i] || null;
+        if (item && modelSum > 0) {
+          row.hidden = false;
+          const pct = Math.max(1, Math.round((item.tokens / modelSum) * 100));
+          if (nameEl) nameEl.textContent = item.name;
+          if (pctEl) {
+            pctEl.textContent = `${pct}%`;
+            if (pctEl.dataset) pctEl.dataset.rollVal = `${pct}%`;
+          }
+          if (fillEl) fillEl.style.setProperty('--pct', `${pct}%`);
+        } else if (i === 0 && realModels.length === 0) {
+          row.hidden = false;
+          if (nameEl) nameEl.textContent = '暂无模型用量记录';
+          if (pctEl) {
+            pctEl.textContent = '—';
+            if (pctEl.dataset) pctEl.dataset.rollVal = '—';
+          }
+          if (fillEl) fillEl.style.setProperty('--pct', '0%');
+        } else {
+          row.hidden = true;
+        }
+      }
+    }
+
+    function hydrateAll() {
+      hydrateQuotas();
+      hydrateOverview();
+    }
+
+    /* Re-hydrate immediately whenever user switches 7d / 30d / 26w inside Overview island */
+    if (overviewDock) {
+      const onPeriodClick = (ev) => {
+        const btn = ev?.target?.closest?.('.hv4-period-btn');
+        if (!btn) return;
+        hydrateOverview();
+        if (typeof root.requestAnimationFrame === 'function') {
+          root.requestAnimationFrame(() => hydrateOverview());
+        }
+      };
+      overviewDock.addEventListener('click', onPeriodClick);
+      listeners.push([overviewDock, 'click', onPeriodClick]);
+    }
+
+    function open(kind) {
+      if (destroyed) return;
+      const next = kind === activeKind ? null : kind;
+      activeKind = next;
+      raw.open(next);
+      hydrateAll();
+      if (next === 'overview') {
+        mods.prismCompat?.requestUsageSummary?.(() => hydrateOverview());
+      }
+      opts.onStateChange?.(activeKind);
+    }
+
+    function close() {
+      if (destroyed || activeKind === null) return;
+      activeKind = null;
+      raw.open(null);
+      opts.onStateChange?.(null);
+    }
+
+    hydrateAll();
+
+    return {
+      open,
+      close,
+      getActive: () => activeKind,
+      refresh() {
+        if (destroyed) return;
+        hydrateAll();
+        raw.syncPosition?.();
+      },
+      syncPosition: () => { if (!destroyed) raw.syncPosition?.(); },
+      contains(target) {
+        if (!target) return false;
+        return Boolean(quotasDock?.contains?.(target) || overviewDock?.contains?.(target));
+      },
+      destroy() {
+        if (destroyed) return;
+        destroyed = true;
+        activeKind = null;
+        for (const [el, evt, fn] of listeners) {
+          try { el?.removeEventListener?.(evt, fn); } catch {}
+        }
+        listeners.length = 0;
+        try { raw.destroy?.(); } catch {}
+      },
+    };
+  }
+
+  const PRESET_IDS = ['terracotta', 'porcelain', 'lilac_mint', 'deep_night'];
+  const CLOCK_SHAPES = ['cookie7', 'clover4', 'softSquare', 'circle'];
+  const WING_CHAR_DEFS = [
+    { ch: 'M', gapBefore: false }, { ch: 'a', gapBefore: false }, { ch: 'k', gapBefore: false }, { ch: 'e', gapBefore: false },
+    { ch: 'i', gapBefore: true }, { ch: 't', gapBefore: false },
+    { ch: 'r', gapBefore: true }, { ch: 'e', gapBefore: false }, { ch: 'a', gapBefore: false }, { ch: 'l', gapBefore: false },
+  ];
+
+  const PRESET_SPECS = {
+    terracotta: {
+      label: 'Terracotta', swatch: '#ee9b6b', defaultClockShape: 0, studioId: 'terracotta', leftArchRotDeg: 22,
+      light: {
+        baseBg: '#f6efe7', leftArch: '#efd7b2', podiumColor: '#ee9b6b',
+        surgeM3E: ['#ee9b6b', '#3a6fe6', '#efd7b2'], surgeRim: 'rgba(255, 251, 245, 0.72)',
+        rimTint: [0.96, 0.72, 0.56], propsEnv: 'terracotta',
+        wingRestRgba: [34, 26, 23, 0.98], wingDyeRgb: [58, 111, 230],
+      },
+      dark: {
+        baseBg: '#171312', leftArch: '#2b201b', podiumColor: '#b9653f',
+        surgeM3E: ['#b9653f', '#5b9bff', '#2b201b'], surgeRim: 'rgba(245, 237, 232, 0.45)',
+        rimTint: [0.78, 0.46, 0.34], propsEnv: 'midnight',
+        wingRestRgba: [245, 237, 232, 0.98], wingDyeRgb: [238, 155, 107],
+      },
+    },
+    porcelain: {
+      label: 'Porcelain', swatch: '#8fb9fa', defaultClockShape: 2, studioId: 'mint', leftArchRotDeg: 22,
+      light: {
+        baseBg: '#f3f6fb', leftArch: '#dce8fc', podiumColor: '#8fb9fa',
+        surgeM3E: ['#8fb9fa', '#246bfd', '#dce8fc'], surgeRim: 'rgba(255, 255, 255, 0.72)',
+        rimTint: [0.62, 0.80, 0.92], propsEnv: 'mint',
+        wingRestRgba: [22, 29, 44, 0.98], wingDyeRgb: [36, 107, 253],
+      },
+      dark: {
+        baseBg: '#13161e', leftArch: '#1e2638', podiumColor: '#3b64b8',
+        surgeM3E: ['#3b64b8', '#5b9bff', '#1e2638'], surgeRim: 'rgba(230, 238, 255, 0.42)',
+        rimTint: [0.36, 0.56, 0.90], propsEnv: 'midnight',
+        wingRestRgba: [236, 242, 252, 0.98], wingDyeRgb: [143, 185, 250],
+      },
+    },
+    lilac_mint: {
+      label: 'Lilac Mint', swatch: '#b399f4', defaultClockShape: 1, studioId: 'lilac', leftArchRotDeg: 24,
+      light: {
+        baseBg: '#f3eefa', leftArch: '#ecc8dd', podiumColor: '#b399f4',
+        surgeM3E: ['#b399f4', '#1da9a0', '#ecc8dd'], surgeRim: 'rgba(255, 255, 255, 0.72)',
+        rimTint: [0.72, 0.66, 0.98], propsEnv: 'lilac',
+        wingRestRgba: [30, 23, 51, 0.98], wingDyeRgb: [29, 169, 160],
+      },
+      dark: {
+        baseBg: '#15121d', leftArch: '#281d36', podiumColor: '#6f55b8',
+        surgeM3E: ['#6f55b8', '#52c48a', '#281d36'], surgeRim: 'rgba(240, 234, 255, 0.42)',
+        rimTint: [0.56, 0.46, 0.90], propsEnv: 'midnight',
+        wingRestRgba: [241, 236, 252, 0.98], wingDyeRgb: [179, 153, 244],
+      },
+    },
+    deep_night: {
+      label: 'Deep Night', swatch: '#2654f0', defaultClockShape: 0, studioId: 'midnight', leftArchRotDeg: 24,
+      light: {
+        baseBg: '#060810', leftArch: '#142654', podiumColor: '#2654f0',
+        surgeM3E: ['#2654f0', '#5b9bff', '#142654'], surgeRim: 'rgba(180, 210, 255, 0.42)',
+        rimTint: [0.22, 0.50, 0.94], propsEnv: 'midnight',
+        wingRestRgba: [236, 242, 255, 0.98], wingDyeRgb: [91, 155, 255],
+      },
+      dark: {
+        baseBg: '#060810', leftArch: '#142654', podiumColor: '#2654f0',
+        surgeM3E: ['#2654f0', '#5b9bff', '#142654'], surgeRim: 'rgba(180, 210, 255, 0.42)',
+        rimTint: [0.22, 0.50, 0.94], propsEnv: 'midnight',
+        wingRestRgba: [236, 242, 255, 0.98], wingDyeRgb: [91, 155, 255],
+      },
+    },
+  };
+
+  function resolveStudio(id, pol) {
+    const spec = PRESET_SPECS[id] || PRESET_SPECS.terracotta;
+    const isLight = pol === 'light';
+    const tone = isLight ? spec.light : spec.dark;
+    return {
+      baseBg: tone.baseBg,
+      rimTint: tone.rimTint,
+      propsEnv: tone.propsEnv,
+      defaultClockShape: spec.defaultClockShape,
+      wingRestRgba: tone.wingRestRgba,
+      wingDyeRgb: tone.wingDyeRgb,
+      fluid: {
+        studioId: spec.studioId,
+        baseBg: tone.baseBg,
+        polarity: isLight && id !== 'deep_night' ? 'light' : 'dark',
+        leftArch: tone.leftArch,
+        leftArchRotDeg: spec.leftArchRotDeg,
+        podiumColor: tone.podiumColor,
+        surgeM3E: tone.surgeM3E,
+        surgeRim: tone.surgeRim,
+      },
+    };
+  }
+
+  function buildClockPath(shapeName) {
+    const samples = 72;
+    const pts = [];
+    for (let i = 0; i < samples; i += 1) {
+      const a = (i / samples) * Math.PI * 2 - Math.PI * 0.5;
+      let k = 0.96;
+      if (shapeName === 'cookie7') k = 0.89 + 0.095 * Math.cos(7 * a);
+      else if (shapeName === 'clover4') k = 0.82 + 0.175 * Math.cos(4 * a);
+      else if (shapeName === 'softSquare') {
+        const c = Math.abs(Math.cos(a));
+        const s = Math.abs(Math.sin(a));
+        k = 0.92 / Math.pow(Math.pow(c, 3.6) + Math.pow(s, 3.6), 1 / 3.6);
+      }
+      const r = k * 44;
+      pts.push(`${(50 + Math.cos(a) * r).toFixed(2)},${(50 + Math.sin(a) * r).toFixed(2)}`);
+    }
+    return `M ${pts[0]} L ${pts.slice(1).join(' L ')} Z`;
+  }
+
+  /* 10-letter 6-axis Variable Font Piano Key Ripple Engine (auto-sleeps to 0fps when settled) */
+  function createWingPianoController(doc, titleEl, hooks) {
+    const wingChars = [];
+    const activeKeyRipples = [];
+    let wingPtrX = null;
+    let wingPtrY = null;
+    let typingCursor = 0;
+    let sweepStartMs = -99999;
+    let sweepAmp = 0;
+    let sweepDurSec = 0.95;
+    let rafId = 0;
+    let prevMs = 0;
+    let destroyed = false;
+
+    for (let i = 0; i < WING_CHAR_DEFS.length; i += 1) {
+      const def = WING_CHAR_DEFS[i];
+      if (def.gapBefore) {
+        const gap = doc.createElement('span');
+        gap.className = 'ag-br-word-gap';
+        gap.setAttribute('data-ag-prism-theme-pack-owned', '1');
+        gap.setAttribute('aria-hidden', 'true');
+        titleEl.appendChild(gap);
+      }
+      const chEl = doc.createElement('span');
+      chEl.className = 'ag-br-wing-char';
+      chEl.setAttribute('data-ag-prism-theme-pack-owned', '1');
+      chEl.textContent = def.ch;
+      titleEl.appendChild(chEl);
+      wingChars.push({ el: chEl, idx: i, act: 0, slntSign: -1 });
+    }
+
+    function stop() {
+      if (rafId) {
+        root.cancelAnimationFrame?.(rafId);
+        rafId = 0;
+      }
+      prevMs = 0;
+    }
+
+    function step(nowMs, snap) {
+      if (destroyed || wingChars.length === 0) return false;
+      const dt = prevMs ? Math.max(0.001, Math.min(0.05, (nowMs - prevMs) / 1000)) : 0.016;
+      prevMs = nowMs;
+      const spec = hooks.getSpec();
+      const reduced = hooks.isReduced();
+      const [rr, rg, rb, ra] = spec.wingRestRgba;
+      const [dr, dg, db] = spec.wingDyeRgb;
+      const sigma = (Number(root.innerWidth) || 1280) <= 820 ? 58 : 86;
+      const twoSigma2 = 2 * sigma * sigma;
+
+      for (let i = activeKeyRipples.length - 1; i >= 0; i -= 1) {
+        if ((nowMs - activeKeyRipples[i].startMs) / 1000 > activeKeyRipples[i].durSec) {
+          activeKeyRipples.splice(i, 1);
+        }
+      }
+
+      const sweepElapsed = (nowMs - sweepStartMs) / 1000;
+      const sweepActive = !reduced && sweepElapsed >= 0 && sweepElapsed < sweepDurSec;
+      const sweepFront = (sweepElapsed / sweepDurSec) * 9.6 - 0.8;
+      let stillActive = activeKeyRipples.length > 0 || sweepActive || (wingPtrX !== null && !reduced);
+
+      for (let i = 0; i < wingChars.length; i += 1) {
+        const item = wingChars[i];
+        let target = 0;
+        let slntSign = -1;
+        if (!snap && !reduced && wingPtrX !== null && wingPtrY !== null && typeof item.el.getBoundingClientRect === 'function') {
+          const r = item.el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) {
+            const dx = wingPtrX - (r.left + r.width * 0.5);
+            const dy = (wingPtrY - (r.top + r.height * 0.5)) * 1.15;
+            const g = Math.exp(-(dx * dx + dy * dy) / twoSigma2);
+            if (g > target) { target = g; slntSign = dx >= 0 ? -1 : -0.82; }
+          }
+        }
+        if (!snap && !reduced) {
+          for (let k = 0; k < activeKeyRipples.length; k += 1) {
+            const rp = activeKeyRipples[k];
+            const elSec = (nowMs - rp.startMs) / 1000;
+            if (elSec < 0 || elSec > rp.durSec) continue;
+            const p = elSec / rp.durSec;
+            const env = p < 0.14 ? p / 0.14 : Math.pow(1 - (p - 0.14) / 0.86, 1.35);
+            const spread = 0.72 + p * 0.95;
+            const dIdx = item.idx - rp.centerIdx;
+            const gKey = Math.exp(-(dIdx * dIdx) / (2 * spread * spread)) * rp.amp * env;
+            if (gKey > target) { target = gKey; slntSign = dIdx >= 0 ? -1 : -0.78; }
+          }
+          if (sweepActive) {
+            const dIdx = item.idx - sweepFront;
+            const envS = Math.sin((sweepElapsed / sweepDurSec) * Math.PI);
+            const gSweep = Math.exp(-(dIdx * dIdx) / 1.55) * sweepAmp * (0.35 + 0.65 * envS);
+            if (gSweep > target) target = gSweep;
+          }
+        }
+        const blend = snap ? 1 : Math.min(1, dt * (target > item.act ? 16 : 7.5));
+        item.act += (target - item.act) * blend;
+        item.slntSign += (slntSign - item.slntSign) * Math.min(1, dt * 10);
+        if (item.act > 0.004) stillActive = true;
+
+        const a = Math.max(0, Math.min(1, item.act));
+        const dye = Math.pow(a, 0.85);
+        const cr = Math.round(rr + (dr - rr) * dye);
+        const cg = Math.round(rg + (dg - rg) * dye);
+        const cb = Math.round(rb + (db - rb) * dye);
+        item.el.style.fontVariationSettings = `"wght" ${(620 + a * 52).toFixed(1)}, "ROND" ${(20 + a * 76).toFixed(1)}, "slnt" ${(a * 6 * item.slntSign).toFixed(2)}, "wdth" 99, "GRAD" ${(a * 128).toFixed(1)}, "opsz" 144`;
+        item.el.style.transform = `translate3d(0, ${(-a * 6.0).toFixed(2)}px, 0)`;
+        item.el.style.color = `rgba(${cr}, ${cg}, ${cb}, ${(ra + (1 - ra) * dye).toFixed(3)})`;
+      }
+      return stillActive;
+    }
+
+    function ensureLoop() {
+      if (destroyed || hooks.isSuspended() || hooks.isReduced() || rafId) return;
+      if (typeof root.requestAnimationFrame !== 'function') { step(Date.now(), false); return; }
+      const tick = (ts) => {
+        rafId = 0;
+        if (destroyed || hooks.isSuspended() || hooks.isReduced()) return;
+        if (step(ts, false)) rafId = root.requestAnimationFrame(tick);
+        else prevMs = 0;
+      };
+      rafId = root.requestAnimationFrame(tick);
+    }
+
+    return {
+      getCount: () => wingChars.length,
+      setPointer(x, y) { wingPtrX = x; wingPtrY = y; if (x !== null) ensureLoop(); },
+      triggerKey(amp = 1.0) {
+        if (destroyed || hooks.isSuspended() || hooks.isReduced()) return;
+        const now = root.performance?.now?.() ?? Date.now();
+        activeKeyRipples.push({ centerIdx: typingCursor, startMs: now, amp, durSec: 0.62 });
+        typingCursor = (typingCursor + 1) % wingChars.length;
+        while (activeKeyRipples.length > 6) activeKeyRipples.shift();
+        ensureLoop();
+      },
+      triggerSweep(amp = 0.85, durSec = 0.95) {
+        if (destroyed || hooks.isSuspended() || hooks.isReduced()) return;
+        sweepStartMs = root.performance?.now?.() ?? Date.now();
+        sweepAmp = Math.max(sweepAmp, amp);
+        sweepDurSec = durSec;
+        ensureLoop();
+      },
+      snapRest() { stop(); step(root.performance?.now?.() ?? Date.now(), true); },
+      stop,
+      destroy() { destroyed = true; stop(); activeKeyRipples.length = 0; wingChars.length = 0; },
+    };
+  }
+
+  mods.homeHelpers = { PRESET_IDS, PRESET_SPECS, CLOCK_SHAPES, resolveStudio, buildClockPath, createWingPianoController };
+  mods.createHomeStatsPopoversController = createHomeStatsPopoversController;
+})(typeof window !== 'undefined' ? window : globalThis);

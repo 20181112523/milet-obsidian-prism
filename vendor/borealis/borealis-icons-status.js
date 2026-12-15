@@ -5,6 +5,8 @@
 
   const OWNED_ATTR = 'data-ag-prism-theme-pack-owned';
   const HIDDEN_ICON_ATTR = 'data-ag-br-orig-icon-hidden';
+  const SWAPPED_BTN_ATTR = 'data-ag-br-icon-swapped';
+  const KIT_SVG_ATTR = 'data-ag-br-kit-svg';
   const REPLACED_SPINNER_ATTR = 'data-ag-br-status-replaced';
 
   const ICON_SPECS = [
@@ -55,17 +57,32 @@
       return null;
     }
 
+    function tagKitSvgs(node) {
+      if (!node) return;
+      if (String(node.tagName || '').toLowerCase() === 'svg') {
+        node.setAttribute(KIT_SVG_ATTR, '1');
+      }
+      if (typeof node.querySelectorAll === 'function') {
+        const list = node.querySelectorAll('svg');
+        for (let i = 0; i < list.length; i += 1) list[i].setAttribute(KIT_SVG_ATTR, '1');
+      }
+    }
+
     function hideOriginalSvgsInButton(btn) {
       if (!btn || typeof btn.querySelectorAll !== 'function') return null;
       const svgs = btn.querySelectorAll('svg');
       let firstHidden = null;
       for (let i = 0; i < svgs.length; i += 1) {
         const svg = svgs[i];
+        if (svg.getAttribute(KIT_SVG_ATTR) === '1') continue;
         if (svg.closest && svg.closest('.ag-br-kit-icon, [data-ag-prism-theme-pack-owned="1"]')) continue;
         if (svg.getAttribute(HIDDEN_ICON_ATTR) !== '1') {
           svg.setAttribute(HIDDEN_ICON_ATTR, '1');
         }
-        try { svg.style?.setProperty?.('display', 'none', 'important'); } catch {}
+        try {
+          svg.style?.setProperty?.('display', 'none', 'important');
+          svg.style?.setProperty?.('visibility', 'hidden', 'important');
+        } catch {}
         hiddenOrigIcons.add(svg);
         if (!firstHidden && svg.parentNode === btn) firstHidden = svg;
       }
@@ -88,21 +105,28 @@
         let nodes;
         try { nodes = doc.querySelectorAll(spec.sel); } catch { continue; }
         for (let i = 0; i < nodes.length; i += 1) {
-          const btn = nodes[i];
-          if (!btn || (btn.closest && btn.closest('[data-testid="app-logo-menu-trigger"], [' + OWNED_ATTR + '="1"]'))) continue;
+          const rawBtn = nodes[i];
+          if (!rawBtn || (rawBtn.closest && rawBtn.closest('[data-testid="app-logo-menu-trigger"], [' + OWNED_ATTR + '="1"]'))) continue;
+          /* Avoid double-mounting when a wrapper container and its inner <button> both match */
+          const btn = String(rawBtn.tagName || '').toUpperCase() !== 'BUTTON' && rawBtn.querySelector?.('button')
+            ? rawBtn.querySelector('button')
+            : rawBtn;
+          if (!btn) continue;
           const existing = mountedIcons.get(btn);
           if (existing && existing.parentNode === btn) {
             hideOriginalSvgsInButton(btn);
             continue;
           }
-          if (btn.querySelector?.('.ag-br-kit-icon')) {
+          if (btn.closest?.(`[${SWAPPED_BTN_ATTR}="1"]`) || btn.querySelector?.(`[${SWAPPED_BTN_ATTR}="1"], .ag-br-kit-icon`)) {
             hideOriginalSvgsInButton(btn);
             continue;
           }
 
           const iconNode = buildKitNode(kit, spec);
           if (!iconNode) continue;
+          tagKitSvgs(iconNode);
           const firstHidden = hideOriginalSvgsInButton(btn);
+          btn.setAttribute(SWAPPED_BTN_ATTR, '1');
           const wrap = doc.createElement('span');
           wrap.className = 'ag-br-kit-icon';
           wrap.setAttribute(OWNED_ATTR, '1');
@@ -287,7 +311,8 @@
       try { statusEngine?.destroy?.(); } catch {}
       statusEngine = null;
 
-      for (const wrap of mountedIcons.values()) {
+      for (const [btn, wrap] of mountedIcons.entries()) {
+        try { btn?.removeAttribute?.(SWAPPED_BTN_ATTR); } catch {}
         try { wrap?.remove?.(); } catch {}
       }
       mountedIcons.clear();
@@ -296,6 +321,7 @@
         try {
           svg?.removeAttribute?.(HIDDEN_ICON_ATTR);
           svg?.style?.removeProperty?.('display');
+          svg?.style?.removeProperty?.('visibility');
         } catch {}
       }
       hiddenOrigIcons.clear();

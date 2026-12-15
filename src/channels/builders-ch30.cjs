@@ -18,6 +18,7 @@ const BOREALIS_FILES = Object.freeze([
   'vendor/borealis/borealis-styles-host-native.css',
   'vendor/borealis/borealis-styles-prism-addons.css',
   'vendor/borealis/borealis-styles-home.css',
+  'vendor/borealis/borealis-styles-islands.css',
   'vendor/borealis/borealis-asset-bridge.js',
   'vendor/borealis/engines/borealis-orb-v7.bundle.js',
   'vendor/borealis/engines/borealis-props-3d.bundle.js',
@@ -30,6 +31,8 @@ const BOREALIS_FILES = Object.freeze([
   'vendor/borealis/borealis-model-picker.js',
   'vendor/borealis/borealis-workspace-fx.js',
   'vendor/borealis/borealis-composer-attachments.js',
+  'vendor/borealis/borealis-conversation-fx.js',
+  'vendor/borealis/borealis-home-popovers.js',
   'vendor/borealis/borealis-home-stage.js',
   'vendor/borealis/borealis-client.js',
 ]);

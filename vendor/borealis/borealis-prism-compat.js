@@ -172,6 +172,56 @@
     return sum;
   }
 
+  function accumulateRecordBreakdown(rawItem, dailyMap, modelMap) {
+    const record = rawItem?.record || rawItem;
+    if (!record || typeof record !== 'object') return { tokens: 0, input: 0, cacheRead: 0 };
+    let tokens = 0;
+    let input = 0;
+    let cacheRead = 0;
+    const days = record.days;
+    if (days && typeof days === 'object') {
+      for (const [dayKey, day] of Object.entries(days)) {
+        if (!day || typeof day !== 'object') continue;
+        const inp = Math.max(0, Number(day.inputTokens) || 0);
+        const out = Math.max(0, Number(day.outputTokens) || 0);
+        const cr = Math.max(0, Number(day.cacheReadTokens) || 0);
+        const cw = Math.max(0, Number(day.cacheWriteTokens) || 0);
+        const dTok = Number.isFinite(day.totalTokens) ? Math.max(0, day.totalTokens) : (inp + out + cr + cw);
+        tokens += dTok;
+        input += inp;
+        cacheRead += cr;
+        if (/^\d{4}-\d{2}-\d{2}/.test(dayKey)) {
+          const k = dayKey.slice(0, 10);
+          const cur = dailyMap.get(k) || { sessions: 0, tokens: 0, input: 0, cacheRead: 0 };
+          cur.sessions += 1;
+          cur.tokens += dTok;
+          cur.input += inp;
+          cur.cacheRead += cr;
+          dailyMap.set(k, cur);
+        }
+      }
+    } else {
+      tokens = sumRecordTokens(record);
+      input = Math.max(0, Number(record.totals?.inputTokens ?? record.inputTokens) || 0);
+      cacheRead = Math.max(0, Number(record.totals?.cacheReadTokens ?? record.cacheReadTokens) || 0);
+    }
+    const models = record.models || record.byModel || record.totals?.models;
+    if (models && typeof models === 'object') {
+      for (const [mName, mVal] of Object.entries(models)) {
+        const clean = String(mName || '').trim();
+        if (!clean) continue;
+        const mTok = typeof mVal === 'number'
+          ? Math.max(0, mVal)
+          : Math.max(0, Number(mVal?.totalTokens) || ((Number(mVal?.inputTokens) || 0) + (Number(mVal?.outputTokens) || 0) + (Number(mVal?.cacheReadTokens) || 0)));
+        if (mTok > 0) modelMap.set(clean, (modelMap.get(clean) || 0) + mTok);
+      }
+    } else if (tokens > 0) {
+      const mName = String(record.model || record.lastModel || rawItem?.model || '').trim();
+      if (mName) modelMap.set(mName, (modelMap.get(mName) || 0) + tokens);
+    }
+    return { tokens, input, cacheRead };
+  }
+
   let usageCache = null;
   let usageFetchedAt = 0;
   let usageInFlight = false;
@@ -191,13 +241,26 @@
         if (compatDestroyed || !res || res.ok === false || res.offline || res.timeout || res.disposed) return;
         const records = Array.isArray(res.records) ? res.records : [];
         const summaries = Array.isArray(res.summaries) ? res.summaries : [];
+        const dailyMap = new Map();
+        const modelMap = new Map();
         let totalTokens = 0;
+        let totalInput = 0;
+        let totalCacheRead = 0;
         for (let i = 0; i < records.length; i += 1) {
-          totalTokens += sumRecordTokens(records[i]?.record || records[i]);
+          const part = accumulateRecordBreakdown(records[i], dailyMap, modelMap);
+          totalTokens += part.tokens;
+          totalInput += part.input;
+          totalCacheRead += part.cacheRead;
         }
         const sessions = summaries.length > 0 ? summaries.length : records.length;
+        const cacheDenom = totalInput + totalCacheRead;
+        const cachePct = cacheDenom > 0 ? Math.round((totalCacheRead / cacheDenom) * 100) : null;
+        const models = Array.from(modelMap.entries())
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 4)
+          .map(([name, tok]) => ({ name, tokens: tok }));
         if (sessions > 0 || totalTokens > 0) {
-          usageCache = { sessions, totalTokens };
+          usageCache = { sessions, totalTokens, cachePct, dailyMap, models };
           usageFetchedAt = Date.now();
           if (typeof onReady === 'function') {
             try { onReady(usageCache); } catch {}
@@ -209,6 +272,10 @@
     } catch {
       usageInFlight = false;
     }
+  }
+
+  function readRealUsageBreakdown() {
+    return usageCache;
   }
 
   function readHomeTelemetry() {
@@ -545,6 +612,8 @@
   mods.prismCompat = {
     readLiveQuotas,
     readHomeTelemetry,
+    readRealUsageBreakdown,
+    formatCompactTokens,
     requestUsageSummary,
   };
   mods.createPrismCompatController = createPrismCompatController;

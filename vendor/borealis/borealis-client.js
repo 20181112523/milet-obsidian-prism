@@ -22,6 +22,7 @@
     prismCompat: null,
     iconsStatus: null,
     composerAttachments: null,
+    conversationFx: null,
   };
 
   function resolvePolarity(doc, config) {
@@ -66,6 +67,7 @@
     else state.actionOrb?.resume?.();
     state.homeStage?.setSuspended?.(next);
     state.iconsStatus?.setSuspended?.(next);
+    state.conversationFx?.setSuspended?.(next);
   }
 
   function runSubmoduleScan(doc) {
@@ -83,6 +85,7 @@
     state.actionOrb?.syncDom?.();
     state.workspaceFx?.sync?.();
     state.composerAttachments?.sync?.();
+    state.conversationFx?.sync?.(state.polarity, state.suspended);
     state.modelPicker?.refreshPolarity?.(state.polarity);
     applyPauseState(doc);
   }
@@ -111,10 +114,18 @@
       });
     }
     if (!state.workspaceFx && typeof mods.createWorkspaceFxController === 'function') {
-      state.workspaceFx = mods.createWorkspaceFxController();
+      state.workspaceFx = mods.createWorkspaceFxController({
+        isSuspended: () => state.suspended || state.motionOff,
+        onHomeReturn: () => state.homeStage?.playReturnBloom?.(),
+      });
     }
     if (!state.composerAttachments && typeof mods.createComposerAttachmentsController === 'function') {
       state.composerAttachments = mods.createComposerAttachmentsController(doc, {
+        isSuspended: () => state.suspended || state.motionOff,
+      });
+    }
+    if (!state.conversationFx && typeof mods.createConversationFxController === 'function') {
+      state.conversationFx = mods.createConversationFxController(doc, {
         isSuspended: () => state.suspended || state.motionOff,
       });
     }
@@ -240,6 +251,8 @@
       prismCompat: state.prismCompat?.getDebugState?.() || null,
       iconsStatus: state.iconsStatus?.getDebugState?.() || null,
       composerAttachments: state.composerAttachments?.getDebugState?.() || null,
+      workspaceFx: state.workspaceFx?.getDebugState?.() || null,
+      conversationFx: state.conversationFx?.getDebugState?.() || null,
     };
   }
 
@@ -265,6 +278,7 @@
     try { state.modelPicker?.destroy?.(); } catch {}
     try { state.workspaceFx?.destroy?.(); } catch {}
     try { state.composerAttachments?.destroy?.(); } catch {}
+    try { state.conversationFx?.destroy?.(); } catch {}
     try { state.homeStage?.destroy?.(); } catch {}
     try { state.iconsStatus?.destroy?.(); } catch {}
     try { state.prismCompat?.destroy?.(); } catch {}
@@ -272,6 +286,7 @@
     state.modelPicker = null;
     state.workspaceFx = null;
     state.composerAttachments = null;
+    state.conversationFx = null;
     state.homeStage = null;
     state.iconsStatus = null;
     state.prismCompat = null;

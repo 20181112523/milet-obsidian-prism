@@ -41,8 +41,17 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_) {
   --ag-borealis-shadow-e2: 0 14px 36px -10px rgba(0, 0, 0, 0.52), 0 3px 10px -2px rgba(0, 0, 0, 0.28);
   --ag-borealis-shadow-e3: 0 22px 50px -12px rgba(0, 0, 0, 0.64), 0 5px 14px -2px rgba(0, 0, 0, 0.34);
 
-  /* V4.5 Kit Status Tokens (Dark Polarity) */
+  /* V4.5 Kit Status & Thinking Theater Tokens (Dark Polarity) */
+  --ag-spring-sidebar-ease: cubic-bezier(0.24, 1.06, 0.34, 1) !important;
   --v4-spring: cubic-bezier(0.24, 1.06, 0.34, 1);
+  --v4-calm: cubic-bezier(0.22, 1, 0.36, 1);
+  --v4-effects-fast: cubic-bezier(0.2, 0, 0, 1);
+  --v4-ink-1: #f2f3f5;
+  --v4-ink-action: #a0a3ac;
+  --v4-ink-meta: #717580;
+  --v4-hover: #292b32;
+  --v4-wavy-track: rgba(255, 255, 255, 0.13);
+  --v4-wavy-dot: rgba(255, 255, 255, 0.22);
   --v4-status-mono: #c8ccd6;
   --v4-status-gold: #f6b94e;
   --v4-status-coral: #f26b74;
@@ -166,7 +175,13 @@ html[data-ag-theme-id="borealis"].theme-light:not(#_):not(#_) {
   --ag-borealis-shadow-e2: 0 14px 36px -10px rgba(22, 26, 36, 0.145), 0 3px 10px -2px rgba(22, 26, 36, 0.075), 0 0 0 1px rgba(22, 26, 36, 0.035);
   --ag-borealis-shadow-e3: 0 22px 50px -12px rgba(22, 26, 36, 0.195), 0 5px 14px -2px rgba(22, 26, 36, 0.095), 0 0 0 1px rgba(22, 26, 36, 0.045);
 
-  /* V4.5 Kit Status Tokens (Light Polarity) */
+  /* V4.5 Kit Status & Thinking Theater Tokens (Light Polarity) */
+  --v4-ink-1: #18191c;
+  --v4-ink-action: #5a5e69;
+  --v4-ink-meta: #8c919e;
+  --v4-hover: #e5e8ef;
+  --v4-wavy-track: rgba(24, 25, 28, 0.11);
+  --v4-wavy-dot: rgba(24, 25, 28, 0.20);
   --v4-status-mono: #2b2e36;
   --v4-status-gold: #d98218;
   --v4-status-coral: #d93846;

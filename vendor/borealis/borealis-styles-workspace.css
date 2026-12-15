@@ -343,8 +343,8 @@ html[data-ag-theme-id="borealis"] [data-testid="agent-input-box"] [data-testid="
 }
 
 /* Station 5-1 Single-Hero Footer: +, Turbo & Mic stay transparent borderless at rest */
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="agent-input-box"] .agy-composer-footer > div:nth-child(1) > button[aria-haspopup="menu"],
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="agent-input-box"] .agy-composer-footer button[aria-haspopup="menu"],
+html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="agent-input-box"] .agy-composer-footer > div:nth-child(1) > button[aria-haspopup="menu"]:not([data-testid="model-selector-trigger"]),
+html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="agent-input-box"] .agy-composer-footer button[aria-haspopup="menu"]:not([data-testid="model-selector-trigger"]),
 html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="agent-input-box"] [data-testid="permissions-selector-trigger"],
 html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="agent-input-box"] [data-testid="voice-start-button"] {
   background: transparent !important;
@@ -355,8 +355,8 @@ html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="
   color: var(--ag-borealis-ink-2) !important;
 }
 
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="agent-input-box"] .agy-composer-footer > div:nth-child(1) > button[aria-haspopup="menu"]:hover,
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="agent-input-box"] .agy-composer-footer button[aria-haspopup="menu"]:hover,
+html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="agent-input-box"] .agy-composer-footer > div:nth-child(1) > button[aria-haspopup="menu"]:not([data-testid="model-selector-trigger"]):hover,
+html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="agent-input-box"] .agy-composer-footer button[aria-haspopup="menu"]:not([data-testid="model-selector-trigger"]):hover,
 html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="agent-input-box"] [data-testid="permissions-selector-trigger"]:hover,
 html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="agent-input-box"] [data-testid="voice-start-button"]:hover {
   background: var(--ag-borealis-hover) !important;
@@ -364,8 +364,9 @@ html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="
   color: var(--ag-borealis-ink-1) !important;
 }
 
-/* Single Hero Pill: Model Selector Trigger ONLY (h=30px, r=10px neutral ceramic pill) */
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="agent-input-box"] [data-testid="model-selector-trigger"] {
+/* Single Hero Pill: Model Selector Trigger ONLY (h=30px, r=10px neutral ceramic pill; high specificity beats utility classes) */
+html[data-ag-cs-style][data-ag-theme-id="borealis"][data-ag-borealis-polarity]:not(#_):not(#_) body [data-testid="agent-input-box"] [data-testid="model-selector-trigger"],
+html[data-ag-theme-id="borealis"][data-ag-borealis-polarity]:not(#_):not(#_) body [data-testid="agent-input-box"] [data-testid="model-selector-trigger"] {
   height: 30px !important;
   padding: 0 11px !important;
   border-radius: 10px !important;
@@ -373,13 +374,16 @@ html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="
   outline: 0 !important;
   box-shadow: none !important;
   background: var(--ag-borealis-surface-high) !important;
+  background-color: var(--ag-borealis-surface-high) !important;
   color: var(--ag-borealis-ink-1) !important;
   font-weight: 500 !important;
   transition: background-color 150ms ease, transform 200ms var(--ag-borealis-spring-fast);
 }
 
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="agent-input-box"] [data-testid="model-selector-trigger"]:hover {
+html[data-ag-cs-style][data-ag-theme-id="borealis"][data-ag-borealis-polarity]:not(#_):not(#_) body [data-testid="agent-input-box"] [data-testid="model-selector-trigger"]:hover,
+html[data-ag-theme-id="borealis"][data-ag-borealis-polarity]:not(#_):not(#_) body [data-testid="agent-input-box"] [data-testid="model-selector-trigger"]:hover {
   background: var(--ag-borealis-hover) !important;
+  background-color: var(--ag-borealis-hover) !important;
 }
 
 /* Neutralize Ch14 purple effort text inside model selector trigger */

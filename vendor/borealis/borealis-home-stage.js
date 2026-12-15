@@ -5,89 +5,7 @@
   if (mods.homeStage) return;
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const PRESET_IDS = ['terracotta', 'porcelain', 'lilac_mint', 'deep_night'];
-  const CLOCK_SHAPES = ['cookie7', 'clover4', 'softSquare', 'circle'];
   const WEEKDAYS_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-
-  const PRESET_SPECS = {
-    terracotta: {
-      label: 'Terracotta', swatch: '#ee9b6b', podiumShape: 'cookie12', podiumRot: 0, defaultClockShape: 0,
-      light: { baseBg: '#f6efe7', leftArch: '#ead6c2', podiumColor: '#ee9b6b', rimTint: [0.98, 0.66, 0.48], propsEnv: 'terracotta' },
-      dark: { baseBg: '#171312', leftArch: '#2b201b', podiumColor: '#b9653f', rimTint: [0.78, 0.46, 0.34], propsEnv: 'midnight' },
-    },
-    porcelain: {
-      label: 'Porcelain', swatch: '#8fb9fa', podiumShape: 'softSquare', podiumRot: -8, defaultClockShape: 2,
-      light: { baseBg: '#f3f6fb', leftArch: '#dce8fc', podiumColor: '#8fb9fa', rimTint: [0.62, 0.80, 0.92], propsEnv: 'mint' },
-      dark: { baseBg: '#13161e', leftArch: '#1e2638', podiumColor: '#3b64b8', rimTint: [0.36, 0.56, 0.90], propsEnv: 'midnight' },
-    },
-    lilac_mint: {
-      label: 'Lilac Mint', swatch: '#b399f4', podiumShape: 'clover4', podiumRot: 14, defaultClockShape: 1,
-      light: { baseBg: '#f3eefa', leftArch: '#cbeee4', podiumColor: '#b399f4', rimTint: [0.72, 0.66, 0.98], propsEnv: 'lilac' },
-      dark: { baseBg: '#15121d', leftArch: '#193131', podiumColor: '#6f55b8', rimTint: [0.56, 0.46, 0.90], propsEnv: 'midnight' },
-    },
-    deep_night: {
-      label: 'Deep Night', swatch: '#2654f0', podiumShape: 'flower8', podiumRot: 14, defaultClockShape: 0,
-      light: { baseBg: '#060810', leftArch: '#142654', podiumColor: '#2654f0', rimTint: [0.22, 0.50, 0.94], propsEnv: 'midnight' },
-      dark: { baseBg: '#060810', leftArch: '#142654', podiumColor: '#2654f0', rimTint: [0.22, 0.50, 0.94], propsEnv: 'midnight' },
-    },
-  };
-
-  function resolveStudio(id, pol) {
-    const spec = PRESET_SPECS[id] || PRESET_SPECS.terracotta;
-    const tone = pol === 'light' ? spec.light : spec.dark;
-    return {
-      baseBg: tone.baseBg,
-      leftArch: tone.leftArch,
-      podiumColor: tone.podiumColor,
-      rimTint: tone.rimTint,
-      propsEnv: tone.propsEnv,
-      podiumShape: spec.podiumShape,
-      podiumRot: spec.podiumRot,
-      defaultClockShape: spec.defaultClockShape,
-    };
-  }
-
-  function parseHex(hex) {
-    const c = String(hex || '#f6efe7').replace(/^#/, '');
-    return [
-      parseInt(c.slice(0, 2), 16) || 0,
-      parseInt(c.slice(2, 4), 16) || 0,
-      parseInt(c.slice(4, 6), 16) || 0,
-    ];
-  }
-
-  function mixHex(a, b, t) {
-    const ca = parseHex(a);
-    const cb = parseHex(b);
-    const r = Math.round(ca[0] + (cb[0] - ca[0]) * t);
-    const g = Math.round(ca[1] + (cb[1] - ca[1]) * t);
-    const bl = Math.round(ca[2] + (cb[2] - ca[2]) * t);
-    return `rgb(${r},${g},${bl})`;
-  }
-
-  function shapeRadius(kind, theta) {
-    if (kind === 'cookie12') return 0.91 + 0.082 * Math.cos(12 * theta);
-    if (kind === 'cookie7') return 0.89 + 0.095 * Math.cos(7 * theta);
-    if (kind === 'clover4') return 0.82 + 0.175 * Math.cos(4 * theta);
-    if (kind === 'flower8') return 0.85 + 0.140 * Math.cos(8 * theta);
-    if (kind === 'softSquare') {
-      const c = Math.abs(Math.cos(theta));
-      const s = Math.abs(Math.sin(theta));
-      return 0.92 / Math.pow(Math.pow(c, 3.6) + Math.pow(s, 3.6), 1 / 3.6);
-    }
-    return 0.96;
-  }
-
-  function buildClockPath(shapeName) {
-    const samples = 72;
-    const pts = [];
-    for (let i = 0; i < samples; i += 1) {
-      const a = (i / samples) * Math.PI * 2 - Math.PI * 0.5;
-      const r = shapeRadius(shapeName, a) * 44;
-      pts.push(`${(50 + Math.cos(a) * r).toFixed(2)},${(50 + Math.sin(a) * r).toFixed(2)}`);
-    }
-    return `M ${pts[0]} L ${pts.slice(1).join(' L ')} Z`;
-  }
 
   function createEl(doc, tag, cls) {
     const el = doc.createElement(tag);
@@ -105,88 +23,89 @@
   }
 
   function createHomeStageController(doc, { onPresetSelected } = {}) {
+    const hh = mods.homeHelpers;
+    const PRESET_IDS = hh?.PRESET_IDS || ['terracotta', 'porcelain', 'lilac_mint', 'deep_night'];
+    const PRESET_SPECS = hh?.PRESET_SPECS || {};
+    const CLOCK_SHAPES = hh?.CLOCK_SHAPES || ['cookie7', 'clover4', 'softSquare', 'circle'];
+    const resolveStudio = hh?.resolveStudio;
+    const buildClockPath = hh?.buildClockPath;
+
     let hostHome = null;
     let stageEl = null;
     let bgCanvas = null;
-    let bgCtx = null;
+    let surgeCanvas = null;
     let propsCanvas = null;
     let orbSlotEl = null;
     let orbCanvas = null;
     let whipCanvas = null;
+    let fluidHost = null;
     let orbHost = null;
     let propsHost = null;
+    let statsPopovers = null;
+    let wingPiano = null;
+    let homeResizeObs = null;
+    let lastHomeWidth = 0;
     let clockBtn = null;
     let clockPathEl = null;
     let clockFaceEl = null;
     let clockTimer = 0;
-    let statsPillEl = null;
+    let quotasBtn = null;
+    let overviewBtn = null;
     let taggedGreetingWrap = null;
     let taggedWsBar = null;
     let presetBtns = [];
     let skinBtns = [];
+    let mountListeners = [];
 
     let presetId = 'terracotta';
-    let prevPresetId = 'terracotta';
     let polarity = 'dark';
-    let morphProg = 1;
     let clockShapeIdx = 0;
     let clockAnalog = false;
     let suspended = false;
     let reducedMotion = false;
     let destroyed = false;
-    let rafId = 0;
-    let lastTs = 0;
-    let timeSec = 0;
-    let drawCount = 0;
     let velvetAssetsRequested = { pile: false, normal: false };
+
+    function addMountListener(target, type, fn, opts) {
+      if (!target || typeof target.addEventListener !== 'function') return;
+      target.addEventListener(type, fn, opts);
+      mountListeners.push([target, type, fn, opts]);
+    }
 
     function renderClockFace() {
       if (!clockFaceEl) return;
       const now = new Date();
-      const hh = String(now.getHours()).padStart(2, '0');
-      const mm = String(now.getMinutes()).padStart(2, '0');
+      const hhStr = String(now.getHours()).padStart(2, '0');
+      const mmStr = String(now.getMinutes()).padStart(2, '0');
       clockFaceEl.replaceChildren();
       if (!clockAnalog) {
         const tSpan = doc.createElement('span');
         tSpan.className = 'ag-br-clock-time';
-        tSpan.textContent = `${hh}:${mm}`;
+        tSpan.textContent = `${hhStr}:${mmStr}`;
         const dSpan = doc.createElement('span');
         dSpan.className = 'ag-br-clock-day';
         dSpan.textContent = WEEKDAYS_ZH[now.getDay()];
         clockFaceEl.appendChild(tSpan);
         clockFaceEl.appendChild(dSpan);
       } else {
-        /* 1:1 Pixel M3E chunky rounded analog hands + floating orbiting second dot */
         const dial = createSvgEl(doc, 'svg', { viewBox: '0 0 82 82', width: '82', height: '82' });
-        const hDeg = ((now.getHours() % 12) + now.getMinutes() / 60) * 30;
-        const mDeg = (now.getMinutes() + now.getSeconds() / 60) * 6;
-        const sDeg = now.getSeconds() * 6;
         const rad = (deg) => ((deg - 90) * Math.PI) / 180;
-        const hRad = rad(hDeg);
-        const mRad = rad(mDeg);
-        const sRad = rad(sDeg);
+        const hRad = rad(((now.getHours() % 12) + now.getMinutes() / 60) * 30);
+        const mRad = rad((now.getMinutes() + now.getSeconds() / 60) * 6);
+        const sRad = rad(now.getSeconds() * 6);
         dial.appendChild(createSvgEl(doc, 'line', {
-          x1: '41', y1: '41',
-          x2: (41 + Math.cos(hRad) * 14).toFixed(1),
-          y2: (41 + Math.sin(hRad) * 14).toFixed(1),
+          x1: '41', y1: '41', x2: (41 + Math.cos(hRad) * 14).toFixed(1), y2: (41 + Math.sin(hRad) * 14).toFixed(1),
           stroke: 'currentColor', 'stroke-width': '5.4', 'stroke-linecap': 'round',
         }));
         dial.appendChild(createSvgEl(doc, 'line', {
-          x1: '41', y1: '41',
-          x2: (41 + Math.cos(mRad) * 21).toFixed(1),
-          y2: (41 + Math.sin(mRad) * 21).toFixed(1),
-          stroke: 'currentColor', 'stroke-width': '4.0', 'stroke-linecap': 'round',
-          opacity: '0.86',
+          x1: '41', y1: '41', x2: (41 + Math.cos(mRad) * 21).toFixed(1), y2: (41 + Math.sin(mRad) * 21).toFixed(1),
+          stroke: 'currentColor', 'stroke-width': '4.0', 'stroke-linecap': 'round', opacity: '0.86',
         }));
         dial.appendChild(createSvgEl(doc, 'circle', {
-          cx: (41 + Math.cos(sRad) * 25.5).toFixed(1),
-          cy: (41 + Math.sin(sRad) * 25.5).toFixed(1),
-          r: '3.2',
-          fill: 'var(--ag-borealis-home-clock-accent)',
+          cx: (41 + Math.cos(sRad) * 25.5).toFixed(1), cy: (41 + Math.sin(sRad) * 25.5).toFixed(1),
+          r: '3.2', fill: 'var(--ag-borealis-home-clock-accent)',
         }));
-        dial.appendChild(createSvgEl(doc, 'circle', {
-          cx: '41', cy: '41', r: '3.2', fill: 'currentColor',
-        }));
+        dial.appendChild(createSvgEl(doc, 'circle', { cx: '41', cy: '41', r: '3.2', fill: 'currentColor' }));
         clockFaceEl.appendChild(dial);
       }
       if (clockBtn) {
@@ -198,190 +117,132 @@
     function getOrbCircle() {
       const rect = orbSlotEl?.getBoundingClientRect?.();
       if (rect && rect.width > 10) {
-        return {
-          cx: rect.left + rect.width * 0.5,
-          cy: rect.top + rect.height * 0.5,
-          r: rect.width * 0.5,
-        };
+        return { cx: rect.left + rect.width * 0.5, cy: rect.top + rect.height * 0.5, r: rect.width * 0.5 };
       }
       const sr = stageEl?.getBoundingClientRect?.();
-      const w = sr?.width || 1180;
-      const h = sr?.height || 860;
-      return { cx: (sr?.left || 0) + w * 0.62, cy: (sr?.top || 0) + h * 0.36, r: 68 };
+      return { cx: (sr?.left || 0) + (sr?.width || 1180) * 0.62, cy: (sr?.top || 0) + (sr?.height || 860) * 0.36, r: 68 };
     }
 
-    function paintBackdrop(dt) {
-      if (!bgCtx || !bgCanvas || destroyed) return;
-      const dpr = Math.min(root.devicePixelRatio || 1, 2);
-      const rect = bgCanvas.getBoundingClientRect?.();
-      const w = Math.max(320, rect?.width || 1100);
-      const h = Math.max(240, rect?.height || 760);
-      const pw = Math.round(w * dpr);
-      const ph = Math.round(h * dpr);
-      if (bgCanvas.width !== pw || bgCanvas.height !== ph) {
-        bgCanvas.width = pw;
-        bgCanvas.height = ph;
-      }
-
-      const d = Math.min(0.05, Math.max(0.001, dt || 0.016));
-      timeSec += reducedMotion ? d * 0.2 : d;
-      if (morphProg < 1) morphProg = reducedMotion ? 1 : Math.min(1, morphProg + d / 0.52);
-
-      const fromSpec = resolveStudio(prevPresetId, polarity);
-      const toSpec = resolveStudio(presetId, polarity);
-      const t = morphProg < 0.5 ? 4 * morphProg * morphProg * morphProg : 1 - Math.pow(-2 * morphProg + 2, 3) / 2;
-
-      bgCtx.save();
-      bgCtx.scale(dpr, dpr);
-      bgCtx.fillStyle = mixHex(fromSpec.baseBg, toSpec.baseBg, t);
-      bgCtx.fillRect(0, 0, w, h);
-
-      /* Bottom-left diagonal pure-flat M3E Arch accent field */
-      const archR = Math.min(w, h) * 0.32;
-      const archX = w * 0.055;
-      const archY = h * 0.96;
-      const sway = reducedMotion ? 0 : Math.sin(timeSec * 0.85) * 4.5;
-      bgCtx.save();
-      bgCtx.translate(archX + sway, archY);
-      bgCtx.rotate(0.38);
-      bgCtx.fillStyle = mixHex(fromSpec.leftArch, toSpec.leftArch, t);
-      bgCtx.beginPath();
-      bgCtx.moveTo(-archR * 0.72, archR * 0.55);
-      bgCtx.lineTo(-archR * 0.72, -archR * 0.14);
-      bgCtx.arc(0, -archR * 0.14, archR * 0.72, Math.PI, 0, false);
-      bgCtx.lineTo(archR * 0.72, archR * 0.55);
-      bgCtx.closePath();
-      bgCtx.fill();
-      bgCtx.restore();
-
-      /* Giant behind-orb M3E morphing podium anchored dynamically to the real 7.0 Orb center */
-      let podiumCx = w * 0.62;
-      let podiumCy = h * 0.36;
-      let podiumR = Math.min(w, h) * (w < 820 ? 0.20 : 0.235);
-      const orbRect = orbSlotEl?.getBoundingClientRect?.();
-      if (rect && orbRect && orbRect.width > 20) {
-        podiumCx = (orbRect.left + orbRect.width * 0.5) - rect.left;
-        podiumCy = (orbRect.top + orbRect.height * 0.5) - rect.top;
-        podiumR = Math.max(116, Math.min(206, orbRect.width * 1.48));
-      }
-
-      const rotDeg = fromSpec.podiumRot + (toSpec.podiumRot - fromSpec.podiumRot) * t +
-        (reducedMotion ? 0 : Math.sin(timeSec * 0.42) * 1.8);
-      const breath = 1 + (reducedMotion ? 0 : Math.sin(timeSec * 1.05) * 0.01);
-      const samples = 96;
-
-      bgCtx.save();
-      bgCtx.translate(podiumCx, podiumCy);
-      bgCtx.rotate((rotDeg * Math.PI) / 180);
-      bgCtx.fillStyle = mixHex(fromSpec.podiumColor, toSpec.podiumColor, t);
-      bgCtx.beginPath();
-      for (let i = 0; i <= samples; i += 1) {
-        const theta = (i / samples) * Math.PI * 2;
-        const rA = shapeRadius(fromSpec.podiumShape, theta);
-        const rB = shapeRadius(toSpec.podiumShape, theta);
-        const rr = (rA + (rB - rA) * t) * podiumR * breath;
-        const px = Math.cos(theta) * rr;
-        const py = Math.sin(theta) * rr;
-        if (i === 0) bgCtx.moveTo(px, py);
-        else bgCtx.lineTo(px, py);
-      }
-      bgCtx.closePath();
-      bgCtx.fill();
-      bgCtx.restore();
-
-      bgCtx.restore();
-      drawCount += 1;
-    }
-
-    function loop(ts) {
-      if (destroyed || suspended || !stageEl) {
-        rafId = 0;
-        return;
-      }
-      const dt = lastTs ? (ts - lastTs) * 0.001 : 0.016;
-      lastTs = ts;
-      paintBackdrop(dt);
-      if (typeof root.requestAnimationFrame === 'function') {
-        rafId = root.requestAnimationFrame(loop);
-      }
-    }
-
-    function startBgLoop() {
-      if (destroyed || suspended || !stageEl || rafId) return;
-      lastTs = 0;
-      if (typeof root.requestAnimationFrame === 'function') {
-        rafId = root.requestAnimationFrame(loop);
-      }
+    function getPodiumAnchor() {
+      const sr = stageEl?.getBoundingClientRect?.();
+      if (!sr || sr.width < 10) return null;
+      const orb = getOrbCircle();
+      const box = hostHome?.querySelector?.('[data-testid="agent-input-box"]')?.getBoundingClientRect?.();
+      const vw = sr.width;
+      const diameter = Math.max(220, Math.min(vw < 820 ? 256 : 392, orb.r * 2 * 2.86));
+      return {
+        cx: orb.cx - sr.left,
+        cy: orb.cy - sr.top,
+        diameter,
+        composerX: box ? (box.left + box.width * 0.5) - sr.left : vw * 0.5,
+        composerY: box ? (box.top + box.height * 0.5) - sr.top : sr.height * 0.78,
+      };
     }
 
     function updateDockStates() {
       for (let i = 0; i < presetBtns.length; i += 1) {
-        const btn = presetBtns[i];
-        btn.setAttribute('aria-pressed', btn.getAttribute('data-preset') === presetId ? 'true' : 'false');
+        presetBtns[i].setAttribute('aria-pressed', presetBtns[i].getAttribute('data-preset') === presetId ? 'true' : 'false');
       }
       const activeSkin = orbHost?.getSkin?.() || 'classic';
       for (let i = 0; i < skinBtns.length; i += 1) {
-        const btn = skinBtns[i];
-        btn.setAttribute('aria-pressed', btn.getAttribute('data-skin') === activeSkin ? 'true' : 'false');
+        skinBtns[i].setAttribute('aria-pressed', skinBtns[i].getAttribute('data-skin') === activeSkin ? 'true' : 'false');
       }
+      const activePop = statsPopovers?.getActive?.() || null;
+      quotasBtn?.setAttribute?.('data-expanded', String(activePop === 'quotas'));
+      overviewBtn?.setAttribute?.('data-expanded', String(activePop === 'overview'));
+    }
+
+    function populateRulerBtn(btn, items, fallbackLabel) {
+      if (!btn) return;
+      btn.replaceChildren();
+      if (items.length === 0) {
+        const lbl = doc.createElement('span');
+        lbl.className = 'ag-br-home-stat-lbl';
+        lbl.textContent = fallbackLabel;
+        btn.appendChild(lbl);
+      } else {
+        for (let i = 0; i < items.length; i += 1) {
+          const it = items[i];
+          const seg = doc.createElement('span');
+          seg.className = 'ag-br-home-stat-seg';
+          if (it.dot) {
+            const dot = doc.createElement('span');
+            dot.className = `ag-br-home-stat-dot ${it.dot}`;
+            seg.appendChild(dot);
+          }
+          if (it.label) {
+            const lbl = doc.createElement('span');
+            lbl.className = 'ag-br-home-stat-lbl';
+            lbl.textContent = it.label;
+            seg.appendChild(lbl);
+          }
+          const val = doc.createElement('strong');
+          val.className = 'ag-br-home-stat-val';
+          val.textContent = it.value;
+          seg.appendChild(val);
+          btn.appendChild(seg);
+        }
+      }
+      const chev = doc.createElement('span');
+      chev.className = 'ag-br-ruler-chev';
+      chev.textContent = '⌃';
+      btn.appendChild(chev);
     }
 
     function refreshLiveStats() {
-      if (!statsPillEl || destroyed) return;
-      const compat = mods.prismCompat;
-      const snap = compat && typeof compat.readHomeTelemetry === 'function' ? compat.readHomeTelemetry() : null;
-      const segs = snap && Array.isArray(snap.segments) ? snap.segments : [];
-      statsPillEl.replaceChildren();
-      if (segs.length === 0) {
-        statsPillEl.hidden = true;
-        return;
+      if (destroyed || !quotasBtn || !overviewBtn) return;
+      const snap = mods.prismCompat?.readHomeTelemetry?.() || { quotas: { gemini: null, partner: null }, usage: null };
+      const qItems = [];
+      if (snap.quotas?.gemini) qItems.push({ dot: 'is-cobalt', label: 'Gemini', value: `${snap.quotas.gemini.pct}%` });
+      if (snap.quotas?.partner) qItems.push({ dot: 'is-sage', label: 'Claude', value: `${snap.quotas.partner.pct}%` });
+      populateRulerBtn(quotasBtn, qItems, '配额池');
+
+      const oItems = [];
+      const u = snap.usage;
+      if (u && (u.sessions > 0 || u.totalTokens > 0)) {
+        const tok = mods.prismCompat?.formatCompactTokens?.(u.totalTokens) || '';
+        oItems.push({ dot: '', label: u.sessions > 0 ? `${u.sessions} 会话` : '用量', value: tok || String(u.sessions) });
       }
-      for (let i = 0; i < segs.length; i += 1) {
-        const item = segs[i];
-        if (item.sep) {
-          const div = doc.createElement('span');
-          div.className = 'ag-br-home-dock-sep';
-          statsPillEl.appendChild(div);
-          continue;
-        }
-        const seg = doc.createElement('span');
-        seg.className = 'ag-br-home-stat-seg';
-        if (item.dot) {
-          const dot = doc.createElement('span');
-          dot.className = `ag-br-home-stat-dot ${item.dot}`;
-          seg.appendChild(dot);
-        }
-        if (item.label) {
-          const lbl = doc.createElement('span');
-          lbl.className = 'ag-br-home-stat-lbl';
-          lbl.textContent = item.label;
-          seg.appendChild(lbl);
-        }
-        const vEl = doc.createElement('strong');
-        vEl.className = 'ag-br-home-stat-val';
-        vEl.textContent = item.value;
-        seg.appendChild(vEl);
-        statsPillEl.appendChild(seg);
-      }
-      statsPillEl.hidden = false;
+      populateRulerBtn(overviewBtn, oItems, '本地脉搏');
+      statsPopovers?.refresh?.();
     }
 
     function buildBottomBar() {
       const bar = createEl(doc, 'div', 'ag-br-home-bar');
       bar.setAttribute('data-testid', 'borealis-home-dock');
 
-      /* Left live telemetry capsule: 100% real data only, hidden when offline/unavailable */
-      statsPillEl = createEl(doc, 'div', 'ag-br-home-stat-pill');
-      statsPillEl.hidden = true;
-      bar.appendChild(statsPillEl);
-      refreshLiveStats();
+      const ruler = createEl(doc, 'div', 'ag-br-home-stat-pill');
+      quotasBtn = createEl(doc, 'button', 'ag-br-ruler-btn');
+      quotasBtn.type = 'button';
+      quotasBtn.setAttribute('data-testid', 'borealis-home-quotas-btn');
+      quotasBtn.setAttribute('data-expanded', 'false');
+      quotasBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        statsPopovers?.open?.('quotas');
+      });
 
-      /* Right Studio Preset + Velvet Skin switcher capsule */
+      const rSep = createEl(doc, 'span', 'ag-br-home-dock-sep');
+
+      overviewBtn = createEl(doc, 'button', 'ag-br-ruler-btn');
+      overviewBtn.type = 'button';
+      overviewBtn.setAttribute('data-testid', 'borealis-home-overview-btn');
+      overviewBtn.setAttribute('data-expanded', 'false');
+      overviewBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        statsPopovers?.open?.('overview');
+      });
+
+      ruler.appendChild(quotasBtn);
+      ruler.appendChild(rSep);
+      ruler.appendChild(overviewBtn);
+      bar.appendChild(ruler);
+
       const dock = createEl(doc, 'div', 'ag-br-home-dock');
       const presetGroup = createEl(doc, 'div', 'ag-br-home-dock-group');
       for (let i = 0; i < PRESET_IDS.length; i += 1) {
         const pid = PRESET_IDS[i];
         const spec = PRESET_SPECS[pid];
+        if (!spec) continue;
         const btn = createEl(doc, 'button', 'ag-br-swatch-btn');
         btn.type = 'button';
         btn.setAttribute('data-preset', pid);
@@ -395,6 +256,7 @@
         presetBtns.push(btn);
         presetGroup.appendChild(btn);
       }
+
       const sep = createEl(doc, 'span', 'ag-br-home-dock-sep');
       const skinGroup = createEl(doc, 'div', 'ag-br-home-dock-group');
       const orbEng = root.__agPrismBorealisOrbEngine;
@@ -417,6 +279,8 @@
         btn.style.background = sSpec?.swatch || fallbackSwatch[sid] || '#456bd1';
         btn.addEventListener('click', () => {
           orbHost?.setSkin?.(sid, { persist: true });
+          const orb = getOrbCircle();
+          fluidHost?.triggerRadialPulse?.(orb.cx, orb.cy, 0.55);
           updateDockStates();
         });
         skinBtns.push(btn);
@@ -426,40 +290,43 @@
       dock.appendChild(sep);
       dock.appendChild(skinGroup);
       bar.appendChild(dock);
+      refreshLiveStats();
       return bar;
     }
 
     function unmount() {
-      if (rafId) {
-        root.cancelAnimationFrame?.(rafId);
-        rafId = 0;
+      try { wingPiano?.destroy?.(); } catch {}
+      wingPiano = null;
+      for (const [t, ev, fn, o] of mountListeners) {
+        try { t?.removeEventListener?.(ev, fn, o); } catch {}
+      }
+      mountListeners = [];
+      if (homeResizeObs) {
+        try { homeResizeObs.disconnect(); } catch {}
+        homeResizeObs = null;
       }
       if (clockTimer) {
         root.clearInterval?.(clockTimer);
         clockTimer = 0;
       }
+      try { statsPopovers?.destroy?.(); } catch {}
+      statsPopovers = null;
+      try { fluidHost?.destroy?.(); } catch {}
+      fluidHost = null;
       try { orbHost?.destroy?.(); } catch {}
       orbHost = null;
       try { propsHost?.destroy?.(); } catch {}
       propsHost = null;
-      if (stageEl) {
-        stageEl.remove?.();
-        stageEl = null;
-      }
-      if (taggedGreetingWrap) {
-        taggedGreetingWrap.removeAttribute?.('data-ag-br-home-greeting-wrap');
-        taggedGreetingWrap = null;
-      }
-      if (taggedWsBar) {
-        taggedWsBar.removeAttribute?.('data-ag-br-home-ws-bar');
-        taggedWsBar = null;
-      }
-      if (hostHome) {
-        hostHome.removeAttribute?.('data-ag-br-home-ready');
-        hostHome = null;
-      }
+      stageEl?.remove?.();
+      stageEl = null;
+      taggedGreetingWrap?.removeAttribute?.('data-ag-br-home-greeting-wrap');
+      taggedGreetingWrap = null;
+      taggedWsBar?.removeAttribute?.('data-ag-br-home-ws-bar');
+      taggedWsBar = null;
+      hostHome?.removeAttribute?.('data-ag-br-home-ready');
+      hostHome = null;
       bgCanvas = null;
-      bgCtx = null;
+      surgeCanvas = null;
       propsCanvas = null;
       orbSlotEl = null;
       orbCanvas = null;
@@ -467,7 +334,8 @@
       clockBtn = null;
       clockPathEl = null;
       clockFaceEl = null;
-      statsPillEl = null;
+      quotasBtn = null;
+      overviewBtn = null;
       presetBtns = [];
       skinBtns = [];
     }
@@ -494,7 +362,7 @@
     }
 
     function mount(homeEl) {
-      if (destroyed || !homeEl) return;
+      if (destroyed || !homeEl || !resolveStudio || !buildClockPath) return;
       if (hostHome === homeEl && stageEl && stageEl.isConnected) return;
       unmount();
 
@@ -506,15 +374,23 @@
 
       bgCanvas = createEl(doc, 'canvas', 'ag-br-home-bg-canvas');
       stageEl.appendChild(bgCanvas);
-      try { bgCtx = bgCanvas.getContext?.('2d') || null; } catch { bgCtx = null; }
-
+      surgeCanvas = createEl(doc, 'canvas', 'ag-br-home-surge-canvas');
+      stageEl.appendChild(surgeCanvas);
       propsCanvas = createEl(doc, 'canvas', 'ag-br-home-props-canvas');
       stageEl.appendChild(propsCanvas);
 
-      /* Centerpiece Hero Poster Lockup: Ultra-bold "Make it real" + Verbatim 7.0 Orb baseline period */
+      /* Centerpiece Hero Lockup: 10-letter 6-axis Piano Ripple "Make it real" + Verbatim 7.0 Orb */
       const heroRow = createEl(doc, 'div', 'ag-br-home-hero');
       const titleEl = createEl(doc, 'h1', 'ag-br-home-title');
-      titleEl.textContent = 'Make it real';
+      titleEl.setAttribute('aria-label', 'Make it real');
+      if (typeof hh?.createWingPianoController === 'function') {
+        wingPiano = hh.createWingPianoController(doc, titleEl, {
+          getSpec: () => resolveStudio(presetId, polarity),
+          isSuspended: () => suspended,
+          isReduced: () => reducedMotion,
+        });
+      }
+
       orbSlotEl = createEl(doc, 'span', 'ag-br-home-orb-slot');
       orbSlotEl.setAttribute('data-testid', 'borealis-home-orb');
       const orbAnchor = createEl(doc, 'span', 'ag-br-orb-anchor');
@@ -544,11 +420,15 @@
         clockShapeIdx = (clockShapeIdx + 1) % CLOCK_SHAPES.length;
         clockPathEl.setAttribute('d', buildClockPath(CLOCK_SHAPES[clockShapeIdx]));
         renderClockFace();
+        const r = clockBtn.getBoundingClientRect?.();
+        if (r) fluidHost?.triggerRadialPulse?.(r.left + r.width * 0.5, r.top + r.height * 0.5, 0.55);
       });
       clockBtn.addEventListener('dblclick', (event) => {
         event.preventDefault();
         clockAnalog = !clockAnalog;
         renderClockFace();
+        const r = clockBtn.getBoundingClientRect?.();
+        if (r) fluidHost?.triggerRadialPulse?.(r.left + r.width * 0.5, r.top + r.height * 0.5, 0.72);
       });
       stageEl.appendChild(clockBtn);
       renderClockFace();
@@ -558,15 +438,42 @@
         }, 1000);
       }
 
-      /* Bottom Delicate Micro-Dock (Stats Capsule + 4 Presets + 4 Velvet Skins) */
+      /* Bottom Delicate Micro-Dock + Real-Data Floating Dual Stats Islands */
       stageEl.appendChild(buildBottomBar());
-
       homeEl.insertBefore(stageEl, homeEl.firstChild || null);
       tagHomeAuxiliaryNodes(homeEl);
+
+      if (typeof mods.createHomeStatsPopoversController === 'function') {
+        try {
+          statsPopovers = mods.createHomeStatsPopoversController(doc, {
+            hostEl: stageEl,
+            getStageCenterX: () => {
+              const sr = stageEl?.getBoundingClientRect?.();
+              return sr && sr.width > 10 ? sr.left + sr.width * 0.5 : (Number(root.innerWidth) || 1280) * 0.5;
+            },
+            isReducedMotion: () => reducedMotion || suspended,
+            onStateChange: () => updateDockStates(),
+          });
+        } catch {
+          statsPopovers = null;
+        }
+      }
       mods.prismCompat?.requestUsageSummary?.(() => refreshLiveStats());
 
-      /* Boot 100% Verbatim 7.0 Borealis Orb Engine & R21 Three.js 4-Sculpture Engine */
+      /* Boot Verbatim 1D Spring Flat Fluid Backdrop Engine */
       const activeSpec = resolveStudio(presetId, polarity);
+      const fluidEng = root.__agPrismBorealisFluidEngine;
+      if (fluidEng && typeof fluidEng.createFluidBackdrop === 'function') {
+        try {
+          fluidHost = fluidEng.createFluidBackdrop(bgCanvas, surgeCanvas, activeSpec.fluid, { reducedMotion });
+          fluidHost?.setPodiumAnchorProvider?.(getPodiumAnchor);
+          fluidHost?.setSuspended?.(suspended);
+        } catch {
+          fluidHost = null;
+        }
+      }
+
+      /* Boot 100% Verbatim 7.0 Borealis Orb & R21 Three.js 4-Sculpture Engines */
       const orbEng = root.__agPrismBorealisOrbEngine;
       if (orbEng && typeof orbEng.createBorealisOrbHost === 'function') {
         try {
@@ -580,10 +487,9 @@
               if (String(rel).includes('pile')) velvetAssetsRequested.pile = true;
               if (String(rel).includes('normal')) velvetAssetsRequested.normal = true;
               const bridge = root.__agPrismBorealisAssetBridge;
-              if (bridge && typeof bridge.loadAssetObjectUrl === 'function') {
-                return bridge.loadAssetObjectUrl(rel, 'borealis');
-              }
-              return Promise.reject(new Error('no_asset_bridge'));
+              return bridge && typeof bridge.loadAssetObjectUrl === 'function'
+                ? bridge.loadAssetObjectUrl(rel, 'borealis')
+                : Promise.reject(new Error('no_asset_bridge'));
             },
             onSkinChange: () => updateDockStates(),
           });
@@ -601,54 +507,101 @@
             initialEnv: activeSpec.propsEnv,
             getOrbCircle,
             initialSuspended: suspended,
-            interactiveUiSelector: 'button, a, input, select, [role="combobox"], [contenteditable="true"], .ag-br-home-bar, .ag-br-clock, .ag-br-home-orb-slot, .surface-composer, [data-testid="agent-input-box"]',
-            onDragLook(cx, cy) {
-              orbHost?.setExternalLookTarget?.(cx, cy);
-            },
+            interactiveUiSelector: 'button, a, input, select, [role="combobox"], [contenteditable="true"], .ag-br-home-bar, .ag-br-clock, .ag-br-home-orb-slot, .hv4-island-stack, .surface-composer, [data-testid="agent-input-box"]',
+            onDragLook(cx, cy) { orbHost?.setExternalLookTarget?.(cx, cy); },
             onSculptureHover() {},
             onSculptureTap(_spec, x, y) {
               orbHost?.glanceAt?.(x, y, 760);
+              fluidHost?.triggerRadialPulse?.(x, y, 0.5);
             },
-            onOrbGraze(cx, cy) {
-              orbHost?.triggerPropBump?.(cx, cy);
-            },
+            onOrbGraze(cx, cy) { orbHost?.triggerPropBump?.(cx, cy); },
           });
         } catch {
           propsHost = null;
         }
       }
 
+      /* Interactive Listeners: Pointer Parallax, Typing Piano Ripple + Fluid Beat, Sidebar Push Wave & Popover Dismissal */
+      addMountListener(homeEl, 'pointermove', (ev) => {
+        if (destroyed || suspended) return;
+        wingPiano?.setPointer?.(ev.clientX, ev.clientY);
+        fluidHost?.setPointer?.(ev.clientX, ev.clientY);
+      }, { passive: true });
+
+      addMountListener(homeEl, 'pointerleave', () => {
+        wingPiano?.setPointer?.(null, null);
+        fluidHost?.setPointer?.(null, null);
+      }, { passive: true });
+
+      addMountListener(homeEl, 'input', (ev) => {
+        if (destroyed || suspended) return;
+        if (!ev?.target?.closest?.('[data-testid="agent-input-box"]')) return;
+        fluidHost?.pulseTypingBeat?.(0.9);
+        wingPiano?.triggerKey?.(1.0);
+      }, true);
+
+      addMountListener(doc, 'click', (ev) => {
+        if (destroyed || suspended) return;
+        const t = ev?.target;
+        const toggleBtn = t && typeof t.closest === 'function'
+          ? t.closest('[data-testid="sidebar-toggle"], [data-testid="toggle-sidebar-button"]')
+          : null;
+        if (toggleBtn) {
+          const expandedNow = toggleBtn.getAttribute('aria-expanded') === 'true';
+          fluidHost?.triggerRailPushWave?.(!expandedNow);
+        }
+      }, true);
+
+      addMountListener(doc, 'pointerdown', (ev) => {
+        if (!statsPopovers || !statsPopovers.getActive?.()) return;
+        const t = ev?.target;
+        if (statsPopovers.contains(t) || quotasBtn?.contains?.(t) || overviewBtn?.contains?.(t)) return;
+        statsPopovers.close();
+      }, true);
+
+      addMountListener(doc, 'keydown', (ev) => {
+        if (ev?.key === 'Escape' && statsPopovers?.getActive?.()) statsPopovers.close();
+      }, true);
+
+      if (typeof root.ResizeObserver === 'function') {
+        lastHomeWidth = homeEl.getBoundingClientRect?.()?.width || 0;
+        homeResizeObs = new root.ResizeObserver((entries) => {
+          if (destroyed || suspended) return;
+          const w = entries[0]?.contentRect?.width || 0;
+          if (w > 20 && lastHomeWidth > 20 && Math.abs(w - lastHomeWidth) >= 28) {
+            fluidHost?.triggerRailPushWave?.(w < lastHomeWidth);
+          }
+          if (w > 20) lastHomeWidth = w;
+          statsPopovers?.syncPosition?.();
+        });
+        try { homeResizeObs.observe(homeEl); } catch {}
+      }
+
       orbHost?.setReducedMotion?.(reducedMotion);
       propsHost?.setReducedMotion?.(reducedMotion);
+      fluidHost?.setReducedMotion?.(reducedMotion);
+      wingPiano?.snapRest?.();
       updateDockStates();
-      paintBackdrop(0.016);
-      startBgLoop();
     }
 
     function applyStudioVisuals(instant) {
+      if (!resolveStudio) return;
       const spec = resolveStudio(presetId, polarity);
       orbHost?.setThemeBg?.(spec.baseBg, Boolean(instant));
       orbHost?.setRimTint?.(spec.rimTint, 0.36, Boolean(instant));
       propsHost?.setEnv?.(spec.propsEnv, Boolean(instant));
+      if (instant) fluidHost?.setPalette?.(spec.fluid, true);
+      else fluidHost?.transitionToStudio?.(spec.fluid, false);
+      wingPiano?.snapRest?.();
+      if (!instant) wingPiano?.triggerSweep?.(0.75, 0.85);
       updateDockStates();
-      paintBackdrop(0.016);
     }
 
     function setPreset(nextId) {
       if (!PRESET_SPECS[nextId]) return;
-      if (nextId !== presetId) {
-        if (!stageEl) {
-          prevPresetId = nextId;
-          presetId = nextId;
-          morphProg = 1;
-        } else {
-          prevPresetId = presetId;
-          presetId = nextId;
-          morphProg = 0;
-        }
-      }
+      presetId = nextId;
       const spec = PRESET_SPECS[presetId];
-      if (!clockAnalog && clockPathEl && typeof spec.defaultClockShape === 'number') {
+      if (!clockAnalog && clockPathEl && buildClockPath && typeof spec.defaultClockShape === 'number') {
         clockShapeIdx = spec.defaultClockShape;
         clockPathEl.setAttribute('d', buildClockPath(CLOCK_SHAPES[clockShapeIdx]));
         renderClockFace();
@@ -673,17 +626,16 @@
         if (stageEl) unmount();
         return;
       }
-      if (hostHome !== homeEl || !stageEl) {
-        mount(homeEl);
-      } else {
-        refreshLiveStats();
-      }
+      if (hostHome !== homeEl || !stageEl) mount(homeEl);
+      else refreshLiveStats();
     }
 
     function setReducedMotion(flag) {
       reducedMotion = Boolean(flag);
       orbHost?.setReducedMotion?.(reducedMotion);
       propsHost?.setReducedMotion?.(reducedMotion);
+      fluidHost?.setReducedMotion?.(reducedMotion);
+      if (reducedMotion) wingPiano?.snapRest?.();
     }
 
     function setSuspended(flag) {
@@ -692,14 +644,8 @@
       suspended = next;
       orbHost?.setSuspended?.(suspended);
       propsHost?.setSuspended?.(suspended);
-      if (suspended) {
-        if (rafId) {
-          root.cancelAnimationFrame?.(rafId);
-          rafId = 0;
-        }
-      } else {
-        startBgLoop();
-      }
+      fluidHost?.setSuspended?.(suspended);
+      if (suspended) wingPiano?.stop?.();
     }
 
     return {
@@ -710,6 +656,14 @@
       pokeOrb: () => orbHost?.triggerWhip?.('poke_snap'),
       triggerOrbAction: (name) => orbHost?.playAction?.(name) || false,
       triggerPropSpin: (idx) => propsHost?.triggerShowcaseSpin?.(idx) || null,
+      triggerPianoKeyRipple: (amp) => wingPiano?.triggerKey?.(amp),
+      triggerRailPushWave: (expanding) => fluidHost?.triggerRailPushWave?.(Boolean(expanding)),
+      playReturnBloom() {
+        if (destroyed || suspended || reducedMotion) return;
+        fluidHost?.playReturnBloom?.(560);
+        wingPiano?.triggerSweep?.(0.82, 0.9);
+      },
+      openStatsPopover: (kind) => statsPopovers?.open?.(kind),
       setReducedMotion,
       setSuspended,
       getDebugState() {
@@ -719,7 +673,10 @@
           presetId,
           polarity,
           suspended,
-          backdropDraws: drawCount,
+          backdropEngine: fluidHost ? 'fluid-1d-verbatim' : 'none',
+          backdropDraws: fluidHost?.getDrawCount?.() ?? 0,
+          wingCharCount: wingPiano?.getCount?.() ?? 0,
+          activeStatsPopover: statsPopovers?.getActive?.() || null,
           clockShape: CLOCK_SHAPES[clockShapeIdx],
           clockAnalog,
           orb: orbHost ? {
@@ -750,5 +707,5 @@
     };
   }
 
-  mods.homeStage = { createHomeStageController, PRESET_IDS };
+  mods.homeStage = { createHomeStageController, PRESET_IDS: mods.homeHelpers?.PRESET_IDS || ['terracotta', 'porcelain', 'lilac_mint', 'deep_night'] };
 })(typeof window !== 'undefined' ? window : globalThis);
