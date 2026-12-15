@@ -497,19 +497,23 @@
     function isHeaderHidden(hdr, list) {
       if (!hdr || hdr.isConnected === false) return true;
       const gcs = typeof root.getComputedStyle === 'function' ? root.getComputedStyle : null;
-      let cur = hdr;
+      const collapsedGrid = hdr.classList?.contains?.('ag-prism-part-proj-btn')
+        ? (hdr.closest?.('.ag-prism-part-grid[data-collapsed="1"]') || (hdr.closest?.('.ag-prism-part-section[data-collapsed="true"]') ? hdr.closest?.('.ag-prism-part-grid') : null))
+        : null;
+      let inCollapsedGrid = Boolean(collapsedGrid), cur = hdr;
       while (cur && cur !== list && cur !== doc && cur !== doc?.documentElement) {
         if (cur.hidden === true || cur.getAttribute?.('aria-hidden') === 'true') return true;
-        const st = cur.style, isPartGrid = Boolean(cur.classList?.contains?.('ag-prism-part-grid'));
-        if (st?.display === 'none' || st?.visibility === 'hidden' || (!isPartGrid && st?.pointerEvents === 'none')) return true;
+        const st = cur.style;
+        if (st?.display === 'none' || (!inCollapsedGrid && (st?.visibility === 'hidden' || st?.pointerEvents === 'none'))) return true;
         const parent = cur.parentElement || cur.parentNode;
         const isShell = parent === list || Boolean(cur.classList?.contains?.('ag-prism-partitions-root'));
         if (gcs) {
           try {
             const cs = gcs(cur);
-            if (cs && (cs.visibility === 'hidden' || (!isPartGrid && cs.pointerEvents === 'none') || ((!isCollapsed || !isShell) && cs.display === 'none'))) return true;
+            if (cs && ((!inCollapsedGrid && (cs.visibility === 'hidden' || cs.pointerEvents === 'none')) || ((!isCollapsed || !isShell) && cs.display === 'none'))) return true;
           } catch {}
         }
+        if (cur === collapsedGrid) inCollapsedGrid = false;
         cur = parent;
       }
       return false;

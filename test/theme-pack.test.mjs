@@ -409,3 +409,46 @@ test('asset bridge deduplicates concurrent requests and revokes all ObjectURLs c
   assert.deepEqual([...revoked], [...created]);
   bridge.destroy();
 });
+
+test('themePack computeSpecCfgSig and planChannelsForHeal detect borealisHomePreset changes live', async () => {
+  const { computeSpecCfgSig, CHANNEL_STATIC_SPECS } = await import('../src/daemon/channel-coordinator.mjs');
+  const { planChannelsForHeal } = await import('../src/daemon/session-heal-channels.mjs');
+  const spec = CHANNEL_STATIC_SPECS.find((s) => s.id === 'themePack');
+  assert.ok(spec);
+
+  const cfgA = { themeId: 'borealis', borealisHomePreset: 'terracotta', themeOverride: 'dark', language: 'zh-CN', motionLevel: 'ultra', performanceMode: false };
+  const cfgB = { ...cfgA, borealisHomePreset: 'deep_night' };
+  const sigA = computeSpecCfgSig(spec, cfgA, 'same-expr-hash');
+  const sigB = computeSpecCfgSig(spec, cfgB, 'same-expr-hash');
+  assert.notEqual(sigA, sigB);
+  assert.ok(sigB.includes('deep_night'));
+
+  const exprB = '/*__PRISM_HASH__:same-expr-hash*/void 0';
+  const mockOrch = {
+    isChannelEnabled: () => true,
+    hasChannelFile: () => true,
+    getChannelExpr: () => exprB,
+    buildChannelExpr: () => exprB,
+    getChannelExprHash: () => 'same-expr-hash',
+    getChannelCfgSig: (s, c) => computeSpecCfgSig(s, c, 'same-expr-hash'),
+    isChannelEligible: () => true,
+    getCdp: () => ({}),
+  };
+  const entry = {
+    themePackMounted: true,
+    themePackScriptId: 'script-1',
+    lastThemePackSig: sigA,
+    lastThemePackScriptSig: sigA,
+    channelStates: Object.create(null),
+  };
+  const probe = {
+    ready: true,
+    isHostDom: true,
+    hasThemePack: true,
+    themePackCodeHash: 'same-expr-hash',
+  };
+  const plan = planChannelsForHeal(mockOrch, entry, cfgB, probe);
+  const item = plan.items.find((x) => x.spec.id === 'themePack');
+  assert.ok(item);
+  assert.equal(item.needsHeal, true);
+});

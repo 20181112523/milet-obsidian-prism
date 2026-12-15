@@ -531,7 +531,9 @@
         if (!refreshLiveStats()) mods.prismCompat?.requestUsageSummary?.(() => { if (!st.destroyed && st.mountGen === gen) refreshLiveStats(); });
       };
       kickUsage();
-      for (const ms of [220, 620, 1400]) after(kickUsage, ms);
+      for (const ms of [220, 620, 1400, 2600, 4200]) after(kickUsage, ms);
+      listen(root, 'ag-prism-usage-updated', kickUsage, false);
+      listen(root, 'storage', (ev) => { if (!ev?.key || String(ev.key).includes('usage')) kickUsage(); }, false);
 
       const spec = resolveStudio(st.presetId, st.polarity);
       const fluidEng = root.__agPrismBorealisFluidEngine;
@@ -545,7 +547,7 @@
       }
 
       const orbEng = root.__agPrismBorealisOrbEngine;
-      if (orbEng && typeof orbEng.createBorealisOrbHost === 'function') {
+      if (orbEng?.createBorealisOrbHost) {
         try {
           eng.orb = orbEng.createBorealisOrbHost({
             orbCanvas: ui.orbCanvas, whipCanvas: ui.whipCanvas,
@@ -554,9 +556,9 @@
               if (st.destroyed || st.mountGen !== gen) return Promise.reject(new Error('stale_home_mount'));
               if (String(rel).includes('pile')) st.velvetReq.pile = true;
               if (String(rel).includes('normal')) st.velvetReq.normal = true;
-              const bridge = root.__agPrismBorealisAssetBridge;
-              if (!bridge || typeof bridge.loadAssetObjectUrl !== 'function') return Promise.reject(new Error('no_asset_bridge'));
-              return Promise.resolve(bridge.loadAssetObjectUrl(rel, 'borealis')).then((url) => {
+              const b = root.__agPrismBorealisAssetBridge;
+              if (!b?.loadAssetObjectUrl) return Promise.reject(new Error('no_asset_bridge'));
+              return Promise.resolve(b.loadAssetObjectUrl(rel, 'borealis')).then((url) => {
                 if (st.destroyed || st.mountGen !== gen) throw new Error('stale_home_mount');
                 return url;
               });
@@ -576,7 +578,7 @@
       }
 
       const propsEng = root.__agPrismBorealisProps3DEngine;
-      if (propsEng && typeof propsEng.createProps3DStage === 'function') {
+      if (propsEng?.createProps3DStage) {
         try {
           eng.props = propsEng.createProps3DStage({
             canvas: ui.propsCanvas, stageEl: homeEl, initialEnv: spec.propsEnv, getOrbCircle, initialSuspended: st.suspended,

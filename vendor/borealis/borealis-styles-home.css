@@ -248,10 +248,14 @@ html[data-ag-theme-id="borealis"][data-ag-borealis-preset]:not(#_):not(#_):not(#
   transform: scale(1); transition: transform 360ms var(--ag-borealis-spring-fast), box-shadow 260ms var(--ag-borealis-ease-out);
 }
 
-html[data-ag-theme-id="borealis"][data-ag-borealis-preset]:not(#_):not(#_):not(#_) body .agy-home [data-testid="agent-input-box"]:not([data-ag-br-drag-over="1"]) .surface-composer-card {
-  background: var(--ag-borealis-home-composer) !important; background-color: var(--ag-borealis-home-composer) !important;
-  border: 0 !important; outline: 0 !important; border-radius: 24px !important; box-shadow: none !important;
+html[data-ag-theme-id="borealis"][data-ag-borealis-preset]:not(#_):not(#_):not(#_) body .agy-home [data-testid="agent-input-box"] .surface-composer-card {
+  border: 0 !important; outline: 0 !important; border-radius: 24px !important;
   color: var(--ag-borealis-home-ink-1) !important; transition: background-color 240ms var(--ag-borealis-ease-out);
+}
+
+html[data-ag-theme-id="borealis"][data-ag-borealis-preset]:not(#_):not(#_):not(#_) body .agy-home [data-testid="agent-input-box"]:not([data-ag-br-drag-over="1"]):not([data-drag-over="true"]):not(.drag-over) .surface-composer-card {
+  background: var(--ag-borealis-home-composer) !important; background-color: var(--ag-borealis-home-composer) !important;
+  box-shadow: none !important;
 }
 
 html[data-ag-theme-id="borealis"][data-ag-borealis-preset]:not(#_):not(#_):not(#_) body .agy-home [data-testid="agent-input-box"][data-ag-borealis-focused="1"] .surface-composer {
