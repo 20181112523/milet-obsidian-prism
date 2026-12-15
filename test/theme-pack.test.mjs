@@ -137,7 +137,7 @@ test('classic themePack stays zero bytes and Borealis registers in Ch30 within b
   assert.equal(ch30.shouldEnableThemePack(config), true);
   const expression = ch30.buildThemePackChannel(config, { rootDir: ROOT, noCache: true });
   assert.ok(expression);
-  assert.ok(Buffer.byteLength(expression, 'utf8') <= 384 * 1024);
+  assert.ok(Buffer.byteLength(expression, 'utf8') <= spec.budgetBytes);
   assert.match(expression, /data-ag-borealis-preset/);
 });
 
@@ -163,6 +163,10 @@ test('Borealis mounts its preset, loads assets through the binding, and removes 
   assert.equal(runtime.html.getAttribute('data-ag-theme-id'), 'borealis');
   assert.equal(runtime.html.getAttribute('data-ag-borealis-preset'), 'porcelain');
   assert.ok(runtime.document.getElementById('ag-prism-theme-pack-css'));
+  assert.ok(runtime.root.__agPrismBorealisOrbEngine);
+  assert.equal(typeof runtime.root.__agPrismBorealisOrbEngine.createBorealisOrbHost, 'function');
+  assert.ok(runtime.root.__agPrismBorealisProps3DEngine);
+  assert.equal(typeof runtime.root.__agPrismBorealisProps3DEngine.createProps3DStage, 'function');
   await runtime.root.__agPrismBorealisAssetBridge.loadAssetObjectUrl('sticker_banana.png');
   assert.equal(requests[0].themeId, 'borealis');
   assert.equal(requests[0].assetPath, 'sticker_banana.png');
@@ -172,6 +176,8 @@ test('Borealis mounts its preset, loads assets through the binding, and removes 
   assert.equal(runtime.html.getAttribute('data-ag-borealis-preset'), null);
   assert.equal(runtime.root.__agPrismThemePack, undefined);
   assert.equal(runtime.root.__agPrismBorealisAssetBridge, undefined);
+  assert.equal(runtime.root.__agPrismBorealisOrbEngine, undefined);
+  assert.equal(runtime.root.__agPrismBorealisProps3DEngine, undefined);
   assert.deepEqual(runtime.revoked, ['blob:theme-asset-1']);
 });
 

@@ -17,6 +17,8 @@ const BOREALIS_FILES = Object.freeze([
   'vendor/borealis/borealis-styles-workspace.css',
   'vendor/borealis/borealis-styles-home.css',
   'vendor/borealis/borealis-asset-bridge.js',
+  'vendor/borealis/engines/borealis-orb-v7.bundle.js',
+  'vendor/borealis/engines/borealis-props-3d.bundle.js',
   'vendor/borealis/borealis-action-orb.js',
   'vendor/borealis/borealis-model-picker.js',
   'vendor/borealis/borealis-workspace-fx.js',
@@ -27,6 +29,8 @@ const BOREALIS_FILES = Object.freeze([
   'vendor/borealis/borealis-home-stage.js',
   'vendor/borealis/borealis-client.js',
 ]);
+const isPrebuiltEngineFile = (rel) =>
+  typeof rel === 'string' && rel.startsWith('vendor/borealis/engines/') && rel.endsWith('.bundle.js');
 const THEME_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const ALLOWED_ASSET_EXTENSIONS = new Set(['.webp', '.png', '.woff2', '.glsl']);
 const THEME_FILE_EXTENSIONS = new Set(['.css', '.json', '.png', '.webp', '.woff2', '.glsl', '.md', '.txt']);
@@ -51,7 +55,18 @@ const THEME_PACK_REMOVE_EXPRESSION = `(() => {
       }
     }
   }
-  for (const key of ['__agPrismThemePack', '__agPrismThemePackFactory', '__agPrismThemePackPending', '__agPrismBorealis', '__agPrismBorealisModules', '__agPrismBorealisAssetBridge', '__agPrismBorealisCss', '__agPrismThemeAssetResolve']) {
+  for (const key of [
+    '__agPrismThemePack',
+    '__agPrismThemePackFactory',
+    '__agPrismThemePackPending',
+    '__agPrismBorealis',
+    '__agPrismBorealisModules',
+    '__agPrismBorealisAssetBridge',
+    '__agPrismBorealisOrbEngine',
+    '__agPrismBorealisProps3DEngine',
+    '__agPrismBorealisCss',
+    '__agPrismThemeAssetResolve',
+  ]) {
     try { delete window[key]; } catch {}
     try { delete globalThis[key]; } catch {}
   }
@@ -233,7 +248,7 @@ function resolveDefaultDlcDir(opts) {
 function compileRuntime({ themeId, cssText, assets = [], sourceBodies }) {
   const isBorealis = themeId === 'borealis';
   const runtimeBody = isBorealis
-    ? `${sourceBodies.bridge}\n${sourceBodies.client}\nconst api=window.__agPrismThemePack;if(!api||typeof api.sync!=='function')return{ok:false,status:'mount-failed'};const style=document.createElement('style');style.id='ag-prism-theme-pack-css';style.setAttribute('data-ag-prism-theme-pack-owned','1');style.textContent=css;(document.head||document.documentElement).appendChild(style);api.init?.(bootCfg);api.sync(Object.assign({},bootCfg,{cssText:css}));`
+    ? `${sourceBodies.bridge}\n__AG_BOREALIS_ENGINES__();\n${sourceBodies.rest || ''}\nconst api=window.__agPrismThemePack;if(!api||typeof api.sync!=='function')return{ok:false,status:'mount-failed'};const style=document.createElement('style');style.id='ag-prism-theme-pack-css';style.setAttribute('data-ag-prism-theme-pack-owned','1');style.textContent=css;(document.head||document.documentElement).appendChild(style);api.init?.(bootCfg);api.sync(Object.assign({},bootCfg,{cssText:css}));`
     : `${sourceBodies.bridge}\nconst prior=window.__agPrismThemePack;if(prior&&typeof prior.destroy==='function')prior.destroy();const style=document.createElement('style');style.id='ag-prism-theme-pack-css';style.setAttribute('data-ag-prism-theme-pack-owned','1');style.textContent=css;(document.head||document.documentElement).appendChild(style);const root=document.documentElement;root.setAttribute('data-ag-theme-id',themeId);let dead=false;const api={status:'loading',destroy:function(){if(dead)return;dead=true;this.status='destroyed';style.remove();root.removeAttribute('data-ag-theme-id');window.__agPrismBorealisAssetBridge?.revokeAll?.();window.__agPrismThemePack=null;},sync:function(){if(!dead)root.setAttribute('data-ag-theme-id',themeId);},getStatus:function(){return{status:this.status};},getDebugState:function(){return{destroyed:dead,themeId:themeId};}};window.__agPrismThemePack=api;Promise.all(assets.map((asset)=>window.__agPrismBorealisAssetBridge.loadAssetObjectUrl(asset.path,themeId))).then((urls)=>{if(dead)return;let rendered=css;for(let i=0;i<urls.length;i+=1)rendered=rendered.split(assets[i].marker).join(urls[i]+assets[i].fragment);style.textContent=rendered;api.status='active';}).catch(()=>api.destroy());`;
   const raw = `(() => {try {
 ${CHANNEL_MAIN_FRAME_HOST_GUARD}
@@ -247,8 +262,11 @@ ${runtimeBody}
 const mounted=rootWin.__agPrismThemePack;if(mounted&&typeof mounted==='object')mounted.__prismCodeHash=targetHash;
 return{ok:true,status:'mounted',themeId:themeId,codeHash:targetHash};
 }catch(error){return __ERR_BND__(error);}})()`;
-  return minifySingleSource(raw, { allowMemberProps: false })
+  const compiledShell = minifySingleSource(raw, { allowMemberProps: false })
     .replace(/__ERR_BND__\(([^)]+)\)/, (_, v) => `{ ok: false, status: 'error', channel: 'themePack', error: String(${v} && ${v}.message || ${v}).slice(0, 300), stack: String(${v} && ${v}.stack || '').slice(0, 600) }`);
+  if (!isBorealis) return compiledShell;
+  const enginesBlock = sourceBodies.engines ? `\n;${sourceBodies.engines}\n` : '';
+  return compiledShell.replace(/__AG_BOREALIS_ENGINES__\(\);?/, () => enginesBlock);
 }
 
 function setMemCache(key, value) {
@@ -278,14 +296,28 @@ function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
         if (files.some((file) => !fs.existsSync(file.fullPath) || fs.lstatSync(file.fullPath).isSymbolicLink())) return '';
         fileEntries = files;
         const cssParts = [];
-        const jsParts = [];
+        const bridgeParts = [];
+        const engineParts = [];
+        const restParts = [];
         for (const file of files) {
           const src = fs.readFileSync(file.fullPath, 'utf8');
-          if (file.rel.endsWith('.css')) cssParts.push(minifyCss(src));
-          else jsParts.push(minifySingleSource(src, { allowMemberProps: false }));
+          if (file.rel.endsWith('.css')) {
+            cssParts.push(minifyCss(src));
+          } else if (isPrebuiltEngineFile(file.rel)) {
+            engineParts.push(src.trim().replace(/;?\s*$/, ';'));
+          } else if (file.rel === 'vendor/borealis/borealis-asset-bridge.js') {
+            bridgeParts.push(minifySingleSource(src, { allowMemberProps: false }));
+          } else {
+            restParts.push(minifySingleSource(src, { allowMemberProps: false }));
+          }
         }
         const cssText = cssParts.join('\n');
-        const sourceBodies = { bridge: jsParts.join(';\n'), client: '' };
+        const sourceBodies = {
+          bridge: bridgeParts.join(';\n'),
+          engines: engineParts.join('\n'),
+          rest: restParts.join(';\n'),
+          client: '',
+        };
         theme = { cssText, sourceBodies };
       } else {
         const external = options.externalTheme
@@ -296,12 +328,17 @@ function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
         theme = {
           cssText: minifyCss(external.cssText),
           assets: external.assets || [],
-          sourceBodies: { bridge: minifySingleSource(fs.readFileSync(bridgePath, 'utf8'), { allowMemberProps: false }), client: '' },
+          sourceBodies: {
+            bridge: minifySingleSource(fs.readFileSync(bridgePath, 'utf8'), { allowMemberProps: false }),
+            engines: '',
+            rest: '',
+            client: '',
+          },
         };
         extraTag = `${themeId}\0${JSON.stringify(external.manifest)}\0${external.cssText}`;
       }
       const template = compileRuntime({ themeId, cssText: theme.cssText, assets: theme.assets || [], sourceBodies: theme.sourceBodies });
-      const codeHash = computeHash(`${themeId}\0${theme.cssText}\0${JSON.stringify(theme.assets || [])}\0${theme.sourceBodies.bridge}\0${theme.sourceBodies.client}\0${extraTag}`);
+      const codeHash = computeHash(`${themeId}\0${theme.cssText}\0${JSON.stringify(theme.assets || [])}\0${theme.sourceBodies.bridge}\0${theme.sourceBodies.engines || ''}\0${theme.sourceBodies.rest || ''}\0${theme.sourceBodies.client}\0${extraTag}`);
       const sig = `${fileEntries.map((file) => `${file.rel}:${getFileSig(file.fullPath)}`).join('|')}\0${computeHash(extraTag || '')}\0${codeHash}`;
       let compiled;
       const canUseBundleCache = bundleCache &&

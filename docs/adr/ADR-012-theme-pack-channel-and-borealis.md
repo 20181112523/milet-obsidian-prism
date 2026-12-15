@@ -6,9 +6,9 @@ Date: 2026-12-16
 
 ## Decision
 
-1. `Ch30 themePack` is an on-demand top-level channel with a 384 KiB expression budget.
+1. `Ch30 themePack` is an on-demand top-level channel with a `1,456 KiB` (`1,490,944 B`) expression budget.
 2. `themeId: classic` is the default and compiles, injects, and retains zero theme-pack bytes.
-3. Built-in Borealis ships only its CSS, trusted asset bridge, client controller, and static assets.
+3. Built-in Borealis ships its CSS, trusted asset bridge, client controller, static assets, and two maintainer-approved read-only deterministic prebuilt engine bundles (`vendor/borealis/engines/borealis-orb-v7.bundle.js` and `vendor/borealis/engines/borealis-props-3d.bundle.js`) built from the frozen concept-site source without rewriting or splitting shaders/Three.js; these two bundles bypass `minifySingleSource`, are locked in the Law 2 size ratchet, and all hand-written source modules strictly retain the `<= 800 lines / 40 KiB` cap.
 4. External `kind: theme` DLCs provide declarative CSS and integrity-declared static files.
 5. External themes cannot execute scripts, native binaries, or other executable pack content.
 6. CSS and each declared file are checked before the channel injects a theme.

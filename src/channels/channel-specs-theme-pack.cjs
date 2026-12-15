@@ -16,6 +16,8 @@ const THEME_PACK_SPECS = Object.freeze([
       'vendor/borealis/borealis-styles-workspace.css',
       'vendor/borealis/borealis-styles-home.css',
       'vendor/borealis/borealis-asset-bridge.js',
+      'vendor/borealis/engines/borealis-orb-v7.bundle.js',
+      'vendor/borealis/engines/borealis-props-3d.bundle.js',
       'vendor/borealis/borealis-action-orb.js',
       'vendor/borealis/borealis-model-picker.js',
       'vendor/borealis/borealis-workspace-fx.js',
@@ -30,7 +32,7 @@ const THEME_PACK_SPECS = Object.freeze([
     bindingConst: 'THEME_ASSET_BINDING',
     respectSkippedByLiveCfg: true,
     tracksSkippedNonHost: true,
-    budgetBytes: 384 * 1024,
+    budgetBytes: 1456 * 1024,
     probeLines: [
       'hasThemePack: Boolean(window.__agPrismThemePack && window.__agPrismThemePack.getStatus?.()?.status !== \'destroyed\')',
       "themePackCodeHash: String((window.__agPrismThemePack || globalThis.__agPrismThemePack)?.__prismCodeHash || '')",
