@@ -151,6 +151,7 @@ const ADR012_PREBUILT_ENGINE_RATCHET = Object.freeze({
   'vendor/borealis/engines/borealis-orb-v7.bundle.js': { maxLines: 2074, maxBytes: 316658 },
   'vendor/borealis/engines/borealis-props-3d.bundle.js': { maxLines: 4294, maxBytes: 840674 },
   'vendor/borealis/engines/borealis-kit-status.bundle.js': { maxLines: 2, maxBytes: 79798 },
+  'vendor/borealis/engines/borealis-fluid-stage.bundle.js': { maxLines: 2, maxBytes: 80739 },
 });
 
 // Legacy CSS --_* and <=4-char short variables in style.css (Constitution Law 6: strictly non-growing).

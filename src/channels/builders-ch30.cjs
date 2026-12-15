@@ -22,6 +22,7 @@ const BOREALIS_FILES = Object.freeze([
   'vendor/borealis/engines/borealis-orb-v7.bundle.js',
   'vendor/borealis/engines/borealis-props-3d.bundle.js',
   'vendor/borealis/engines/borealis-kit-status.bundle.js',
+  'vendor/borealis/engines/borealis-fluid-stage.bundle.js',
   'vendor/borealis/borealis-prism-compat.js',
   'vendor/borealis/borealis-icons-status.js',
   'vendor/borealis/borealis-action-orb.js',
@@ -68,6 +69,7 @@ const THEME_PACK_REMOVE_EXPRESSION = `(() => {
     '__agPrismBorealisOrbEngine',
     '__agPrismBorealisProps3DEngine',
     '__agPrismBorealisKitEngine',
+    '__agPrismBorealisFluidEngine',
     '__agPrismBorealisCss',
     '__agPrismThemeAssetResolve',
   ]) {
