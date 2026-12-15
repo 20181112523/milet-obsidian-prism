@@ -25,20 +25,20 @@
   const TIER_RANK = { none: 0, unread: 1, waiting: 2, running: 3, error: 4 };
 
   const ICON_SPECS = [
-    { sel: TOGGLE_SEL, kind: 'fn', fn: 'iconSidebarToggle', size: 15 },
-    { sel: 'button[aria-label="后退"], button[aria-label="Back"], [data-testid="nav-back-button"]', kind: 'fn', fn: 'iconArrowLeft', size: 14, markNav: true },
-    { sel: 'button[aria-label="前进"], button[aria-label="Forward"], [data-testid="nav-forward-button"]', kind: 'fn', fn: 'iconArrowRight', size: 14, markNav: true },
-    { sel: '[data-testid="sidebar-search-button"]', kind: 'fn', fn: 'iconSearch', size: 14 },
-    { sel: '[data-testid="conversation-filter-button"]', kind: 'fn', fn: 'iconSearch', size: 13 },
-    { sel: '[data-testid="new-conversation-button"]', kind: 'micro', id: 'new-chat', size: 16 },
-    { sel: '[data-testid="automations-button"]', kind: 'fn', fn: 'iconBolt', size: 14 },
-    { sel: '[data-testid="plugins-button"]', kind: 'fn', fn: 'iconPlugins', size: 14 },
-    { sel: '[data-testid="settings-button"], [data-testid="open-settings-button"]', kind: 'fn', fn: 'iconSettings', size: 15, addCaret: true },
-    { sel: '[data-testid="sidebar-add-project-button"]', kind: 'fn', fn: 'iconPlus', size: 14 },
-    { sel: '[data-testid="customize-sidebar-button"]', kind: 'fn', fn: 'iconMoreHorizontal', size: 15 },
-    { sel: '[data-testid="toggle-aux-sidebar"]', kind: 'fn', fn: 'iconRightDrawer', size: 15 },
-    { sel: '[data-testid="add-context-button"]', kind: 'micro', id: 'attach', size: 16 },
-    { sel: '[data-testid="ag-prism-dock-trigger"]', kind: 'micro', id: 'prism-dock', size: 17 },
+    [TOGGLE_SEL, 0, 'iconSidebarToggle', 15],
+    ['button[aria-label="后退"],button[aria-label="Back"],[data-testid="nav-back-button"]', 0, 'iconArrowLeft', 14, 1],
+    ['button[aria-label="前进"],button[aria-label="Forward"],[data-testid="nav-forward-button"]', 0, 'iconArrowRight', 14, 1],
+    ['[data-testid="sidebar-search-button"]', 0, 'iconSearch', 14],
+    ['[data-testid="conversation-filter-button"]', 0, 'iconSearch', 13],
+    ['[data-testid="new-conversation-button"]', 1, 'new-chat', 16],
+    ['[data-testid="automations-button"]', 0, 'iconBolt', 14],
+    ['[data-testid="plugins-button"]', 0, 'iconPlugins', 14],
+    ['[data-testid="settings-button"],[data-testid="open-settings-button"]', 0, 'iconSettings', 15, 2],
+    ['[data-testid="sidebar-add-project-button"]', 0, 'iconPlus', 14],
+    ['[data-testid="customize-sidebar-button"]', 0, 'iconMoreHorizontal', 15],
+    ['[data-testid="toggle-aux-sidebar"]', 0, 'iconRightDrawer', 15],
+    ['[data-testid="add-context-button"]', 1, 'attach', 16],
+    ['[data-testid="ag-prism-dock-trigger"]', 1, 'prism-dock', 17],
   ];
 
   const stateToTier = (st) => (st === 'error' ? 'error' : (st === 'thinking' || st === 'task' || st === 'settling') ? 'running' : (st === 'approval' || st === 'question') ? 'waiting' : st === 'done-unread' ? 'unread' : 'none');
@@ -147,99 +147,73 @@
     }
 
     function pruneEphemeralRefs() {
-      pruneSet(markedNavs);
-      pruneSet(hiddenSvgs);
-      pruneSet(replacedSpinners);
-      pruneSet(markedRows);
-      pruneSet(markedTimes);
-      if (lastActiveRow && lastActiveRow.isConnected === false) lastActiveRow = null;
-      if (tipAnchor && tipAnchor.isConnected === false) hideTooltip();
-      if (wsHiliteEl && wsHiliteEl.isConnected === false) wsHiliteEl = null;
+      for (const s of [markedNavs, hiddenSvgs, replacedSpinners, markedRows, markedTimes]) pruneSet(s);
+      if (lastActiveRow?.isConnected === false) lastActiveRow = null;
+      if (tipAnchor?.isConnected === false) hideTooltip();
+      if (wsHiliteEl?.isConnected === false) wsHiliteEl = null;
+    }
+
+    function insertLeading(btn, wrap, before) {
+      if (before && before.parentNode === btn) btn.insertBefore(wrap, before);
+      else if (btn.firstChild) btn.insertBefore(wrap, btn.firstChild);
+      else btn.appendChild(wrap);
     }
 
     function syncBrandMarks() {
       const kit = getKit();
       if (!kit || typeof kit.createBorealisBrandMark !== 'function' || !doc?.querySelectorAll) return;
       pruneMap(mountedBrands, (v) => v.wrap);
-      let nodes;
-      try { nodes = doc.querySelectorAll(BRAND_SEL); } catch { return; }
+      let nodes; try { nodes = doc.querySelectorAll(BRAND_SEL); } catch { return; }
       for (let i = 0; i < nodes.length; i += 1) {
         const btn = nodes[i];
         if (!btn) continue;
         const cur = mountedBrands.get(btn);
-        if (cur && cur.wrap.parentNode === btn && cur.polarity === polarity) {
-          btn.setAttribute(BRAND_SWAPPED, '1'); keepKitVisible(cur.wrap); continue;
-        }
+        if (cur && cur.wrap.parentNode === btn && cur.polarity === polarity) { btn.setAttribute(BRAND_SWAPPED, '1'); keepKitVisible(cur.wrap); continue; }
         if (cur) { try { cur.wrap.remove(); } catch {} mountedBrands.delete(btn); }
         let orig = null;
         const svgs = btn.querySelectorAll?.('svg') || [];
-        for (let j = 0; j < svgs.length; j += 1) {
-          if (svgs[j].getAttribute(KIT_SVG) !== '1' && !svgs[j].closest?.('.ag-br-brand-icon')) { orig = svgs[j]; break; }
-        }
-        let mark = null;
-        try { mark = kit.createBorealisBrandMark(polarity, 18, `br-sb-${brandSeq++}`); } catch {}
+        for (let j = 0; j < svgs.length; j += 1) if (svgs[j].getAttribute(KIT_SVG) !== '1' && !svgs[j].closest?.('.ag-br-brand-icon')) { orig = svgs[j]; break; }
+        let mark = null; try { mark = kit.createBorealisBrandMark(polarity, 18, `br-sb-${brandSeq++}`); } catch {}
         if (!mark) continue;
-        tagKitSvgs(mark);
-        if (orig) hideSvg(orig);
-        btn.setAttribute(BRAND_SWAPPED, '1');
+        tagKitSvgs(mark); if (orig) hideSvg(orig); btn.setAttribute(BRAND_SWAPPED, '1');
         const wrap = mkOwned(doc, 'span', 'ag-br-kit-icon ag-br-brand-icon', { 'aria-hidden': 'true' });
-        wrap.appendChild(mark);
-        if (orig && orig.parentNode === btn) btn.insertBefore(wrap, orig);
-        else if (btn.firstChild) btn.insertBefore(wrap, btn.firstChild);
-        else btn.appendChild(wrap);
-        mountedBrands.set(btn, { wrap, polarity });
+        wrap.appendChild(mark); insertLeading(btn, wrap, orig); mountedBrands.set(btn, { wrap, polarity });
       }
     }
 
     function syncNavigationIcons() {
       const kit = getKit();
       if (!kit || !doc?.querySelectorAll) return;
-      pruneMap(mountedIcons);
-      pruneMap(mountedCarets);
-
+      pruneMap(mountedIcons); pruneMap(mountedCarets);
       for (let s = 0; s < ICON_SPECS.length; s += 1) {
-        const spec = ICON_SPECS[s];
-        let nodes;
-        try { nodes = doc.querySelectorAll(spec.sel); } catch { continue; }
+        const [sel, isMicro, name, sz, flag] = ICON_SPECS[s];
+        let nodes; try { nodes = doc.querySelectorAll(sel); } catch { continue; }
         for (let i = 0; i < nodes.length; i += 1) {
           const raw = nodes[i];
           if (!raw || raw.closest?.(`[data-testid="app-logo-menu-trigger"], [${OWNED}="1"]`)) continue;
           const tag = String(raw.tagName || '').toUpperCase();
           const btn = tag !== 'BUTTON' && tag !== 'A' && raw.querySelector?.('button') ? raw.querySelector('button') : raw;
           if (!btn) continue;
-          if (spec.markNav) { btn.setAttribute(NAV_BTN, '1'); markedNavs.add(btn); }
-
+          if (flag === 1) { btn.setAttribute(NAV_BTN, '1'); markedNavs.add(btn); }
           const cur = mountedIcons.get(btn);
-          if (cur && cur.parentNode === btn) {
-            btn.setAttribute(SWAPPED, '1'); keepKitVisible(cur); hideOrigSvgsInBtn(btn);
-          } else if (!btn.closest?.(`[${SWAPPED}="1"]`) && !btn.querySelector?.(`[${SWAPPED}="1"], .ag-br-kit-icon`)) {
+          if (cur && cur.parentNode === btn) { btn.setAttribute(SWAPPED, '1'); keepKitVisible(cur); hideOrigSvgsInBtn(btn); }
+          else if (!btn.closest?.(`[${SWAPPED}="1"]`) && !btn.querySelector?.(`[${SWAPPED}="1"], .ag-br-kit-icon`)) {
             let icon = null;
             try {
-              if (spec.kind === 'micro' && canMicro() && typeof kit.createMicroIconDual === 'function') icon = kit.createMicroIconDual(spec.id, spec.size || 16);
-              else if (spec.kind === 'fn' && typeof kit[spec.fn] === 'function') icon = kit[spec.fn](spec.size || 15);
+              if (isMicro && canMicro() && typeof kit.createMicroIconDual === 'function') icon = kit.createMicroIconDual(name, sz || 16);
+              else if (!isMicro && typeof kit[name] === 'function') icon = kit[name](sz || 15);
             } catch {}
             if (!icon) continue;
-            tagKitSvgs(icon);
-            const first = hideOrigSvgsInBtn(btn);
-            btn.setAttribute(SWAPPED, '1');
+            tagKitSvgs(icon); const first = hideOrigSvgsInBtn(btn); btn.setAttribute(SWAPPED, '1');
             const wrap = mkOwned(doc, 'span', 'ag-br-kit-icon', { 'aria-hidden': 'true' });
-            wrap.appendChild(icon);
-            if (first && first.parentNode === btn) btn.insertBefore(wrap, first);
-            else if (btn.firstChild) btn.insertBefore(wrap, btn.firstChild);
-            else btn.appendChild(wrap);
-            mountedIcons.set(btn, wrap);
-          } else {
-            hideOrigSvgsInBtn(btn);
-          }
-
-          if (spec.addCaret && typeof kit.iconChevronDown === 'function' && !mountedCarets.has(btn)) {
+            wrap.appendChild(icon); insertLeading(btn, wrap, first); mountedIcons.set(btn, wrap);
+          } else hideOrigSvgsInBtn(btn);
+          if (flag === 2 && typeof kit.iconChevronDown === 'function' && !mountedCarets.has(btn)) {
             const cSvg = kit.iconChevronDown(12);
             if (cSvg) {
               tagKitSvgs(cSvg);
               const caret = mkOwned(doc, 'span', 'ag-br-settings-caret', { 'aria-hidden': 'true' });
-              caret.appendChild(cSvg);
-              btn.appendChild(caret);
-              mountedCarets.set(btn, caret);
+              caret.appendChild(cSvg); btn.appendChild(caret); mountedCarets.set(btn, caret);
             }
           }
         }
@@ -273,6 +247,24 @@
       }
     }
 
+    function unregisterStatusThread(eng, tid, rec) {
+      const targetRec = rec || statusSlots.get(tid) || null;
+      try {
+        if (eng) {
+          if (typeof eng.unregisterThread === 'function') eng.unregisterThread(tid);
+          else {
+            eng.setThreadState?.(tid, 'idle');
+            const e = eng.entries?.get?.(tid);
+            if (e) { try { eng.clearSettleTimer?.(e); } catch {} e.canvas = e.ctx = e.slotEl = null; eng.entries.delete(tid); }
+            eng.syncRafLoop?.();
+          }
+        }
+      } catch {}
+      if (targetRec?.slot) { if (tipAnchor === targetRec.slot) hideTooltip(); try { targetRec.slot.remove(); } catch {} }
+      if (targetRec?.host) syncRowActiveAttr(targetRec.host, 'idle');
+      statusSlots.delete(tid);
+    }
+
     function ensureStatusEngine() {
       if (statusEngine || destroyed) return statusEngine;
       const kit = getKit();
@@ -284,11 +276,10 @@
           onSettleComplete(tid) {
             if (destroyed || !statusEngine) return;
             const rec = statusSlots.get(tid);
-            if (!rec || !rec.host || rec.host.isConnected === false) { statusEngine.setThreadState(tid, 'idle'); return; }
+            if (!rec || !rec.host || rec.host.isConnected === false) { unregisterStatusThread(statusEngine, tid, rec); return; }
             const next = isRowSelected(rec.host) ? 'idle' : 'done-unread';
-            statusEngine.setThreadState(tid, next);
-            rec.state = next;
-            syncRowActiveAttr(rec.host, next);
+            if (next === 'idle') { unregisterStatusThread(statusEngine, tid, rec); return; }
+            statusEngine.setThreadState(tid, next); rec.state = next; syncRowActiveAttr(rec.host, next);
           },
         });
       } catch { statusEngine = null; }
@@ -324,12 +315,10 @@
     function ensureSlot(tid, host, spinner, eng) {
       let rec = statusSlots.get(tid);
       if (!rec || !rec.slot || rec.host !== host) {
-        if (rec?.slot) try { rec.slot.remove(); } catch {}
+        if (rec?.slot) { if (tipAnchor === rec.slot) hideTooltip(); try { rec.slot.remove(); } catch {} }
         const slot = mkOwned(doc, 'span', 'ag-br-status-slot', { 'data-testid': 'borealis-status-badge', 'data-state': 'idle', 'aria-hidden': 'true' });
         rec = { host, slot, state: 'idle', startedAt: Date.now() };
-        statusSlots.set(tid, rec);
-        slotToTid.set(slot, tid);
-        eng.registerThread(tid, slot, 'idle');
+        statusSlots.set(tid, rec); slotToTid.set(slot, tid); eng.registerThread(tid, slot, 'idle');
       }
       if (spinner && spinner.parentNode) {
         spinner.setAttribute(REPLACED_SP, '1');
@@ -347,9 +336,11 @@
     }
 
     function applyRowStatus(tid, row, spinner, eng, flags) {
-      const prev = eng.getThreadState(tid);
-      const desired = inferState(row, spinner, prev, flags);
-      if (desired === 'idle' && !statusSlots.has(tid)) { syncRowActiveAttr(row, 'idle'); return; }
+      const prev = eng.getThreadState(tid), desired = inferState(row, spinner, prev, flags);
+      if (desired === 'idle') {
+        if (statusSlots.has(tid) || eng.entries?.has?.(tid)) unregisterStatusThread(eng, tid, statusSlots.get(tid));
+        syncRowActiveAttr(row, 'idle'); return;
+      }
       const rec = ensureSlot(tid, row, spinner, eng);
       let finalSt = prev;
       if (desired === 'begin-settle') { eng.beginSettle(tid, prev === 'task' ? 'task' : 'thinking'); finalSt = 'settling'; }
@@ -393,10 +384,11 @@
       }
 
       for (const [tid, rec] of Array.from(statusSlots.entries())) {
-        if (!alive.has(tid) || !rec.host || rec.host.isConnected === false) {
-          try { eng.setThreadState(tid, 'idle'); rec.slot?.remove?.(); } catch {}
-          if (tipAnchor === rec.slot) hideTooltip();
-          statusSlots.delete(tid);
+        if (!alive.has(tid) || !rec.host || rec.host.isConnected === false || !rec.slot || rec.slot.isConnected === false) unregisterStatusThread(eng, tid, rec);
+      }
+      if (eng.entries?.entries) {
+        for (const [tid, e] of Array.from(eng.entries.entries())) {
+          if (!statusSlots.has(tid) || !e?.slotEl || e.slotEl.isConnected === false) unregisterStatusThread(eng, tid, statusSlots.get(tid) || null);
         }
       }
     }
@@ -489,18 +481,54 @@
       }
     }
 
+    const WS_ID_ATTRS = ['data-project-id', 'data-sidebar-section-drop-id', 'data-sidebar-section-id', 'data-workspace-id', 'data-path'];
+    const cleanWsId = (raw) => { const s = String(raw || '').trim(); return !s || s === 'main-section-header' || s === 'standalone' ? '' : s; };
     const readWsName = (hdr) => String((hdr?.querySelector?.('[data-testid="project-header-label"], .ag-prism-part-proj-name') || hdr)?.textContent || '').trim().replace(/\s+/g, ' ');
-    const readWsId = (hdr) => String(hdr?.getAttribute?.('data-project-id') || hdr?.closest?.('[data-project-id]')?.getAttribute?.('data-project-id') || hdr?.getAttribute?.('data-workspace-id') || hdr?.getAttribute?.('data-path') || '').trim();
+    function readWsId(hdr) {
+      let cur = hdr;
+      for (let d = 0; d < 7 && cur; d += 1) {
+        for (let i = 0; i < WS_ID_ATTRS.length; i += 1) { const v = cleanWsId(cur.getAttribute?.(WS_ID_ATTRS[i])); if (v) return v; }
+        if (cur.getAttribute?.('data-testid') === 'conversation-list-sidebar') break;
+        cur = cur.parentElement || cur.parentNode;
+      }
+      return '';
+    }
+
+    function isHeaderHidden(hdr, list) {
+      if (!hdr || hdr.isConnected === false) return true;
+      const gcs = typeof root.getComputedStyle === 'function' ? root.getComputedStyle : null;
+      let cur = hdr;
+      while (cur && cur !== list && cur !== doc && cur !== doc?.documentElement) {
+        if (cur.hidden === true || cur.getAttribute?.('aria-hidden') === 'true') return true;
+        const st = cur.style, isPartGrid = Boolean(cur.classList?.contains?.('ag-prism-part-grid'));
+        if (st?.display === 'none' || st?.visibility === 'hidden' || (!isPartGrid && st?.pointerEvents === 'none')) return true;
+        const parent = cur.parentElement || cur.parentNode;
+        const isShell = parent === list || Boolean(cur.classList?.contains?.('ag-prism-partitions-root'));
+        if (gcs) {
+          try {
+            const cs = gcs(cur);
+            if (cs && (cs.visibility === 'hidden' || (!isPartGrid && cs.pointerEvents === 'none') || ((!isCollapsed || !isShell) && cs.display === 'none'))) return true;
+          } catch {}
+        }
+        cur = parent;
+      }
+      return false;
+    }
+
+    function listWorkspaceHeaders(list) {
+      if (!list?.querySelectorAll) return [];
+      const all = Array.from(list.querySelectorAll('.ag-prism-part-proj-btn')).concat(Array.from(list.querySelectorAll('[data-testid="project-header"]')));
+      return all.filter((h) => !isHeaderHidden(h, list));
+    }
 
     function collectRailWorkspaces(list) {
-      const out = [], seen = new Set();
-      const hdrs = list?.querySelectorAll?.('[data-testid="project-header"], .ag-prism-part-proj-btn') || [];
+      const out = [], seenIds = new Set(), seenNames = new Set(), hdrs = listWorkspaceHeaders(list);
       for (let i = 0; i < hdrs.length && out.length < 14; i += 1) {
         const hdr = hdrs[i], name = readWsName(hdr), id = readWsId(hdr), normName = name.toLowerCase();
-        const dedup = id || normName;
-        if (!name || seen.has(dedup)) continue;
-        seen.add(dedup);
-        const grp = hdr.closest?.('.ag-prism-part-project') || hdr.closest?.('[data-testid="project-header-container"]')?.parentElement || hdr.parentElement?.parentElement;
+        if (!name || (id ? seenIds.has(id) : seenNames.has(normName))) continue;
+        if (id) seenIds.add(id);
+        seenNames.add(normName);
+        const grp = hdr.closest?.('.ag-prism-part-project') || hdr.closest?.('[data-sidebar-section-drop-id], [data-sidebar-section-id]') || hdr.closest?.('[data-testid="project-header-container"]')?.parentElement || hdr.parentElement?.parentElement;
         let active = false, tier = 'none';
         const rows = grp?.querySelectorAll?.('[data-testid="conversation-row-sidebar"], .ag-prism-part-conv-row') || [];
         for (let r = 0; r < rows.length; r += 1) {
@@ -515,16 +543,9 @@
     }
 
     function findLiveWorkspaceHeader(id, normName) {
-      const list = doc?.querySelector?.(LIST_SEL);
-      const hdrs = list?.querySelectorAll?.('[data-testid="project-header"], .ag-prism-part-proj-btn') || [];
-      if (id) {
-        for (let i = 0; i < hdrs.length; i += 1) {
-          if (readWsId(hdrs[i]) === id) return hdrs[i];
-        }
-      }
-      for (let i = 0; i < hdrs.length; i += 1) {
-        if (readWsName(hdrs[i]).toLowerCase() === normName) return hdrs[i];
-      }
+      const hdrs = listWorkspaceHeaders(doc?.querySelector?.(LIST_SEL));
+      if (id) { for (let i = 0; i < hdrs.length; i += 1) if (readWsId(hdrs[i]) === id) return hdrs[i]; }
+      for (let i = 0; i < hdrs.length; i += 1) if (readWsName(hdrs[i]).toLowerCase() === normName) return hdrs[i];
       return null;
     }
 
@@ -538,26 +559,19 @@
         if (destroyed) return;
         const liveHdr = findLiveWorkspaceHeader(id, normName);
         if (!liveHdr || liveHdr.isConnected === false) return;
+        const partSec = liveHdr.closest?.('.ag-prism-part-section[data-collapsed="true"]');
+        if (partSec) try { partSec.querySelector?.('.ag-prism-part-sec-toggle')?.click?.(); } catch {}
         if (liveHdr.getAttribute?.('aria-expanded') === 'false') try { liveHdr.click(); } catch {}
         try { liveHdr.scrollIntoView?.({ block: 'nearest', behavior: isMotionReduced() ? 'auto' : 'smooth' }); } catch {}
         if (wsHiliteEl && wsHiliteEl !== liveHdr) try { wsHiliteEl.removeAttribute(WS_HILITE_ATTR); } catch {}
-        wsHiliteEl = liveHdr;
-        try { liveHdr.setAttribute(WS_HILITE_ATTR, '1'); } catch {}
+        wsHiliteEl = liveHdr; try { liveHdr.setAttribute(WS_HILITE_ATTR, '1'); } catch {}
         if (wsHiliteTimer) root.clearTimeout?.(wsHiliteTimer);
         if (typeof root.setTimeout === 'function') {
-          wsHiliteTimer = root.setTimeout(() => {
-            wsHiliteTimer = 0;
-            if (wsHiliteEl) try { wsHiliteEl.removeAttribute(WS_HILITE_ATTR); } catch {}
-            wsHiliteEl = null;
-          }, 700);
+          wsHiliteTimer = root.setTimeout(() => { wsHiliteTimer = 0; if (wsHiliteEl) try { wsHiliteEl.removeAttribute(WS_HILITE_ATTR); } catch {} wsHiliteEl = null; }, 700);
         }
       };
-      if (typeof root.setTimeout === 'function') {
-        if (expandTimer) root.clearTimeout?.(expandTimer);
-        expandTimer = root.setTimeout(() => { expandTimer = 0; focusNow(); }, 95);
-      } else {
-        focusNow();
-      }
+      if (typeof root.setTimeout === 'function') { if (expandTimer) root.clearTimeout?.(expandTimer); expandTimer = root.setTimeout(() => { expandTimer = 0; focusNow(); }, 95); }
+      else focusNow();
     }
 
     function syncCollapsedRail() {
@@ -671,11 +685,9 @@
 
     function destroy() {
       if (destroyed) return;
-      destroyed = true;
-      hideTooltip();
-      if (localTimer) { root.clearTimeout?.(localTimer); localTimer = 0; }
-      if (expandTimer) { root.clearTimeout?.(expandTimer); expandTimer = 0; }
-      if (wsHiliteTimer) { root.clearTimeout?.(wsHiliteTimer); wsHiliteTimer = 0; }
+      destroyed = true; hideTooltip();
+      for (const t of [localTimer, expandTimer, wsHiliteTimer]) if (t) root.clearTimeout?.(t);
+      localTimer = expandTimer = wsHiliteTimer = 0;
       if (mercuryRaf) { root.cancelAnimationFrame?.(mercuryRaf); mercuryRaf = 0; }
       if (wsHiliteEl) { try { wsHiliteEl.removeAttribute(WS_HILITE_ATTR); } catch {} wsHiliteEl = null; }
       for (const o of [htmlObs, toggleObs, listRo]) try { o?.disconnect?.(); } catch {}
@@ -684,34 +696,14 @@
       listeners.length = 0;
       try { statusEngine?.destroy?.(); } catch {}
       statusEngine = null;
-
       try { doc?.documentElement?.removeAttribute?.(COLLAPSED_ATTR); mercuryList?.removeAttribute?.(MERCURY_READY); } catch {}
       for (const n of [mercuryPill, railBox, tipEl]) try { n?.remove?.(); } catch {}
       mercuryList = mercuryPill = railBox = tipEl = tipText = lastActiveRow = null;
-
-      const clearMap = (map, attr, nodeFn) => {
-        for (const [k, v] of map.entries()) {
-          if (attr) try { k?.removeAttribute?.(attr); } catch {}
-          try { (nodeFn ? nodeFn(v) : v)?.remove?.(); } catch {}
-        }
-        map.clear();
-      };
-      const clearSet = (set, attr, props) => {
-        for (const el of set) {
-          try { el?.removeAttribute?.(attr); } catch {}
-          if (props) for (const p of props) try { el?.style?.removeProperty?.(p); } catch {}
-        }
-        set.clear();
-      };
-      clearMap(mountedBrands, BRAND_SWAPPED, (v) => v.wrap);
-      clearMap(mountedIcons, SWAPPED);
-      clearMap(mountedCarets, null);
-      clearMap(statusSlots, null, (v) => v.slot);
-      clearSet(markedNavs, NAV_BTN);
-      clearSet(markedRows, ROW_ACTIVE);
-      clearSet(markedTimes, ROW_TIME);
-      clearSet(hiddenSvgs, HIDDEN_SVG, ['display', 'visibility']);
-      clearSet(replacedSpinners, REPLACED_SP, ['display']);
+      const clearMap = (map, attr, fn) => { for (const [k, v] of map.entries()) { if (attr) try { k?.removeAttribute?.(attr); } catch {} try { (fn ? fn(v) : v)?.remove?.(); } catch {} } map.clear(); };
+      const clearSet = (set, attr, props) => { for (const el of set) { try { el?.removeAttribute?.(attr); } catch {} if (props) for (const p of props) try { el?.style?.removeProperty?.(p); } catch {} } set.clear(); };
+      clearMap(mountedBrands, BRAND_SWAPPED, (v) => v.wrap); clearMap(mountedIcons, SWAPPED); clearMap(mountedCarets, null); clearMap(statusSlots, null, (v) => v.slot);
+      clearSet(markedNavs, NAV_BTN); clearSet(markedRows, ROW_ACTIVE); clearSet(markedTimes, ROW_TIME);
+      clearSet(hiddenSvgs, HIDDEN_SVG, ['display', 'visibility']); clearSet(replacedSpinners, REPLACED_SP, ['display']);
     }
 
     return {
@@ -723,6 +715,7 @@
         mountedBrandCount: mountedBrands.size,
         mountedIconCount: mountedIcons.size,
         statusSlotCount: statusSlots.size,
+        engineEntryCount: statusEngine?.entries?.size ?? 0,
         mercuryReady: Boolean(mercuryList?.getAttribute?.(MERCURY_READY) === '1'),
         rafActive: Boolean(statusEngine?.isRafActive?.()),
       }),

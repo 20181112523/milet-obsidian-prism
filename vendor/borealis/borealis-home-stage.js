@@ -12,7 +12,7 @@
     double_ring: '双色陶瓷双环 · 轻掠极光球安全圈可激起张力丝带',
     glass_keycap: '柔光玻璃键帽 · 轻点让极光球转眸致意',
   };
-  const FALLBACK_SKIN_SWATCH = {
+  const SKIN_SW = {
     classic: 'linear-gradient(135deg, #456bd1 0%, #bba9f6 54%, #a0edf2 100%)',
     aurora: 'linear-gradient(135deg, #6254df 0%, #ca89ff 54%, #a8b4ff 100%)',
     mint_sky: 'linear-gradient(135deg, #15aab7 0%, #94dce5 54%, #fff9e9 100%)',
@@ -93,15 +93,15 @@
       return st.polarity;
     }
 
-    function paintStaticOnce(host) {
+    function paintOnce(host) {
       if (!host || st.destroyed || doc?.hidden) return;
       try { if (host.isSuspended?.()) { host.setSuspended?.(false); host.setSuspended?.(true); } else host.paintNow?.(); } catch {}
     }
-    function snapAllStaticFrames() {
+    function snapFrames() {
       if (st.destroyed || doc?.hidden) return;
       eng.fluid?.setPalette?.(resolveStudio(st.presetId, st.polarity).fluid, true);
-      paintStaticOnce(eng.orb);
-      paintStaticOnce(eng.props);
+      paintOnce(eng.orb);
+      paintOnce(eng.props);
     }
 
     function setSubtitle(text, holdMs = 3400) {
@@ -146,7 +146,7 @@
       after(() => { if (hostEl.getAttribute('data-val') === nextText) hostEl.textContent = nextText; }, 340);
     }
 
-    function updateClockTime(forceRoll) {
+    function syncClock(forceRoll) {
       if (!ui.clockBtn) return;
       const now = new Date();
       const h = now.getHours();
@@ -237,7 +237,7 @@
       eng.fluid?.setForegroundFocus?.(Boolean(activePop));
     }
 
-    function populateRulerBtn(btn, items, fallbackLabel) {
+    function fillRuler(btn, items, fallbackLabel) {
       if (!btn) return;
       btn.replaceChildren();
       if (items.length === 0) {
@@ -262,26 +262,30 @@
     }
 
     function refreshLiveStats() {
-      if (st.destroyed || !ui.quotasBtn || !ui.overviewBtn) return;
+      if (st.destroyed || !ui.quotasBtn || !ui.overviewBtn) return false;
       const snap = mods.prismCompat?.readHomeTelemetry?.() || { quotas: { gemini: null, partner: null }, usage: null };
       const qItems = [];
       if (snap.quotas?.gemini) qItems.push({ dot: 'is-cobalt', label: 'Gemini', value: `${snap.quotas.gemini.pct}%` });
       if (snap.quotas?.partner) qItems.push({ dot: 'is-sage', label: 'Claude', value: `${snap.quotas.partner.pct}%`, sepBefore: qItems.length > 0 });
-      populateRulerBtn(ui.quotasBtn, qItems, '配额池');
+      fillRuler(ui.quotasBtn, qItems, '配额池');
 
       const oItems = [];
-      const u = snap.usage;
+      const u = snap.usage || mods.prismCompat?.readRealUsageBreakdown?.() || null;
       const totTok = Number(u?.totalTokens ?? u?.tokens ?? u?.total) || 0;
       const tok = totTok > 0 ? (mods.prismCompat?.formatCompactTokens?.(totTok) || '') : '';
       if (u && u.sessions > 0) oItems.push({ dot: '', value: String(u.sessions), label: '会话', valFirst: true });
       if (tok) oItems.push({ dot: '', value: tok, label: '', sepBefore: oItems.length > 0 });
-      populateRulerBtn(ui.overviewBtn, oItems, '本地脉搏');
+      fillRuler(ui.overviewBtn, oItems, '本地脉搏');
       eng.popovers?.refresh?.();
-      if (oItems.length === 0 && Date.now() - st.lastUsageReqAt > 4000) {
-        st.lastUsageReqAt = Date.now();
-        const gen = st.mountGen;
-        mods.prismCompat?.requestUsageSummary?.(() => { if (!st.destroyed && st.mountGen === gen) refreshLiveStats(); });
+      if (oItems.length === 0) {
+        const b = root.__agPrismUsageBridge;
+        if (b && typeof b.listSummaries === 'function' && (typeof b.isOnline !== 'function' || b.isOnline()) && Date.now() - st.lastUsageReqAt > 1200) {
+          st.lastUsageReqAt = Date.now();
+          const g = st.mountGen;
+          mods.prismCompat?.requestUsageSummary?.(() => { if (!st.destroyed && st.mountGen === g) refreshLiveStats(); });
+        }
       }
+      return oItems.length > 0;
     }
 
     function buildBottomBar() {
@@ -317,10 +321,10 @@
         const sid = skinOrder[i];
         const sSpec = skins[sid];
         const btn = el(doc, 'button', 'ag-br-swatch-btn is-pearl', { type: 'button', 'data-skin': sid, 'aria-label': `Orb skin ${sSpec?.en || sid}`, title: sSpec?.name || sid });
-        btn.style.background = sid === 'amber_gold' ? '#f7e86d' : (sSpec?.swatch || FALLBACK_SKIN_SWATCH[sid] || '#456bd1');
+        btn.style.background = sid === 'amber_gold' ? '#f7e86d' : (sSpec?.swatch || SKIN_SW[sid] || '#456bd1');
         btn.addEventListener('click', () => {
           eng.orb?.setSkin?.(sid, { persist: true, instant: st.suspended || st.reducedMotion });
-          if (st.suspended) paintStaticOnce(eng.orb);
+          if (st.suspended) paintOnce(eng.orb);
           const orb = getOrbCircle();
           eng.fluid?.triggerRadialPulse?.(orb.cx, orb.cy, 0.55);
           setSubtitle(`极光球已换装「${sSpec?.name || sid}」丝绒皮肤`);
@@ -369,7 +373,7 @@
         st.pendingDblOriginIdx = st.clockShapeIdx;
         st.pendingDblOriginAt = nowMs;
         const nextShape = morphClockToIndex(st.clockShapeIdx + 1, false);
-        updateClockTime(!st.clockAnalog);
+        syncClock(!st.clockAnalog);
         const r = ui.clockBtn.getBoundingClientRect?.();
         if (r) { eng.fluid?.triggerRadialPulse?.(r.left + r.width * 0.5, r.top + r.height * 0.5, 0.85); eng.fluid?.pulseTypingBeat?.(0.5); }
         eng.props?.gentleLiftAll?.(0.7);
@@ -385,7 +389,7 @@
         }
         st.pendingDblOriginIdx = null;
         st.clockAnalog = !st.clockAnalog;
-        updateClockTime(false);
+        syncClock(false);
         const r = ui.clockBtn.getBoundingClientRect?.();
         if (r) eng.fluid?.triggerRadialPulse?.(r.left + r.width * 0.5, r.top + r.height * 0.5, 0.65);
         setSubtitle(st.clockAnalog ? 'Pixel M3E 时钟已切换为「极简模拟双针」表盘' : 'Pixel M3E 时钟已切换为「数字钟」表盘');
@@ -423,7 +427,7 @@
       skinBtns = [];
     }
 
-    function tagHomeAuxiliaryNodes(homeEl) {
+    function tagAux(homeEl) {
       const inputBox = homeEl.querySelector?.('[data-testid="agent-input-box"]');
       const greeting = homeEl.querySelector?.('[data-testid="home-greeting"]');
       if (greeting && inputBox) {
@@ -493,7 +497,7 @@
       ui.orbResetBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
         eng.orb?.resetOrientation?.();
-        if (st.suspended) paintStaticOnce(eng.orb);
+        if (st.suspended) paintOnce(eng.orb);
         ui.orbResetBtn?.setAttribute?.('data-visible', 'false');
         setSubtitle('3D 丝绒极光球已轻盈回正');
       });
@@ -504,10 +508,10 @@
       ui.subtitle = el(doc, 'p', 'ag-br-home-subtitle');
       addAll(ui.subtitleWrap, [ui.subtitle]);
       addAll(ui.stage, [heroRow, ui.subtitleWrap, buildClockElement(), buildBottomBar()]);
-      updateClockTime(false);
-      if (typeof root.setInterval === 'function') st.clockTimer = root.setInterval(() => { if (!doc?.hidden && !st.destroyed && st.mountGen === gen) updateClockTime(false); }, 15000);
+      syncClock(false);
+      if (typeof root.setInterval === 'function') st.clockTimer = root.setInterval(() => { if (!doc?.hidden && !st.destroyed && st.mountGen === gen) syncClock(false); }, 15000);
       homeEl.insertBefore(ui.stage, homeEl.firstChild || null);
-      tagHomeAuxiliaryNodes(homeEl);
+      tagAux(homeEl);
 
       if (typeof mods.createHomeStatsPopoversController === 'function') {
         try {
@@ -522,7 +526,12 @@
           });
         } catch { eng.popovers = null; }
       }
-      mods.prismCompat?.requestUsageSummary?.(() => { if (!st.destroyed && st.mountGen === gen) refreshLiveStats(); });
+      const kickUsage = () => {
+        if (st.destroyed || st.mountGen !== gen) return;
+        if (!refreshLiveStats()) mods.prismCompat?.requestUsageSummary?.(() => { if (!st.destroyed && st.mountGen === gen) refreshLiveStats(); });
+      };
+      kickUsage();
+      for (const ms of [220, 620, 1400]) after(kickUsage, ms);
 
       const spec = resolveStudio(st.presetId, st.polarity);
       const fluidEng = root.__agPrismBorealisFluidEngine;
@@ -557,7 +566,7 @@
               const cur = resolveStudio(st.presetId, st.polarity);
               eng.orb.setBgHex?.(cur.baseBg, true, false);
               eng.orb.setRimTint?.(cur.rimTint, cur.rimStrength, true);
-              if (st.suspended && !doc?.hidden) paintStaticOnce(eng.orb);
+              if (st.suspended && !doc?.hidden) paintOnce(eng.orb);
             },
             onSkinChange: () => updateDockStates(),
             onTiltChange: (tilted) => ui.orbResetBtn?.setAttribute?.('data-visible', tilted ? 'true' : 'false'),
@@ -587,7 +596,7 @@
               setSubtitle(`${sp?.name || '陶瓷雕塑'} 轻掠极光球安全圈，激起一缕清透张力丝带`, 3400);
             },
           });
-          if (st.suspended) paintStaticOnce(eng.props);
+          if (st.suspended) paintOnce(eng.props);
         } catch { eng.props = null; }
       }
 
@@ -608,9 +617,9 @@
         if (st.destroyed || st.mountGen !== gen) return;
         st.pageHidden = Boolean(doc?.hidden);
         if (st.pageHidden) return;
-        updateClockTime(false);
+        syncClock(false);
         refreshLiveStats();
-        if (st.suspended) snapAllStaticFrames();
+        if (st.suspended) snapFrames();
       };
       listen(doc, 'visibilitychange', onReveal, false);
       listen(root, 'focus', onReveal, false);
@@ -622,7 +631,7 @@
           const w = entries[0]?.contentRect?.width || 0;
           if (!st.suspended && w > 20 && st.lastHomeWidth > 20 && Math.abs(w - st.lastHomeWidth) >= 28) fireRail(w < st.lastHomeWidth);
           if (w > 20) st.lastHomeWidth = w;
-          if (st.suspended) snapAllStaticFrames();
+          if (st.suspended) snapFrames();
           eng.popovers?.syncPosition?.();
         });
         try { st.resizeObs.observe(homeEl); } catch {}
@@ -635,13 +644,13 @@
       updateDockStates();
       after(() => {
         if (st.destroyed || st.mountGen !== gen || !ui.stage) return;
-        tagHomeAuxiliaryNodes(homeEl);
-        if (st.suspended) snapAllStaticFrames();
+        tagAux(homeEl);
+        if (st.suspended) snapFrames();
         eng.popovers?.syncPosition?.();
       }, 160);
     }
 
-    function applyStudioVisuals(instant) {
+    function applyStudio(instant) {
       if (!resolveStudio) return;
       const spec = resolveStudio(st.presetId, st.polarity);
       const shouldSnap = Boolean(instant || st.suspended || st.reducedMotion);
@@ -650,7 +659,7 @@
       eng.props?.setEnv?.(spec.propsEnv, shouldSnap);
       if (shouldSnap) {
         eng.fluid?.setPalette?.(spec.fluid, true);
-        if (st.suspended) { paintStaticOnce(eng.orb); paintStaticOnce(eng.props); }
+        if (st.suspended) { paintOnce(eng.orb); paintOnce(eng.props); }
       } else {
         eng.fluid?.transitionToStudio?.(spec.fluid, false);
       }
@@ -665,16 +674,16 @@
       const spec = PRESET_SPECS[nextId];
       if (!st.clockAnalog && ui.clockPath && typeof spec.defaultClockShape === 'number') {
         morphClockToIndex(spec.defaultClockShape, !ui.stage);
-        updateClockTime(false);
+        syncClock(false);
       }
-      applyStudioVisuals(!ui.stage);
+      applyStudio(!ui.stage);
     }
 
     function setPolarity(nextPol) {
       const normalized = nextPol === 'light' ? 'light' : 'dark';
       if (normalized === st.polarity) return;
       st.polarity = normalized;
-      applyStudioVisuals(false);
+      applyStudio(false);
     }
 
     function syncVisibility() {
@@ -687,8 +696,8 @@
       const domPol = syncPolarityFromDom();
       if (ui.hostHome !== homeEl || !ui.stage) mount(homeEl);
       else {
-        tagHomeAuxiliaryNodes(homeEl);
-        if (domPol !== prevPol) applyStudioVisuals(true);
+        tagAux(homeEl);
+        if (domPol !== prevPol) applyStudio(true);
         refreshLiveStats();
       }
     }
@@ -706,7 +715,7 @@
       const wasHidden = st.pageHidden;
       st.pageHidden = Boolean(doc?.hidden);
       if (next === st.suspended) {
-        if (next && !st.pageHidden && (wasHidden || eng.orb?.getDrawCount?.() === 0 || eng.props?.getDrawCount?.() === 0)) snapAllStaticFrames();
+        if (next && !st.pageHidden && (wasHidden || eng.orb?.getDrawCount?.() === 0 || eng.props?.getDrawCount?.() === 0)) snapFrames();
         return;
       }
       st.suspended = next;
@@ -721,7 +730,7 @@
 
     return {
       syncVisibility, setPreset, setPolarity, setReducedMotion, setSuspended,
-      setOrbSkin: (sid, opts) => { const res = eng.orb?.setSkin?.(sid, opts) || 'classic'; if (st.suspended) paintStaticOnce(eng.orb); return res; },
+      setOrbSkin: (sid, opts) => { const res = eng.orb?.setSkin?.(sid, opts) || 'classic'; if (st.suspended) paintOnce(eng.orb); return res; },
       pokeOrb: () => eng.orb?.triggerWhip?.('poke_snap'),
       triggerOrbAction: (name) => eng.orb?.playAction?.(name) || false,
       triggerPropSpin: (idx) => eng.props?.triggerShowcaseSpin?.(idx) || null,

@@ -87,6 +87,8 @@
     let portal = null;
     let dom = null;
     let activeTrigger = null;
+    let prevAriaExpanded = null;
+    let hadAriaExpanded = false;
     let hostCtx = null;
     let open = false;
     let closeTimer = 0;
@@ -548,10 +550,18 @@
       clearNeighborPush();
       doc?.documentElement?.removeAttribute?.('data-ag-br-mp-open');
       if (activeTrigger) {
-        try { activeTrigger.setAttribute('aria-expanded', 'false'); } catch {}
+        try {
+          if (hadAriaExpanded && prevAriaExpanded !== null) {
+            activeTrigger.setAttribute('aria-expanded', prevAriaExpanded);
+          } else {
+            activeTrigger.removeAttribute('aria-expanded');
+          }
+        } catch {}
         if (focusTrigger) activeTrigger.focus?.();
       }
       activeTrigger = null;
+      prevAriaExpanded = null;
+      hadAriaExpanded = false;
       hostCtx = null;
       if (portal) {
         const deadPortal = portal;
@@ -590,10 +600,13 @@
         return false;
       }
 
+      if (activeTrigger) close(false);
       teardownPortalImmediate();
       closeCompetingPopups(ctx);
       doc?.documentElement?.setAttribute?.('data-ag-br-mp-open', '1');
       activeTrigger = trigger;
+      hadAriaExpanded = Boolean(trigger.hasAttribute?.('aria-expanded'));
+      prevAriaExpanded = hadAriaExpanded ? trigger.getAttribute('aria-expanded') : null;
       hostCtx = ctx;
       catalog = built.models;
       plannerFamilies = built.plannerFamilies;

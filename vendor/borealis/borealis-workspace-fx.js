@@ -54,10 +54,12 @@
     function isSubagentNodeRunning(node) {
       if (!node || node.isConnected === false) return false;
       if (node.getAttribute?.('data-ag-sub-running') === '1') return true;
-      if (node.querySelector?.('.ag-br-status-slot[data-state="thinking"], .ag-br-status-slot[data-state="task"]')) return true;
+      if (node.getAttribute?.('aria-busy') === 'true') return true;
+      if (node.getAttribute?.('data-running') === 'true' || node.getAttribute?.('data-state') === 'running') return true;
+      if (node.querySelector?.('.ag-br-status-slot[data-state="thinking"], .ag-br-status-slot[data-state="task"], .ag-br-status-slot[data-state="tool"], [data-ag-br-status="thinking"], [data-ag-br-status="task"], [data-ag-br-status="tool"]')) return true;
       const spinner = node.querySelector?.('[data-testid="status-loading-spinner"]');
       if (spinner && spinner.getAttribute?.('data-ag-br-hidden-native') !== '1' && spinner.style?.display !== 'none') return true;
-      return /\b(?:working|running|active)\b/i.test(String(node.textContent || ''));
+      return false;
     }
 
     function detectSwarmStats() {
