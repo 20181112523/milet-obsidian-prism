@@ -7,56 +7,107 @@
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const PRESET_IDS = ['terracotta', 'porcelain', 'lilac_mint', 'deep_night'];
   const CLOCK_SHAPES = ['cookie7', 'clover4', 'softSquare', 'circle'];
-  const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const WEEKDAYS_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
   const PRESET_SPECS = {
     terracotta: {
       label: 'Terracotta',
       swatch: '#ee9b6b',
-      light: { baseBg: '#f6efe7', leftArch: '#ebd5c1', podiumColor: '#ee9b6b' },
-      dark: { baseBg: '#171312', leftArch: '#2b201b', podiumColor: '#b9653f' },
+      light: {
+        baseBg: '#f6efe7',
+        leftArch: '#ead6c2',
+        podiumColor: '#ee9b6b',
+        rimTint: [0.98, 0.66, 0.48],
+        propsEnv: 'terracotta',
+      },
+      dark: {
+        baseBg: '#171312',
+        leftArch: '#2b201b',
+        podiumColor: '#b9653f',
+        rimTint: [0.78, 0.46, 0.34],
+        propsEnv: 'midnight',
+      },
       podiumShape: 'cookie12',
       podiumRot: 0,
-      defaultSkin: 'classic',
+      defaultClockShape: 0,
     },
     porcelain: {
       label: 'Porcelain',
       swatch: '#8fb9fa',
-      light: { baseBg: '#f3f6fb', leftArch: '#dce8fc', podiumColor: '#98bef8' },
-      dark: { baseBg: '#13161e', leftArch: '#1e2638', podiumColor: '#3b64b8' },
+      light: {
+        baseBg: '#f3f6fb',
+        leftArch: '#dce8fc',
+        podiumColor: '#8fb9fa',
+        rimTint: [0.62, 0.80, 0.92],
+        propsEnv: 'mint',
+      },
+      dark: {
+        baseBg: '#13161e',
+        leftArch: '#1e2638',
+        podiumColor: '#3b64b8',
+        rimTint: [0.36, 0.56, 0.90],
+        propsEnv: 'midnight',
+      },
       podiumShape: 'softSquare',
       podiumRot: -8,
-      defaultSkin: 'classic',
+      defaultClockShape: 2,
     },
     lilac_mint: {
       label: 'Lilac Mint',
       swatch: '#b399f4',
-      light: { baseBg: '#f3eefa', leftArch: '#cbeee4', podiumColor: '#b399f4' },
-      dark: { baseBg: '#15121d', leftArch: '#193131', podiumColor: '#6f55b8' },
+      light: {
+        baseBg: '#f3eefa',
+        leftArch: '#cbeee4',
+        podiumColor: '#b399f4',
+        rimTint: [0.72, 0.66, 0.98],
+        propsEnv: 'lilac',
+      },
+      dark: {
+        baseBg: '#15121d',
+        leftArch: '#193131',
+        podiumColor: '#6f55b8',
+        rimTint: [0.56, 0.46, 0.90],
+        propsEnv: 'midnight',
+      },
       podiumShape: 'clover4',
       podiumRot: 14,
-      defaultSkin: 'aurora',
+      defaultClockShape: 1,
     },
     deep_night: {
       label: 'Deep Night',
       swatch: '#2654f0',
-      light: { baseBg: '#060810', leftArch: '#142654', podiumColor: '#2654f0' },
-      dark: { baseBg: '#060810', leftArch: '#142654', podiumColor: '#2654f0' },
+      light: {
+        baseBg: '#060810',
+        leftArch: '#142654',
+        podiumColor: '#2654f0',
+        rimTint: [0.22, 0.50, 0.94],
+        propsEnv: 'midnight',
+      },
+      dark: {
+        baseBg: '#060810',
+        leftArch: '#142654',
+        podiumColor: '#2654f0',
+        rimTint: [0.22, 0.50, 0.94],
+        propsEnv: 'midnight',
+      },
       podiumShape: 'flower8',
       podiumRot: 14,
-      defaultSkin: 'classic',
+      defaultClockShape: 0,
     },
   };
 
-  function resolveStudioColors(id, pol) {
+  function resolveStudio(id, pol) {
     const spec = PRESET_SPECS[id] || PRESET_SPECS.terracotta;
     const tone = pol === 'light' ? spec.light : spec.dark;
     return {
       baseBg: tone.baseBg,
       leftArch: tone.leftArch,
       podiumColor: tone.podiumColor,
+      rimTint: tone.rimTint,
+      propsEnv: tone.propsEnv,
       podiumShape: spec.podiumShape,
       podiumRot: spec.podiumRot,
+      defaultClockShape: spec.defaultClockShape,
     };
   }
 
@@ -79,10 +130,10 @@
   }
 
   function shapeRadius(kind, theta) {
-    if (kind === 'cookie12') return 0.90 + 0.088 * Math.cos(12 * theta);
+    if (kind === 'cookie12') return 0.91 + 0.082 * Math.cos(12 * theta);
     if (kind === 'cookie7') return 0.89 + 0.095 * Math.cos(7 * theta);
     if (kind === 'clover4') return 0.82 + 0.175 * Math.cos(4 * theta);
-    if (kind === 'flower8') return 0.85 + 0.135 * Math.cos(8 * theta);
+    if (kind === 'flower8') return 0.85 + 0.140 * Math.cos(8 * theta);
     if (kind === 'softSquare') {
       const c = Math.abs(Math.cos(theta));
       const s = Math.abs(Math.sin(theta));
@@ -123,6 +174,9 @@
     let bgCanvas = null;
     let bgCtx = null;
     let propsCanvas = null;
+    let orbSlotEl = null;
+    let orbCanvas = null;
+    let whipCanvas = null;
     let orbHost = null;
     let propsHost = null;
     let clockBtn = null;
@@ -145,7 +199,7 @@
     let lastTs = 0;
     let timeSec = 0;
     let drawCount = 0;
-    let stickersLoaded = { banana: false, lab: false };
+    let velvetAssetsRequested = { pile: false, normal: false };
 
     function renderClockFace() {
       if (!clockFaceEl) return;
@@ -159,30 +213,41 @@
         tSpan.textContent = `${hh}:${mm}`;
         const dSpan = doc.createElement('span');
         dSpan.className = 'ag-br-clock-day';
-        dSpan.textContent = `${DAY_NAMES[now.getDay()]} ${now.getDate()}`;
+        dSpan.textContent = WEEKDAYS_ZH[now.getDay()];
         clockFaceEl.appendChild(tSpan);
         clockFaceEl.appendChild(dSpan);
       } else {
-        const dial = createSvgEl(doc, 'svg', { viewBox: '0 0 64 64', width: '56', height: '56' });
+        /* 1:1 Pixel M3E chunky rounded analog hands + floating orbiting second dot */
+        const dial = createSvgEl(doc, 'svg', { viewBox: '0 0 82 82', width: '82', height: '82' });
         const hDeg = ((now.getHours() % 12) + now.getMinutes() / 60) * 30;
         const mDeg = (now.getMinutes() + now.getSeconds() / 60) * 6;
         const sDeg = now.getSeconds() * 6;
-        const hand = (deg, len, width, color) => {
-          const rad = ((deg - 90) * Math.PI) / 180;
-          return createSvgEl(doc, 'line', {
-            x1: '32',
-            y1: '32',
-            x2: (32 + Math.cos(rad) * len).toFixed(1),
-            y2: (32 + Math.sin(rad) * len).toFixed(1),
-            stroke: color,
-            'stroke-width': String(width),
-            'stroke-linecap': 'round',
-          });
-        };
-        dial.appendChild(hand(hDeg, 13, 3.2, 'currentColor'));
-        dial.appendChild(hand(mDeg, 19, 2.2, 'currentColor'));
-        dial.appendChild(hand(sDeg, 21, 1.3, 'var(--ag-borealis-home-clock-accent)'));
-        dial.appendChild(createSvgEl(doc, 'circle', { cx: '32', cy: '32', r: '2.6', fill: 'currentColor' }));
+        const rad = (deg) => ((deg - 90) * Math.PI) / 180;
+        const hRad = rad(hDeg);
+        const mRad = rad(mDeg);
+        const sRad = rad(sDeg);
+        dial.appendChild(createSvgEl(doc, 'line', {
+          x1: '41', y1: '41',
+          x2: (41 + Math.cos(hRad) * 14).toFixed(1),
+          y2: (41 + Math.sin(hRad) * 14).toFixed(1),
+          stroke: 'currentColor', 'stroke-width': '5.4', 'stroke-linecap': 'round',
+        }));
+        dial.appendChild(createSvgEl(doc, 'line', {
+          x1: '41', y1: '41',
+          x2: (41 + Math.cos(mRad) * 21).toFixed(1),
+          y2: (41 + Math.sin(mRad) * 21).toFixed(1),
+          stroke: 'currentColor', 'stroke-width': '4.0', 'stroke-linecap': 'round',
+          opacity: '0.86',
+        }));
+        dial.appendChild(createSvgEl(doc, 'circle', {
+          cx: (41 + Math.cos(sRad) * 25.5).toFixed(1),
+          cy: (41 + Math.sin(sRad) * 25.5).toFixed(1),
+          r: '3.2',
+          fill: 'var(--ag-borealis-home-clock-accent)',
+        }));
+        dial.appendChild(createSvgEl(doc, 'circle', {
+          cx: '41', cy: '41', r: '3.2', fill: 'currentColor',
+        }));
         clockFaceEl.appendChild(dial);
       }
       if (clockBtn) {
@@ -191,12 +256,27 @@
       }
     }
 
+    function getOrbCircle() {
+      const rect = orbSlotEl?.getBoundingClientRect?.();
+      if (rect && rect.width > 10) {
+        return {
+          cx: rect.left + rect.width * 0.5,
+          cy: rect.top + rect.height * 0.5,
+          r: rect.width * 0.5,
+        };
+      }
+      const sr = stageEl?.getBoundingClientRect?.();
+      const w = sr?.width || 1180;
+      const h = sr?.height || 860;
+      return { cx: (sr?.left || 0) + w * 0.62, cy: (sr?.top || 0) + h * 0.36, r: 68 };
+    }
+
     function paintBackdrop(dt) {
       if (!bgCtx || !bgCanvas || destroyed) return;
       const dpr = Math.min(root.devicePixelRatio || 1, 2);
       const rect = bgCanvas.getBoundingClientRect?.();
-      const w = Math.max(320, rect?.width || 1000);
-      const h = Math.max(240, rect?.height || 700);
+      const w = Math.max(320, rect?.width || 1100);
+      const h = Math.max(240, rect?.height || 760);
       const pw = Math.round(w * dpr);
       const ph = Math.round(h * dpr);
       if (bgCanvas.width !== pw || bgCanvas.height !== ph) {
@@ -208,8 +288,8 @@
       timeSec += reducedMotion ? d * 0.2 : d;
       if (morphProg < 1) morphProg = reducedMotion ? 1 : Math.min(1, morphProg + d / 0.52);
 
-      const fromSpec = resolveStudioColors(prevPresetId, polarity);
-      const toSpec = resolveStudioColors(presetId, polarity);
+      const fromSpec = resolveStudio(prevPresetId, polarity);
+      const toSpec = resolveStudio(presetId, polarity);
       const t = morphProg < 0.5 ? 4 * morphProg * morphProg * morphProg : 1 - Math.pow(-2 * morphProg + 2, 3) / 2;
 
       bgCtx.save();
@@ -217,30 +297,38 @@
       bgCtx.fillStyle = mixHex(fromSpec.baseBg, toSpec.baseBg, t);
       bgCtx.fillRect(0, 0, w, h);
 
-      /* Bottom-left pure-flat M3E Arch accent field */
-      const archR = Math.min(w, h) * 0.34;
-      const archX = w * 0.08;
-      const archY = h * 0.94;
-      const sway = reducedMotion ? 0 : Math.sin(timeSec * 0.9) * 6;
+      /* Bottom-left diagonal pure-flat M3E Arch accent field */
+      const archR = Math.min(w, h) * 0.32;
+      const archX = w * 0.055;
+      const archY = h * 0.96;
+      const sway = reducedMotion ? 0 : Math.sin(timeSec * 0.85) * 4.5;
       bgCtx.save();
       bgCtx.translate(archX + sway, archY);
-      bgCtx.rotate(0.36);
+      bgCtx.rotate(0.38);
       bgCtx.fillStyle = mixHex(fromSpec.leftArch, toSpec.leftArch, t);
       bgCtx.beginPath();
       bgCtx.moveTo(-archR * 0.72, archR * 0.55);
-      bgCtx.lineTo(-archR * 0.72, -archR * 0.12);
-      bgCtx.arc(0, -archR * 0.12, archR * 0.72, Math.PI, 0, false);
+      bgCtx.lineTo(-archR * 0.72, -archR * 0.14);
+      bgCtx.arc(0, -archR * 0.14, archR * 0.72, Math.PI, 0, false);
       bgCtx.lineTo(archR * 0.72, archR * 0.55);
       bgCtx.closePath();
       bgCtx.fill();
       bgCtx.restore();
 
-      /* Behind-orb giant M3E morphing podium (100% pure flat, 0 muddy glow) */
-      const podiumCx = w * 0.5 + Math.min(190, w * 0.145);
-      const podiumCy = h * 0.36;
-      const podiumR = Math.min(w, h) * (w < 820 ? 0.21 : 0.255);
-      const rotDeg = fromSpec.podiumRot + (toSpec.podiumRot - fromSpec.podiumRot) * t + (reducedMotion ? 0 : Math.sin(timeSec * 0.45) * 2.2);
-      const breath = 1 + (reducedMotion ? 0 : Math.sin(timeSec * 1.1) * 0.012);
+      /* Giant behind-orb M3E morphing podium anchored dynamically to the real 7.0 Orb center */
+      let podiumCx = w * 0.62;
+      let podiumCy = h * 0.36;
+      let podiumR = Math.min(w, h) * (w < 820 ? 0.20 : 0.235);
+      const orbRect = orbSlotEl?.getBoundingClientRect?.();
+      if (rect && orbRect && orbRect.width > 20) {
+        podiumCx = (orbRect.left + orbRect.width * 0.5) - rect.left;
+        podiumCy = (orbRect.top + orbRect.height * 0.5) - rect.top;
+        podiumR = Math.max(116, Math.min(206, orbRect.width * 1.48));
+      }
+
+      const rotDeg = fromSpec.podiumRot + (toSpec.podiumRot - fromSpec.podiumRot) * t +
+        (reducedMotion ? 0 : Math.sin(timeSec * 0.42) * 1.8);
+      const breath = 1 + (reducedMotion ? 0 : Math.sin(timeSec * 1.05) * 0.01);
       const samples = 96;
 
       bgCtx.save();
@@ -292,24 +380,96 @@
         const btn = presetBtns[i];
         btn.setAttribute('aria-pressed', btn.getAttribute('data-preset') === presetId ? 'true' : 'false');
       }
-      const activeSkin = orbHost?.getSkinId?.() || 'classic';
+      const activeSkin = orbHost?.getSkin?.() || 'classic';
       for (let i = 0; i < skinBtns.length; i += 1) {
         const btn = skinBtns[i];
         btn.setAttribute('aria-pressed', btn.getAttribute('data-skin') === activeSkin ? 'true' : 'false');
       }
     }
 
-    function loadStickerImg(imgEl, relPath, key) {
-      const bridge = root.__agPrismBorealisAssetBridge;
-      if (!bridge || typeof bridge.loadAssetObjectUrl !== 'function') return;
-      bridge.loadAssetObjectUrl(relPath, 'borealis').then((url) => {
-        if (destroyed || !imgEl.isConnected) return;
-        imgEl.onload = () => {
-          stickersLoaded[key] = true;
-          imgEl.setAttribute('data-loaded', '1');
-        };
-        imgEl.src = url;
-      }).catch(() => {});
+    function buildBottomBar() {
+      const bar = createEl(doc, 'div', 'ag-br-home-bar');
+      bar.setAttribute('data-testid', 'borealis-home-dock');
+
+      /* Left lightweight telemetry capsules matching qa_V631_clock_verify.png */
+      const statsPill = createEl(doc, 'div', 'ag-br-home-stat-pill');
+      const addMetric = (dotCls, label, val) => {
+        const seg = doc.createElement('span');
+        seg.className = 'ag-br-home-stat-seg';
+        if (dotCls) {
+          const dot = doc.createElement('span');
+          dot.className = `ag-br-home-stat-dot ${dotCls}`;
+          seg.appendChild(dot);
+        }
+        const lbl = doc.createElement('span');
+        lbl.className = 'ag-br-home-stat-lbl';
+        lbl.textContent = label;
+        const vEl = doc.createElement('strong');
+        vEl.className = 'ag-br-home-stat-val';
+        vEl.textContent = val;
+        seg.appendChild(lbl);
+        seg.appendChild(vEl);
+        statsPill.appendChild(seg);
+      };
+      addMetric('is-cobalt', 'Gemini', '78%');
+      addMetric('is-sage', 'GPT', '91%');
+      const div1 = doc.createElement('span');
+      div1.className = 'ag-br-home-dock-sep';
+      statsPill.appendChild(div1);
+      addMetric('', '148 会话', '4.82M');
+      bar.appendChild(statsPill);
+
+      /* Right Studio Preset + Velvet Skin switcher capsule */
+      const dock = createEl(doc, 'div', 'ag-br-home-dock');
+      const presetGroup = createEl(doc, 'div', 'ag-br-home-dock-group');
+      for (let i = 0; i < PRESET_IDS.length; i += 1) {
+        const pid = PRESET_IDS[i];
+        const spec = PRESET_SPECS[pid];
+        const btn = createEl(doc, 'button', 'ag-br-swatch-btn');
+        btn.type = 'button';
+        btn.setAttribute('data-preset', pid);
+        btn.setAttribute('aria-label', `Studio preset ${spec.label}`);
+        btn.setAttribute('title', spec.label);
+        btn.style.background = spec.swatch;
+        btn.addEventListener('click', () => {
+          setPreset(pid);
+          if (typeof onPresetSelected === 'function') onPresetSelected(pid);
+        });
+        presetBtns.push(btn);
+        presetGroup.appendChild(btn);
+      }
+      const sep = createEl(doc, 'span', 'ag-br-home-dock-sep');
+      const skinGroup = createEl(doc, 'div', 'ag-br-home-dock-group');
+      const orbEng = root.__agPrismBorealisOrbEngine;
+      const skins = orbEng?.SKINS || {};
+      const skinOrder = orbEng?.SKIN_IDS || ['classic', 'aurora', 'mint_sky', 'amber_gold'];
+      const fallbackSwatch = {
+        classic: 'linear-gradient(135deg, #456bd1 0%, #bba9f6 54%, #a0edf2 100%)',
+        aurora: 'linear-gradient(135deg, #6254df 0%, #ca89ff 54%, #a8b4ff 100%)',
+        mint_sky: 'linear-gradient(135deg, #15aab7 0%, #94dce5 54%, #fff9e9 100%)',
+        amber_gold: 'linear-gradient(135deg, #d88123 0%, #f6cc84 56%, #fff6dc 100%)',
+      };
+      for (let i = 0; i < skinOrder.length; i += 1) {
+        const sid = skinOrder[i];
+        const sSpec = skins[sid];
+        const btn = createEl(doc, 'button', 'ag-br-swatch-btn');
+        btn.type = 'button';
+        btn.setAttribute('data-skin', sid);
+        btn.setAttribute('aria-label', `Orb skin ${sSpec?.en || sid}`);
+        btn.setAttribute('title', sSpec?.name || sid);
+        btn.style.background = sSpec?.swatch || fallbackSwatch[sid] || '#456bd1';
+        btn.addEventListener('click', () => {
+          orbHost?.setSkin?.(sid, { persist: true });
+          updateDockStates();
+        });
+        skinBtns.push(btn);
+        skinGroup.appendChild(btn);
+      }
+      dock.appendChild(presetGroup);
+      dock.appendChild(sep);
+      dock.appendChild(skinGroup);
+      bar.appendChild(dock);
+      return bar;
     }
 
     function unmount() {
@@ -321,9 +481,9 @@
         root.clearInterval?.(clockTimer);
         clockTimer = 0;
       }
-      orbHost?.destroy?.();
+      try { orbHost?.destroy?.(); } catch {}
       orbHost = null;
-      propsHost?.destroy?.();
+      try { propsHost?.destroy?.(); } catch {}
       propsHost = null;
       if (stageEl) {
         stageEl.remove?.();
@@ -336,6 +496,9 @@
       bgCanvas = null;
       bgCtx = null;
       propsCanvas = null;
+      orbSlotEl = null;
+      orbCanvas = null;
+      whipCanvas = null;
       clockBtn = null;
       clockPathEl = null;
       clockFaceEl = null;
@@ -361,31 +524,29 @@
       propsCanvas = createEl(doc, 'canvas', 'ag-br-home-props-canvas');
       stageEl.appendChild(propsCanvas);
 
-      /* Centerpiece Hero Row: "Make it real" + 3D Velvet Borealis Orb */
+      /* Centerpiece Hero Poster Lockup: Ultra-bold "Make it real" + Verbatim 7.0 Orb baseline period */
       const heroRow = createEl(doc, 'div', 'ag-br-home-hero');
       const titleEl = createEl(doc, 'h1', 'ag-br-home-title');
       titleEl.textContent = 'Make it real';
-      const orbWrap = createEl(doc, 'div', 'ag-br-home-orb-wrap');
-      orbWrap.setAttribute('data-testid', 'borealis-home-orb');
-      orbWrap.setAttribute('title', 'Drag to spin 360 or tap Borealis');
-      const orbCanvas = createEl(doc, 'canvas', 'ag-br-home-orb-canvas');
-      const whipCanvas = createEl(doc, 'canvas', 'ag-br-home-whip-canvas');
-      orbWrap.appendChild(orbCanvas);
-      orbWrap.appendChild(whipCanvas);
+      orbSlotEl = createEl(doc, 'span', 'ag-br-orb-slot');
+      orbSlotEl.setAttribute('data-testid', 'borealis-home-orb');
+      const orbAnchor = createEl(doc, 'span', 'ag-br-orb-anchor');
+      orbCanvas = createEl(doc, 'canvas', 'ag-br-home-orb-canvas');
+      orbCanvas.setAttribute('aria-label', 'Borealis 3D Velvet Orb');
+      whipCanvas = createEl(doc, 'canvas', 'ag-br-home-whip-canvas');
+      orbAnchor.appendChild(orbCanvas);
+      orbAnchor.appendChild(whipCanvas);
+      orbSlotEl.appendChild(orbAnchor);
       heroRow.appendChild(titleEl);
-      heroRow.appendChild(orbWrap);
+      heroRow.appendChild(orbSlotEl);
       stageEl.appendChild(heroRow);
 
-      const subtitle = createEl(doc, 'div', 'ag-br-home-subtitle');
-      subtitle.textContent = 'Drag Borealis or play with the 3D studio sculptures';
-      stageEl.appendChild(subtitle);
-
-      /* Living M3E Morphing Clock */
+      /* Top-Left 82x82px High-Contrast Pixel M3E Living Clock */
       clockBtn = createEl(doc, 'button', 'ag-br-clock');
       clockBtn.type = 'button';
       clockBtn.setAttribute('data-testid', 'borealis-living-clock');
       clockBtn.setAttribute('aria-label', 'Living M3E clock');
-      clockBtn.setAttribute('title', 'Click to morph shape / Double-click for analog hands');
+      clockBtn.setAttribute('title', '单击切形变 · 双击切模拟双针');
       const clockSvg = createSvgEl(doc, 'svg', { class: 'ag-br-clock-svg', viewBox: '0 0 100 100', 'aria-hidden': 'true' });
       clockPathEl = createSvgEl(doc, 'path', { class: 'ag-br-clock-body', d: buildClockPath(CLOCK_SHAPES[clockShapeIdx]) });
       clockSvg.appendChild(clockPathEl);
@@ -410,99 +571,78 @@
         }, 1000);
       }
 
-      /* Two Playful Stickers via Asset Bridge */
-      const bananaImg = createEl(doc, 'img', 'ag-br-sticker ag-br-sticker-banana');
-      bananaImg.alt = 'Nano Banana sticker';
-      bananaImg.addEventListener('click', () => {
-        orbHost?.poke?.(-0.4, -0.3);
-        propsHost?.pulseAll?.();
-      });
-      const labImg = createEl(doc, 'img', 'ag-br-sticker ag-br-sticker-lab');
-      labImg.alt = 'Borealis Lab sticker';
-      labImg.addEventListener('click', () => {
-        orbHost?.poke?.(0.4, 0.3);
-        propsHost?.pulseAll?.();
-      });
-      stageEl.appendChild(bananaImg);
-      stageEl.appendChild(labImg);
-
-      /* Bottom Clean Micro-Capsule Dock (4 Studio Presets + 4 Velvet Skins) */
-      const dock = createEl(doc, 'div', 'ag-br-home-dock');
-      dock.setAttribute('data-testid', 'borealis-home-dock');
-      const presetGroup = createEl(doc, 'div', 'ag-br-home-dock-group');
-      for (let i = 0; i < PRESET_IDS.length; i += 1) {
-        const pid = PRESET_IDS[i];
-        const spec = PRESET_SPECS[pid];
-        const btn = createEl(doc, 'button', 'ag-br-swatch-btn');
-        btn.type = 'button';
-        btn.setAttribute('data-preset', pid);
-        btn.setAttribute('aria-label', `Studio preset ${spec.label}`);
-        btn.setAttribute('title', spec.label);
-        btn.style.background = spec.swatch;
-        btn.addEventListener('click', () => {
-          setPreset(pid);
-          if (typeof onPresetSelected === 'function') onPresetSelected(pid);
-        });
-        presetBtns.push(btn);
-        presetGroup.appendChild(btn);
-      }
-      const sep = createEl(doc, 'span', 'ag-br-home-dock-sep');
-      const skinGroup = createEl(doc, 'div', 'ag-br-home-dock-group');
-      const skins = mods.homeOrbShaders?.SKINS || {};
-      const skinOrder = mods.homeOrbShaders?.SKIN_IDS || ['classic', 'aurora', 'mint_sky', 'amber_gold'];
-      for (let i = 0; i < skinOrder.length; i += 1) {
-        const sid = skinOrder[i];
-        const sSpec = skins[sid];
-        const btn = createEl(doc, 'button', 'ag-br-swatch-btn');
-        btn.type = 'button';
-        btn.setAttribute('data-skin', sid);
-        btn.setAttribute('aria-label', `Orb skin ${sSpec?.label || sid}`);
-        btn.setAttribute('title', sSpec?.label || sid);
-        btn.style.background = sSpec?.swatch || '#456bd1';
-        btn.addEventListener('click', () => {
-          orbHost?.setSkin?.(sid);
-          updateDockStates();
-        });
-        skinBtns.push(btn);
-        skinGroup.appendChild(btn);
-      }
-      dock.appendChild(presetGroup);
-      dock.appendChild(sep);
-      dock.appendChild(skinGroup);
-      stageEl.appendChild(dock);
+      /* Bottom Delicate Micro-Dock (Stats Capsule + 4 Presets + 4 Velvet Skins) */
+      stageEl.appendChild(buildBottomBar());
 
       homeEl.insertBefore(stageEl, homeEl.firstChild || null);
 
-      /* Boot 3D Velvet Orb & Native WebGL2 4-Sculpture Stage */
-      const activeSpec = resolveStudioColors(presetId, polarity);
-      if (mods.homeOrbRender) {
-        orbHost = mods.homeOrbRender.createHomeOrbHost({
-          wrapEl: orbWrap,
-          orbCanvas,
-          whipCanvas,
-          initialBgHex: activeSpec.baseBg,
-          onSkinChange: () => updateDockStates(),
-        });
-      }
-      if (mods.homePropsGl) {
-        propsHost = mods.homePropsGl.createPropsGlStage({
-          canvas: propsCanvas,
-          initialPreset: presetId,
-          initialPolarity: polarity,
-          onSculptureTap: () => orbHost?.poke?.(0.25, 0.15),
-        });
+      /* Boot 100% Verbatim 7.0 Borealis Orb Engine & R21 Three.js 4-Sculpture Engine */
+      const activeSpec = resolveStudio(presetId, polarity);
+      const orbEng = root.__agPrismBorealisOrbEngine;
+      if (orbEng && typeof orbEng.createBorealisOrbHost === 'function') {
+        try {
+          orbHost = orbEng.createBorealisOrbHost({
+            orbCanvas,
+            whipCanvas,
+            initialBgHex: activeSpec.baseBg,
+            initialRimTint: activeSpec.rimTint,
+            initialSuspended: suspended,
+            loadAssetUrl(rel) {
+              if (String(rel).includes('pile')) velvetAssetsRequested.pile = true;
+              if (String(rel).includes('normal')) velvetAssetsRequested.normal = true;
+              const bridge = root.__agPrismBorealisAssetBridge;
+              if (bridge && typeof bridge.loadAssetObjectUrl === 'function') {
+                return bridge.loadAssetObjectUrl(rel, 'borealis');
+              }
+              return Promise.reject(new Error('no_asset_bridge'));
+            },
+            onSkinChange: () => updateDockStates(),
+          });
+        } catch {
+          orbHost = null;
+        }
       }
 
-      loadStickerImg(bananaImg, 'sticker_banana.png', 'banana');
-      loadStickerImg(labImg, 'sticker_lab_tag.png', 'lab');
+      const propsEng = root.__agPrismBorealisProps3DEngine;
+      if (propsEng && typeof propsEng.createProps3DStage === 'function') {
+        try {
+          propsHost = propsEng.createProps3DStage({
+            canvas: propsCanvas,
+            stageEl: homeEl,
+            initialEnv: activeSpec.propsEnv,
+            getOrbCircle,
+            initialSuspended: suspended,
+            interactiveUiSelector: 'button, a, input, [contenteditable="true"], .ag-br-home-bar, .ag-br-clock, .ag-br-orb-slot, .surface-composer, [data-testid="agent-input-box"]',
+            onDragLook(cx, cy) {
+              orbHost?.setExternalLookTarget?.(cx, cy);
+            },
+            onSculptureHover() {},
+            onSculptureTap(_spec, x, y) {
+              orbHost?.glanceAt?.(x, y, 760);
+            },
+            onOrbGraze(cx, cy) {
+              orbHost?.triggerPropBump?.(cx, cy);
+            },
+          });
+        } catch {
+          propsHost = null;
+        }
+      }
 
       orbHost?.setReducedMotion?.(reducedMotion);
       propsHost?.setReducedMotion?.(reducedMotion);
-      orbHost?.setSuspended?.(suspended);
-      propsHost?.setSuspended?.(suspended);
       updateDockStates();
       paintBackdrop(0.016);
       startBgLoop();
+    }
+
+    function applyStudioVisuals(instant) {
+      const spec = resolveStudio(presetId, polarity);
+      orbHost?.setThemeBg?.(spec.baseBg, Boolean(instant));
+      orbHost?.setRimTint?.(spec.rimTint, 0.36, Boolean(instant));
+      propsHost?.setEnv?.(spec.propsEnv, Boolean(instant));
+      updateDockStates();
+      paintBackdrop(0.016);
     }
 
     function setPreset(nextId) {
@@ -518,21 +658,20 @@
           morphProg = 0;
         }
       }
-      const spec = resolveStudioColors(presetId, polarity);
-      orbHost?.setBgHex?.(spec.baseBg);
-      propsHost?.setPreset?.(presetId, polarity);
-      updateDockStates();
-      paintBackdrop(0.016);
+      const spec = PRESET_SPECS[presetId];
+      if (!clockAnalog && clockPathEl && typeof spec.defaultClockShape === 'number') {
+        clockShapeIdx = spec.defaultClockShape;
+        clockPathEl.setAttribute('d', buildClockPath(CLOCK_SHAPES[clockShapeIdx]));
+        renderClockFace();
+      }
+      applyStudioVisuals(!stageEl);
     }
 
     function setPolarity(nextPol) {
       const normalized = nextPol === 'light' ? 'light' : 'dark';
       if (normalized === polarity) return;
       polarity = normalized;
-      const spec = resolveStudioColors(presetId, polarity);
-      orbHost?.setBgHex?.(spec.baseBg);
-      propsHost?.setPreset?.(presetId, polarity);
-      paintBackdrop(0.016);
+      applyStudioVisuals(false);
     }
 
     function syncVisibility() {
@@ -576,23 +715,40 @@
       syncVisibility,
       setPreset,
       setPolarity,
-      setOrbSkin: (sid) => orbHost?.setSkin?.(sid),
-      pokeOrb: (nx, ny) => orbHost?.poke?.(nx, ny),
-      dragOrb: (dx, dy) => orbHost?.dragBy?.(dx, dy),
-      pulseProps: () => propsHost?.pulseAll?.(),
+      setOrbSkin: (sid, opts) => orbHost?.setSkin?.(sid, opts) || 'classic',
+      pokeOrb: () => orbHost?.triggerWhip?.('poke_snap'),
+      triggerOrbAction: (name) => orbHost?.playAction?.(name) || false,
+      triggerPropSpin: (idx) => propsHost?.triggerShowcaseSpin?.(idx) || null,
       setReducedMotion,
       setSuspended,
       getDebugState() {
+        const orbSnap = orbHost?.getSnapshot?.() || null;
         return {
           mounted: Boolean(stageEl && stageEl.isConnected),
           presetId,
+          polarity,
           suspended,
           backdropDraws: drawCount,
           clockShape: CLOCK_SHAPES[clockShapeIdx],
           clockAnalog,
-          stickersLoaded: { ...stickersLoaded },
-          orb: orbHost?.getStats?.() || null,
-          props: propsHost?.getStats?.() || null,
+          orb: orbHost ? {
+            engine: 'v7-verbatim',
+            ready: Boolean(orbHost.isReady?.()),
+            skinId: orbHost.getSkin?.() || 'classic',
+            glError: orbSnap ? orbSnap.glError : 0,
+            drawCount: orbHost.getDrawCount?.() ?? 0,
+            suspended: Boolean(orbHost.isSuspended?.()),
+            velvetAssetsRequested: { ...velvetAssetsRequested },
+            snapshot: orbSnap,
+          } : null,
+          props: propsHost ? {
+            engine: 'r21-three-verbatim',
+            webgl2: true,
+            glError: propsHost.getGlError?.() ?? 0,
+            drawCount: propsHost.getDrawCount?.() ?? 0,
+            suspended: Boolean(propsHost.isSuspended?.()),
+            sculptures: propsHost.getSnapshots?.() || [],
+          } : null,
         };
       },
       destroy() {

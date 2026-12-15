@@ -264,10 +264,10 @@
       state.actionOrb?.syncDom?.();
       return true;
     },
-    setOrbSkin: (skinId) => state.homeStage?.setOrbSkin?.(skinId) || false,
-    pokeHomeOrb: (nx, ny) => state.homeStage?.pokeOrb?.(nx, ny),
-    dragHomeOrb: (dx, dy) => state.homeStage?.dragOrb?.(dx, dy),
-    pulseHomeProps: () => state.homeStage?.pulseProps?.(),
+    setOrbSkin: (skinId, opts) => state.homeStage?.setOrbSkin?.(skinId, opts) || false,
+    pokeHomeOrb: () => state.homeStage?.pokeOrb?.(),
+    triggerHomeOrbAction: (name) => state.homeStage?.triggerOrbAction?.(name) || false,
+    triggerHomePropSpin: (idx) => state.homeStage?.triggerPropSpin?.(idx) || null,
     rescan: () => runSubmoduleScan(root.document),
     loadAssetObjectUrl: (assetPath) => root.__agPrismBorealisAssetBridge?.loadAssetObjectUrl?.(assetPath, 'borealis'),
     destroy,

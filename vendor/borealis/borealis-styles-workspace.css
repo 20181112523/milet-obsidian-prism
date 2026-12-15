@@ -542,16 +542,17 @@ html[data-ag-theme-id="borealis"] .ag-br-orb-slot[data-orb-state="settling"][dat
   100% { opacity: 0; transform: translate(-50%, -50%) scale(0.32); }
 }
 
-/* 7. Borderless Spatial Dual-Sheet Model & Effort Picker (V6.13 Spec: 5px Gap, 20/10 + 10/20, JS data-push) */
+/* 7. Borderless Spatial Dual-Sheet Model & Effort Picker (V6.13 Spec: 5px Gap, 20/10 + 10/20, HoverSteady, data-push) */
 html[data-ag-theme-id="borealis"] .ag-br-mp-portal {
   position: fixed;
   z-index: 2147483000;
-  width: 312px;
+  width: 326px;
   max-width: calc(100vw - 24px);
   display: flex;
   flex-direction: column;
   gap: 5px;
   font-family: var(--ag-borealis-sans);
+  font-variant-numeric: tabular-nums;
   pointer-events: auto;
 }
 
@@ -566,9 +567,32 @@ html[data-ag-theme-id="borealis"] .ag-br-mp-sheet-top {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-height: 310px;
+  max-height: 356px;
   overflow-y: auto;
 }
+
+html[data-ag-theme-id="borealis"] .ag-br-mp-pool-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px 3px;
+  font-size: 11px;
+  color: var(--ag-borealis-ink-3);
+}
+
+html[data-ag-theme-id="borealis"] .ag-br-mp-pool-head.is-spaced {
+  margin-top: 6px;
+  padding-top: 7px;
+}
+
+html[data-ag-theme-id="borealis"] .ag-br-mp-pool-title { font-weight: 600; color: var(--ag-borealis-ink-2); }
+html[data-ag-theme-id="borealis"] .ag-br-mp-pool-quota { display: inline-flex; align-items: center; gap: 6px; }
+html[data-ag-theme-id="borealis"] .ag-br-mp-pool-bar { width: 32px; height: 4px; border-radius: 999px; background-color: var(--ag-borealis-surface-high); overflow: hidden; }
+html[data-ag-theme-id="borealis"] .ag-br-mp-pool-fill { display: block; height: 100%; border-radius: inherit; }
+html[data-ag-theme-id="borealis"] .ag-br-mp-pool-fill.is-cobalt { background-color: #5c8fee; }
+html[data-ag-theme-id="borealis"] .ag-br-mp-pool-fill.is-sage { background-color: #3b9c88; }
 
 html[data-ag-theme-id="borealis"] .ag-br-mp-sheet-bot {
   background-color: var(--ag-borealis-surface) !important;
@@ -576,7 +600,7 @@ html[data-ag-theme-id="borealis"] .ag-br-mp-sheet-bot {
   outline: 0 !important;
   border-radius: 10px 10px 20px 20px;
   box-shadow: var(--ag-borealis-shadow-e3);
-  padding: 10px 11px 11px;
+  padding: 10px 12px 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -601,7 +625,7 @@ html[data-ag-theme-id="borealis"] .ag-br-mp-row {
   width: 100%;
   min-height: 34px;
   padding: 6px 10px;
-  border: none;
+  border: 0;
   border-radius: 11px;
   background: transparent;
   color: var(--ag-borealis-ink-2);
@@ -615,6 +639,12 @@ html[data-ag-theme-id="borealis"] .ag-br-mp-row {
   text-align: left;
   transition: background-color 140ms ease, color 140ms ease;
 }
+
+html[data-ag-theme-id="borealis"] .ag-br-mp-row-left { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+html[data-ag-theme-id="borealis"] .ag-br-mp-icon { flex: none; opacity: 0.78; }
+html[data-ag-theme-id="borealis"] .ag-br-mp-row[aria-selected="true"] .ag-br-mp-icon { opacity: 1; }
+html[data-ag-theme-id="borealis"] .ag-br-mp-tag { font-size: 11px; color: var(--ag-borealis-ink-3); }
+html[data-ag-theme-id="borealis"] .ag-br-mp-check { font-size: 12px; color: var(--ag-borealis-ink-1); font-weight: 700; }
 
 html[data-ag-theme-id="borealis"] .ag-br-mp-row:hover:not([aria-selected="true"]) {
   background-color: rgba(128, 136, 156, 0.09);

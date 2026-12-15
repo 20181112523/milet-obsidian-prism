@@ -22,10 +22,6 @@ const BOREALIS_FILES = Object.freeze([
   'vendor/borealis/borealis-action-orb.js',
   'vendor/borealis/borealis-model-picker.js',
   'vendor/borealis/borealis-workspace-fx.js',
-  'vendor/borealis/borealis-home-orb-shaders.js',
-  'vendor/borealis/borealis-home-orb-sim.js',
-  'vendor/borealis/borealis-home-orb-render.js',
-  'vendor/borealis/borealis-home-props-gl.js',
   'vendor/borealis/borealis-home-stage.js',
   'vendor/borealis/borealis-client.js',
 ]);

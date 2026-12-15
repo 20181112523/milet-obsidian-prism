@@ -1,6 +1,8 @@
-/* Borealis Theme Pack - 4-Studio Home Stage, 2K Velvet Orb, 3D Props & Living Clock (Pure ASCII) */
+/* Borealis Theme Pack - 1:1 Verbatim 7.0 Velvet Orb, R21 3D Props & M3E Studio Home Stage (Pure ASCII) */
 
 html[data-ag-theme-id="borealis"] .agy-home {
+  --ag-br-orb-vis: clamp(96px, 8.8vw, 146px);
+  --ag-br-orb-css: calc(var(--ag-br-orb-vis) / 0.785);
   position: relative !important;
   overflow: hidden !important;
   background-color: var(--ag-borealis-home-bg) !important;
@@ -9,7 +11,7 @@ html[data-ag-theme-id="borealis"] .agy-home {
   transition: background-color 280ms var(--ag-borealis-ease-out);
 }
 
-/* Yield cleanly when browser cutout hole is active */
+/* Yield cleanly when embedded browser cutout hole is active */
 html[data-ag-theme-id="borealis"] .agy-home[data-has-browser-hole="true"],
 html[data-ag-theme-id="borealis"][data-has-browser-hole="true"] .agy-home {
   background-color: transparent !important;
@@ -19,7 +21,7 @@ html[data-ag-theme-id="borealis"][data-has-browser-hole="true"] .ag-br-home-stag
   display: none !important;
 }
 
-/* Hide classic ripple/home-panel layers inside Home while Borealis 4-Studio Stage is mounted */
+/* Suppress classic ripple/home-panel overlays inside Home while Borealis 4-Studio Stage is mounted */
 html[data-ag-theme-id="borealis"] .agy-home .ag-cs-ripple-host,
 html[data-ag-theme-id="borealis"] .agy-home .ag-cs-home-panel,
 html[data-ag-theme-id="borealis"] .agy-home .ag-cs-home-panel-seat {
@@ -35,7 +37,7 @@ html[data-ag-theme-id="borealis"] .agy-home[data-ag-br-home-ready="1"] > div:not
   position: relative !important;
   z-index: 12 !important;
   justify-content: flex-end !important;
-  padding-bottom: 66px !important;
+  padding-bottom: 68px !important;
   margin-top: auto !important;
   max-width: 680px !important;
 }
@@ -70,6 +72,7 @@ html[data-ag-theme-id="borealis"][data-ag-borealis-preset] body .agy-home [data-
   caret-color: var(--ag-borealis-home-accent) !important;
 }
 
+html[data-ag-theme-id="borealis"][data-ag-borealis-preset] body .agy-home [data-testid="agent-input-box"] .agy-composer-footer > div:nth-child(1) > button[aria-haspopup="menu"],
 html[data-ag-theme-id="borealis"][data-ag-borealis-preset] body .agy-home [data-testid="agent-input-box"] .agy-composer-footer button[aria-haspopup="menu"],
 html[data-ag-theme-id="borealis"][data-ag-borealis-preset] body .agy-home [data-testid="agent-input-box"] [data-testid="permissions-selector-trigger"],
 html[data-ag-theme-id="borealis"][data-ag-borealis-preset] body .agy-home [data-testid="agent-input-box"] [data-testid="voice-start-button"] {
@@ -88,7 +91,7 @@ html[data-ag-theme-id="borealis"][data-ag-borealis-preset] body .agy-home [data-
   box-shadow: none !important;
 }
 
-/* Layered Stage Container (0: Fluid BG + Podium, 2: Native WebGL2 4 Props, 6: Hero Row + Orb, 8: Clock + Stickers + Dock) */
+/* Layered Stage Container */
 html[data-ag-theme-id="borealis"] .agy-home > .ag-br-home-stage-layer,
 html[data-ag-theme-id="borealis"] .ag-br-home-stage-layer {
   position: absolute !important;
@@ -111,6 +114,7 @@ html[data-ag-theme-id="borealis"] .ag-br-home-bg-canvas {
   pointer-events: none;
 }
 
+/* R21 Verbatim Three.js 4-Sculpture Canvas (events routed via stageEl + interactiveUiSelector) */
 html[data-ag-theme-id="borealis"] .ag-br-home-props-canvas {
   position: absolute;
   inset: 0;
@@ -118,85 +122,91 @@ html[data-ag-theme-id="borealis"] .ag-br-home-props-canvas {
   height: 100%;
   display: block;
   z-index: 3;
-  pointer-events: auto;
-  cursor: default;
+  pointer-events: none;
 }
 
-/* Centerpiece Hero Row: Variable "Make it real" + 3D Velvet Borealis Orb */
+/* Poster Hero Lockup: Ultra-bold tight "Make it real" + Verbatim 7.0 Orb baseline period */
 html[data-ag-theme-id="borealis"] .ag-br-home-hero {
   position: absolute;
   left: 50%;
-  top: 36%;
-  transform: translate(-50%, -50%);
+  top: 37%;
+  transform: translate(calc(-50% - 28px), -50%);
   z-index: 6;
-  display: flex;
-  align-items: center;
+  display: inline-flex;
+  align-items: baseline;
   justify-content: center;
-  gap: 14px;
   pointer-events: none;
   white-space: nowrap;
+  overflow: visible !important;
 }
 
 html[data-ag-theme-id="borealis"] .ag-br-home-title {
   margin: 0;
   font-family: var(--ag-borealis-sans);
-  font-size: clamp(44px, 6.2vw, 84px);
-  font-weight: 660;
-  letter-spacing: -0.04em;
-  line-height: 1;
+  font-size: clamp(72px, 8.2vw, 134px);
+  font-weight: 640;
+  font-variation-settings: "wght" 640, "ROND" 20, "wdth" 99, "opsz" 144;
+  letter-spacing: -0.032em;
+  line-height: 0.96;
   color: var(--ag-borealis-home-ink-1);
   transition: color 240ms ease;
 }
 
-html[data-ag-theme-id="borealis"] .ag-br-home-orb-wrap {
+/* Baseline Orb Period Slot: 0 circular mask, 0 CSS shadow, overflow: visible for #whipCanvas */
+html[data-ag-theme-id="borealis"] .ag-br-orb-slot {
   position: relative;
-  width: clamp(132px, 14.5vw, 178px);
-  height: clamp(132px, 14.5vw, 178px);
+  z-index: 6;
+  display: inline-block;
+  vertical-align: baseline;
+  width: var(--ag-br-orb-vis);
+  height: var(--ag-br-orb-vis);
+  margin-left: 8px;
+  margin-bottom: -4px;
+  overflow: visible !important;
   flex: none;
-  overflow: visible;
-  pointer-events: auto;
-  cursor: grab;
-  touch-action: none;
 }
 
-html[data-ag-theme-id="borealis"] .ag-br-home-orb-wrap:active {
-  cursor: grabbing;
+html[data-ag-theme-id="borealis"] .ag-br-orb-anchor {
+  position: absolute;
+  left: calc(50% - var(--ag-br-orb-css) * 0.5);
+  top: calc(50% - var(--ag-br-orb-css) * 0.5);
+  width: var(--ag-br-orb-css);
+  height: var(--ag-br-orb-css);
+  overflow: visible !important;
+  pointer-events: none;
 }
 
 html[data-ag-theme-id="borealis"] .ag-br-home-orb-canvas {
   position: absolute;
-  inset: -14%;
-  width: 128%;
-  height: 128%;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  filter: none;
+  -webkit-mask-image: none;
+  mask-image: none;
   display: block;
-  pointer-events: none;
+  z-index: 2;
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+}
+
+html[data-ag-theme-id="borealis"] .ag-br-home-orb-canvas:active {
+  cursor: grabbing;
 }
 
 html[data-ag-theme-id="borealis"] .ag-br-home-whip-canvas {
   position: absolute;
-  inset: -44%;
-  width: 188%;
-  height: 188%;
-  display: block;
-  pointer-events: none;
-  z-index: 2;
-}
-
-html[data-ag-theme-id="borealis"] .ag-br-home-subtitle {
-  position: absolute;
   left: 50%;
-  top: calc(36% + clamp(84px, 8.8vw, 114px));
-  transform: translateX(-50%);
-  z-index: 6;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ag-borealis-home-ink-2);
-  letter-spacing: 0.01em;
-  white-space: nowrap;
+  top: 50%;
+  display: block;
+  z-index: 18;
   pointer-events: none;
 }
 
-/* Living M3E Morphing Clock (Top-Left Safe Position) */
+/* Top-Left 82x82px High-Contrast Pixel M3E Living Clock */
 html[data-ag-theme-id="borealis"] .ag-br-clock {
   position: absolute;
   left: 26px;
@@ -204,7 +214,8 @@ html[data-ag-theme-id="borealis"] .ag-br-clock {
   z-index: 8;
   width: 82px;
   height: 82px;
-  border: none;
+  border: 0;
+  outline: 0;
   background: transparent;
   padding: 0;
   cursor: pointer;
@@ -250,74 +261,76 @@ html[data-ag-theme-id="borealis"] .ag-br-clock-face {
 }
 
 html[data-ag-theme-id="borealis"] .ag-br-clock-time {
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
 }
 
 html[data-ag-theme-id="borealis"] .ag-br-clock-day {
   margin-top: 2px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 560;
   color: var(--ag-borealis-home-clock-sub);
 }
 
-/* Two Playful Stickers (Loaded via Asset Bridge ObjectURL) */
-html[data-ag-theme-id="borealis"] .ag-br-sticker {
-  position: absolute;
-  z-index: 7;
-  pointer-events: auto;
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 280ms ease, transform 280ms var(--ag-borealis-spring-fast);
-  filter: drop-shadow(0 8px 16px rgba(18, 22, 34, 0.14));
-}
-
-html[data-ag-theme-id="borealis"] .ag-br-sticker[data-loaded="1"] {
-  opacity: 0.96;
-}
-
-html[data-ag-theme-id="borealis"] .ag-br-sticker-banana {
-  left: 34px;
-  bottom: 24px;
-  width: 58px;
-  height: auto;
-  transform: rotate(-8deg);
-}
-
-html[data-ag-theme-id="borealis"] .ag-br-sticker-banana:hover {
-  transform: rotate(-2deg) scale(1.09);
-}
-
-html[data-ag-theme-id="borealis"] .ag-br-sticker-lab {
-  right: 30px;
-  top: 24px;
-  width: 68px;
-  height: auto;
-  transform: rotate(6deg);
-}
-
-html[data-ag-theme-id="borealis"] .ag-br-sticker-lab:hover {
-  transform: rotate(1deg) scale(1.08);
-}
-
-/* Bottom Clean Studio Preset & Orb Skin Micro-Capsule Dock */
-html[data-ag-theme-id="borealis"] .ag-br-home-dock {
+/* Bottom Delicate Micro-Dock (Stats Capsule + 4 Presets + 4 Velvet Skins) */
+html[data-ag-theme-id="borealis"] .ag-br-home-bar {
   position: absolute;
   left: 50%;
-  bottom: 14px;
+  bottom: 16px;
   transform: translateX(-50%);
   z-index: 14;
-  height: 36px;
-  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+
+html[data-ag-theme-id="borealis"] .ag-br-home-stat-pill,
+html[data-ag-theme-id="borealis"] .ag-br-home-dock {
+  height: 34px;
+  padding: 0 13px;
   border-radius: 999px;
+  border: 0;
   background-color: var(--ag-borealis-home-composer);
   box-shadow: var(--ag-borealis-home-shadow-e2);
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  pointer-events: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-ag-theme-id="borealis"] .ag-br-home-stat-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+}
+
+html[data-ag-theme-id="borealis"] .ag-br-home-stat-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+}
+
+html[data-ag-theme-id="borealis"] .ag-br-home-stat-dot.is-cobalt {
+  background-color: #5c8fee;
+}
+
+html[data-ag-theme-id="borealis"] .ag-br-home-stat-dot.is-sage {
+  background-color: #3b9c88;
+}
+
+html[data-ag-theme-id="borealis"] .ag-br-home-stat-lbl {
+  color: var(--ag-borealis-home-ink-2);
+  font-weight: 500;
+}
+
+html[data-ag-theme-id="borealis"] .ag-br-home-stat-val {
+  color: var(--ag-borealis-home-ink-1);
+  font-weight: 660;
 }
 
 html[data-ag-theme-id="borealis"] .ag-br-home-dock-group {
@@ -328,15 +341,15 @@ html[data-ag-theme-id="borealis"] .ag-br-home-dock-group {
 
 html[data-ag-theme-id="borealis"] .ag-br-home-dock-sep {
   width: 1px;
-  height: 14px;
+  height: 13px;
   background-color: rgba(128, 136, 156, 0.24);
 }
 
 html[data-ag-theme-id="borealis"] .ag-br-swatch-btn {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   border-radius: 999px;
-  border: none;
+  border: 0;
   padding: 0;
   cursor: pointer;
   position: relative;
@@ -348,19 +361,18 @@ html[data-ag-theme-id="borealis"] .ag-br-swatch-btn:hover {
 }
 
 html[data-ag-theme-id="borealis"] .ag-br-swatch-btn[aria-pressed="true"] {
-  box-shadow: 0 0 0 2px var(--ag-borealis-home-composer), 0 0 0 4px var(--ag-borealis-home-accent);
+  box-shadow: 0 0 0 2px var(--ag-borealis-home-composer), 0 0 0 3.8px var(--ag-borealis-home-accent);
 }
 
-@media (max-width: 780px) {
+@media (max-width: 820px) {
   html[data-ag-theme-id="borealis"] .ag-br-home-hero {
-    flex-direction: column;
-    top: 36%;
-    gap: 6px;
+    transform: translate(-50%, -50%);
+    top: 34%;
   }
-  html[data-ag-theme-id="borealis"] .ag-br-home-subtitle {
-    display: none;
+  html[data-ag-theme-id="borealis"] .ag-br-home-title {
+    font-size: clamp(46px, 9.5vw, 72px);
   }
-  html[data-ag-theme-id="borealis"] .ag-br-sticker {
+  html[data-ag-theme-id="borealis"] .ag-br-home-stat-pill {
     display: none;
   }
 }
