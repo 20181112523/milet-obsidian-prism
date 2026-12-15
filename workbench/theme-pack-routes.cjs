@@ -13,8 +13,18 @@ const ASSET_MIME = Object.freeze({
 });
 const ASSET_MAX_BYTES = 8 * 1024 * 1024;
 const BOREALIS_SOURCE_FILES = Object.freeze([
-  'vendor/borealis/borealis-styles.css',
+  'vendor/borealis/borealis-styles-tokens.css',
+  'vendor/borealis/borealis-styles-workspace.css',
+  'vendor/borealis/borealis-styles-home.css',
   'vendor/borealis/borealis-asset-bridge.js',
+  'vendor/borealis/borealis-action-orb.js',
+  'vendor/borealis/borealis-model-picker.js',
+  'vendor/borealis/borealis-workspace-fx.js',
+  'vendor/borealis/borealis-home-orb-shaders.js',
+  'vendor/borealis/borealis-home-orb-sim.js',
+  'vendor/borealis/borealis-home-orb-render.js',
+  'vendor/borealis/borealis-home-props-gl.js',
+  'vendor/borealis/borealis-home-stage.js',
   'vendor/borealis/borealis-client.js',
 ]);
 

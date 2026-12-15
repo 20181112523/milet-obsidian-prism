@@ -1,0 +1,569 @@
+(function (root) {
+  'use strict';
+  if (!root) return;
+  const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const TAU = Math.PI * 2;
+  const CANVAS_W = 1.88;
+  const CANVAS_H = 1.56;
+  const RAD = 1 / CANVAS_H;
+  const RMAX = 1 / RAD;
+  const SETTLE_MS = 420;
+
+  const TARGETS = {
+    idle: { aspectX: 1.0, scale: 0.88, wobble: 0.0, speed: 0.05, chroma: 0.3, inner: 0.0, rim: 0.0, spec: 0.0, aberr: 0.0, shift: 0.0, dormant: 1.0 },
+    ready: { aspectX: 1.0, scale: 1.08, wobble: 0.2, speed: 0.8, chroma: 1.24, inner: 0.44, rim: 1.26, spec: 0.4, aberr: 0.72, shift: 0.08, dormant: 0.0 },
+    running: { aspectX: 1.0, scale: 1.02, wobble: 0.72, speed: 1.45, chroma: 1.24, inner: 0.42, rim: 1.2, spec: 0.36, aberr: 0.78, shift: 0.22, dormant: 0.0 },
+    steer: { aspectX: 1.38, scale: 1.04, wobble: 0.54, speed: 1.85, chroma: 1.28, inner: 0.44, rim: 1.18, spec: 0.38, aberr: 0.85, shift: 0.34, dormant: 0.0 },
+    waiting: { aspectX: 1.0, scale: 0.98, wobble: 0.05, speed: 0.22, chroma: 0.64, inner: 0.16, rim: 0.38, spec: 0.1, aberr: 0.16, shift: 0.05, dormant: 0.34 },
+    settling: { aspectX: 1.0, scale: 0.9, wobble: 0.0, speed: 0.08, chroma: 0.35, inner: 0.02, rim: 0.05, spec: 0.0, aberr: 0.02, shift: 0.0, dormant: 0.96 },
+  };
+
+  const PALETTES = {
+    light: ['#246BFD', '#FF3D7F', '#FFBD14', '#00DC9C'],
+    dark: ['#3B8BFF', '#FF5495', '#FFD22E', '#19F0B2'],
+  };
+
+  const DORMANT_WS = {
+    light: ['#DCDFE6', '#CFD3DC'],
+    dark: ['#323338', '#3F4149'],
+  };
+
+  const DORMANT_HOME = {
+    terracotta: ['#EFE3D8', '#E3D1C2'],
+    porcelain: ['#DCE5F4', '#CBD8EE'],
+    lilac_mint: ['#E4DCFA', '#D3E9E2'],
+    deep_night: ['#232E4D', '#2E3C63'],
+  };
+
+  const VS = `#version 300 es
+void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.-1.,0.,1.);}`;
+
+  const FS = `#version 300 es
+precision highp float;precision highp int;
+uniform vec2 uRes;uniform float uPhase;uniform vec3 uLab[4];uniform vec3 uDormantLab[2];
+uniform float uDormant,uScale,uAspectX,uWobble,uChroma,uShift,uInner,uRim,uSpec,uAberr,uGlow;
+uniform float uSquashY,uRippleR,uRippleAlpha;uniform vec2 uReach;
+out vec4 fragColor;
+const float TAU=6.2831853;const float RAD=${RAD.toFixed(4)};const float RMAX=${RMAX.toFixed(5)};
+uint hU(uint x){x^=x>>16;x*=0x85EBCA6Bu;x^=x>>13;x*=0xC2B2AE35u;x^=x>>16;return x;}
+float r2(ivec2 p){return float(hU(uint(p.x+4096)*0x9E3779B9u^uint(p.y+4096))>>8)/16777216.;}
+float vn(vec2 p){ivec2 i=ivec2(floor(p));vec2 f=fract(p),u=f*f*(3.-2.*f);return mix(mix(r2(i),r2(i+ivec2(1,0)),u.x),mix(r2(i+ivec2(0,1)),r2(i+ivec2(1,1)),u.x),u.y);}
+float fbm(vec2 p){float s=0.,a=.5;for(int k=0;k<3;k++){s+=a*vn(p);p*=2.03;a*=.5;}return s/.875;}
+vec2 ff(vec2 p){float ang=TAU*vn(p+11.3)+uPhase,mag=.35+.65*vn(p+27.9);return vec2(cos(ang),sin(ang))*mag;}
+vec3 labRamp(float x){float xx=clamp(x,0.,1.)*3.;vec3 c=mix(uLab[0],uLab[1],clamp(xx,0.,1.));c=mix(c,uLab[2],clamp(xx-1.,0.,1.));return mix(c,uLab[3],clamp(xx-2.,0.,1.));}
+vec3 palLab(float t){float x=abs(fract(t)-.5)*2.;vec3 lab=labRamp(x);float ang=TAU*(t*2.+.123);lab.yz+=.17*uChroma*length(lab.yz)*vec2(sin(ang),cos(ang*1.37+1.1));float ch=length(lab.yz);if(ch>.34)lab.yz*=.34/ch;return lab;}
+vec3 ok2lin(vec3 c){float l_=c.x+.3963378*c.y+.2158038*c.z,m_=c.x-.1055613*c.y-.0638542*c.z,s_=c.x-.0894842*c.y-1.2914855*c.z;vec3 lms=vec3(l_*l_*l_,m_*m_*m_,s_*s_*s_);return mat3(4.0767417,-1.2684380,-.0041961,-3.3077116,2.6097574,-.7034186,.2309699,-.3413194,1.7076147)*lms;}
+vec3 lin2srgb(vec3 c){c=clamp(c,0.,1.);return mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));}
+void main(){
+  vec2 uv=(gl_FragCoord.xy*2.-uRes)/min(uRes.x,uRes.y);uv/=RAD;vec2 uvC=uv;
+  float sq=max(uSquashY,.2);uv.y/=sq;uv.x*=sqrt(sq);
+  float hs=max(0.,uAspectX-1.);vec2 q=vec2(uv.x-clamp(uv.x,-hs,hs),uv.y);float rb=length(q);
+  float th=atan(q.y,q.x+1e-6);float wob=.55*sin(3.*th+uPhase)+.35*sin(5.*th-2.*uPhase)+.2*sin(7.*th+3.*uPhase);
+  float r=rb*(1.-uWobble*.058*wob*smoothstep(0.,.48,rb))*uScale;
+  float rl=length(uReach);if(rl>1e-5){vec2 dir=uReach/rl;r*=1.-rl*pow(max(0.,dot(normalize(q+1e-5),dir)),2.2)*smoothstep(.15,.85,rb);}
+  vec2 pd=q/max(rb,1.);float z=sqrt(max(1.-dot(pd,pd),0.));vec3 n=vec3(pd,z);
+  vec2 p0=(pd-n.xy*.25)*.58;vec2 p1=p0+.62*ff(p0);vec2 p2=p1+.42*ff(p1*1.7+5.2);
+  float t=mix(.5,fbm(p2+3.7),1.95)+uShift;
+  vec3 dormCol=mix(uDormantLab[0],uDormantLab[1],clamp(.5+.5*sin(t*TAU*.8+pd.x*1.4-pd.y*1.1),0.,1.));
+  float awake=clamp(1.-uDormant,0.,1.);
+  vec3 bLab=mix(dormCol,palLab(t),awake);vec3 base;
+  if(uAberr>.001){float d=uAberr*.05*r*r;base=vec3(ok2lin(mix(dormCol,palLab(t-d),awake)).r,ok2lin(bLab).g,ok2lin(mix(dormCol,palLab(t+d),awake)).b);}else{base=ok2lin(bLab);}
+  base=max(base,0.);vec3 L=normalize(vec3(-.6,-1.,.65));
+  vec3 col=mix(base,vec3(clamp(dot(n,L),0.,1.)),.05*awake);
+  vec2 op=pd+L.xy*.45;col+=uInner*awake*exp(-dot(op,op)*2.2)*base;
+  vec3 H=normalize(L+vec3(0.,0.,1.));col+=(pow(1.-n.z,7.)*uRim+pow(max(dot(n,H),0.),24.3)*uSpec)*awake;
+  float w=max(.005,1.5*fwidth(r));float body=1.-smoothstep(1.-w,1.,r);
+  float edge=max(abs(uvC.x),abs(uvC.y))/RMAX;
+  float glow=uGlow*awake*exp(-max(r-1.,0.)*20.)*(1.-smoothstep(.45,1.,edge));
+  float aB=clamp(body+glow*(1.-body),0.,1.);
+  vec3 outC=clamp(mix(lin2srgb(base),lin2srgb(col),body),0.,1.);
+  float rr=length(uvC),rip=0.;vec3 ripC=vec3(.38,.68,1.);
+  if(uRippleAlpha>.0005){float rd=(rr-uRippleR)/max(.019,.75*fwidth(rr));rip=clamp(exp(-.5*rd*rd)*(1.-smoothstep(.955,.995,edge))*uRippleAlpha,0.,1.);}
+  fragColor=vec4(outC*aB*(1.-rip)+ripC*rip,aB*(1.-rip)+rip);
+}`;
+
+  function hexToOklab(hex) {
+    const v = parseInt(String(hex || '#888888').slice(1), 16) || 0;
+    const ch = [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((c8) => {
+      const u = c8 / 255;
+      return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4);
+    });
+    const l = Math.cbrt(0.4122214708 * ch[0] + 0.5363325363 * ch[1] + 0.0514459929 * ch[2]);
+    const m = Math.cbrt(0.2119034982 * ch[0] + 0.6806995451 * ch[1] + 0.1073969566 * ch[2]);
+    const s = Math.cbrt(0.0883024619 * ch[0] + 0.2817188376 * ch[1] + 0.6299787005 * ch[2]);
+    return [
+      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    ];
+  }
+
+  function packPair(pair) {
+    const arr = new Float32Array(6);
+    pair.forEach((h, i) => {
+      const lab = hexToOklab(h);
+      arr[i * 3] = lab[0]; arr[i * 3 + 1] = lab[1]; arr[i * 3 + 2] = lab[2];
+    });
+    return arr;
+  }
+
+  function packQuad(list) {
+    const arr = new Float32Array(12);
+    list.forEach((h, i) => {
+      const lab = hexToOklab(h);
+      arr[i * 3] = lab[0]; arr[i * 3 + 1] = lab[1]; arr[i * 3 + 2] = lab[2];
+    });
+    return arr;
+  }
+
+  let sharedGl = null;
+  function getSharedGl(doc) {
+    if (sharedGl) return sharedGl;
+    if (!doc || typeof doc.createElement !== 'function') return null;
+    try {
+      const c = doc.createElement('canvas');
+      c.width = 2; c.height = 2;
+      const gl = typeof c.getContext === 'function' ? c.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, powerPreference: 'low-power' }) : null;
+      if (!gl) return null;
+      const comp = (type, src) => {
+        const s = gl.createShader(type);
+        if (!s) return null;
+        gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { gl.deleteShader(s); return null; }
+        return s;
+      };
+      const vs = comp(gl.VERTEX_SHADER, VS);
+      const fs = comp(gl.FRAGMENT_SHADER, FS);
+      const prog = gl.createProgram();
+      if (!vs || !fs || !prog) return null;
+      gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+      gl.deleteShader(vs); gl.deleteShader(fs);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { gl.deleteProgram(prog); return null; }
+      gl.useProgram(prog);
+      gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+      if (typeof gl.createVertexArray === 'function') gl.bindVertexArray(gl.createVertexArray());
+      const U = {};
+      ['uRes', 'uPhase', 'uLab', 'uDormantLab', 'uDormant', 'uScale', 'uAspectX', 'uWobble', 'uChroma', 'uShift', 'uInner', 'uRim', 'uSpec', 'uAberr', 'uGlow', 'uSquashY', 'uReach', 'uRippleR', 'uRippleAlpha'].forEach((n) => {
+        U[n] = gl.getUniformLocation(prog, n);
+      });
+      sharedGl = {
+        canvas: c, gl, prog, U, lost: false,
+        labByTheme: { light: packQuad(PALETTES.light), dark: packQuad(PALETTES.dark) },
+      };
+      return sharedGl;
+    } catch {
+      return null;
+    }
+  }
+
+  function destroySharedGl() {
+    if (!sharedGl) return;
+    try {
+      sharedGl.gl.deleteProgram?.(sharedGl.prog);
+      sharedGl.gl.getExtension?.('WEBGL_lose_context')?.loseContext?.();
+    } catch {}
+    sharedGl = null;
+  }
+
+  function svgEl(doc, tag, attrs) {
+    if (typeof doc.createElementNS !== 'function') return doc.createElement('span');
+    const n = doc.createElementNS(SVG_NS, tag);
+    if (attrs) Object.keys(attrs).forEach((k) => n.setAttribute(k, String(attrs[k])));
+    return n;
+  }
+
+  function buildGlyphLayer(doc) {
+    const layer = doc.createElement('span');
+    layer.className = 'ag-br-orb-glyph-layer';
+    layer.setAttribute('aria-hidden', 'true');
+    const scrim = doc.createElement('span');
+    scrim.className = 'ag-br-orb-scrim';
+    layer.appendChild(scrim);
+
+    const gArrow = svgEl(doc, 'svg', { class: 'ag-br-orb-glyph ag-br-orb-g-arrow', width: 16, height: 16, viewBox: '0 0 18 18', fill: 'none' });
+    gArrow.appendChild(svgEl(doc, 'path', { d: 'M9 13.75V4.45', stroke: '#ffffff', 'stroke-width': 2.15, 'stroke-linecap': 'round' }));
+    gArrow.appendChild(svgEl(doc, 'path', { d: 'M5.15 8.15L9 4.2L12.85 8.15', stroke: '#ffffff', 'stroke-width': 2.15, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+
+    const gStop = svgEl(doc, 'svg', { class: 'ag-br-orb-glyph ag-br-orb-g-stop', width: 16, height: 16, viewBox: '0 0 18 18', fill: 'none' });
+    gStop.appendChild(svgEl(doc, 'rect', { x: 5, y: 5, width: 8, height: 8, rx: 2.15, fill: '#ffffff' }));
+
+    const gSteer = svgEl(doc, 'svg', { class: 'ag-br-orb-glyph ag-br-orb-g-steer', width: 21, height: 16, viewBox: '0 0 22 18', fill: 'none' });
+    gSteer.appendChild(svgEl(doc, 'path', { d: 'M3.2 6.8H8.4', stroke: '#ffffff', 'stroke-width': 2.05, 'stroke-linecap': 'round' }));
+    gSteer.appendChild(svgEl(doc, 'path', { d: 'M3.2 11.2H6.9', stroke: '#ffffff', 'stroke-width': 2.05, 'stroke-linecap': 'round' }));
+    gSteer.appendChild(svgEl(doc, 'path', { d: 'M14.7 13.4V4.75', stroke: '#ffffff', 'stroke-width': 2.05, 'stroke-linecap': 'round' }));
+    gSteer.appendChild(svgEl(doc, 'path', { d: 'M11.6 7.85L14.7 4.55L17.8 7.85', stroke: '#ffffff', 'stroke-width': 2.05, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+
+    const gWait = svgEl(doc, 'svg', { class: 'ag-br-orb-glyph ag-br-orb-g-waiting', width: 16, height: 16, viewBox: '0 0 18 18', fill: 'none' });
+    gWait.appendChild(svgEl(doc, 'circle', { class: 'ag-br-wait-d1', cx: 4.5, cy: 9, r: 1.5, fill: '#ffffff' }));
+    gWait.appendChild(svgEl(doc, 'circle', { class: 'ag-br-wait-d2', cx: 9, cy: 9, r: 1.5, fill: '#ffffff' }));
+    gWait.appendChild(svgEl(doc, 'circle', { class: 'ag-br-wait-d3', cx: 13.5, cy: 9, r: 1.5, fill: '#ffffff' }));
+
+    const gCheck = svgEl(doc, 'svg', { class: 'ag-br-orb-glyph ag-br-orb-g-check', width: 16, height: 16, viewBox: '0 0 18 18', fill: 'none' });
+    gCheck.appendChild(svgEl(doc, 'path', { d: 'M4.5 9.35L7.6 12.4L13.65 6.05', stroke: '#ffffff', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+
+    layer.appendChild(gArrow); layer.appendChild(gStop); layer.appendChild(gSteer); layer.appendChild(gWait); layer.appendChild(gCheck);
+    return layer;
+  }
+
+  function hasPendingApproval(doc) {
+    const takeover = doc.querySelector?.('[data-testid="interaction-takeover-card"], [data-testid="side-question-panel"]');
+    if (takeover && !takeover.hidden) return true;
+    const diffAccept = doc.querySelector?.('[data-testid="changed-files-card"] button[data-diff-action="accept"]');
+    if (diffAccept && !diffAccept.hidden) return true;
+    return false;
+  }
+
+  function getComposerText(box) {
+    const ed = box.querySelector?.('[contenteditable="true"], textarea');
+    if (!ed) return '';
+    return String(ed.value !== undefined ? ed.value : (ed.textContent || '')).trim();
+  }
+
+  function createActionOrbController(ctx) {
+    const doc = root.document;
+    const instances = new Map();
+    let rafId = 0;
+    let lastMs = 0;
+    let drawCount = 0;
+    let destroyed = false;
+
+    function createSlot(box) {
+      const slot = doc.createElement('div');
+      slot.className = 'ag-br-orb-slot';
+      slot.setAttribute('data-ag-prism-theme-pack-owned', '1');
+      slot.setAttribute('data-ag-br-orb-slot', '1');
+      slot.setAttribute('data-orb-state', 'idle');
+      slot.setAttribute('data-hovered', 'false');
+      slot.setAttribute('data-pressed', 'false');
+
+      const btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ag-br-orb-btn';
+      btn.setAttribute('data-testid', 'borealis-action-orb');
+      btn.setAttribute('aria-label', 'Send');
+      btn.title = 'Send (Enter)';
+
+      const canvas = doc.createElement('canvas');
+      canvas.className = 'ag-br-orb-canvas';
+      const ctx2d = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+      btn.appendChild(canvas);
+      btn.appendChild(buildGlyphLayer(doc));
+      slot.appendChild(btn);
+
+      const inst = {
+        box, slot, btn, canvas, ctx2d,
+        state: 'idle',
+        settleReason: 'done',
+        settledAt: 0,
+        pulseAt: -9999,
+        phase: 4.3,
+        cur: { ...TARGETS.idle },
+        isHome: Boolean(box.closest?.('.agy-home')),
+        nativeBtn: null,
+        hovered: false,
+        pressed: false,
+      };
+
+      const onEnter = () => { inst.hovered = true; slot.setAttribute('data-hovered', 'true'); };
+      const onLeave = () => { inst.hovered = false; inst.pressed = false; slot.setAttribute('data-hovered', 'false'); slot.setAttribute('data-pressed', 'false'); };
+      const onDown = () => { if (inst.state === 'idle') return; inst.pressed = true; slot.setAttribute('data-pressed', 'true'); };
+      const onUp = () => { inst.pressed = false; slot.setAttribute('data-pressed', 'false'); };
+      const onClick = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (inst.state === 'idle') {
+          const ed = box.querySelector?.('[contenteditable="true"], textarea');
+          ed?.focus?.();
+          return;
+        }
+        if (inst.state === 'waiting') {
+          const card = doc.querySelector?.('[data-testid="interaction-takeover-card"], [data-testid="side-question-panel"], [data-testid="changed-files-card"] button[data-diff-action="accept"]');
+          card?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+        inst.pulseAt = typeof root.performance?.now === 'function' ? root.performance.now() : Date.now();
+        if (inst.state === 'running') {
+          inst.settleReason = 'abort';
+          const cancelBtn = box.querySelector?.('[data-testid="input-cancel-button"]');
+          if (cancelBtn) cancelBtn.click();
+          setInstState(inst, 'settling', 'abort');
+          return;
+        }
+        if (inst.state === 'ready' || inst.state === 'steer') {
+          ctx.triggerSendRipple?.(box);
+          const sendBtn = box.querySelector?.('[data-testid="send-button"]');
+          if (sendBtn) {
+            sendBtn.click();
+          } else {
+            const ed = box.querySelector?.('[contenteditable="true"], textarea');
+            if (ed && typeof KeyboardEvent === 'function') {
+              ed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+            }
+          }
+          if (inst.state === 'steer') {
+            const ed = box.querySelector?.('[contenteditable="true"], textarea');
+            if (ed) { if (ed.value !== undefined) ed.value = ''; else ed.textContent = ''; }
+            setInstState(inst, 'running');
+          }
+        }
+      };
+
+      btn.addEventListener('pointerenter', onEnter);
+      btn.addEventListener('pointerleave', onLeave);
+      btn.addEventListener('pointerdown', onDown);
+      btn.addEventListener('pointerup', onUp);
+      btn.addEventListener('click', onClick);
+      inst.cleanup = () => {
+        btn.removeEventListener('pointerenter', onEnter);
+        btn.removeEventListener('pointerleave', onLeave);
+        btn.removeEventListener('pointerdown', onDown);
+        btn.removeEventListener('pointerup', onUp);
+        btn.removeEventListener('click', onClick);
+        if (inst.nativeBtn) {
+          inst.nativeBtn.removeAttribute('data-ag-br-native-send-hidden');
+          inst.nativeBtn.hidden = false;
+        }
+        slot.remove();
+      };
+      return inst;
+    }
+
+    function setInstState(inst, next, reason) {
+      if (reason) inst.settleReason = reason;
+      if (inst.state === next) return;
+      const now = typeof root.performance?.now === 'function' ? root.performance.now() : Date.now();
+      inst.state = next;
+      if (next === 'settling') {
+        inst.settledAt = now;
+        inst.slot.removeAttribute('data-settle-anim');
+        inst.slot.setAttribute('data-settle-reason', inst.settleReason);
+        inst.slot.setAttribute('data-settle-anim', inst.settleReason);
+      } else {
+        inst.slot.removeAttribute('data-settle-anim');
+      }
+      inst.slot.setAttribute('data-orb-state', next);
+      const titles = {
+        idle: 'Type a message to send',
+        ready: 'Send message (Enter)',
+        running: 'Stop generation',
+        steer: 'Steer / queue follow-up (Enter)',
+        waiting: 'Pending approval card',
+        settling: inst.settleReason === 'abort' ? 'Stopped' : 'Completed',
+      };
+      inst.btn.title = titles[next] || 'Send';
+      inst.btn.setAttribute('aria-label', inst.btn.title);
+    }
+
+    function detectInstState(inst) {
+      const box = inst.box;
+      const hasCancel = Boolean(box.querySelector?.('[data-testid="input-cancel-button"]'));
+      const text = getComposerText(box);
+      const hasDraft = text.length > 0;
+      inst.isHome = Boolean(box.closest?.('.agy-home'));
+
+      if (hasCancel) {
+        setInstState(inst, hasDraft ? 'steer' : 'running');
+        return;
+      }
+      if (inst.state === 'running' || inst.state === 'steer') {
+        setInstState(inst, 'settling', 'done');
+        return;
+      }
+      if (hasDraft) {
+        setInstState(inst, 'ready');
+        return;
+      }
+      if (!inst.isHome && hasPendingApproval(doc)) {
+        setInstState(inst, 'waiting');
+        return;
+      }
+      if (inst.state === 'settling') return;
+      setInstState(inst, 'idle');
+    }
+
+    function syncDom() {
+      if (destroyed || !doc?.querySelectorAll) return;
+      const boxes = Array.from(doc.querySelectorAll('[data-testid="agent-input-box"]'));
+      const alive = new Set(boxes);
+      for (const [b, inst] of instances) {
+        if (!alive.has(b) || !b.isConnected) {
+          inst.cleanup();
+          instances.delete(b);
+        }
+      }
+      for (const box of boxes) {
+        const nativeBtn = box.querySelector?.('[data-testid="input-cancel-button"], [data-testid="send-button"]');
+        if (!nativeBtn || !nativeBtn.parentElement) continue;
+        let inst = instances.get(box);
+        if (!inst) {
+          inst = createSlot(box);
+          instances.set(box, inst);
+        }
+        if (inst.nativeBtn && inst.nativeBtn !== nativeBtn) {
+          inst.nativeBtn.removeAttribute('data-ag-br-native-send-hidden');
+          inst.nativeBtn.hidden = false;
+        }
+        inst.nativeBtn = nativeBtn;
+        nativeBtn.setAttribute('data-ag-br-native-send-hidden', '1');
+        nativeBtn.hidden = true;
+        if (inst.slot.parentElement !== nativeBtn.parentElement) {
+          nativeBtn.parentElement.appendChild(inst.slot);
+        }
+        detectInstState(inst);
+      }
+      renderOnce(typeof root.performance?.now === 'function' ? root.performance.now() : Date.now(), 0);
+      ensureLoop();
+    }
+
+    function drawInst(inst, nowMs, dtMs, reduced) {
+      if (inst.state === 'settling' && nowMs - inst.settledAt >= SETTLE_MS) {
+        inst.state = 'idle';
+        inst.slot.removeAttribute('data-settle-anim');
+        inst.slot.setAttribute('data-orb-state', 'idle');
+        detectInstState(inst);
+      }
+      const target = TARGETS[inst.state] || TARGETS.idle;
+      const alpha = reduced || dtMs <= 0 ? 1 : 1 - Math.exp(-dtMs / 160);
+      const cur = inst.cur;
+      for (const k of Object.keys(target)) cur[k] += (target[k] - cur[k]) * alpha;
+      if (!reduced) inst.phase = (inst.phase + (dtMs / 7200) * TAU * cur.speed) % TAU;
+
+      let pulse = 0;
+      const pAge = nowMs - inst.pulseAt;
+      if (!reduced && pAge >= 0 && pAge < 280) {
+        const u = pAge / 280;
+        pulse = -0.16 * Math.sin(u * Math.PI) * (1 - u * 0.35);
+      }
+      const breath = !reduced && inst.state === 'waiting' ? 0.026 * Math.sin(nowMs * 0.0022) : 0;
+      const effScale = Math.max(0.2, cur.scale + pulse + breath);
+
+      const sr = getSharedGl(doc);
+      if (!sr || !inst.ctx2d) {
+        if (inst.ctx2d) {
+          const w = 68; const h = 56;
+          if (inst.canvas.width !== w) { inst.canvas.width = w; inst.canvas.height = h; }
+          inst.ctx2d.clearRect(0, 0, w, h);
+          const dorm = inst.isHome ? (DORMANT_HOME[ctx.getPreset()] || DORMANT_HOME.terracotta) : DORMANT_WS[ctx.getPolarity()];
+          inst.ctx2d.fillStyle = cur.dormant > 0.7 ? dorm[0] : '#246BFD';
+          inst.ctx2d.beginPath();
+          inst.ctx2d.ellipse(w / 2, h / 2, 18 * cur.aspectX * effScale, 18 * effScale, 0, 0, TAU);
+          inst.ctx2d.fill();
+          drawCount += 1;
+        }
+        return;
+      }
+
+      const dpr = Math.min(Number(root.devicePixelRatio) || 1, 2);
+      const w = Math.max(2, Math.round(36 * CANVAS_W * dpr));
+      const h = Math.max(2, Math.round(36 * CANVAS_H * dpr));
+      const gl = sr.gl;
+      if (sr.canvas.width < w || sr.canvas.height < h) {
+        sr.canvas.width = Math.max(sr.canvas.width, w);
+        sr.canvas.height = Math.max(sr.canvas.height, h);
+      }
+      const pol = inst.isHome ? (ctx.getPreset() === 'deep_night' ? 'dark' : 'light') : ctx.getPolarity();
+      const dormPair = inst.isHome ? (DORMANT_HOME[ctx.getPreset()] || DORMANT_HOME.terracotta) : DORMANT_WS[pol];
+      gl.useProgram(sr.prog);
+      gl.viewport(0, 0, w, h);
+      gl.uniform2f(sr.U.uRes, w, h);
+      gl.uniform3fv(sr.U.uLab, sr.labByTheme[pol]);
+      gl.uniform3fv(sr.U.uDormantLab, packPair(dormPair));
+      gl.uniform1f(sr.U.uGlow, pol === 'dark' ? 0.18 : 0.12);
+      gl.uniform1f(sr.U.uDormant, cur.dormant);
+      gl.uniform1f(sr.U.uScale, 1 / effScale);
+      gl.uniform1f(sr.U.uPhase, inst.phase);
+      gl.uniform1f(sr.U.uAspectX, cur.aspectX);
+      gl.uniform1f(sr.U.uWobble, reduced ? 0 : cur.wobble);
+      gl.uniform1f(sr.U.uChroma, cur.chroma);
+      gl.uniform1f(sr.U.uShift, cur.shift);
+      gl.uniform1f(sr.U.uInner, cur.inner);
+      gl.uniform1f(sr.U.uRim, cur.rim);
+      gl.uniform1f(sr.U.uSpec, cur.spec);
+      gl.uniform1f(sr.U.uAberr, cur.aberr);
+      gl.uniform1f(sr.U.uSquashY, 1.0);
+      gl.uniform2f(sr.U.uReach, 0, 0);
+      const ripActive = !reduced && pAge >= 0 && pAge < 360;
+      gl.uniform1f(sr.U.uRippleR, ripActive ? 1.02 + 0.42 * (pAge / 360) : 0);
+      gl.uniform1f(sr.U.uRippleAlpha, ripActive ? 0.34 * Math.sin((pAge / 360) * Math.PI) : 0);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (inst.canvas.width !== w || inst.canvas.height !== h) {
+        inst.canvas.width = w; inst.canvas.height = h;
+      }
+      inst.ctx2d.clearRect(0, 0, w, h);
+      inst.ctx2d.drawImage(sr.canvas, 0, sr.canvas.height - h, w, h, 0, 0, w, h);
+      drawCount += 1;
+    }
+
+    function renderOnce(nowMs, dtMs) {
+      const reduced = ctx.isReducedMotion();
+      for (const inst of instances.values()) {
+        drawInst(inst, nowMs, dtMs, reduced);
+      }
+    }
+
+    function needsAnimation() {
+      if (destroyed || ctx.isSuspended() || instances.size === 0) return false;
+      for (const inst of instances.values()) {
+        if (inst.state !== 'idle' || Math.abs(inst.cur.dormant - 1) > 0.01 || Math.abs(inst.cur.aspectX - 1) > 0.01) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function tick(nowMs) {
+      rafId = 0;
+      if (destroyed || ctx.isSuspended()) return;
+      const dt = lastMs ? Math.min(100, Math.max(0, nowMs - lastMs)) : 16;
+      lastMs = nowMs;
+      for (const inst of instances.values()) detectInstState(inst);
+      renderOnce(nowMs, dt);
+      if (needsAnimation() && typeof root.requestAnimationFrame === 'function') {
+        rafId = root.requestAnimationFrame(tick);
+      }
+    }
+
+    function ensureLoop() {
+      if (rafId || !needsAnimation() || typeof root.requestAnimationFrame !== 'function') return;
+      lastMs = typeof root.performance?.now === 'function' ? root.performance.now() : Date.now();
+      rafId = root.requestAnimationFrame(tick);
+    }
+
+    function pause() {
+      if (rafId) {
+        root.cancelAnimationFrame?.(rafId);
+        rafId = 0;
+      }
+    }
+
+    const onInput = () => syncDom();
+    doc?.addEventListener?.('input', onInput, true);
+    doc?.addEventListener?.('keyup', onInput, true);
+
+    return {
+      syncDom,
+      pause,
+      resume: () => { syncDom(); ensureLoop(); },
+      getStateSummary() {
+        const states = [];
+        for (const inst of instances.values()) states.push(inst.state);
+        const glErr = sharedGl && sharedGl.gl ? sharedGl.gl.getError() : 0;
+        return { count: instances.size, states, drawCount, rafActive: rafId !== 0, glError: glErr };
+      },
+      destroy() {
+        destroyed = true;
+        pause();
+        doc?.removeEventListener?.('input', onInput, true);
+        doc?.removeEventListener?.('keyup', onInput, true);
+        for (const inst of instances.values()) inst.cleanup();
+        instances.clear();
+        destroySharedGl();
+      },
+    };
+  }
+
+  mods.createActionOrbController = createActionOrbController;
+})(typeof window !== 'undefined' ? window : globalThis);

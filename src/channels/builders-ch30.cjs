@@ -13,8 +13,18 @@ const { tagChannelExpressionHash } = require('./channel-spec.cjs');
 
 const DEFAULT_ROOT_DIR = path.resolve(__dirname, '..', '..');
 const BOREALIS_FILES = Object.freeze([
-  'vendor/borealis/borealis-styles.css',
+  'vendor/borealis/borealis-styles-tokens.css',
+  'vendor/borealis/borealis-styles-workspace.css',
+  'vendor/borealis/borealis-styles-home.css',
   'vendor/borealis/borealis-asset-bridge.js',
+  'vendor/borealis/borealis-action-orb.js',
+  'vendor/borealis/borealis-model-picker.js',
+  'vendor/borealis/borealis-workspace-fx.js',
+  'vendor/borealis/borealis-home-orb-shaders.js',
+  'vendor/borealis/borealis-home-orb-sim.js',
+  'vendor/borealis/borealis-home-orb-render.js',
+  'vendor/borealis/borealis-home-props-gl.js',
+  'vendor/borealis/borealis-home-stage.js',
   'vendor/borealis/borealis-client.js',
 ]);
 const THEME_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -41,7 +51,7 @@ const THEME_PACK_REMOVE_EXPRESSION = `(() => {
       }
     }
   }
-  for (const key of ['__agPrismThemePack', '__agPrismThemePackFactory', '__agPrismThemePackPending', '__agPrismBorealis', '__agPrismBorealisAssetBridge', '__agPrismBorealisCss', '__agPrismThemeAssetResolve']) {
+  for (const key of ['__agPrismThemePack', '__agPrismThemePackFactory', '__agPrismThemePackPending', '__agPrismBorealis', '__agPrismBorealisModules', '__agPrismBorealisAssetBridge', '__agPrismBorealisCss', '__agPrismThemeAssetResolve']) {
     try { delete window[key]; } catch {}
     try { delete globalThis[key]; } catch {}
   }
