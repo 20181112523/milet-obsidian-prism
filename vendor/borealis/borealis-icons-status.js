@@ -89,6 +89,19 @@
       return firstHidden;
     }
 
+    function restoreKitWrapVisibility(wrap) {
+      if (!wrap) return;
+      try { wrap.querySelectorAll?.('.ag-anim-icon')?.forEach?.((n) => n.remove?.()); } catch {}
+      try {
+        wrap.querySelectorAll?.(`[${KIT_SVG_ATTR}="1"]`)?.forEach?.((svg) => {
+          svg.removeAttribute('data-ag-cs-orig-svg');
+          svg.removeAttribute('hidden');
+          try { svg.hidden = false; } catch {}
+          try { svg.style?.removeProperty?.('display'); } catch {}
+        });
+      } catch {}
+    }
+
     function syncNavigationIcons() {
       const kit = getKit();
       if (!kit || !doc || typeof doc.querySelectorAll !== 'function') return;
@@ -114,6 +127,8 @@
           if (!btn) continue;
           const existing = mountedIcons.get(btn);
           if (existing && existing.parentNode === btn) {
+            btn.setAttribute(SWAPPED_BTN_ATTR, '1');
+            restoreKitWrapVisibility(existing);
             hideOriginalSvgsInButton(btn);
             continue;
           }
