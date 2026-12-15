@@ -225,7 +225,7 @@
     return sh;
   }
 
-  function createPropsGlStage({ canvas, initialPreset, onSculptureTap }) {
+  function createPropsGlStage({ canvas, initialPreset, initialPolarity, onSculptureTap }) {
     if (!canvas) return null;
     let gl = null;
     try {
@@ -277,6 +277,7 @@
     };
 
     let preset = PRESET_LIGHT[initialPreset] ? initialPreset : 'terracotta';
+    let polarity = initialPolarity === 'light' ? 'light' : 'dark';
     let suspended = false;
     let reducedMotion = false;
     let destroyed = false;
@@ -372,6 +373,10 @@
       computeLayout(cssW, cssH);
 
       const light = PRESET_LIGHT[preset] || PRESET_LIGHT.terracotta;
+      const darkStudio = polarity === 'dark' || preset === 'deep_night';
+      const darkFactor = darkStudio ? 1.0 : 0.0;
+      const keyCol = darkStudio && preset !== 'deep_night' ? [0.92, 0.94, 0.98] : light.key;
+      const hemiCol = darkStudio && preset !== 'deep_night' ? [0.22, 0.24, 0.34] : light.hemi;
       const rectArr = new Float32Array(16);
       const eulerArr = new Float32Array(12);
       const bodyArr = new Float32Array(12);
@@ -389,10 +394,10 @@
         bodyArr[i * 3] = light.body[i][0];
         bodyArr[i * 3 + 1] = light.body[i][1];
         bodyArr[i * 3 + 2] = light.body[i][2];
-        shadowArr[i * 4] = light.shadow[i][0];
-        shadowArr[i * 4 + 1] = light.shadow[i][1];
-        shadowArr[i * 4 + 2] = light.shadow[i][2];
-        shadowArr[i * 4 + 3] = light.shadow[i][3];
+        shadowArr[i * 4] = darkStudio && preset !== 'deep_night' ? 0.03 : light.shadow[i][0];
+        shadowArr[i * 4 + 1] = darkStudio && preset !== 'deep_night' ? 0.03 : light.shadow[i][1];
+        shadowArr[i * 4 + 2] = darkStudio && preset !== 'deep_night' ? 0.06 : light.shadow[i][2];
+        shadowArr[i * 4 + 3] = darkStudio && preset !== 'deep_night' ? 0.42 : light.shadow[i][3];
       }
 
       gl.viewport(0, 0, pw, ph);
@@ -406,10 +411,10 @@
       gl.uniform3fv(loc.uBodies, bodyArr);
       gl.uniform4fv(loc.uShadows, shadowArr);
       gl.uniform3fv(loc.uComp, light.comp);
-      gl.uniform3fv(loc.uKeyCol, light.key);
+      gl.uniform3fv(loc.uKeyCol, keyCol);
       gl.uniform3fv(loc.uRimCol, light.rim);
-      gl.uniform3fv(loc.uHemiCol, light.hemi);
-      gl.uniform1f(loc.uDark, light.dark);
+      gl.uniform3fv(loc.uHemiCol, hemiCol);
+      gl.uniform1f(loc.uDark, darkFactor);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       const err = gl.getError();
       if (err) lastGlError = err;
@@ -496,8 +501,9 @@
     start();
 
     return {
-      setPreset(nextPreset) {
+      setPreset(nextPreset, nextPolarity) {
         if (PRESET_LIGHT[nextPreset]) preset = nextPreset;
+        if (nextPolarity === 'light' || nextPolarity === 'dark') polarity = nextPolarity;
       },
       pulseAll() {
         for (let i = 0; i < bodies.length; i += 1) {

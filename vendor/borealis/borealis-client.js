@@ -57,6 +57,7 @@
       state.polarity = nextPolarity;
       html?.setAttribute?.('data-ag-borealis-polarity', nextPolarity);
     }
+    state.homeStage?.setPolarity?.(state.polarity);
     state.homeStage?.syncVisibility?.();
     state.actionOrb?.syncDom?.();
     state.workspaceFx?.sync?.();
@@ -173,6 +174,7 @@
     html.setAttribute('data-ag-borealis-motion', state.motionOff ? 'off' : 'full');
 
     ensureSubmodules(doc);
+    state.homeStage?.setPolarity?.(state.polarity);
     state.homeStage?.setPreset?.(preset);
     state.homeStage?.setReducedMotion?.(state.motionOff);
     runSubmoduleScan(doc);

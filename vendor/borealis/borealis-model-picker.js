@@ -143,10 +143,13 @@
     function positionPortal() {
       if (!portal || !activeTrigger) return;
       const r = activeTrigger.getBoundingClientRect();
+      const composerHost = activeTrigger.closest?.('.surface-composer-card, .surface-composer, [data-testid="agent-input-box"]');
+      const anchorTop = composerHost ? composerHost.getBoundingClientRect().top : r.top;
       const vw = Number(root.innerWidth) || 1280;
+      const vh = Number(root.innerHeight) || 720;
       const pw = Math.min(312, vw - 24);
       const left = Math.max(12, Math.min(vw - pw - 12, r.left));
-      const bottom = Math.max(16, (Number(root.innerHeight) || 720) - r.top + 8);
+      const bottom = Math.max(16, vh - anchorTop + 8);
       portal.style.left = `${Math.round(left)}px`;
       portal.style.bottom = `${Math.round(bottom)}px`;
     }

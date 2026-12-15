@@ -13,9 +13,8 @@
     terracotta: {
       label: 'Terracotta',
       swatch: '#ee9b6b',
-      baseBg: '#f6efe7',
-      leftArch: '#ebd5c1',
-      podiumColor: '#ee9b6b',
+      light: { baseBg: '#f6efe7', leftArch: '#ebd5c1', podiumColor: '#ee9b6b' },
+      dark: { baseBg: '#171312', leftArch: '#2b201b', podiumColor: '#b9653f' },
       podiumShape: 'cookie12',
       podiumRot: 0,
       defaultSkin: 'classic',
@@ -23,9 +22,8 @@
     porcelain: {
       label: 'Porcelain',
       swatch: '#8fb9fa',
-      baseBg: '#f3f6fb',
-      leftArch: '#dce8fc',
-      podiumColor: '#98bef8',
+      light: { baseBg: '#f3f6fb', leftArch: '#dce8fc', podiumColor: '#98bef8' },
+      dark: { baseBg: '#13161e', leftArch: '#1e2638', podiumColor: '#3b64b8' },
       podiumShape: 'softSquare',
       podiumRot: -8,
       defaultSkin: 'classic',
@@ -33,9 +31,8 @@
     lilac_mint: {
       label: 'Lilac Mint',
       swatch: '#b399f4',
-      baseBg: '#f3eefa',
-      leftArch: '#cbeee4',
-      podiumColor: '#b399f4',
+      light: { baseBg: '#f3eefa', leftArch: '#cbeee4', podiumColor: '#b399f4' },
+      dark: { baseBg: '#15121d', leftArch: '#193131', podiumColor: '#6f55b8' },
       podiumShape: 'clover4',
       podiumRot: 14,
       defaultSkin: 'aurora',
@@ -43,14 +40,25 @@
     deep_night: {
       label: 'Deep Night',
       swatch: '#2654f0',
-      baseBg: '#060810',
-      leftArch: '#142654',
-      podiumColor: '#2654f0',
+      light: { baseBg: '#060810', leftArch: '#142654', podiumColor: '#2654f0' },
+      dark: { baseBg: '#060810', leftArch: '#142654', podiumColor: '#2654f0' },
       podiumShape: 'flower8',
       podiumRot: 14,
       defaultSkin: 'classic',
     },
   };
+
+  function resolveStudioColors(id, pol) {
+    const spec = PRESET_SPECS[id] || PRESET_SPECS.terracotta;
+    const tone = pol === 'light' ? spec.light : spec.dark;
+    return {
+      baseBg: tone.baseBg,
+      leftArch: tone.leftArch,
+      podiumColor: tone.podiumColor,
+      podiumShape: spec.podiumShape,
+      podiumRot: spec.podiumRot,
+    };
+  }
 
   function parseHex(hex) {
     const c = String(hex || '#f6efe7').replace(/^#/, '');
@@ -126,6 +134,7 @@
 
     let presetId = 'terracotta';
     let prevPresetId = 'terracotta';
+    let polarity = 'dark';
     let morphProg = 1;
     let clockShapeIdx = 0;
     let clockAnalog = false;
@@ -199,8 +208,8 @@
       timeSec += reducedMotion ? d * 0.2 : d;
       if (morphProg < 1) morphProg = reducedMotion ? 1 : Math.min(1, morphProg + d / 0.52);
 
-      const fromSpec = PRESET_SPECS[prevPresetId] || PRESET_SPECS.terracotta;
-      const toSpec = PRESET_SPECS[presetId] || PRESET_SPECS.terracotta;
+      const fromSpec = resolveStudioColors(prevPresetId, polarity);
+      const toSpec = resolveStudioColors(presetId, polarity);
       const t = morphProg < 0.5 ? 4 * morphProg * morphProg * morphProg : 1 - Math.pow(-2 * morphProg + 2, 3) / 2;
 
       bgCtx.save();
@@ -465,7 +474,7 @@
       homeEl.insertBefore(stageEl, homeEl.firstChild || null);
 
       /* Boot 3D Velvet Orb & Native WebGL2 4-Sculpture Stage */
-      const activeSpec = PRESET_SPECS[presetId] || PRESET_SPECS.terracotta;
+      const activeSpec = resolveStudioColors(presetId, polarity);
       if (mods.homeOrbRender) {
         orbHost = mods.homeOrbRender.createHomeOrbHost({
           wrapEl: orbWrap,
@@ -479,6 +488,7 @@
         propsHost = mods.homePropsGl.createPropsGlStage({
           canvas: propsCanvas,
           initialPreset: presetId,
+          initialPolarity: polarity,
           onSculptureTap: () => orbHost?.poke?.(0.25, 0.15),
         });
       }
@@ -508,10 +518,20 @@
           morphProg = 0;
         }
       }
-      const spec = PRESET_SPECS[presetId];
+      const spec = resolveStudioColors(presetId, polarity);
       orbHost?.setBgHex?.(spec.baseBg);
-      propsHost?.setPreset?.(presetId);
+      propsHost?.setPreset?.(presetId, polarity);
       updateDockStates();
+      paintBackdrop(0.016);
+    }
+
+    function setPolarity(nextPol) {
+      const normalized = nextPol === 'light' ? 'light' : 'dark';
+      if (normalized === polarity) return;
+      polarity = normalized;
+      const spec = resolveStudioColors(presetId, polarity);
+      orbHost?.setBgHex?.(spec.baseBg);
+      propsHost?.setPreset?.(presetId, polarity);
       paintBackdrop(0.016);
     }
 
@@ -555,6 +575,7 @@
     return {
       syncVisibility,
       setPreset,
+      setPolarity,
       setOrbSkin: (sid) => orbHost?.setSkin?.(sid),
       pokeOrb: (nx, ny) => orbHost?.poke?.(nx, ny),
       dragOrb: (dx, dy) => orbHost?.dragBy?.(dx, dy),
