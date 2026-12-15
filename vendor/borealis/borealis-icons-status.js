@@ -65,6 +65,7 @@
         if (svg.getAttribute(HIDDEN_ICON_ATTR) !== '1') {
           svg.setAttribute(HIDDEN_ICON_ATTR, '1');
         }
+        try { svg.style?.setProperty?.('display', 'none', 'important'); } catch {}
         hiddenOrigIcons.add(svg);
         if (!firstHidden && svg.parentNode === btn) firstHidden = svg;
       }
@@ -91,6 +92,10 @@
           if (!btn || (btn.closest && btn.closest('[data-testid="app-logo-menu-trigger"], [' + OWNED_ATTR + '="1"]'))) continue;
           const existing = mountedIcons.get(btn);
           if (existing && existing.parentNode === btn) {
+            hideOriginalSvgsInButton(btn);
+            continue;
+          }
+          if (btn.querySelector?.('.ag-br-kit-icon')) {
             hideOriginalSvgsInButton(btn);
             continue;
           }
@@ -196,6 +201,7 @@
         if (spinnerEl.getAttribute(REPLACED_SPINNER_ATTR) !== '1') {
           spinnerEl.setAttribute(REPLACED_SPINNER_ATTR, '1');
         }
+        try { spinnerEl.style?.setProperty?.('display', 'none', 'important'); } catch {}
         replacedSpinners.add(spinnerEl);
         if (rec.slot.parentNode !== spinnerEl.parentNode) {
           spinnerEl.parentNode.insertBefore(rec.slot, spinnerEl);
@@ -287,7 +293,10 @@
       mountedIcons.clear();
 
       for (const svg of hiddenOrigIcons) {
-        try { svg?.removeAttribute?.(HIDDEN_ICON_ATTR); } catch {}
+        try {
+          svg?.removeAttribute?.(HIDDEN_ICON_ATTR);
+          svg?.style?.removeProperty?.('display');
+        } catch {}
       }
       hiddenOrigIcons.clear();
 
@@ -297,7 +306,10 @@
       statusSlots.clear();
 
       for (const sp of replacedSpinners) {
-        try { sp?.removeAttribute?.(REPLACED_SPINNER_ATTR); } catch {}
+        try {
+          sp?.removeAttribute?.(REPLACED_SPINNER_ATTR);
+          sp?.style?.removeProperty?.('display');
+        } catch {}
       }
       replacedSpinners.clear();
     }

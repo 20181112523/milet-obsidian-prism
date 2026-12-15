@@ -24,7 +24,7 @@
 
   const DORMANT_WS = {
     light: ['#D5D7FA', '#C3C8F6'],
-    dark: ['#323338', '#3F4149'],
+    dark: ['#3A3E52', '#494F68'],
   };
 
   const DORMANT_HOME = {

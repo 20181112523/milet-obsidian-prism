@@ -76,6 +76,9 @@
         timers.clear();
         doc?.querySelectorAll?.('[data-ag-borealis-focused]').forEach((n) => n.removeAttribute('data-ag-borealis-focused'));
         doc?.querySelectorAll?.('[data-ag-br-thinking-live]').forEach((n) => n.removeAttribute('data-ag-br-thinking-live'));
+        doc?.querySelectorAll?.('.surface-composer').forEach((n) => {
+          n.classList?.remove?.('is-br-send-ripple', 'is-fluid-send');
+        });
       },
     };
   }

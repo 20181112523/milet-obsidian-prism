@@ -5,87 +5,6 @@
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const TRIGGER_SEL = '[data-testid="model-selector-trigger"]';
-  const EFFORT_ORDER = ['low', 'medium', 'high', 'xhigh'];
-  const EFFORT_LABELS = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra' };
-  const POOL_TITLES = {
-    gemini: { title: 'Gemini 池', tone: 'cobalt' },
-    partner: { title: 'Claude / GPT 池', tone: 'sage' },
-    other: { title: '其他模型', tone: 'cobalt' },
-  };
-  const POOL_ORDER = { gemini: 0, partner: 1, other: 2 };
-
-  function classifyModelMeta(name, isOrch) {
-    const low = String(name || '').toLowerCase();
-    if (isOrch || low.includes('orchestrator')) return { pool: 'gemini', icon: 'orch' };
-    if (low.includes('claude') || low.includes('anthropic') || low.includes('opus') || low.includes('sonnet') || low.includes('haiku')) {
-      return { pool: 'partner', icon: 'claude' };
-    }
-    if (low.includes('gpt') || low.includes('codex') || low.includes('openai')) {
-      return { pool: 'partner', icon: 'gpt' };
-    }
-    if (low.includes('gemini') || low.includes('neon') || low.includes('hydrogen') || low.includes('argon') || low.includes('flash')) {
-      return { pool: 'gemini', icon: 'gemini' };
-    }
-    return { pool: 'other', icon: 'gemini' };
-  }
-
-  function normalizeEffortKey(raw) {
-    const s = String(raw || '').trim().toLowerCase();
-    if (!s) return '';
-    if (s === 'xhigh' || s === 'extra' || s === 'extra high' || s === 'extra_high' || s === 'max') return 'xhigh';
-    if (s === 'high') return 'high';
-    if (s === 'medium' || s === 'med' || s === 'normal' || s === 'standard') return 'medium';
-    if (s === 'low' || s === 'minimal' || s === 'min') return 'low';
-    return '';
-  }
-
-  function parseEffortFromLabel(label, explicitEffort) {
-    const direct = normalizeEffortKey(explicitEffort);
-    if (direct) return direct;
-    const raw = String(label || '');
-    const m = raw.match(/\(([^)]+)\)\s*$/);
-    if (m) {
-      const inner = m[1].toLowerCase().replace(/\s+thinking$/i, '').trim();
-      if (inner === 'xhigh' || inner === 'extra' || inner === 'extra high' || inner === 'max') return 'xhigh';
-      if (inner === 'high') return 'high';
-      if (inner === 'medium' || inner === 'med') return 'medium';
-      if (inner === 'low' || inner === 'minimal') return 'low';
-    }
-    return '';
-  }
-
-  function stripEffortSuffix(label) {
-    return String(label || '')
-      .replace(/\s*\((?:low|minimal|medium|med|high|extra|extra\s+high|xhigh|max)(?:\s+thinking)?\)\s*$/i, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  function isOrchestratorOpt(opt) {
-    if (!opt) return false;
-    if (typeof opt === 'string') return /\borchestrator\b|编排|调度器/i.test(opt);
-    return Boolean(opt.isOrchestrator) ||
-      /\borchestrator\b|编排|调度器/i.test(String(opt.label || '')) ||
-      /orchestrator/i.test(String(opt.modelId || opt.model || ''));
-  }
-
-  function isMapLike(val) {
-    return Boolean(val && typeof val === 'object' && !Array.isArray(val) && typeof val.get === 'function' && typeof val.forEach === 'function');
-  }
-
-  function collectOptionsFromIndexEntry(entry) {
-    if (Array.isArray(entry)) return entry;
-    if (isMapLike(entry)) {
-      const out = [];
-      entry.forEach((opt, efKey) => {
-        if (opt && typeof opt === 'object' && opt.label) {
-          out.push(opt.effort ? opt : { ...opt, effort: efKey });
-        }
-      });
-      return out;
-    }
-    return [];
-  }
 
   function svgEl(doc, tag, attrs) {
     const el = doc.createElementNS(SVG_NS, tag);
@@ -129,259 +48,6 @@
     return svg;
   }
 
-  /* Alternate-safe React Fiber traversal matching host-bridge.js:746-877 */
-  function getReactFiber(el) {
-    if (!el || typeof el !== 'object') return null;
-    let raw = null;
-    let isReplica = false;
-    const keys = Object.keys(el);
-    for (let i = 0; i < keys.length; i += 1) {
-      const k = keys[i];
-      if (k.startsWith('__reactFiber$') || k.startsWith('__reactInternalInstance$')) {
-        raw = el[k];
-        isReplica = k === '__reactFiber$replica';
-        break;
-      }
-    }
-    if (!raw) return null;
-    if (raw.alternate) {
-      let rootFiber = raw;
-      for (let guard = 0; rootFiber.return && guard < 80; guard += 1) rootFiber = rootFiber.return;
-      if (rootFiber?.stateNode?.current && rootFiber.stateNode.current !== rootFiber) {
-        return { fiber: raw.alternate, isReplica };
-      }
-    }
-    return { fiber: raw, isReplica };
-  }
-
-  function readFiberContextFromElement(el) {
-    const found = getReactFiber(el);
-    if (!found) return null;
-    let selectorCtx = null;
-    let innerPopover = null;
-    let outerPopover = null;
-    let conversationId;
-    let hasConvSelector = false;
-    let globalModelCtx = null;
-    let cur = found.fiber;
-
-    for (let step = 0; cur && step < 500; step += 1, cur = cur.return) {
-      const props = cur.memoizedProps;
-      if (!props || typeof props !== 'object') continue;
-      if (!selectorCtx && props.value && typeof props.value === 'object') {
-        const val = props.value;
-        if (isMapLike(val.effortIndex) && Array.isArray(val.modelOptions)) selectorCtx = val;
-      }
-      if (typeof props.setIsOpen === 'function' && typeof props.setSelectedModel === 'function' && Array.isArray(props.modelOptions)) {
-        if (!innerPopover) innerPopover = props;
-        outerPopover = props;
-      }
-      if (!hasConvSelector && 'conversationId' in props && 'placement' in props) {
-        hasConvSelector = true;
-        conversationId = props.conversationId;
-      }
-      if (!globalModelCtx && props.value && typeof props.value === 'object' && typeof props.value.setModelConfigByLabelForConversation === 'function') {
-        globalModelCtx = props.value;
-      }
-      if (selectorCtx && outerPopover && hasConvSelector && globalModelCtx) break;
-    }
-
-    if (!selectorCtx && !innerPopover && !outerPopover && !globalModelCtx) return null;
-    const pickFn = (obj, k) => (obj && typeof obj[k] === 'function' ? obj[k] : null);
-    const modelOptions = outerPopover?.modelOptions || innerPopover?.modelOptions || selectorCtx?.modelOptions || globalModelCtx?.visibleModelConfigs || [];
-    const selectedModel = outerPopover?.selectedModel || innerPopover?.selectedModel || selectorCtx?.selectedModel ||
-      (globalModelCtx ? (hasConvSelector && typeof globalModelCtx.getModelConfigForConversation === 'function'
-        ? globalModelCtx.getModelConfigForConversation(conversationId) : globalModelCtx.currentModelConfig) : null);
-
-    return {
-      isReplicaFiber: found.isReplica,
-      effortIndex: isMapLike(selectorCtx?.effortIndex) ? selectorCtx.effortIndex : null,
-      modelOptions: Array.isArray(modelOptions) ? modelOptions : [],
-      selectedModel: selectedModel || null,
-      orchestratorPlanners: Array.isArray(selectorCtx?.orchestratorPlanners) ? selectorCtx.orchestratorPlanners : null,
-      orchestratorPlannerIndex: isMapLike(selectorCtx?.orchestratorPlannerIndex) ? selectorCtx.orchestratorPlannerIndex : null,
-      orchestratorPick: selectorCtx?.orchestratorPick && typeof selectorCtx.orchestratorPick === 'object' ? selectorCtx.orchestratorPick : null,
-      conversationId,
-      setModelConfigByLabelForConversation: pickFn(globalModelCtx, 'setModelConfigByLabelForConversation'),
-      setCurrentModelConfigByLabel: pickFn(globalModelCtx, 'setCurrentModelConfigByLabel'),
-      unwrappedSetSelectedModel: pickFn(outerPopover, 'setSelectedModel') || pickFn(innerPopover, 'setSelectedModel') || pickFn(selectorCtx, 'setSelectedModel'),
-      setIsOpen: pickFn(outerPopover, 'setIsOpen') || pickFn(innerPopover, 'setIsOpen') || pickFn(selectorCtx, 'setIsOpen'),
-    };
-  }
-
-  function readRealHostModelContext(trigger, doc) {
-    const fromTrigger = readFiberContextFromElement(trigger);
-    if (fromTrigger) return fromTrigger;
-    const panel = doc?.querySelector?.('[data-testid="model-selector-panel"]');
-    return panel ? readFiberContextFromElement(panel) : null;
-  }
-
-  function buildCatalogFromFiber(ctx) {
-    if (!ctx) return [];
-    const items = [];
-    const seenKeys = new Set();
-
-    const lookupGroup = (map, label, base) => {
-      if (!isMapLike(map)) return [];
-      const direct = collectOptionsFromIndexEntry(map.get(base)) || [];
-      if (direct.length > 0) return direct;
-      const byLbl = collectOptionsFromIndexEntry(map.get(label));
-      if (byLbl.length > 0) return byLbl;
-      const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
-      const target = slug(base);
-      if (!target) return [];
-      let hit = [];
-      map.forEach((val, k) => {
-        if (hit.length === 0 && slug(k) === target) hit = collectOptionsFromIndexEntry(val);
-      });
-      return hit;
-    };
-
-    const pushEntry = (displayName, optionList, isOrchPlan, orchSwitchOpt) => {
-      const cleanName = String(displayName || '').trim();
-      if (!cleanName || !Array.isArray(optionList) || optionList.length === 0) return;
-      const dedupeKey = `${isOrchPlan ? 'orch:' : 'std:'}${cleanName.toLowerCase()}`;
-      if (seenKeys.has(dedupeKey)) return;
-      seenKeys.add(dedupeKey);
-
-      const optionsByEffort = {};
-      const efforts = [];
-      for (let i = 0; i < optionList.length; i += 1) {
-        const opt = optionList[i];
-        if (!opt || typeof opt !== 'object' || !opt.label) continue;
-        const ef = parseEffortFromLabel(opt.label, opt.effort);
-        if (ef && !optionsByEffort[ef]) {
-          optionsByEffort[ef] = opt;
-          if (EFFORT_ORDER.includes(ef)) efforts.push(ef);
-        }
-      }
-      efforts.sort((a, b) => EFFORT_ORDER.indexOf(a) - EFFORT_ORDER.indexOf(b));
-      const meta = classifyModelMeta(cleanName, isOrchPlan);
-      items.push({
-        id: cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `m-${items.length}`,
-        pool: meta.pool,
-        icon: meta.icon,
-        name: cleanName,
-        isOrchPlan: Boolean(isOrchPlan),
-        orchSwitchOpt: orchSwitchOpt || null,
-        tag: isOrchPlan ? '自动调度' : (efforts.length <= 1 ? '标准' : ''),
-        efforts: efforts.length > 1 ? efforts : [],
-        optionsByEffort,
-        defaultOption: optionList[0],
-        order: items.length,
-      });
-    };
-
-    const orchModelOpt = ctx.modelOptions.find((o) => isOrchestratorOpt(o)) || null;
-    if (orchModelOpt) {
-      let plannerList = [];
-      if (isMapLike(ctx.orchestratorPlannerIndex) && ctx.orchestratorPlannerIndex.size > 0) {
-        const activePlan = ctx.orchestratorPick?.model || ctx.orchestratorPlanners?.[0];
-        const planLabel = typeof activePlan === 'object' ? activePlan?.label : '';
-        const planBase = stripEffortSuffix(planLabel);
-        if (planBase) plannerList = lookupGroup(ctx.orchestratorPlannerIndex, planLabel, planBase);
-        if (plannerList.length === 0) {
-          ctx.orchestratorPlannerIndex.forEach((val) => {
-            if (plannerList.length === 0) plannerList = collectOptionsFromIndexEntry(val);
-          });
-        }
-      } else if (Array.isArray(ctx.orchestratorPlanners) && ctx.orchestratorPlanners.length > 0) {
-        plannerList = ctx.orchestratorPlanners;
-      }
-      pushEntry(
-        stripEffortSuffix(orchModelOpt.label) || 'Orchestrator',
-        plannerList.length > 0 ? plannerList : [orchModelOpt],
-        true,
-        orchModelOpt
-      );
-    }
-
-    /* Group flat modelOptions by base name (preserves real 2.41.1 ordering + effortIndex nested Maps) */
-    const stdGrouped = new Map();
-    for (let i = 0; i < ctx.modelOptions.length; i += 1) {
-      const opt = ctx.modelOptions[i];
-      if (!opt || typeof opt !== 'object' || !opt.label || isOrchestratorOpt(opt)) continue;
-      const base = stripEffortSuffix(opt.label) || String(opt.label).trim();
-      if (!stdGrouped.has(base)) stdGrouped.set(base, []);
-      stdGrouped.get(base).push(opt);
-    }
-    stdGrouped.forEach((flatList, base) => {
-      const idxList = lookupGroup(ctx.effortIndex, flatList[0].label, base);
-      const merged = idxList.length >= flatList.length ? idxList : flatList;
-      pushEntry(base, merged, false, null);
-    });
-
-    if (items.length === 0 && isMapLike(ctx.effortIndex)) {
-      ctx.effortIndex.forEach((val, key) => {
-        const list = collectOptionsFromIndexEntry(val);
-        if (list.length === 0) return;
-        const base = stripEffortSuffix(list[0].label) || String(key || '').trim();
-        pushEntry(base, list, isOrchestratorOpt(base), null);
-      });
-    }
-
-    items.sort((a, b) => {
-      const pa = POOL_ORDER[a.pool] ?? 9;
-      const pb = POOL_ORDER[b.pool] ?? 9;
-      return pa !== pb ? pa - pb : a.order - b.order;
-    });
-    return items;
-  }
-
-  /* Exact _commitAgOpt priority from vendor/effort-slider/upstream-client.js:918-958 */
-  function commitSelectionToHost(ctx, model, effort, triggerEl) {
-    if (!ctx || !model) return false;
-    const targetOption = (model.optionsByEffort && model.optionsByEffort[effort]) || model.defaultOption;
-    if (!targetOption || !targetOption.label) return false;
-
-    try {
-      if (ctx.isReplicaFiber && typeof ctx.unwrappedSetSelectedModel === 'function') {
-        ctx.unwrappedSetSelectedModel(targetOption);
-        return true;
-      }
-      if (model.isOrchPlan) {
-        if (model.orchSwitchOpt && !isOrchestratorOpt(ctx.selectedModel) && typeof ctx.setModelConfigByLabelForConversation === 'function') {
-          ctx.setModelConfigByLabelForConversation(model.orchSwitchOpt.label, ctx.conversationId, false);
-        }
-        if (typeof ctx.orchestratorPick?.select === 'function' && targetOption.value !== undefined) {
-          ctx.orchestratorPick.select(targetOption.value);
-          try { ctx.setIsOpen?.(false); } catch {}
-          return true;
-        }
-      }
-      if (typeof ctx.setModelConfigByLabelForConversation === 'function') {
-        ctx.setModelConfigByLabelForConversation(targetOption.label, ctx.conversationId, false);
-        try { ctx.setIsOpen?.(false); } catch {}
-        return true;
-      }
-      if (typeof ctx.unwrappedSetSelectedModel === 'function') {
-        const d = triggerEl?.ownerDocument || root.document;
-        const scope = triggerEl?.closest?.('[data-testid="agent-input-box"],[data-testid="conversation-view"]');
-        const ed = scope?.querySelector?.('[contenteditable="true"]') || d?.querySelector?.('[contenteditable="true"]');
-        const prevFocus = d?.activeElement;
-        const onFocus = (ev) => { ev?.stopPropagation?.(); try { ed?.blur?.(); } catch {} };
-        ed?.addEventListener?.('focus', onFocus, true);
-        try {
-          ctx.unwrappedSetSelectedModel(targetOption);
-          if (ed && d?.activeElement === ed) {
-            try { ed.blur?.(); } catch {}
-            if (prevFocus && prevFocus !== ed) { try { prevFocus.focus?.(); } catch {} }
-          }
-        } finally {
-          ed?.removeEventListener?.('focus', onFocus, true);
-        }
-        try { ctx.setIsOpen?.(false); } catch {}
-        return true;
-      }
-      if (typeof ctx.setCurrentModelConfigByLabel === 'function') {
-        ctx.setCurrentModelConfigByLabel(targetOption.label);
-        try { ctx.setIsOpen?.(false); } catch {}
-        return true;
-      }
-    } catch {}
-    return false;
-  }
-
   function closeCompetingPopups(ctx) {
     try { delete root.__agPeriodicPendingOpen; } catch {}
     try { ctx?.setIsOpen?.(false); } catch {}
@@ -391,36 +57,65 @@
   function createModelPickerController() {
     const doc = root.document;
     const captureHost = typeof root.addEventListener === 'function' ? root : doc;
+    const mf = mods.modelFiber;
+    const EFFORT_ORDER = mf?.EFFORT_ORDER || ['low', 'medium', 'high', 'xhigh'];
+    const EFFORT_LABELS = mf?.EFFORT_LABELS || { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra' };
+    const POOL_TITLES = mf?.POOL_TITLES || {
+      gemini: { title: 'Gemini 池', tone: 'cobalt' },
+      partner: { title: 'Claude / GPT 池', tone: 'sage' },
+      other: { title: '其他模型', tone: 'cobalt' },
+    };
+
+    const rememberedEffort = new Map();
     let portal = null;
+    let dom = null;
     let activeTrigger = null;
     let hostCtx = null;
     let open = false;
     let catalog = [];
+    let plannerFamilies = [];
     let selectedModelIdx = 0;
+    let selectedPlannerIdx = 0;
     let selectedEffort = 'high';
     let kbdFocusIdx = -1;
     let passthroughOnce = false;
     let suppressClickUntil = 0;
     let destroyed = false;
 
-    function clearNeighborPush() {
-      if (!portal) return;
-      portal.querySelectorAll('.ag-br-mp-effort-seg').forEach((seg) => {
-        seg.removeAttribute('data-push');
-        seg.removeAttribute('data-pressing');
-      });
+    function getActiveEffortOwner() {
+      const cur = catalog[selectedModelIdx];
+      if (!cur) return null;
+      if (cur.isOrchEntry && plannerFamilies.length > 0) {
+        return plannerFamilies[selectedPlannerIdx] || plannerFamilies[0];
+      }
+      return cur;
     }
 
-    function applyNeighborPush(idx) {
-      if (!portal) return;
-      const segs = Array.from(portal.querySelectorAll('.ag-br-mp-effort-seg'));
-      segs.forEach((seg, i) => {
-        seg.removeAttribute('data-push');
-        seg.removeAttribute('data-pressing');
-        if (i === idx) seg.setAttribute('data-pressing', 'true');
-        else if (i === idx - 1) seg.setAttribute('data-push', 'left');
-        else if (i === idx + 1) seg.setAttribute('data-push', 'right');
-      });
+    function pickEffortForOwner(owner) {
+      if (!owner || !owner.efforts || owner.efforts.length === 0) return selectedEffort;
+      const saved = rememberedEffort.get(owner.id);
+      if (saved && owner.efforts.includes(saved)) return saved;
+      if (owner.efforts.includes(selectedEffort)) return selectedEffort;
+      return owner.efforts[owner.efforts.length - 1];
+    }
+
+    function clearNeighborPush() {
+      if (!dom?.effortSegs) return;
+      for (let i = 0; i < dom.effortSegs.length; i += 1) {
+        dom.effortSegs[i].removeAttribute('data-push');
+        dom.effortSegs[i].removeAttribute('data-pressing');
+      }
+    }
+
+    function applyNeighborPush(pressedSeg) {
+      if (!dom?.effortSegs) return;
+      clearNeighborPush();
+      const visibleSegs = dom.effortSegs.filter((seg) => seg.getAttribute('data-visible') !== 'false');
+      const vIdx = visibleSegs.indexOf(pressedSeg);
+      if (vIdx < 0) return;
+      visibleSegs[vIdx].setAttribute('data-pressing', 'true');
+      if (vIdx > 0) visibleSegs[vIdx - 1].setAttribute('data-push', 'left');
+      if (vIdx + 1 < visibleSegs.length) visibleSegs[vIdx + 1].setAttribute('data-push', 'right');
     }
 
     function positionPortal() {
@@ -438,14 +133,118 @@
     }
 
     function syncMercuryPill() {
-      if (!portal) return;
-      const mercury = portal.querySelector('.ag-br-mp-mercury');
-      const target = portal.querySelector('.ag-br-mp-row[aria-selected="true"]');
-      if (!mercury || !target) return;
+      if (!dom?.mercury || !dom?.rows) return;
+      const target = dom.rows[selectedModelIdx]?.btn;
+      if (!target) return;
       const topOffset = target.offsetTop || 8;
       const h = target.offsetHeight || 34;
-      mercury.style.transform = `translateY(${Math.max(0, topOffset - 8)}px)`;
-      mercury.style.height = `${h}px`;
+      dom.mercury.style.transform = `translateY(${Math.max(0, topOffset - 8)}px)`;
+      dom.mercury.style.height = `${h}px`;
+    }
+
+    function syncEffortControls(owner) {
+      if (!dom?.effortStage || !dom?.effortSegs) return;
+      const efforts = owner?.efforts || [];
+      const isLocked = efforts.length <= 1;
+      dom.effortStage.setAttribute('data-locked', isLocked ? 'true' : 'false');
+      dom.effortHint.textContent = isLocked ? '固定单档' : '← → / Tab';
+
+      if (isLocked) {
+        for (let i = 0; i < dom.effortSegs.length; i += 1) {
+          dom.effortSegs[i].tabIndex = -1;
+          dom.effortSegs[i].setAttribute('aria-hidden', 'true');
+        }
+        return;
+      }
+
+      const firstVis = efforts[0];
+      const lastVis = efforts[efforts.length - 1];
+      for (let i = 0; i < EFFORT_ORDER.length; i += 1) {
+        const ef = EFFORT_ORDER[i];
+        const seg = dom.effortSegs[i];
+        const vis = efforts.includes(ef);
+        seg.setAttribute('data-visible', vis ? 'true' : 'false');
+        if (vis && ef === firstVis) seg.setAttribute('data-is-first-visible', 'true');
+        else seg.removeAttribute('data-is-first-visible');
+        if (vis && ef === lastVis) seg.setAttribute('data-is-last-visible', 'true');
+        else seg.removeAttribute('data-is-last-visible');
+        seg.setAttribute('aria-pressed', String(vis && selectedEffort === ef));
+        seg.tabIndex = vis ? 0 : -1;
+        seg.setAttribute('aria-hidden', vis ? 'false' : 'true');
+      }
+    }
+
+    function syncPortalInPlace() {
+      if (!dom || !portal || catalog.length === 0) return;
+      for (let i = 0; i < dom.rows.length; i += 1) {
+        const entry = dom.rows[i];
+        const m = catalog[i];
+        const isSel = i === selectedModelIdx;
+        entry.btn.setAttribute('aria-selected', String(isSel));
+        if (i === kbdFocusIdx && kbdFocusIdx !== selectedModelIdx) entry.btn.setAttribute('data-kbd-focus', 'true');
+        else entry.btn.removeAttribute('data-kbd-focus');
+        entry.rightSpan.className = isSel ? 'ag-br-mp-check' : 'ag-br-mp-tag';
+        entry.rightSpan.textContent = isSel ? '✓' : (m.tag || '');
+      }
+
+      const curModel = catalog[selectedModelIdx] || catalog[0];
+      const showPlanners = Boolean(curModel?.isOrchEntry && plannerFamilies.length > 0);
+      if (dom.plannerWrap) {
+        dom.plannerWrap.setAttribute('data-open', showPlanners ? 'true' : 'false');
+        for (let i = 0; i < dom.plannerPills.length; i += 1) {
+          dom.plannerPills[i].setAttribute('aria-pressed', String(showPlanners && i === selectedPlannerIdx));
+          dom.plannerPills[i].tabIndex = showPlanners ? 0 : -1;
+        }
+      }
+
+      syncEffortControls(getActiveEffortOwner());
+      positionPortal();
+      if (typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(syncMercuryPill);
+      else syncMercuryPill();
+    }
+
+    function selectModelIndex(idx) {
+      if (idx < 0 || idx >= catalog.length) return;
+      selectedModelIdx = idx;
+      kbdFocusIdx = idx;
+      const nextModel = catalog[selectedModelIdx];
+      const owner = getActiveEffortOwner();
+      selectedEffort = pickEffortForOwner(owner);
+      if (owner && owner.efforts.length > 1) rememberedEffort.set(owner.id, selectedEffort);
+
+      if (nextModel.isOrchEntry) {
+        mf?.commitStandardOption?.(hostCtx, nextModel.orchOption || nextModel.defaultOption, activeTrigger);
+      } else {
+        const opt = (nextModel.optionsByEffort && nextModel.optionsByEffort[selectedEffort]) || nextModel.defaultOption;
+        mf?.commitStandardOption?.(hostCtx, opt, activeTrigger);
+      }
+      syncPortalInPlace();
+    }
+
+    function selectPlannerIndex(pIdx) {
+      if (pIdx < 0 || pIdx >= plannerFamilies.length) return;
+      selectedPlannerIdx = pIdx;
+      const fam = plannerFamilies[pIdx];
+      selectedEffort = pickEffortForOwner(fam);
+      if (fam.efforts.length > 1) rememberedEffort.set(fam.id, selectedEffort);
+      const opt = (fam.optionsByEffort && fam.optionsByEffort[selectedEffort]) || fam.defaultOption;
+      mf?.commitOrchestratorPlanner?.(hostCtx, catalog[selectedModelIdx], opt, activeTrigger);
+      syncPortalInPlace();
+    }
+
+    function selectEffortKey(ef) {
+      const owner = getActiveEffortOwner();
+      if (!owner || !owner.efforts || !owner.efforts.includes(ef)) return;
+      selectedEffort = ef;
+      rememberedEffort.set(owner.id, ef);
+      const curModel = catalog[selectedModelIdx];
+      const opt = (owner.optionsByEffort && owner.optionsByEffort[ef]) || owner.defaultOption;
+      if (curModel?.isOrchEntry && plannerFamilies.length > 0) {
+        mf?.commitOrchestratorPlanner?.(hostCtx, curModel, opt, activeTrigger);
+      } else {
+        mf?.commitStandardOption?.(hostCtx, opt, activeTrigger);
+      }
+      syncPortalInPlace();
     }
 
     function appendPoolHeader(parent, poolKey, addSpacer, liveQuotas) {
@@ -475,21 +274,9 @@
       parent.appendChild(head);
     }
 
-    function selectModelIndex(idx) {
-      selectedModelIdx = idx;
-      kbdFocusIdx = idx;
-      const nextModel = catalog[selectedModelIdx];
-      if (!nextModel) return;
-      if (nextModel.efforts.length > 0 && !nextModel.efforts.includes(selectedEffort)) {
-        selectedEffort = nextModel.efforts[nextModel.efforts.length - 1];
-      }
-      commitSelectionToHost(hostCtx, nextModel, selectedEffort, activeTrigger);
-      renderPortal();
-    }
-
-    function renderPortal() {
+    /* Build DOM shell ONCE per open; all subsequent model/planner/effort clicks mutate attributes in place */
+    function buildPortalShell() {
       if (!portal || catalog.length === 0) return;
-      portal.replaceChildren();
       const topSheet = doc.createElement('div');
       topSheet.className = 'ag-br-mp-sheet-top';
       topSheet.setAttribute('role', 'listbox');
@@ -499,17 +286,20 @@
       topSheet.appendChild(mercury);
 
       const liveQuotas = mods.prismCompat?.readLiveQuotas?.(activeTrigger) || { gemini: null, partner: null };
+      const rows = [];
       let lastPool = '';
-      catalog.forEach((m, idx) => {
+      for (let idx = 0; idx < catalog.length; idx += 1) {
+        const m = catalog[idx];
         const poolKey = m.pool || 'gemini';
-        if (poolKey !== lastPool) { appendPoolHeader(topSheet, poolKey, lastPool !== '', liveQuotas); lastPool = poolKey; }
+        if (poolKey !== lastPool) {
+          appendPoolHeader(topSheet, poolKey, lastPool !== '', liveQuotas);
+          lastPool = poolKey;
+        }
         const row = doc.createElement('button');
         row.type = 'button';
         row.className = 'ag-br-mp-row';
         row.setAttribute('role', 'option');
         row.setAttribute('data-model-id', m.id);
-        row.setAttribute('aria-selected', String(idx === selectedModelIdx));
-        if (idx === kbdFocusIdx && kbdFocusIdx !== selectedModelIdx) row.setAttribute('data-kbd-focus', 'true');
         const leftWrap = doc.createElement('span');
         leftWrap.className = 'ag-br-mp-row-left';
         leftWrap.appendChild(buildModelIcon(doc, m.icon || 'gemini'));
@@ -517,66 +307,110 @@
         nameSpan.textContent = m.name;
         leftWrap.appendChild(nameSpan);
         const rightSpan = doc.createElement('span');
-        rightSpan.className = idx === selectedModelIdx ? 'ag-br-mp-check' : 'ag-br-mp-tag';
-        rightSpan.textContent = idx === selectedModelIdx ? '✓' : (m.tag || '');
         row.appendChild(leftWrap);
         row.appendChild(rightSpan);
-        row.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); selectModelIndex(idx); });
+        row.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          selectModelIndex(idx);
+        });
         topSheet.appendChild(row);
-      });
+        rows.push({ btn: row, rightSpan });
+      }
 
       const botSheet = doc.createElement('div');
       botSheet.className = 'ag-br-mp-sheet-bot';
-      const curModel = catalog[selectedModelIdx] || catalog[0];
-      const head = doc.createElement('div');
-      head.className = 'ag-br-mp-effort-head';
+
+      let plannerWrap = null;
+      const plannerPills = [];
+      if (plannerFamilies.length > 0) {
+        plannerWrap = doc.createElement('div');
+        plannerWrap.className = 'ag-br-mp-planner-wrap';
+        plannerWrap.setAttribute('data-open', 'false');
+        const inner = doc.createElement('div');
+        inner.className = 'ag-br-mp-planner-inner';
+        const pHead = doc.createElement('div');
+        pHead.className = 'ag-br-mp-planner-head';
+        const pTitle = doc.createElement('span');
+        pTitle.textContent = '编排规划底座';
+        const pSub = doc.createElement('span');
+        pSub.textContent = 'Planner';
+        pHead.appendChild(pTitle);
+        pHead.appendChild(pSub);
+        inner.appendChild(pHead);
+        const pillsRow = doc.createElement('div');
+        pillsRow.className = 'ag-br-mp-planner-pills';
+        for (let pIdx = 0; pIdx < plannerFamilies.length; pIdx += 1) {
+          const fam = plannerFamilies[pIdx];
+          const pill = doc.createElement('button');
+          pill.type = 'button';
+          pill.className = 'ag-br-mp-planner-pill';
+          pill.setAttribute('data-planner-id', fam.id);
+          pill.title = fam.name;
+          pill.textContent = fam.name;
+          pill.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            selectPlannerIndex(pIdx);
+          });
+          pillsRow.appendChild(pill);
+          plannerPills.push(pill);
+        }
+        inner.appendChild(pillsRow);
+        plannerWrap.appendChild(inner);
+        botSheet.appendChild(plannerWrap);
+      }
+
+      const effortHead = doc.createElement('div');
+      effortHead.className = 'ag-br-mp-effort-head';
       const title = doc.createElement('span');
       title.textContent = '推理深度';
-      const hint = doc.createElement('span');
-      hint.textContent = curModel.efforts.length > 0 ? '← → / Tab' : '单档锁定';
-      head.appendChild(title);
-      head.appendChild(hint);
-      botSheet.appendChild(head);
+      const effortHint = doc.createElement('span');
+      effortHead.appendChild(title);
+      effortHead.appendChild(effortHint);
+      botSheet.appendChild(effortHead);
 
-      if (curModel.efforts.length === 0) {
-        const lock = doc.createElement('div');
-        lock.className = 'ag-br-mp-effort-lock';
-        lock.appendChild(buildLockIcon(doc));
-        const lockTxt = doc.createElement('span');
-        lockTxt.textContent = '固定标准推理 · 无需切档';
-        lock.appendChild(lockTxt);
-        botSheet.appendChild(lock);
-      } else {
-        const track = doc.createElement('div');
-        track.className = 'ag-br-mp-effort-track';
-        EFFORT_ORDER.forEach((ef, segIdx) => {
-          const supported = curModel.efforts.includes(ef);
-          const seg = doc.createElement('button');
-          seg.type = 'button';
-          seg.className = 'ag-br-mp-effort-seg';
-          seg.setAttribute('data-effort', ef);
-          seg.setAttribute('aria-pressed', String(supported && selectedEffort === ef));
-          if (!supported) seg.disabled = true;
-          seg.textContent = EFFORT_LABELS[ef];
-          if (supported) {
-            seg.addEventListener('pointerdown', () => applyNeighborPush(segIdx));
-            seg.addEventListener('pointerleave', clearNeighborPush);
-            seg.addEventListener('click', (ev) => {
-              ev.preventDefault(); ev.stopPropagation(); clearNeighborPush();
-              selectedEffort = ef;
-              commitSelectionToHost(hostCtx, curModel, selectedEffort, activeTrigger);
-              renderPortal();
-            });
-          }
-          track.appendChild(seg);
+      const effortStage = doc.createElement('div');
+      effortStage.className = 'ag-br-mp-effort-stage';
+      effortStage.setAttribute('data-locked', 'false');
+      const connected = doc.createElement('div');
+      connected.className = 'ag-br-mp-effort-connected';
+      const effortSegs = [];
+      for (let i = 0; i < EFFORT_ORDER.length; i += 1) {
+        const ef = EFFORT_ORDER[i];
+        const seg = doc.createElement('button');
+        seg.type = 'button';
+        seg.className = 'ag-br-mp-effort-seg';
+        seg.setAttribute('data-effort', ef);
+        seg.setAttribute('data-visible', 'true');
+        seg.textContent = EFFORT_LABELS[ef];
+        seg.addEventListener('pointerdown', () => {
+          if (seg.getAttribute('data-visible') !== 'false') applyNeighborPush(seg);
         });
-        botSheet.appendChild(track);
+        seg.addEventListener('pointerleave', clearNeighborPush);
+        seg.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          clearNeighborPush();
+          if (seg.getAttribute('data-visible') === 'false') return;
+          selectEffortKey(ef);
+        });
+        connected.appendChild(seg);
+        effortSegs.push(seg);
       }
+      const lockedOverlay = doc.createElement('div');
+      lockedOverlay.className = 'ag-br-mp-effort-locked-overlay';
+      lockedOverlay.appendChild(buildLockIcon(doc));
+      const lockTxt = doc.createElement('span');
+      lockTxt.textContent = '固定标准推理 · 无需切档';
+      lockedOverlay.appendChild(lockTxt);
+      effortStage.appendChild(connected);
+      effortStage.appendChild(lockedOverlay);
+      botSheet.appendChild(effortStage);
+
       portal.appendChild(topSheet);
       portal.appendChild(botSheet);
-      positionPortal();
-      if (typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(syncMercuryPill);
-      else syncMercuryPill();
+      dom = { topSheet, botSheet, mercury, rows, plannerWrap, plannerPills, effortHint, effortStage, effortSegs };
     }
 
     function close(focusTrigger) {
@@ -586,6 +420,7 @@
       clearNeighborPush();
       portal?.remove();
       portal = null;
+      dom = null;
       if (activeTrigger) {
         activeTrigger.setAttribute('aria-expanded', 'false');
         if (focusTrigger) activeTrigger.focus?.();
@@ -594,42 +429,10 @@
       hostCtx = null;
     }
 
-    function matchActiveModel(ctx, trigger, list) {
-      const selLabel = String(ctx?.selectedModel?.label || trigger?.textContent || '').replace(/\s+/g, ' ').trim();
-      const selLow = selLabel.toLowerCase();
-      let idx = -1;
-      let eff = parseEffortFromLabel(selLabel, ctx?.selectedModel?.effort) || 'high';
-      for (let i = 0; i < list.length; i += 1) {
-        const m = list[i];
-        const byEf = m.optionsByEffort || {};
-        for (const [ef, opt] of Object.entries(byEf)) {
-          if (opt?.label && String(opt.label).toLowerCase() === selLow) {
-            idx = i;
-            eff = ef;
-            break;
-          }
-        }
-        if (idx >= 0) break;
-        if (m.defaultOption?.label && String(m.defaultOption.label).toLowerCase() === selLow) {
-          idx = i;
-          break;
-        }
-      }
-      if (idx < 0) {
-        idx = list.findIndex((m) => selLow.includes(m.name.toLowerCase()));
-      }
-      if (idx < 0) idx = 0;
-      const cur = list[idx];
-      if (cur && cur.efforts.length > 0 && !cur.efforts.includes(eff)) {
-        eff = cur.efforts[cur.efforts.length - 1];
-      }
-      return { idx, eff };
-    }
-
     function tryOpenOrPassthrough(trigger) {
-      const ctx = readRealHostModelContext(trigger, doc);
-      const list = buildCatalogFromFiber(ctx);
-      if (!ctx || list.length === 0) {
+      const ctx = mf?.readRealHostModelContext?.(trigger, doc) || null;
+      const built = mf?.buildCatalogFromFiber?.(ctx) || { models: [], plannerFamilies: [] };
+      if (!ctx || built.models.length === 0) {
         close(false);
         passthroughOnce = true;
         if (typeof root.setTimeout === 'function') {
@@ -643,9 +446,11 @@
       closeCompetingPopups(ctx);
       activeTrigger = trigger;
       hostCtx = ctx;
-      catalog = list;
-      const matched = matchActiveModel(ctx, trigger, catalog);
+      catalog = built.models;
+      plannerFamilies = built.plannerFamilies;
+      const matched = mf.matchActiveState(ctx, trigger, catalog, plannerFamilies);
       selectedModelIdx = matched.idx;
+      selectedPlannerIdx = matched.pIdx;
       selectedEffort = matched.eff;
       kbdFocusIdx = selectedModelIdx;
       open = true;
@@ -657,7 +462,8 @@
       portal.setAttribute('data-testid', 'borealis-model-picker');
       portal.setAttribute('data-open', '1');
       (doc.body || doc.documentElement).appendChild(portal);
-      renderPortal();
+      buildPortalShell();
+      syncPortalInPlace();
       return true;
     }
 
@@ -713,8 +519,8 @@
       if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
         stopEvent(ev);
         kbdFocusIdx = (kbdFocusIdx + (ev.key === 'ArrowDown' ? 1 : -1) + catalog.length) % catalog.length;
-        renderPortal();
-        portal?.querySelector?.('[data-kbd-focus="true"]')?.scrollIntoView?.({ block: 'nearest' });
+        syncPortalInPlace();
+        dom?.rows?.[kbdFocusIdx]?.btn?.scrollIntoView?.({ block: 'nearest' });
         return;
       }
       if (ev.key === 'Enter' || ev.key === ' ') {
@@ -722,14 +528,13 @@
         return;
       }
       if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight' || ev.key === 'Tab') {
-        const m = catalog[selectedModelIdx];
-        if (!m || m.efforts.length <= 1) return;
+        const owner = getActiveEffortOwner();
+        if (!owner || owner.efforts.length <= 1) return;
         stopEvent(ev);
         const dir = (ev.key === 'ArrowLeft' || (ev.key === 'Tab' && ev.shiftKey)) ? -1 : 1;
-        const curIdx = Math.max(0, m.efforts.indexOf(selectedEffort));
-        selectedEffort = m.efforts[(curIdx + dir + m.efforts.length) % m.efforts.length];
-        commitSelectionToHost(hostCtx, m, selectedEffort, activeTrigger);
-        renderPortal();
+        const curIdx = Math.max(0, owner.efforts.indexOf(selectedEffort));
+        const nextEf = owner.efforts[(curIdx + dir + owner.efforts.length) % owner.efforts.length];
+        selectEffortKey(nextEf);
       }
     };
 
@@ -745,11 +550,20 @@
 
     return {
       isOpen: () => open,
-      getDebugState: () => ({ open, catalogCount: catalog.length, selectedModelIdx, selectedEffort, kbdFocusIdx }),
+      getDebugState: () => ({
+        open,
+        catalogCount: catalog.length,
+        plannerCount: plannerFamilies.length,
+        selectedModelIdx,
+        selectedPlannerIdx,
+        selectedEffort,
+        kbdFocusIdx,
+      }),
       close,
       destroy() {
         destroyed = true;
         close(false);
+        rememberedEffort.clear();
         captureHost?.removeEventListener?.('pointerdown', onCapturePointerDown, true);
         captureHost?.removeEventListener?.('mousedown', onCaptureMouseDown, true);
         captureHost?.removeEventListener?.('click', onCaptureClick, true);

@@ -21,6 +21,7 @@
     homeStage: null,
     prismCompat: null,
     iconsStatus: null,
+    composerAttachments: null,
   };
 
   function resolvePolarity(doc, config) {
@@ -81,6 +82,7 @@
     state.homeStage?.syncVisibility?.();
     state.actionOrb?.syncDom?.();
     state.workspaceFx?.sync?.();
+    state.composerAttachments?.sync?.();
     state.modelPicker?.refreshPolarity?.(state.polarity);
     applyPauseState(doc);
   }
@@ -110,6 +112,11 @@
     }
     if (!state.workspaceFx && typeof mods.createWorkspaceFxController === 'function') {
       state.workspaceFx = mods.createWorkspaceFxController();
+    }
+    if (!state.composerAttachments && typeof mods.createComposerAttachmentsController === 'function') {
+      state.composerAttachments = mods.createComposerAttachmentsController(doc, {
+        isSuspended: () => state.suspended || state.motionOff,
+      });
     }
     if (!state.actionOrb && typeof mods.createActionOrbController === 'function') {
       state.actionOrb = mods.createActionOrbController({
@@ -232,6 +239,7 @@
       home: homeStats,
       prismCompat: state.prismCompat?.getDebugState?.() || null,
       iconsStatus: state.iconsStatus?.getDebugState?.() || null,
+      composerAttachments: state.composerAttachments?.getDebugState?.() || null,
     };
   }
 
@@ -256,12 +264,14 @@
     try { state.actionOrb?.destroy?.(); } catch {}
     try { state.modelPicker?.destroy?.(); } catch {}
     try { state.workspaceFx?.destroy?.(); } catch {}
+    try { state.composerAttachments?.destroy?.(); } catch {}
     try { state.homeStage?.destroy?.(); } catch {}
     try { state.iconsStatus?.destroy?.(); } catch {}
     try { state.prismCompat?.destroy?.(); } catch {}
     state.actionOrb = null;
     state.modelPicker = null;
     state.workspaceFx = null;
+    state.composerAttachments = null;
     state.homeStage = null;
     state.iconsStatus = null;
     state.prismCompat = null;

@@ -291,6 +291,7 @@ html[data-ag-theme-id="borealis"] .agy-scroll-bottom {
 
 /* 5. Borderless Pure-Color Spatial Composer (V6.12.1 Spec: 0px Border, e2<->e3, 1.012 Focus Lift, Single-Hero Footer) */
 html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="agent-input-box"] .surface-composer {
+  --ag-br-comp-scale: 1;
   position: relative !important;
   padding: 0 !important;
   border: 0 !important;
@@ -298,14 +299,24 @@ html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="
   background: transparent !important;
   border-radius: var(--ag-borealis-radius-lg) !important;
   box-shadow: var(--ag-borealis-shadow-e2) !important;
-  transform: scale(1);
-  transition: transform 280ms var(--ag-borealis-spring-fast), box-shadow 220ms var(--ag-borealis-ease-out);
+  transform: scale(var(--ag-br-comp-scale));
+  transition: transform 320ms var(--ag-borealis-spring-fast), box-shadow 220ms var(--ag-borealis-ease-out);
   overflow: visible !important;
 }
 
 html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="agent-input-box"][data-ag-borealis-focused="1"] .surface-composer {
-  transform: scale(1.012);
+  --ag-br-comp-scale: 1.012;
+  transform: scale(var(--ag-br-comp-scale));
   box-shadow: var(--ag-borealis-shadow-e3) !important;
+}
+
+html[data-ag-theme-id="borealis"] .surface-composer.is-br-send-ripple,
+html[data-ag-theme-id="borealis"] .surface-composer.is-fluid-send {
+  animation: ag-br-composer-send-recoil 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+html[data-ag-theme-id="borealis"] .surface-composer.is-fluid-attach {
+  animation: ag-br-composer-attach-catch 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="agent-input-box"] .surface-composer-card {
@@ -353,11 +364,11 @@ html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="
   color: var(--ag-borealis-ink-1) !important;
 }
 
-/* Single Hero Pill: Model Selector Trigger ONLY */
+/* Single Hero Pill: Model Selector Trigger ONLY (h=30px, r=10px neutral ceramic pill) */
 html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="agent-input-box"] [data-testid="model-selector-trigger"] {
   height: 30px !important;
   padding: 0 11px !important;
-  border-radius: 999px !important;
+  border-radius: 10px !important;
   border: 0 !important;
   outline: 0 !important;
   box-shadow: none !important;
@@ -392,19 +403,34 @@ html[data-ag-theme-id="borealis"] .ag-br-composer-ripple::after {
   content: "";
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   background: var(--ag-borealis-send-ripple);
   opacity: 0;
-  clip-path: circle(6px at calc(100% - 30px) calc(100% - 24px));
+  clip-path: circle(6px at calc(100% - 28px) calc(100% - 22px));
 }
 
-html[data-ag-theme-id="borealis"] .surface-composer.is-br-send-ripple .ag-br-composer-ripple::after {
+html[data-ag-theme-id="borealis"] .surface-composer.is-br-send-ripple .ag-br-composer-ripple::after,
+html[data-ag-theme-id="borealis"] .surface-composer.is-fluid-send .ag-br-composer-ripple::after {
   animation: ag-br-send-wave 440ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes ag-br-composer-send-recoil {
+  0%, 100% { transform: scale(var(--ag-br-comp-scale, 1)); }
+  28% { transform: translate3d(1px, 0.5px, 0) scale(calc(var(--ag-br-comp-scale, 1) * 0.993)); }
+  68% { transform: translate3d(0, -0.5px, 0) scale(calc(var(--ag-br-comp-scale, 1) * 1.005)); }
+}
+
+@keyframes ag-br-composer-attach-catch {
+  0%, 100% { transform: scale(var(--ag-br-comp-scale, 1)); }
+  32% { transform: translate3d(0, 1.5px, 0) scale(calc(var(--ag-br-comp-scale, 1) * 0.992), calc(var(--ag-br-comp-scale, 1) * 0.986)); }
+  70% { transform: translate3d(0, -0.5px, 0) scale(calc(var(--ag-br-comp-scale, 1) * 1.004), calc(var(--ag-br-comp-scale, 1) * 1.005)); }
+}
+
 @keyframes ag-br-send-wave {
-  0% { opacity: 0.92; clip-path: circle(8px at calc(100% - 30px) calc(100% - 24px)); }
-  65% { opacity: 0.55; clip-path: circle(120% at calc(100% - 30px) calc(100% - 24px)); }
-  100% { opacity: 0; clip-path: circle(135% at calc(100% - 30px) calc(100% - 24px)); }
+  0% { opacity: 0; clip-path: circle(118% at calc(100% - 28px) calc(100% - 22px)); }
+  22% { opacity: 1; clip-path: circle(84% at calc(100% - 28px) calc(100% - 22px)); }
+  64% { opacity: 0.92; clip-path: circle(32% at calc(100% - 28px) calc(100% - 22px)); }
+  100% { opacity: 0; clip-path: circle(6px at calc(100% - 28px) calc(100% - 22px)); }
 }
 
 /* 6. Shared 6-State WebGL2 Fluid Action Orb (V6.14 Spec: Pure-White Glyph Layer + Steer Pill >= 6px Gap) */
@@ -717,68 +743,8 @@ html[data-ag-theme-id="borealis"] .ag-br-mp-effort-head {
   color: var(--ag-borealis-ink-3);
 }
 
-html[data-ag-theme-id="borealis"] .ag-br-mp-effort-track {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 5px;
-}
-
-html[data-ag-theme-id="borealis"] .ag-br-mp-effort-seg {
-  height: 30px;
-  border: none;
-  border-radius: 10px;
-  background-color: var(--ag-borealis-well);
-  color: var(--ag-borealis-ink-2);
-  font-size: 12px;
-  font-weight: 540;
-  cursor: pointer;
-  transform: translateX(0) scale(1);
-  transition: transform 220ms var(--ag-borealis-spring-fast), background-color 140ms ease, color 140ms ease;
-}
-
-html[data-ag-theme-id="borealis"] .ag-br-mp-effort-seg[aria-pressed="true"] {
-  background-color: var(--ag-borealis-ink-1);
-  color: var(--ag-borealis-surface);
-  font-weight: 600;
-}
-
-html[data-ag-theme-id="borealis"] .ag-br-mp-effort-seg[disabled] {
-  opacity: 0.34;
-  cursor: not-allowed;
-}
-
-html[data-ag-theme-id="borealis"] .ag-br-mp-effort-seg[data-pressing="true"] {
-  transform: scale(0.94);
-}
-
-html[data-ag-theme-id="borealis"] .ag-br-mp-effort-seg[data-push="left"] {
-  transform: translateX(-3px);
-}
-
-html[data-ag-theme-id="borealis"] .ag-br-mp-effort-seg[data-push="right"] {
-  transform: translateX(3px);
-}
-
-html[data-ag-theme-id="borealis"] .ag-br-mp-effort-lock {
-  height: 30px;
-  border-radius: 10px;
-  background-color: var(--ag-borealis-well);
-  color: var(--ag-borealis-ink-3);
-  font-size: 11.5px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-
 /* Strict 0fps Motion-Off & Window-Blur Suspension */
-html[data-ag-theme-id="borealis"][data-ag-cs-win-blur="1"] .ag-br-wait-d1,
-html[data-ag-theme-id="borealis"][data-ag-cs-win-blur="1"] .ag-br-wait-d2,
-html[data-ag-theme-id="borealis"][data-ag-cs-win-blur="1"] .ag-br-wait-d3,
-html[data-ag-theme-id="borealis"][data-ag-borealis-motion="off"] .ag-br-wait-d1,
-html[data-ag-theme-id="borealis"][data-ag-borealis-motion="off"] .ag-br-wait-d2,
-html[data-ag-theme-id="borealis"][data-ag-borealis-motion="off"] .ag-br-wait-d3 {
+html[data-ag-theme-id="borealis"][data-ag-cs-win-blur="1"] :is(.ag-br-wait-d1, .ag-br-wait-d2, .ag-br-wait-d3, .surface-composer.is-br-send-ripple, .surface-composer.is-fluid-send, .surface-composer.is-fluid-attach),
+html[data-ag-theme-id="borealis"][data-ag-borealis-motion="off"] :is(.ag-br-wait-d1, .ag-br-wait-d2, .ag-br-wait-d3, .surface-composer.is-br-send-ripple, .surface-composer.is-fluid-send, .surface-composer.is-fluid-attach) {
   animation: none !important;
-  opacity: 0.92;
 }

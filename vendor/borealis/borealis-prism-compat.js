@@ -7,6 +7,8 @@
   const PULSE_STYLE_ID = 'ag-br-pulse-ceramic-css';
   const PE_STYLE_ID = 'ag-br-pe-ceramic-css';
   const DOCK_STYLE_ID = 'ag-br-dock-ceramic-css';
+  const TOP_LAST_ATTR = 'data-br-top-last';
+  const HAS_BOT_ATTR = 'data-br-has-bot';
   const Q_CLAUDE_RE = /claude|anthropic|gpt|openai/i;
   const Q_GEMINI_RE = /gemini|google|neon|carbon|hydrogen|argon|orchestrator|wtu/i;
 
@@ -238,6 +240,7 @@
     const well = isLight ? '#f1f3f7' : '#1e2028';
     const high = isLight ? '#eef0f5' : '#2c2e36';
     const hover = isLight ? '#e5e8ef' : '#292b32';
+    const ringTrack = isLight ? 'rgba(24,25,28,0.12)' : 'rgba(242,243,245,0.16)';
     const ink1 = isLight ? '#18191c' : '#f2f3f5';
     const ink2 = isLight ? '#5a5e69' : '#a0a3ac';
     const ink3 = isLight ? '#838896' : '#717580';
@@ -248,31 +251,60 @@
     const shadowE3 = isLight
       ? '0 22px 50px -12px rgba(22,26,36,0.195),0 5px 14px -2px rgba(22,26,36,0.095),0 0 0 1px rgba(22,26,36,0.045)'
       : '0 22px 50px -12px rgba(0,0,0,0.64),0 5px 14px -2px rgba(0,0,0,0.34)';
+    const dualDrop = isLight
+      ? 'drop-shadow(0 16px 28px rgba(22,26,36,0.16)) drop-shadow(0 3px 8px rgba(22,26,36,0.08))'
+      : 'drop-shadow(0 18px 30px rgba(0,0,0,0.58)) drop-shadow(0 4px 10px rgba(0,0,0,0.34))';
+    const sheenStripe = isLight
+      ? 'repeating-linear-gradient(-45deg,rgba(255,255,255,0.28) 0 4px,transparent 4px 8px)'
+      : 'repeating-linear-gradient(-45deg,rgba(255,255,255,0.16) 0 4px,transparent 4px 8px)';
     const pillActBg = isLight ? '#ffffff' : '#2c2e36';
     return [
       `:host{--ch:${ink2}!important;--mu:${ink3}!important;--f:${ink1}!important;--lb:${ink2}!important;--card:${surface}!important;--bg:${surface}!important;--ct:${well}!important;--b:transparent!important;--d:transparent!important;--ac:${accent}!important;--pv-tint:${accent}!important;--g0:${accent}!important;font-family:"Google Sans Flex","Google Sans","Inter",sans-serif!important}`,
       '.bar>:is([data-card="five"],[data-card="week"],[data-card="cache"],[data-card="speed"],[data-card="ttft"],.dot){display:none!important}',
       '.bar>[data-card="context"]::before{content:none!important;display:none!important}',
-      `.bar>[data-card="context"]{margin-left:0!important;height:26px!important;padding:0 9px!important;gap:6px!important;border:0!important;border-radius:999px!important;background:transparent!important;color:${ink2}!important;font-weight:550!important;box-shadow:none!important}`,
+      `.bar>[data-card="context"]{margin-left:0!important;height:28px!important;padding:0 9px!important;gap:6px!important;border:0!important;border-radius:999px!important;background:transparent!important;color:${ink2}!important;font-weight:560!important;box-shadow:none!important}`,
       `.bar>[data-card="context"]:is(:hover,[aria-expanded="true"]){background:${hover}!important;color:${ink1}!important}`,
       `:host([data-t~="5"]) [data-card="context"]{background:${well}!important;border:0!important;box-shadow:none!important}`,
-      `.context-ring::after{background:${surface}!important}`,
-      `.card,#context-card,#context-card[data-pvl="1"],#usage-dashboard,.ud-card{background:${surface}!important;background-color:${surface}!important;background-image:none!important;backdrop-filter:none!important;border:0!important;outline:0!important;border-radius:20px!important;box-shadow:${shadowE3}!important;color:${ink1}!important}`,
+      /* Circular proportional context ring overriding capsule-skin 18x5 bar */
+      `.bar>[data-card="context"] #context-ring{display:inline-block!important;position:relative!important;width:14px!important;height:14px!important;flex:none!important;border-radius:50%!important;overflow:hidden!important;box-shadow:none!important;animation:none!important;background:conic-gradient(var(--pv-tint,${accent}) var(--used-angle,var(--capsule-fill,12%)),${ringTrack} 0)!important}`,
+      `.bar>[data-card="context"] #context-ring::after{content:""!important;position:absolute!important;inset:2.6px!important;width:auto!important;height:auto!important;border-radius:50%!important;background:${surface}!important;box-shadow:none!important}`,
+      `.bar>[data-card="context"]:is(:hover,[aria-expanded="true"]) #context-ring::after{background:${hover}!important}`,
+      `:host([data-t~="5"]) .bar>[data-card="context"] #context-ring::after{background:${well}!important}`,
+      /* Hide physical glass vial rail and mode toggle inside Borealis */
+      '.pv-rail,.pv-btn{display:none!important}',
+      /* Non-pvl fallback cards & Usage Dashboard remain borderless solid ceramic */
+      `.card,#context-card:not([data-pvl="1"]),#usage-dashboard,.ud-card{background:${surface}!important;background-color:${surface}!important;background-image:none!important;backdrop-filter:none!important;border:0!important;outline:0!important;border-radius:20px!important;box-shadow:${shadowE3}!important;color:${ink1}!important}`,
+      '#context-card:not([data-pvl="1"]){padding:13px 15px!important;width:min(312px,calc(100vw - 24px))!important;min-height:0!important}',
+      /* Dual-sheet borderless layout for #context-card[data-pvl="1"] (5px air gap, 20/10 + 10/20 corners) */
+      `:is(#context-card[data-pvl="1"],#context-card[data-pvl="1"][data-ag-pulse-vial-mode="vial"],#context-card[data-pvl="1"][data-ag-pulse-vial-mode="bar"]):not([hidden]){display:flex!important;flex-direction:column!important;gap:0!important;width:min(316px,calc(100vw - 24px))!important;min-height:0!important;padding:0!important;background:transparent!important;background-color:transparent!important;background-image:none!important;border:0!important;outline:0!important;border-radius:20px!important;box-shadow:none!important;backdrop-filter:none!important;filter:${dualDrop}!important;color:${ink1}!important}`,
+      ':is(.card,#context-card,#context-card[data-pvl="1"])[hidden]{display:none!important}',
+      '#context-card[data-pvl="1"] .pvl-deck{display:contents!important}',
+      `#context-card[data-pvl="1"] .heading{order:1!important;margin:0!important;padding:12px 14px 8px!important;background:${surface}!important;border-radius:20px 20px 0 0!important;color:${ink1}!important}`,
+      `#context-card[data-pvl="1"] .pvl-blk[data-pvl-blk="perf"]{order:2!important;margin:0!important;padding:0 14px 10px!important;background:${surface}!important;border-radius:0!important}`,
+      `#context-card[data-pvl="1"] .pvl-blk[data-pvl-blk="ctx"]{order:3!important;margin:0!important;padding:0 14px 10px!important;background:${surface}!important;border-radius:0!important}`,
+      `#context-card[data-pvl="1"] .ag-pcg-sec{order:4!important;margin:0!important;padding:2px 14px 10px!important;background:${surface}!important;border:0!important;border-radius:0!important;color:${ink2}!important}`,
+      `#context-card[data-pvl="1"] #context-note{order:5!important;margin:0!important;padding:0 14px 10px!important;background:${surface}!important;border-radius:0!important;color:${ink3}!important}`,
+      `#context-card[data-pvl="1"][${HAS_BOT_ATTR}="1"] [${TOP_LAST_ATTR}="1"]{border-radius:0 0 10px 10px!important;padding-bottom:13px!important}`,
+      `#context-card[data-pvl="1"]:not([${HAS_BOT_ATTR}="1"]) [${TOP_LAST_ATTR}="1"]{border-radius:0 0 20px 20px!important;padding-bottom:14px!important}`,
+      /* Bottom Sheet: real shared Quota pools + 5h/weekly bars + reset countdown + Swarm/Usage */
+      `#context-card[data-pvl="1"] .pvl-blk[data-pvl-blk="quota"]{order:10!important;margin:5px 0 0!important;padding:12px 14px 13px!important;background:${surface}!important;border-radius:10px 10px 20px 20px!important}`,
+      `#context-card[data-pvl="1"] .pvl-blk[data-pvl-blk="quota"][hidden]{display:none!important}`,
       `.pvl-kpis,.pv-well,.ud-kpi,.pv-qsw{background:${well}!important;border:0!important;border-radius:12px!important;box-shadow:none!important}`,
       '.pvl-kpi~.pvl-kpi,.pvl-blk[data-sep="1"],.pv-qt{border:0!important;border-color:transparent!important}',
-      `.pvl-gear-btn,.pv-btn,.pv-qbtn,.pv-cmp,.ud-tab{background:${well}!important;border:0!important;border-radius:8px!important;color:${ink2}!important;box-shadow:none!important}`,
-      `.pvl-gear-btn:hover,.pv-btn:hover,.pv-qbtn:hover,.ud-tab:hover,.ud-tab[aria-selected="true"]{background:${hover}!important;color:${ink1}!important}`,
-      `.pvl-blk[data-pvl-drag="1"]{background:${surface}!important;border:0!important;box-shadow:${shadowE3}!important}`,
-      `.track,.pv-trk{background:${high}!important;border:0!important}`,
-      /* Ch24 Context Guard ceramic restyle inside #context-card Shadow DOM */
-      `.ag-pcg-sec{border-top:0!important;margin-top:6px!important;padding:10px!important;border-radius:12px!important;background:${well}!important;color:${ink2}!important}`,
+      `.pvl-gear-btn,.pv-qbtn,.pv-cmp,.ud-tab{background:${well}!important;border:0!important;border-radius:9px!important;color:${ink2}!important;box-shadow:none!important}`,
+      `.pvl-gear-btn:hover,.pv-qbtn:hover,.pv-cmp:hover,.ud-tab:hover,.ud-tab[aria-selected="true"]{background:${hover}!important;color:${ink1}!important}`,
+      `.pv-qbtn[aria-pressed="true"],.pv-qbtn[aria-selected="true"],.pv-qbtn[data-active="1"]{background:${pillActBg}!important;color:${ink1}!important;box-shadow:${shadowE1}!important;font-weight:600!important}`,
+      `.pvl-blk[data-pvl-drag="1"]{background:${surface}!important;border:0!important;box-shadow:${shadowE3}!important;border-radius:14px!important}`,
+      `.track,.pv-trk,.pv-cb{background:${high}!important;border:0!important;border-radius:999px!important;overflow:hidden!important}`,
+      `.pv-cb>i,.track>i{background:${sheenStripe},linear-gradient(90deg,var(--g0,${accent}),var(--pv-tint,${accent}))!important;border-radius:999px!important}`,
+      /* Ch24 Context Guard controls styled cleanly inside Top Sheet */
       `.ag-pcg-lbl{color:${ink1}!important;font-weight:600!important}`,
-      `.ag-pcg-st{background:${high}!important;color:${ink2}!important;border:0!important}`,
-      `.ag-pcg-seg{background:${surface}!important;border:0!important;border-radius:9px!important;padding:3px!important;gap:3px!important}`,
+      `.ag-pcg-st{background:${well}!important;color:${ink2}!important;border:0!important;border-radius:7px!important}`,
+      `.ag-pcg-seg{background:${well}!important;border:0!important;border-radius:10px!important;padding:3px!important;gap:3px!important}`,
       `.ag-pcg-btn{border:0!important;border-radius:7px!important;color:${ink2}!important}`,
       `.ag-pcg-btn:hover{background:${hover}!important;color:${ink1}!important}`,
       `.ag-pcg-seg [aria-pressed="true"]{background:${pillActBg}!important;color:${ink1}!important;border:0!important;box-shadow:${shadowE1}!important;font-weight:600!important}`,
-      `.ag-pcg-act-btn{background:${high}!important;color:${ink1}!important;border:0!important;border-radius:9px!important;font-weight:550!important}`,
+      `.ag-pcg-act-btn{background:${well}!important;color:${ink1}!important;border:0!important;border-radius:9px!important;font-weight:550!important}`,
       `.ag-pcg-act-btn:hover:not(:disabled){background:${hover}!important}`,
     ].join('');
   }
@@ -330,14 +362,64 @@
       `.prism-dock{background:${canvas}!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:0!important;border-top-left-radius:18px!important;box-shadow:${shadowDock}!important}`,
       '.prism-dock::before{display:none!important}',
       `:is(.dock-group,.dock-card,.dock-mod-card,.dock-modal,.dock-toast){background:${surface}!important;border:0!important;box-shadow:${shadowE1}!important;border-radius:16px!important}`,
-      `:is(.dock-seg,.dock-input,.dock-search,.dock-select,.dock-btn){border:0!important;box-shadow:none!important}`,
+      ':is(.dock-seg,.dock-input,.dock-search,.dock-select,.dock-btn){border:0!important;box-shadow:none!important}',
       `:is(.dock-rail-btn.is-active,.dock-rail-btn[aria-selected="true"]){background:${isLight ? '#ffffff' : high}!important;box-shadow:${shadowE1}!important}`,
     ].join('');
+  }
+
+  function isElementVisible(el) {
+    if (!el || el.hidden || el.getAttribute?.('hidden') !== null) return false;
+    if (el.id === 'context-note' && !String(el.textContent || '').trim()) return false;
+    return true;
+  }
+
+  function syncDualSheetAttrs(sr) {
+    const card = sr?.getElementById?.('context-card') || sr?.querySelector?.('#context-card');
+    if (!card) return;
+    const quotaBlk = card.querySelector?.('.pvl-blk[data-pvl-blk="quota"]');
+    const hasBot = Boolean(quotaBlk && isElementVisible(quotaBlk));
+    if (hasBot) {
+      if (card.getAttribute(HAS_BOT_ATTR) !== '1') card.setAttribute(HAS_BOT_ATTR, '1');
+    } else if (card.getAttribute(HAS_BOT_ATTR) !== null) {
+      card.removeAttribute(HAS_BOT_ATTR);
+    }
+
+    /* Ordered bottom-to-top inside Top Sheet: #context-note -> .ag-pcg-sec -> ctx -> perf -> .heading */
+    const candidates = [
+      card.querySelector?.('#context-note'),
+      card.querySelector?.('.ag-pcg-sec'),
+      card.querySelector?.('.pvl-blk[data-pvl-blk="ctx"]'),
+      card.querySelector?.('.pvl-blk[data-pvl-blk="perf"]'),
+      card.querySelector?.('.heading'),
+    ].filter(Boolean);
+
+    let lastVisible = null;
+    for (let i = 0; i < candidates.length; i += 1) {
+      if (!lastVisible && isElementVisible(candidates[i])) lastVisible = candidates[i];
+    }
+    for (let i = 0; i < candidates.length; i += 1) {
+      const el = candidates[i];
+      if (el === lastVisible) {
+        if (el.getAttribute(TOP_LAST_ATTR) !== '1') el.setAttribute(TOP_LAST_ATTR, '1');
+      } else if (el.getAttribute(TOP_LAST_ATTR) !== null) {
+        el.removeAttribute(TOP_LAST_ATTR);
+      }
+    }
+  }
+
+  function clearDualSheetAttrs(sr) {
+    try {
+      const card = sr?.getElementById?.('context-card') || sr?.querySelector?.('#context-card');
+      card?.removeAttribute?.(HAS_BOT_ATTR);
+      sr?.querySelectorAll?.(`[${TOP_LAST_ATTR}]`)?.forEach?.((n) => n.removeAttribute(TOP_LAST_ATTR));
+    } catch {}
   }
 
   function createPrismCompatController(doc) {
     compatDestroyed = false;
     const injectedStyles = new Set();
+    const pulseObservers = new Map();
+    const touchedRoots = new Set();
     let lastPolarity = '';
     let pulseCount = 0;
     let peCount = 0;
@@ -360,6 +442,24 @@
       injectedStyles.add(style);
     }
 
+    function ensurePulseObserver(host, sr) {
+      if (!sr || pulseObservers.has(host) || typeof root.MutationObserver !== 'function') return;
+      const card = sr.getElementById?.('context-card') || sr.querySelector?.('#context-card');
+      if (!card) return;
+      const obs = new root.MutationObserver(() => {
+        if (!compatDestroyed) syncDualSheetAttrs(sr);
+      });
+      try {
+        obs.observe(card, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['hidden', 'data-pvl', 'data-ag-pulse-vial-mode'],
+        });
+        pulseObservers.set(host, obs);
+      } catch {}
+    }
+
     function sync(polarity) {
       if (compatDestroyed || !doc || typeof doc.querySelectorAll !== 'function') return;
       const isLight = polarity === 'light';
@@ -369,9 +469,13 @@
       const pulseHosts = doc.querySelectorAll('#ag-prism-pulse-bar, [data-ag-prism-pulse-bar], [data-ag-pulse-bar="true"]');
       pulseCount = 0;
       for (let i = 0; i < pulseHosts.length; i += 1) {
-        const sr = pulseHosts[i]?.shadowRoot;
+        const host = pulseHosts[i];
+        const sr = host?.shadowRoot;
         if (!sr) continue;
         upsertShadowStyle(sr, PULSE_STYLE_ID, pulseCss);
+        syncDualSheetAttrs(sr);
+        ensurePulseObserver(host, sr);
+        touchedRoots.add(sr);
         pulseCount += 1;
       }
 
@@ -395,6 +499,12 @@
         dockCount += 1;
       }
 
+      for (const [host, obs] of Array.from(pulseObservers.entries())) {
+        if (!host || host.isConnected === false) {
+          try { obs.disconnect(); } catch {}
+          pulseObservers.delete(host);
+        }
+      }
       for (const s of Array.from(injectedStyles)) {
         if (!s || s.isConnected === false) injectedStyles.delete(s);
       }
@@ -403,6 +513,12 @@
     function destroy() {
       compatDestroyed = true;
       usageInFlight = false;
+      for (const obs of pulseObservers.values()) {
+        try { obs.disconnect(); } catch {}
+      }
+      pulseObservers.clear();
+      for (const sr of touchedRoots) clearDualSheetAttrs(sr);
+      touchedRoots.clear();
       for (const s of injectedStyles) {
         try { s?.remove?.(); } catch {}
       }
@@ -421,6 +537,7 @@
         promptEnhancerStyled: peCount,
         dockHostsStyled: dockCount,
         injectedStyleCount: injectedStyles.size,
+        pulseObservers: pulseObservers.size,
       }),
     };
   }
