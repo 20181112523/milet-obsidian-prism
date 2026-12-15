@@ -91,26 +91,8 @@ html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid
   background: var(--ag-borealis-canvas) !important;
   color: var(--ag-borealis-ink-1) !important;
 }
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(div[role="dialog"][data-ag-cs-settings-dlg="1"] [data-ag-cs-settings-nav="1"] :is(button, a, [role="tab"]), [data-testid^="settings-nav-item-"]) {
-  border: 0 !important;
-  border-radius: var(--ag-borealis-radius-sm) !important;
-  color: var(--ag-borealis-ink-2) !important;
-  box-shadow: none !important;
-  transition: background-color 140ms ease, color 140ms ease !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(div[role="dialog"][data-ag-cs-settings-dlg="1"] [data-ag-cs-settings-nav="1"] :is(button, a, [role="tab"]), [data-testid^="settings-nav-item-"]):hover {
-  background: var(--ag-borealis-hover) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(div[role="dialog"][data-ag-cs-settings-dlg="1"] [data-ag-cs-settings-nav="1"] [data-ag-cs-nav-active="1"], [data-testid^="settings-nav-item-"]:is([aria-current="page"], [aria-selected="true"], [data-active="true"], [data-selected="true"])) {
-  background: var(--ag-borealis-side-active) !important;
-  box-shadow: var(--ag-borealis-island-shadow) !important;
-  color: var(--ag-borealis-ink-1) !important;
-  font-weight: 560 !important;
-}
-
 /* Settings & Dialog Inner Ceramic Cards (Kill 1px border cages & divide-y lines) */
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(div[role="dialog"] :is(.agy-card, .rounded-xl.bg-card, .rounded-lg.bg-card, .rounded-xl[class*="border"], .rounded-lg[class*="border"]), [data-testid="settings-main-scroller"] :is(.agy-card, .rounded-xl.bg-card, .rounded-xl[class*="border"], [data-testid^="settings-"][data-testid$="-card"], [data-testid^="settings-"][data-testid$="-section"], [data-testid="settings-app-version-card"], [data-testid="api-keys-section"], [data-testid^="voice-settings-"]), [data-testid="settings-search-results"], [data-testid="settings-search-empty"], .agy-sheet .rounded-xl.bg-card:not([data-ag-cs-overview-shell="1"]):not(.animate-overview-panel)):not([role="switch"]):not([data-slot="toggle-group"]):not(input):not(select):not(textarea) {
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(div[role="dialog"] :is(.agy-card, .rounded-xl.bg-card, .rounded-lg.bg-card, .rounded-xl[class*="border"], .rounded-lg[class*="border"]), [data-testid="settings-main-scroller"] :is(.agy-card, .rounded-xl.bg-card, .rounded-xl[class*="border"], [data-testid^="settings-"][data-testid$="-card"], [data-testid^="settings-"][data-testid$="-section"], [data-testid="settings-app-version-card"], [data-testid="api-keys-section"], [data-testid^="voice-settings-"]), [data-testid="settings-search-results"], [data-testid="settings-search-empty"], .agy-sheet .rounded-xl.bg-card:not([data-ag-cs-overview-shell="1"]):not(.animate-overview-panel)):not([role="switch"]):not([data-slot="toggle-group"]):not([data-testid^="settings-nav-item-"]):not(input):not(select):not(textarea) {
   background: var(--ag-borealis-surface) !important;
   background-color: var(--ag-borealis-surface) !important;
   background-image: none !important;
@@ -128,7 +110,7 @@ html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(div[role
 }
 
 /* Settings & Dialog Outline Buttons -> Quiet Tonal Ceramic Pills */
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(div[role="dialog"], [data-testid="settings-main-scroller"]) :is(button.agy-button, button[class*="border"]):not([role="switch"]):not([role="radio"]):not([role="checkbox"]):not([role="tab"]):not([data-slot="toggle-group"] button):not([class*="bg-primary"]):not([class*="rounded-xl"]):not([class*="rounded-lg"]) {
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(div[role="dialog"], [data-testid="settings-main-scroller"]) :is(button.agy-button, button[class*="border"]):not([role="switch"]):not([role="radio"]):not([role="checkbox"]):not([role="tab"]):not([data-testid^="settings-nav-item-"]):not([data-slot="toggle-group"] button):not([class*="bg-primary"]):not([class*="rounded-xl"]):not([class*="rounded-lg"]) {
   background: var(--ag-borealis-well) !important;
   background-image: none !important;
   border: 0 !important;
@@ -137,8 +119,48 @@ html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(div[role
   color: var(--ag-borealis-ink-1) !important;
   transition: background-color 140ms ease, transform 160ms var(--ag-borealis-spring-fast) !important;
 }
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(div[role="dialog"], [data-testid="settings-main-scroller"]) :is(button.agy-button, button[class*="border"]):not([role="switch"]):not([role="radio"]):not([role="checkbox"]):not([role="tab"]):not([data-slot="toggle-group"] button):not([class*="bg-primary"]):not([class*="rounded-xl"]):not([class*="rounded-lg"]):hover {
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(div[role="dialog"], [data-testid="settings-main-scroller"]) :is(button.agy-button, button[class*="border"]):not([role="switch"]):not([role="radio"]):not([role="checkbox"]):not([role="tab"]):not([data-testid^="settings-nav-item-"]):not([data-slot="toggle-group"] button):not([class*="bg-primary"]):not([class*="rounded-xl"]):not([class*="rounded-lg"]):hover {
   background: var(--ag-borealis-hover) !important;
+}
+
+/* Settings Left Navigation Rail: Transparent at Rest, Floating Ceramic Capsule ONLY When Active */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(div[role="dialog"] [data-ag-cs-settings-nav="1"] :is(button, a, [role="tab"], [class*="rounded-lg"]:not(input), [class*="rounded-xl"]:not(input)), [data-testid="settings-sidebar"] :is(button, a, [role="tab"], [class*="rounded-lg"]:not(input), [class*="rounded-xl"]:not(input)), [data-testid^="settings-nav-item-"]) {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-radius: var(--ag-borealis-radius-sm) !important;
+  box-shadow: none !important;
+  color: var(--ag-borealis-ink-2) !important;
+  font-weight: 460 !important;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 160ms ease !important;
+}
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(div[role="dialog"] [data-ag-cs-settings-nav="1"] :is(button, a, [role="tab"]), [data-testid="settings-sidebar"] :is(button, a, [role="tab"]), [data-testid^="settings-nav-item-"]):hover {
+  background: var(--ag-borealis-hover-fog) !important;
+  background-color: var(--ag-borealis-hover-fog) !important;
+  color: var(--ag-borealis-ink-1) !important;
+  box-shadow: none !important;
+}
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(div[role="dialog"] [data-ag-cs-settings-nav="1"] :is([data-ag-cs-nav-active="1"], [aria-current="page"], [aria-current="true"], [aria-selected="true"], [data-state="active"], [data-active="true"], [data-selected="true"], .is-active, .active), [data-testid="settings-sidebar"] :is([data-ag-cs-nav-active="1"], [aria-current="page"], [aria-current="true"], [aria-selected="true"], [data-state="active"], [data-active="true"], [data-selected="true"], .is-active, .active), [data-testid^="settings-nav-item-"]:is([data-ag-cs-nav-active="1"], [aria-current="page"], [aria-current="true"], [aria-selected="true"], [data-state="active"], [data-active="true"], [data-selected="true"], .is-active, .active)) {
+  background: var(--ag-borealis-side-active) !important;
+  background-color: var(--ag-borealis-side-active) !important;
+  box-shadow: var(--ag-borealis-island-shadow) !important;
+  color: var(--ag-borealis-ink-1) !important;
+  font-weight: 560 !important;
+}
+
+/* Calm Dialog Focus Rings (Suppress Glaring Initial Focus Circle on Close Button, Keep Soft :focus-visible) */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(div[role="dialog"], [data-testid="settings-main-scroller"]) button:focus:not(:focus-visible) {
+  outline: 0 !important;
+  box-shadow: none !important;
+  --tw-ring-color: transparent !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+}
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(div[role="dialog"], [data-testid="settings-main-scroller"]) button:focus-visible {
+  outline: 0 !important;
+  box-shadow: 0 0 0 2px var(--ag-borealis-accent-soft) !important;
+  --tw-ring-color: transparent !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
 }
 
 /* 4. Plugins Marketplace, Automations, Customizations & Generic Host Cards */

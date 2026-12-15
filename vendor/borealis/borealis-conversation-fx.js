@@ -3,11 +3,62 @@
   if (!root) return;
   const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
 
+  const SVG_NS = 'http://www.w3.org/2000/svg';
   const OWNED_ATTR = 'data-ag-prism-theme-pack-owned';
   const HIDDEN_ICON_ATTR = 'data-ag-br-orig-icon-hidden';
   const KIT_SVG_ATTR = 'data-ag-br-kit-svg';
   const TOOL_CAP_ATTR = 'data-ag-br-tool-capsule';
   const MSG_FOOTER_ATTR = 'data-ag-br-msg-footer';
+
+  function svgNode(doc, tag, attrs) {
+    const el = doc.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+    return el;
+  }
+
+  /* Calm 15px 4323 Star-Flower outline for completed thinking/worked rows (replaces gear silhouette) */
+  function buildDoneStarFlowerSvg(doc) {
+    const svg = svgNode(doc, 'svg', {
+      class: 'v4-done-flower-svg', viewBox: '0 0 16 16', width: '15', height: '15',
+      fill: 'none', stroke: 'currentColor', 'stroke-width': '1.25',
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+    });
+    svg.appendChild(svgNode(doc, 'path', {
+      d: 'M8 1.8 C8.75 5.25 10.75 7.25 14.2 8 C10.75 8.75 8.75 10.75 8 14.2 C7.25 10.75 5.25 8.75 1.8 8 C5.25 7.25 7.25 5.25 8 1.8 Z',
+    }));
+    svg.appendChild(svgNode(doc, 'path', {
+      d: 'M4.2 4.2 L5.55 5.55 M11.8 4.2 L10.45 5.55 M4.2 11.8 L5.55 10.45 M11.8 11.8 L10.45 10.45',
+      opacity: '0.48', 'stroke-width': '1.1',
+    }));
+    return svg;
+  }
+
+  /* Refined 14px minimalist fine-stroke outline tool row icons (zero heavy filled black circles/blocks) */
+  function buildFineToolIconSvg(doc, kind) {
+    const svg = svgNode(doc, 'svg', {
+      class: 'v4-tool-icon-svg', viewBox: '0 0 16 16', width: '14', height: '14',
+      fill: 'none', stroke: 'currentColor', 'stroke-width': '1.35',
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
+    });
+    if (kind === 'terminal-run') {
+      svg.appendChild(svgNode(doc, 'rect', { x: '2', y: '2.8', width: '12', height: '10.4', rx: '2.4' }));
+      svg.appendChild(svgNode(doc, 'path', { d: 'M5 6.4 L7 8.1 L5 9.8 M8.4 9.8 H11' }));
+    } else if (kind === 'web-research') {
+      svg.appendChild(svgNode(doc, 'circle', { cx: '7.2', cy: '7.2', r: '4.2' }));
+      svg.appendChild(svgNode(doc, 'path', { d: 'M10.4 10.4 L13.4 13.4' }));
+    } else if (kind === 'code-edit') {
+      svg.appendChild(svgNode(doc, 'path', { d: 'M4.2 2.4 H9.2 L12.2 5.4 V13.6 H4.2 Z' }));
+      svg.appendChild(svgNode(doc, 'path', { d: 'M9 2.5 V5.5 H12 M6.2 8.4 H10 M6.2 10.8 H8.8' }));
+    } else if (kind === 'approval-confirmed') {
+      svg.appendChild(svgNode(doc, 'circle', { cx: '8', cy: '8', r: '5.5' }));
+      svg.appendChild(svgNode(doc, 'path', { d: 'M5.6 8.1 L7.3 9.8 L10.6 6.3' }));
+    } else {
+      /* Generic delicate fine-stroke utility glyph for unmatched rows (wait/cron/swarm/step) */
+      svg.appendChild(svgNode(doc, 'rect', { x: '2.6', y: '3.2', width: '10.8', height: '9.6', rx: '2.4' }));
+      svg.appendChild(svgNode(doc, 'path', { d: 'M5.4 6.6 H10.6 M5.4 9.4 H8.6' }));
+    }
+    return svg;
+  }
 
   const THINK_SEL = [
     '[data-testid="conversation-view"] [data-testid="worked-for-collapsible"]',
@@ -67,10 +118,11 @@
       row.getAttribute?.('aria-label'),
       String(row.textContent || '').slice(0, 140),
     ].filter(Boolean).join(' ').toLowerCase();
-    if (/terminal|command|shell|bash|powershell|cmd|exec|background-task|\brun\b|npm |git |运行|命令|终端/.test(raw)) return 'terminal-run';
-    if (/search|web|browser|fetch|url|grep|find|read_file|list_dir|view_file|explor|inspect|read|搜索|探索|检查|读取|查看|扫描/.test(raw)) return 'web-research';
-    if (/approv|confirm|accept|verified|passed|complete|已确认|通过|完成/.test(raw)) return 'approval-confirmed';
-    return 'code-edit';
+    if (/terminal|command|shell|bash|powershell|cmd|exec|background-task|\brun\b|npm |git |运行命令|终端/.test(raw)) return 'terminal-run';
+    if (/search|web|browser|fetch|url|grep|find|read_file|list_dir|view_file|explor|inspect|搜索|探索|检查|读取|查看|扫描/.test(raw)) return 'web-research';
+    if (/edit_file|write_file|patch|diff|replace|modify|编辑|修改|写入|代码|补丁/.test(raw)) return 'code-edit';
+    if (/approv|confirm|accept|verified|passed|已确认|通过/.test(raw)) return 'approval-confirmed';
+    return 'generic';
   }
 
   function hasFollowingAssistantProse(hostEl) {
@@ -120,6 +172,15 @@
     const hiddenSvgs = new Set();
     const markedFooters = new Set();
 
+    function pruneDisconnected() {
+      for (const el of Array.from(markedFooters)) {
+        if (!el || el.isConnected === false) markedFooters.delete(el);
+      }
+      for (const svg of Array.from(hiddenSvgs)) {
+        if (!svg || svg.isConnected === false) hiddenSvgs.delete(svg);
+      }
+    }
+
     function hideLeadingNativeSvg(container) {
       if (!container || typeof container.querySelectorAll !== 'function') return;
       const all = container.querySelectorAll('svg');
@@ -132,12 +193,11 @@
       }
       if (nativeSvgs.length === 0) return;
 
-      /* Preserve trailing disclosure chevron; only hide leading non-chevron icon */
-      const first = nativeSvgs[0];
-      if (nativeSvgs.length === 1 && isLikelyChevronSvg(first, container)) return;
-      const limit = nativeSvgs.length >= 2 && isLikelyChevronSvg(nativeSvgs[nativeSvgs.length - 1], container)
-        ? nativeSvgs.length - 1
-        : 1;
+      /* Preserve trailing disclosure chevron; hide any leading/spark/cog non-chevron icon */
+      const last = nativeSvgs[nativeSvgs.length - 1];
+      const keepLast = isLikelyChevronSvg(last, container);
+      if (nativeSvgs.length === 1 && keepLast) return;
+      const limit = keepLast ? nativeSvgs.length - 1 : nativeSvgs.length;
       for (let i = 0; i < limit; i += 1) {
         const svg = nativeSvgs[i];
         if (isLikelyChevronSvg(svg, container)) continue;
@@ -250,6 +310,15 @@
             try { theater.destroy?.(); } catch {}
             continue;
           }
+          const doneLayer = prefixSlot.querySelector?.('.v4-done-mark-layer');
+          if (doneLayer) {
+            const starFlower = buildDoneStarFlowerSvg(doc);
+            if (typeof doneLayer.replaceChildren === 'function') doneLayer.replaceChildren(starFlower);
+            else {
+              while (doneLayer.firstChild) doneLayer.removeChild(doneLayer.firstChild);
+              doneLayer.appendChild(starFlower);
+            }
+          }
           const prefixWrap = doc.createElement('span');
           prefixWrap.className = 'ag-br-think-prefix-wrap';
           prefixWrap.setAttribute(OWNED_ATTR, '1');
@@ -309,9 +378,7 @@
     }
 
     function syncToolIcons(forceRebuild) {
-      const kit = root.__agPrismBorealisKitEngine;
-      if (!kit || typeof kit.createToolIconEl !== 'function' || !doc?.querySelectorAll) return;
-      if (typeof root.DOMParser !== 'function' || typeof doc.importNode !== 'function') return;
+      if (!doc?.querySelectorAll) return;
 
       const rawRows = Array.from(doc.querySelectorAll(TOOL_SEL));
       const rows = [];
@@ -342,13 +409,7 @@
           continue;
         }
         const kind = classifyToolKind(row);
-        let iconEl = null;
-        try {
-          iconEl = kit.createToolIconEl(kind, polarity, 18, 'mono');
-        } catch {
-          iconEl = null;
-        }
-        if (!iconEl) continue;
+        const iconEl = buildFineToolIconSvg(doc, kind);
         tagKitSvgs(iconEl);
         hideLeadingNativeSvg(row);
         const wrap = doc.createElement('span');
@@ -390,6 +451,7 @@
           try { rec.theater.setTheme?.(polarity); } catch {}
         }
       }
+      pruneDisconnected();
       syncThinkingTheaters();
       syncToolIcons(polChanged);
       syncMessageFooters();

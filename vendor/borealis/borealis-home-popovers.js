@@ -169,59 +169,33 @@
       const quotas = mods.prismCompat?.readLiveQuotas?.(null) || { gemini: null, partner: null };
       const hasAny = Boolean(quotas.gemini || quotas.partner);
       const liveMeta = quotasDock.querySelector?.('.hv4-island-live-meta span:last-child');
-      if (liveMeta) {
-        liveMeta.textContent = hasAny ? '5h / 周双窗 · 实时同步' : '5h / 周双窗 · 等待配额快照';
-      }
-
+      if (liveMeta) liveMeta.textContent = hasAny ? '5h / 周双窗 · 实时同步' : '5h / 周双窗 · 等待配额快照';
       const cards = quotasDock.querySelectorAll?.('.hv4-island-card.is-pool') || [];
       const specs = [
         { key: 'gemini', title: 'Gemini 共享池', data: quotas.gemini },
         { key: 'partner', title: 'Claude / GPT 共享池', data: quotas.partner },
       ];
-
       for (let i = 0; i < cards.length && i < specs.length; i += 1) {
         const card = cards[i];
         const sp = specs[i];
         const q = sp.data;
         const nameEl = card.querySelector?.('.hv4-pool-name');
         if (nameEl) nameEl.textContent = sp.title;
-
         const h5Val = q ? (q.pct5h != null ? q.pct5h : q.pct) : null;
         const wVal = q && q.pctWeek != null ? q.pctWeek : null;
         const statusTxt = card.querySelector?.('.hv4-pool-status span:last-child');
         if (statusTxt) statusTxt.textContent = poolStatusLabel(h5Val);
-
         const resetShort = card.querySelector?.('.hv4-pool-reset-short');
-        if (resetShort) {
-          resetShort.textContent = q
-            ? (q.eta5h ? `${q.eta5h} 后重置` : '窗口活跃')
-            : '—';
-        }
-
+        if (resetShort) resetShort.textContent = q ? (q.eta5h ? `${q.eta5h} 后重置` : '窗口活跃') : '—';
         const ringFill = card.querySelector?.('.hv4-ring-fill');
         const ringHand = card.querySelector?.('.hv4-ring-hand');
         const ratio = h5Val != null ? Math.max(0, Math.min(1, h5Val / 100)) : 0;
-        if (ringFill) {
-          const circum = 2 * Math.PI * 8.5;
-          ringFill.setAttribute('stroke-dasharray', `${(circum * ratio).toFixed(2)} ${circum.toFixed(2)}`);
-        }
-        if (ringHand) {
-          ringHand.setAttribute('transform', `rotate(${(ratio * 360).toFixed(1)} 11 11)`);
-        }
-
+        if (ringFill) { const c = 2 * Math.PI * 8.5; ringFill.setAttribute('stroke-dasharray', `${(c * ratio).toFixed(2)} ${c.toFixed(2)}`); }
+        if (ringHand) ringHand.setAttribute('transform', `rotate(${(ratio * 360).toFixed(1)} 11 11)`);
         const pctEl = card.querySelector?.('.hv4-pool-hero-pct');
-        if (pctEl) {
-          const txt = h5Val != null ? `${h5Val}%` : '—';
-          pctEl.textContent = txt;
-          if (pctEl.dataset) pctEl.dataset.rollVal = txt;
-        }
-
+        if (pctEl) { const txt = h5Val != null ? `${h5Val}%` : '—'; pctEl.textContent = txt; if (pctEl.dataset) pctEl.dataset.rollVal = txt; }
         const primaryFill = card.querySelector?.('.hv4-wavy-fill');
-        if (primaryFill) {
-          const barPct = h5Val != null ? Math.max(4, Math.min(100, h5Val)) : 0;
-          primaryFill.style.setProperty('--pct', `${barPct}%`);
-        }
-
+        if (primaryFill) primaryFill.style.setProperty('--pct', `${h5Val != null ? Math.max(4, Math.min(100, h5Val)) : 0}%`);
         const barBtn = card.querySelector?.('.hv4-m3e-wavy-bar');
         if (barBtn) {
           const tipParts = [];
@@ -233,33 +207,20 @@
           barBtn.setAttribute('data-real-tip-title', sp.title);
           barBtn.setAttribute('data-real-tip-sub', tipSub);
         }
-
         const weekLabel = card.querySelector?.('.hv4-pool-week-label');
-        if (weekLabel) {
-          weekLabel.textContent = q && q.etaWeek ? `周累计窗 · ${q.etaWeek} 后重置` : '周累计窗';
-        }
-
+        if (weekLabel) weekLabel.textContent = q && q.etaWeek ? `周累计窗 · ${q.etaWeek} 后重置` : '周累计窗';
         const weekPctEl = card.querySelector?.('.hv4-pool-week-pct');
         if (weekPctEl) weekPctEl.textContent = wVal != null ? `${wVal}%` : '—';
-
         const weekFill = card.querySelector?.('.hv4-week-fill');
-        if (weekFill) {
-          const wp = wVal != null ? Math.max(4, Math.min(100, wVal)) : 0;
-          weekFill.style.setProperty('--pct', `${wp}%`);
-        }
-
+        if (weekFill) weekFill.style.setProperty('--pct', `${wVal != null ? Math.max(4, Math.min(100, wVal)) : 0}%`);
         const modelsRow = card.querySelector?.('.hv4-pool-models');
         if (modelsRow) {
           const pills = modelsRow.querySelectorAll?.('.hv4-pool-model-pill') || [];
           const names = readPoolModelsFallback(sp.key);
           for (let m = 0; m < pills.length; m += 1) {
             const labelSpan = pills[m].querySelector?.('span:last-child');
-            if (m < names.length) {
-              pills[m].hidden = false;
-              if (labelSpan) labelSpan.textContent = names[m];
-            } else {
-              pills[m].hidden = true;
-            }
+            pills[m].hidden = m >= names.length;
+            if (m < names.length && labelSpan) labelSpan.textContent = names[m];
           }
         }
       }
@@ -272,31 +233,61 @@
       const periodLabel = PERIOD_LABELS[period] || '近 30 天';
       const usage = mods.prismCompat?.readRealUsageBreakdown?.() || null;
 
-      let winSessions = 0;
       let winTokens = 0;
       let winInput = 0;
       let winCacheRead = 0;
+      let sumDailySessions = 0;
+      const winSessionSet = new Set();
+      let hasSessionIds = false;
+      const periodModelMap = new Map();
       const dayEntries = [];
       let maxDayTok = 0;
+
+      const readNum = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0);
+      const readModelTok = (val) => (typeof val === 'number'
+        ? readNum(val)
+        : readNum(val?.total ?? val?.totalTokens ?? val?.tokens) || (readNum(val?.input ?? val?.inputTokens) + readNum(val?.output ?? val?.outputTokens) + readNum(val?.cacheRead ?? val?.cacheReadTokens) + readNum(val?.cacheWrite ?? val?.cacheWriteTokens)));
 
       if (usage && usage.dailyMap && typeof usage.dailyMap.get === 'function') {
         for (let d = daysCount - 1; d >= 0; d -= 1) {
           const info = isoDateOffset(d);
           const rec = usage.dailyMap.get(info.iso) || null;
-          const tok = rec ? rec.tokens : 0;
-          const ses = rec ? rec.sessions : 0;
+          const inp = rec ? readNum(rec.input ?? rec.inputTokens) : 0;
+          const out = rec ? readNum(rec.output ?? rec.outputTokens) : 0;
+          const cr = rec ? readNum(rec.cacheRead ?? rec.cacheReadTokens) : 0;
+          const cw = rec ? readNum(rec.cacheWrite ?? rec.cacheWriteTokens) : 0;
+          const tok = rec ? (readNum(rec.total ?? rec.tokens ?? rec.totalTokens) || (inp + out + cr + cw)) : 0;
+          let ses = rec ? readNum(rec.sessions) : 0;
+          if (rec && rec.sessionIds) {
+            hasSessionIds = true;
+            const ids = Array.isArray(rec.sessionIds) ? rec.sessionIds : (typeof rec.sessionIds[Symbol.iterator] === 'function' ? [...rec.sessionIds] : []);
+            if (ids.length > 0) ses = ids.length;
+            for (let s = 0; s < ids.length; s += 1) winSessionSet.add(String(ids[s]));
+          }
+          if (rec && rec.models && typeof rec.models === 'object') {
+            const entries = rec.models instanceof Map ? [...rec.models.entries()] : Object.entries(rec.models);
+            for (let m = 0; m < entries.length; m += 1) {
+              const nm = String(entries[m][0] || '').trim();
+              const mt = readModelTok(entries[m][1]);
+              if (nm && mt > 0) periodModelMap.set(nm, (periodModelMap.get(nm) || 0) + mt);
+            }
+          }
           if (tok > maxDayTok) maxDayTok = tok;
-          winSessions += ses;
+          sumDailySessions += ses;
           winTokens += tok;
-          winInput += rec ? rec.input : 0;
-          winCacheRead += rec ? rec.cacheRead : 0;
+          winInput += inp;
+          winCacheRead += cr;
           dayEntries.push({ label: info.label, sessions: ses, tokens: tok });
         }
       }
 
+      const rawUniqueSessions = readNum(usage?.sessions);
+      const winSessions = hasSessionIds
+        ? winSessionSet.size
+        : (rawUniqueSessions > 0 ? Math.min(sumDailySessions, rawUniqueSessions) : sumDailySessions);
       const hasDayData = winSessions > 0 || winTokens > 0;
-      const displaySessions = hasDayData ? winSessions : (usage?.sessions || 0);
-      const displayTokens = hasDayData ? winTokens : (usage?.totalTokens || 0);
+      const displaySessions = hasDayData ? winSessions : rawUniqueSessions;
+      const displayTokens = hasDayData ? winTokens : readNum(usage?.totalTokens ?? usage?.tokens ?? usage?.total);
       const cacheDenom = winInput + winCacheRead;
       const displayCachePct = cacheDenom > 0
         ? Math.round((winCacheRead / cacheDenom) * 100)
@@ -355,7 +346,12 @@
       const modelsTag = overviewDock.querySelector?.('.hv4-subcard-pill');
       if (modelsTag) modelsTag.textContent = periodLabel;
       const rows = overviewDock.querySelectorAll?.('.hv4-model-bar-row') || [];
-      const realModels = Array.isArray(usage?.models) ? usage.models : [];
+      const fallbackModels = Array.isArray(usage?.models)
+        ? usage.models.map((m) => ({ name: String(m?.name || m?.id || '').trim(), tokens: readModelTok(m) })).filter((m) => m.name && m.tokens > 0)
+        : [];
+      const realModels = periodModelMap.size > 0
+        ? [...periodModelMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([name, tokens]) => ({ name, tokens }))
+        : fallbackModels;
       const modelSum = realModels.reduce((acc, m) => acc + (m.tokens || 0), 0);
       for (let i = 0; i < rows.length; i += 1) {
         const row = rows[i];

@@ -340,7 +340,7 @@ html[data-ag-theme-id="borealis"].theme-light:not(#_):not(#_) {
 }
 
 /* Home Preset 1 (Dark Polarity): Warm Obsidian Terracotta */
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="dark"][data-ag-borealis-preset="terracotta"] {
+html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="dark"][data-ag-borealis-preset="terracotta"]:not(#_):not(#_) {
   --ag-borealis-home-bg: #171312;
   --ag-borealis-home-ink-1: #f5ede8;
   --ag-borealis-home-ink-2: rgba(245, 237, 232, 0.70);
@@ -357,7 +357,7 @@ html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="dark"][data-ag-bore
 }
 
 /* Home Preset 1 (Light Polarity): Terracotta Sunlit */
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"][data-ag-borealis-preset="terracotta"] {
+html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"][data-ag-borealis-preset="terracotta"]:not(#_):not(#_) {
   --ag-borealis-home-bg: #f6efe7;
   --ag-borealis-home-ink-1: #221a17;
   --ag-borealis-home-ink-2: rgba(34, 26, 23, 0.66);
@@ -374,7 +374,7 @@ html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"][data-ag-bor
 }
 
 /* Home Preset 2 (Dark Polarity): Slate Porcelain Night */
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="dark"][data-ag-borealis-preset="porcelain"] {
+html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="dark"][data-ag-borealis-preset="porcelain"]:not(#_):not(#_) {
   --ag-borealis-home-bg: #13161e;
   --ag-borealis-home-ink-1: #eef2fa;
   --ag-borealis-home-ink-2: rgba(238, 242, 250, 0.70);
@@ -391,7 +391,7 @@ html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="dark"][data-ag-bore
 }
 
 /* Home Preset 2 (Light Polarity): Porcelain Minimal Daylight */
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"][data-ag-borealis-preset="porcelain"] {
+html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"][data-ag-borealis-preset="porcelain"]:not(#_):not(#_) {
   --ag-borealis-home-bg: #f3f6fb;
   --ag-borealis-home-ink-1: #161b26;
   --ag-borealis-home-ink-2: rgba(22, 27, 38, 0.66);
@@ -408,7 +408,7 @@ html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"][data-ag-bor
 }
 
 /* Home Preset 3 (Dark Polarity): Twilight Amethyst & Sage */
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="dark"][data-ag-borealis-preset="lilac_mint"] {
+html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="dark"][data-ag-borealis-preset="lilac_mint"]:not(#_):not(#_) {
   --ag-borealis-home-bg: #15121d;
   --ag-borealis-home-ink-1: #f2eefc;
   --ag-borealis-home-ink-2: rgba(242, 238, 252, 0.70);
@@ -425,7 +425,7 @@ html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="dark"][data-ag-bore
 }
 
 /* Home Preset 3 (Light Polarity): Lilac & Mint Studio */
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"][data-ag-borealis-preset="lilac_mint"] {
+html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"][data-ag-borealis-preset="lilac_mint"]:not(#_):not(#_) {
   --ag-borealis-home-bg: #f3eefa;
   --ag-borealis-home-ink-1: #1e1733;
   --ag-borealis-home-ink-2: rgba(30, 23, 51, 0.66);
@@ -442,7 +442,7 @@ html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"][data-ag-bor
 }
 
 /* Home Preset 4: Deep Night Aurora I/O Theater */
-html[data-ag-theme-id="borealis"][data-ag-borealis-preset="deep_night"] {
+html[data-ag-theme-id="borealis"][data-ag-borealis-preset="deep_night"]:not(#_):not(#_) {
   --ag-borealis-home-bg: #060810;
   --ag-borealis-home-ink-1: #f4f7ff;
   --ag-borealis-home-ink-2: rgba(244, 247, 255, 0.70);

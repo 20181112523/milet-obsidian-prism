@@ -149,77 +149,107 @@
     return String(Math.round(n));
   }
 
+  function posNum(a, b) {
+    const n = Number(a ?? b);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+
+  function addModelTokens(models, modelMap) {
+    if (!models || typeof models !== 'object') return false;
+    let added = false;
+    for (const [mName, mVal] of Object.entries(models)) {
+      const clean = String(mName || '').trim();
+      if (!clean) continue;
+      const mTok = typeof mVal === 'number'
+        ? posNum(mVal, 0)
+        : (posNum(mVal?.total, mVal?.totalTokens)
+          || (posNum(mVal?.input, mVal?.inputTokens)
+            + posNum(mVal?.output, mVal?.outputTokens)
+            + posNum(mVal?.cacheRead, mVal?.cacheReadTokens)
+            + posNum(mVal?.cacheWrite, mVal?.cacheWriteTokens)));
+      if (mTok > 0) {
+        modelMap.set(clean, (modelMap.get(clean) || 0) + mTok);
+        added = true;
+      }
+    }
+    return added;
+  }
+
   function sumRecordTokens(record) {
     if (!record || typeof record !== 'object') return 0;
-    if (Number.isFinite(record.totalTokens) && record.totalTokens > 0) return record.totalTokens;
-    if (record.totals && Number.isFinite(record.totals.totalTokens) && record.totals.totalTokens > 0) {
-      return record.totals.totalTokens;
-    }
+    const direct = posNum(record.total, record.totalTokens) || posNum(record.totals?.total, record.totals?.totalTokens);
+    if (direct > 0) return direct;
     const days = record.days;
     if (!days || typeof days !== 'object') return 0;
     let sum = 0;
     for (const day of Object.values(days)) {
       if (!day || typeof day !== 'object') continue;
-      if (Number.isFinite(day.totalTokens)) {
-        sum += Math.max(0, day.totalTokens);
-      } else {
-        sum += Math.max(0, Number(day.inputTokens) || 0)
-          + Math.max(0, Number(day.outputTokens) || 0)
-          + Math.max(0, Number(day.cacheReadTokens) || 0)
-          + Math.max(0, Number(day.cacheWriteTokens) || 0);
-      }
+      const dt = posNum(day.total, day.totalTokens);
+      sum += dt > 0 ? dt : (
+        posNum(day.input, day.inputTokens)
+        + posNum(day.output, day.outputTokens)
+        + posNum(day.cacheRead, day.cacheReadTokens)
+        + posNum(day.cacheWrite, day.cacheWriteTokens)
+      );
     }
     return sum;
   }
 
-  function accumulateRecordBreakdown(rawItem, dailyMap, modelMap) {
+  function accumulateRecordBreakdown(rawItem, dailyMap, modelMap, idx) {
     const record = rawItem?.record || rawItem;
-    if (!record || typeof record !== 'object') return { tokens: 0, input: 0, cacheRead: 0 };
+    if (!record || typeof record !== 'object') return { tokens: 0, input: 0, cacheRead: 0, id: '' };
+    const sid = String(record.cascadeId || rawItem?.cascadeId || rawItem?.id || `r:${idx}`).trim();
     let tokens = 0;
     let input = 0;
     let cacheRead = 0;
+    let hasDayModels = false;
+    const activeDays = [];
     const days = record.days;
     if (days && typeof days === 'object') {
       for (const [dayKey, day] of Object.entries(days)) {
         if (!day || typeof day !== 'object') continue;
-        const inp = Math.max(0, Number(day.inputTokens) || 0);
-        const out = Math.max(0, Number(day.outputTokens) || 0);
-        const cr = Math.max(0, Number(day.cacheReadTokens) || 0);
-        const cw = Math.max(0, Number(day.cacheWriteTokens) || 0);
-        const dTok = Number.isFinite(day.totalTokens) ? Math.max(0, day.totalTokens) : (inp + out + cr + cw);
+        const inp = posNum(day.input, day.inputTokens);
+        const out = posNum(day.output, day.outputTokens);
+        const cr = posNum(day.cacheRead, day.cacheReadTokens);
+        const cw = posNum(day.cacheWrite, day.cacheWriteTokens);
+        const dTok = posNum(day.total, day.totalTokens) || (inp + out + cr + cw);
         tokens += dTok;
         input += inp;
         cacheRead += cr;
-        if (/^\d{4}-\d{2}-\d{2}/.test(dayKey)) {
+        if (day.models && addModelTokens(day.models, modelMap)) hasDayModels = true;
+        if (/^\d{4}-\d{2}-\d{2}/.test(dayKey) && (dTok > 0 || posNum(day.calls, 0) > 0)) {
           const k = dayKey.slice(0, 10);
-          const cur = dailyMap.get(k) || { sessions: 0, tokens: 0, input: 0, cacheRead: 0 };
-          cur.sessions += 1;
+          const cur = dailyMap.get(k) || { sessions: 0, primarySessions: 0, sessionIds: new Set(), models: new Map(), tokens: 0, input: 0, cacheRead: 0 };
+          if (!cur.sessionIds.has(sid)) {
+            cur.sessionIds.add(sid);
+            cur.sessions = cur.sessionIds.size;
+          }
+          if (day.models) addModelTokens(day.models, cur.models);
           cur.tokens += dTok;
           cur.input += inp;
           cur.cacheRead += cr;
           dailyMap.set(k, cur);
+          activeDays.push(k);
         }
+      }
+      if (activeDays.length > 0) {
+        activeDays.sort();
+        const last = dailyMap.get(activeDays[activeDays.length - 1]);
+        if (last) last.primarySessions += 1;
       }
     } else {
       tokens = sumRecordTokens(record);
-      input = Math.max(0, Number(record.totals?.inputTokens ?? record.inputTokens) || 0);
-      cacheRead = Math.max(0, Number(record.totals?.cacheReadTokens ?? record.cacheReadTokens) || 0);
+      input = posNum(record.totals?.input ?? record.input, record.totals?.inputTokens ?? record.inputTokens);
+      cacheRead = posNum(record.totals?.cacheRead ?? record.cacheRead, record.totals?.cacheReadTokens ?? record.cacheReadTokens);
     }
-    const models = record.models || record.byModel || record.totals?.models;
-    if (models && typeof models === 'object') {
-      for (const [mName, mVal] of Object.entries(models)) {
-        const clean = String(mName || '').trim();
-        if (!clean) continue;
-        const mTok = typeof mVal === 'number'
-          ? Math.max(0, mVal)
-          : Math.max(0, Number(mVal?.totalTokens) || ((Number(mVal?.inputTokens) || 0) + (Number(mVal?.outputTokens) || 0) + (Number(mVal?.cacheReadTokens) || 0)));
-        if (mTok > 0) modelMap.set(clean, (modelMap.get(clean) || 0) + mTok);
+    if (!hasDayModels) {
+      const topModels = record.models || record.byModel || record.totals?.models;
+      if (!addModelTokens(topModels, modelMap) && tokens > 0) {
+        const mName = String(record.model || record.lastModel || rawItem?.model || '').trim();
+        if (mName) modelMap.set(mName, (modelMap.get(mName) || 0) + tokens);
       }
-    } else if (tokens > 0) {
-      const mName = String(record.model || record.lastModel || rawItem?.model || '').trim();
-      if (mName) modelMap.set(mName, (modelMap.get(mName) || 0) + tokens);
     }
-    return { tokens, input, cacheRead };
+    return { tokens, input, cacheRead, id: sid };
   }
 
   let usageCache = null;
@@ -243,16 +273,27 @@
         const summaries = Array.isArray(res.summaries) ? res.summaries : [];
         const dailyMap = new Map();
         const modelMap = new Map();
+        const uniqSessions = new Set();
         let totalTokens = 0;
         let totalInput = 0;
         let totalCacheRead = 0;
         for (let i = 0; i < records.length; i += 1) {
-          const part = accumulateRecordBreakdown(records[i], dailyMap, modelMap);
+          const part = accumulateRecordBreakdown(records[i], dailyMap, modelMap, i);
           totalTokens += part.tokens;
           totalInput += part.input;
           totalCacheRead += part.cacheRead;
+          if (part.id) uniqSessions.add(part.id);
         }
-        const sessions = summaries.length > 0 ? summaries.length : records.length;
+        if (summaries.length > 0) {
+          const sumIds = new Set();
+          for (let i = 0; i < summaries.length; i += 1) {
+            const id = String(summaries[i]?.cascadeId || summaries[i]?.id || `s:${i}`).trim();
+            if (id) sumIds.add(id);
+          }
+          if (sumIds.size > 0) uniqSessions.clear();
+          for (const id of sumIds) uniqSessions.add(id);
+        }
+        const sessions = uniqSessions.size || records.length;
         const cacheDenom = totalInput + totalCacheRead;
         const cachePct = cacheDenom > 0 ? Math.round((totalCacheRead / cacheDenom) * 100) : null;
         const models = Array.from(modelMap.entries())
@@ -309,8 +350,9 @@
         hf: 'rgba(136,138,146,0.095)', pk: '#ffffff', sa: '#ffffff',
         i1: '#18191c', i2: '#5a5e69', i3: '#8c919e',
         ac: '#246bfd', as: 'rgba(36,107,253,0.10)', sg: '#249a64', ss: 'rgba(36,154,100,0.11)',
+        okb: 'rgba(36,154,100,0.085)', oki: '#2b7a56',
         am: '#d98218', ms: 'rgba(217,130,24,0.12)', cr: '#d93846', cs: 'rgba(217,56,70,0.10)',
-        ri: '#5a5e69', rt: 'rgba(24,25,28,0.12)', bf: '#18191c', bt: 'rgba(24,25,28,0.085)',
+        ri: '#5a5e69', rt: 'rgba(24,25,28,0.12)', bf: '#18191c', s1: '#6d727e', s2: '#aeb3bf', bt: 'rgba(24,25,28,0.085)',
         ht: 'repeating-linear-gradient(-45deg,rgba(255,255,255,0.26) 0 3px,transparent 3px 6px)',
         is: '0 2px 12px -4px rgba(24,25,28,0.065),0 1px 3px rgba(24,25,28,0.035)',
         e1: '0 4px 14px -4px rgba(22,26,36,0.095),0 1px 3px rgba(22,26,36,0.055)',
@@ -324,8 +366,9 @@
         hf: 'rgba(255,255,255,0.065)', pk: '#2c2e36', sa: '#24252b',
         i1: '#f2f3f5', i2: '#a0a3ac', i3: '#6c707a',
         ac: '#5b9bff', as: 'rgba(91,155,255,0.16)', sg: '#52c48a', ss: 'rgba(82,196,138,0.14)',
+        okb: 'rgba(82,196,138,0.10)', oki: '#7cc9a0',
         am: '#e3a74f', ms: 'rgba(227,167,79,0.15)', cr: '#ec8a94', cs: 'rgba(236,138,148,0.14)',
-        ri: '#a0a3ac', rt: 'rgba(242,243,245,0.15)', bf: '#e4e6ec', bt: 'rgba(255,255,255,0.09)',
+        ri: '#a0a3ac', rt: 'rgba(242,243,245,0.15)', bf: '#e4e6ec', s1: '#979ca8', s2: '#5d616c', bt: 'rgba(255,255,255,0.09)',
         ht: 'repeating-linear-gradient(-45deg,rgba(24,25,28,0.24) 0 3px,transparent 3px 6px)',
         is: '0 2px 10px rgba(0,0,0,0.24),0 1px 2px rgba(0,0,0,0.16)',
         e1: '0 6px 18px -6px rgba(0,0,0,0.42),0 2px 5px -1px rgba(0,0,0,0.24)',
@@ -336,97 +379,105 @@
       };
   }
 
+  const imp = (a) => a.join('').replace(/\$!/g, '!important');
+
   function buildPulseCeramicCss(isLight) {
     const p = pal(isLight);
-    return [
-      `:host{--ch:${p.i2}!important;--mu:${p.i3}!important;--f:${p.i1}!important;--lb:${p.i2}!important;--card:${p.sf}!important;--bg:${p.sf}!important;--ct:${p.wl}!important;--b:transparent!important;--d:transparent!important;--ac:${p.bf}!important;--pv-tint:${p.bf}!important;--g0:${p.bf}!important;font-family:"Google Sans Flex","Google Sans","Inter",sans-serif!important}`,
-      `:host([data-t~="4"]){--pv-tint:${p.am}!important;--g0:${p.am}!important}`,
-      `:host([data-t~="5"]){--pv-tint:${p.cr}!important;--g0:${p.cr}!important}`,
-      '.bar>:is([data-card="five"],[data-card="week"],[data-card="cache"],[data-card="speed"],[data-card="ttft"],.dot),.pv-rail,.pv-btn,:is(.card,#context-card,#context-card[data-pvl="1"])[hidden],#context-card[data-pvl="1"] .pvl-blk[data-pvl-blk="quota"][hidden]{display:none!important}',
-      '.bar>[data-card="context"]::before{content:none!important;display:none!important}',
-      `.bar>[data-card="context"]{margin-left:0!important;height:28px!important;padding:0 9px!important;gap:6px!important;border:0!important;border-radius:999px!important;background:transparent!important;color:${p.i2}!important;font-weight:560!important;box-shadow:none!important}`,
-      `.bar>[data-card="context"]:is(:hover,[aria-expanded="true"]){background:${p.hv}!important;color:${p.i1}!important}`,
-      `:host([data-t~="5"]) [data-card="context"]{background:${p.cs}!important;color:${p.cr}!important;border:0!important;box-shadow:none!important}`,
-      `.bar>[data-card="context"] #context-ring{display:inline-block!important;position:relative!important;width:14px!important;height:14px!important;flex:none!important;border-radius:50%!important;overflow:hidden!important;box-shadow:none!important;animation:none!important;background:conic-gradient(${p.ri} var(--used-angle,var(--capsule-fill,12%)),${p.rt} 0)!important}`,
-      `:host([data-t~="4"]) .bar>[data-card="context"] #context-ring{background:conic-gradient(${p.am} var(--used-angle,var(--capsule-fill,12%)),${p.rt} 0)!important}`,
-      `:host([data-t~="5"]) .bar>[data-card="context"] #context-ring{background:conic-gradient(${p.cr} var(--used-angle,var(--capsule-fill,12%)),${p.rt} 0)!important}`,
-      `.bar>[data-card="context"] #context-ring::after{content:""!important;position:absolute!important;inset:2.6px!important;width:auto!important;height:auto!important;border-radius:50%!important;background:${p.sf}!important;box-shadow:none!important}`,
-      `.bar>[data-card="context"]:is(:hover,[aria-expanded="true"]) #context-ring::after{background:${p.hv}!important}`,
-      `:host([data-t~="5"]) .bar>[data-card="context"] #context-ring::after{background:${p.cs}!important}`,
-      `.card,#context-card:not([data-pvl="1"]),#usage-dashboard,.ud-card,.pvl-leg-tip{background:${p.sf}!important;backdrop-filter:none!important;border:0!important;outline:0!important;border-radius:20px!important;box-shadow:${p.e3}!important;color:${p.i1}!important}`,
-      '#context-card:not([data-pvl="1"]){padding:13px 15px!important;width:min(296px,calc(100vw - 24px))!important;min-height:0!important}',
-      `:is(#context-card[data-pvl="1"],#context-card[data-pvl="1"][data-ag-pulse-vial-mode="vial"],#context-card[data-pvl="1"][data-ag-pulse-vial-mode="bar"]):not([hidden]){display:flex!important;flex-direction:column!important;gap:0!important;width:min(296px,calc(100vw - 24px))!important;min-height:0!important;padding:0!important;background:transparent!important;border:0!important;outline:0!important;border-radius:20px!important;box-shadow:none!important;backdrop-filter:none!important;filter:${p.dd}!important;color:${p.i1}!important}`,
-      '#context-card[data-pvl="1"] .pvl-deck{display:contents!important}',
-      `#context-card[data-pvl="1"] .heading{order:1!important;margin:0!important;padding:12px 14px 8px!important;background:${p.sf}!important;border-radius:20px 20px 0 0!important;color:${p.i1}!important}`,
-      `#context-card[data-pvl="1"] :is(.pvl-blk[data-pvl-blk="perf"],.pvl-blk[data-pvl-blk="ctx"]){margin:0!important;padding:0 14px 10px!important;background:${p.sf}!important;border-radius:0!important}`,
-      '#context-card[data-pvl="1"] .pvl-blk[data-pvl-blk="perf"]{order:2!important}#context-card[data-pvl="1"] .pvl-blk[data-pvl-blk="ctx"]{order:3!important}',
-      `#context-card[data-pvl="1"] .ag-pcg-sec{order:4!important;margin:0!important;padding:2px 14px 10px!important;background:${p.sf}!important;border:0!important;border-radius:0!important;color:${p.i2}!important}`,
-      `#context-card[data-pvl="1"] #context-note{order:5!important;margin:0!important;padding:0 14px 10px!important;background:${p.sf}!important;border-radius:0!important;color:${p.i3}!important}`,
-      `#context-card[data-pvl="1"][${HAS_BOT_ATTR}="1"] [${TOP_LAST_ATTR}="1"]{border-radius:0 0 10px 10px!important;padding-bottom:13px!important}`,
-      `#context-card[data-pvl="1"]:not([${HAS_BOT_ATTR}="1"]) [${TOP_LAST_ATTR}="1"]{border-radius:0 0 20px 20px!important;padding-bottom:14px!important}`,
-      `#context-card[data-pvl="1"] .pvl-blk[data-pvl-blk="quota"]{order:10!important;margin:5px 0 0!important;padding:12px 14px 13px!important;background:${p.sf}!important;border-radius:10px 10px 20px 20px!important}`,
-      `.pvl-kpis,.pv-well,.ud-kpi,.pv-qsw{background:${p.wl}!important;border:0!important;border-radius:12px!important;box-shadow:none!important}`,
-      '.pvl-kpi~.pvl-kpi,.pvl-blk[data-sep="1"],.pv-qt{border:0!important;border-color:transparent!important}',
-      `.pvl-gear-btn,.pv-qbtn,.pv-cmp,.ud-tab{background:${p.wl}!important;border:0!important;border-radius:9px!important;color:${p.i2}!important;box-shadow:none!important}`,
-      `.pvl-gear-btn:hover,.pv-qbtn:hover,.pv-cmp:hover,.ud-tab:hover,.ud-tab[aria-selected="true"]{background:${p.hv}!important;color:${p.i1}!important}`,
-      `.pv-qbtn:is([aria-pressed="true"],[aria-selected="true"],[data-active="1"]),.ag-pcg-seg [aria-pressed="true"]{background:${p.pk}!important;color:${p.i1}!important;border:0!important;box-shadow:${p.e1}!important;font-weight:600!important}`,
-      `.pvl-blk[data-pvl-drag="1"]{background:${p.sf}!important;border:0!important;box-shadow:${p.e3}!important;border-radius:14px!important}`,
-      `.track,.pv-trk,.pv-cb{background:${p.bt}!important;border:0!important;border-radius:999px!important;overflow:hidden!important}`,
-      `.pv-cb>i,.track>i{background:${p.ht},linear-gradient(90deg,var(--g0,${p.bf}),var(--pv-tint,${p.bf}))!important;border-radius:999px!important}`,
-      `.ag-pcg-lbl{color:${p.i1}!important;font-weight:600!important}`,
-      `.ag-pcg-st{background:${p.wl}!important;color:${p.i2}!important;border:0!important;border-radius:7px!important}`,
-      `.ag-pcg-st[data-tone="ok"]{background:${p.ss}!important;color:${p.sg}!important}.ag-pcg-st[data-tone="warn"]{background:${p.ms}!important;color:${p.am}!important}.ag-pcg-st[data-tone="err"]{background:${p.cs}!important;color:${p.cr}!important}`,
-      `.ag-pcg-seg{background:${p.wl}!important;border:0!important;border-radius:999px!important;padding:3px!important;gap:2px!important}`,
-      `.ag-pcg-btn{border:0!important;border-radius:999px!important;color:${p.i2}!important}.ag-pcg-btn:hover{background:${p.hv}!important;color:${p.i1}!important}`,
-      `.ag-pcg-act-btn{background:${p.wl}!important;color:${p.i1}!important;border:0!important;border-radius:999px!important;font-weight:550!important}.ag-pcg-act-btn:hover:not(:disabled){background:${p.hv}!important}`,
-    ].join('');
+    return imp([
+      `:host{--ch:${p.i2}$!;--mu:${p.i3}$!;--f:${p.i1}$!;--lb:${p.i2}$!;--card:${p.sf}$!;--bg:${p.sf}$!;--ct:${p.wl}$!;--b:transparent$!;--d:transparent$!;--ac:${p.bf}$!;--pv-tint:${p.bf}$!;--g0:${p.bf}$!;font-family:"Google Sans Flex","Google Sans","Inter",sans-serif$!}`,
+      `:host([data-t~="4"]){--pv-tint:${p.am}$!;--g0:${p.am}$!}:host([data-t~="5"]){--pv-tint:${p.cr}$!;--g0:${p.cr}$!}`,
+      '.bar>:is([data-card="five"],[data-card="week"],[data-card="cache"],[data-card="speed"],[data-card="ttft"],.dot),.pv-rail,.pv-btn,:is(.card,#context-card,#context-card[data-pvl="1"])[hidden],#context-card[data-pvl="1"] .pvl-blk[data-pvl-blk="quota"][hidden]{display:none$!}',
+      '.bar>[data-card="context"]::before{content:none$!;display:none$!}',
+      `.bar>[data-card="context"]{margin-left:0$!;height:28px$!;padding:0 9px$!;gap:6px$!;border:0$!;border-radius:999px$!;background:transparent$!;color:${p.i2}$!;font-weight:560$!;box-shadow:none$!}`,
+      `.bar>[data-card="context"]:is(:hover,[aria-expanded="true"]){background:${p.hv}$!;color:${p.i1}$!}`,
+      `:host([data-t~="5"]) [data-card="context"]{background:${p.cs}$!;color:${p.cr}$!;border:0$!;box-shadow:none$!}`,
+      `.bar>[data-card="context"] #context-ring{display:inline-block$!;position:relative$!;width:14px$!;height:14px$!;flex:none$!;border-radius:50%$!;overflow:hidden$!;box-shadow:none$!;animation:none$!;background:conic-gradient(${p.ri} var(--used-angle,var(--capsule-fill,12%)),${p.rt} 0)$!}`,
+      `:host([data-t~="4"]) .bar>[data-card="context"] #context-ring{background:conic-gradient(${p.am} var(--used-angle,var(--capsule-fill,12%)),${p.rt} 0)$!}`,
+      `:host([data-t~="5"]) .bar>[data-card="context"] #context-ring{background:conic-gradient(${p.cr} var(--used-angle,var(--capsule-fill,12%)),${p.rt} 0)$!}`,
+      `.bar>[data-card="context"] #context-ring::after{content:""$!;position:absolute$!;inset:2.6px$!;width:auto$!;height:auto$!;border-radius:50%$!;background:${p.sf}$!;box-shadow:none$!}`,
+      `.bar>[data-card="context"]:is(:hover,[aria-expanded="true"]) #context-ring::after{background:${p.hv}$!}:host([data-t~="5"]) .bar>[data-card="context"] #context-ring::after{background:${p.cs}$!}`,
+      `.card,#context-card:not([data-pvl="1"]),#usage-dashboard,.ud-card,.pvl-leg-tip{background:${p.sf}$!;backdrop-filter:none$!;border:0$!;outline:0$!;border-radius:20px$!;box-shadow:${p.e3}$!;color:${p.i1}$!}`,
+      '#context-card:not([data-pvl="1"]){padding:13px 15px$!;width:min(296px,calc(100vw - 24px))$!;min-height:0$!}',
+      `:is(#context-card[data-pvl="1"],#context-card[data-pvl="1"][data-ag-pulse-vial-mode="vial"],#context-card[data-pvl="1"][data-ag-pulse-vial-mode="bar"]):not([hidden]){display:flex$!;flex-direction:column$!;gap:0$!;width:min(296px,calc(100vw - 24px))$!;min-height:0$!;padding:0$!;background:transparent$!;border:0$!;outline:0$!;border-radius:20px$!;box-shadow:none$!;backdrop-filter:none$!;filter:${p.dd}$!;color:${p.i1}$!}`,
+      '#context-card[data-pvl="1"] .pvl-deck{display:contents$!}',
+      `#context-card[data-pvl="1"] .heading{order:1$!;margin:0$!;padding:12px 14px 8px$!;background:${p.sf}$!;border-radius:20px 20px 0 0$!;color:${p.i1}$!}`,
+      `#context-card[data-pvl="1"] :is(.pvl-blk[data-pvl-blk="perf"],.pvl-blk[data-pvl-blk="ctx"]){margin:0$!;padding:0 14px 10px$!;background:${p.sf}$!;border-radius:0$!}`,
+      '#context-card[data-pvl="1"] .pvl-blk[data-pvl-blk="perf"]{order:2$!}#context-card[data-pvl="1"] .pvl-blk[data-pvl-blk="ctx"]{order:3$!}',
+      `#context-card[data-pvl="1"] .ag-pcg-sec{order:4$!;margin:0$!;padding:2px 14px 10px$!;background:${p.sf}$!;border:0$!;border-radius:0$!;color:${p.i2}$!}`,
+      `#context-card[data-pvl="1"] #context-note{order:5$!;margin:0$!;padding:0 14px 10px$!;background:${p.sf}$!;border-radius:0$!;color:${p.i3}$!}`,
+      `#context-card[data-pvl="1"][${HAS_BOT_ATTR}="1"] [${TOP_LAST_ATTR}="1"]{border-radius:0 0 10px 10px$!;padding-bottom:13px$!}`,
+      `#context-card[data-pvl="1"]:not([${HAS_BOT_ATTR}="1"]) [${TOP_LAST_ATTR}="1"]{border-radius:0 0 20px 20px$!;padding-bottom:14px$!}`,
+      `#context-card[data-pvl="1"] .pvl-blk[data-pvl-blk="quota"]{order:10$!;margin:5px 0 0$!;padding:12px 14px 13px$!;background:${p.sf}$!;border-radius:10px 10px 20px 20px$!}`,
+      `.pvl-kpis,.pv-well,.ud-kpi,.pv-qsw,.pv-qtask{background:${p.wl}$!;border:0$!;border-radius:12px$!;box-shadow:none$!}`,
+      '.pvl-kpi~.pvl-kpi,.pvl-blk[data-sep="1"],.pv-qt{border:0$!;border-color:transparent$!}',
+      `.pvl-gear-btn,.pv-qbtn,.pv-cmp,.ud-tab{background:${p.wl}$!;border:0$!;border-radius:9px$!;color:${p.i2}$!;box-shadow:none$!}`,
+      `.pvl-gear-btn:hover,.pv-qbtn:hover,.pv-cmp:hover,.ud-tab:hover,.ud-tab[aria-selected="true"]{background:${p.hv}$!;color:${p.i1}$!}`,
+      `.pv-qtabs{background:${p.wl}$!;border:0$!;border-radius:999px$!;padding:2px$!;box-shadow:none$!}.pv-qtabs button{border:0$!;border-radius:999px$!;background:transparent$!;color:${p.i2}$!;box-shadow:none$!}`,
+      `.pv-qbtn:is([aria-pressed="true"],[aria-selected="true"],[data-active="1"]),.pv-qtabs button:is([aria-pressed="true"],[aria-selected="true"],[data-active="1"],.is-active),.ag-pcg-seg [aria-pressed="true"]{background:${p.pk}$!;color:${p.i1}$!;border:0$!;box-shadow:${p.e1}$!;font-weight:600$!}`,
+      `.pvl-blk[data-pvl-drag="1"]{background:${p.sf}$!;border:0$!;box-shadow:${p.e3}$!;border-radius:14px$!}`,
+      `.track,.pv-trk,.pv-cb,.pv-qbar{background:${p.bt}$!;border:0$!;border-radius:999px$!;overflow:hidden$!;box-shadow:none$!}`,
+      `.pv-th{background:${p.rt}$!}.pvl-mdot{background:${p.i2}$!}.pvl-model[data-mismatch="1"] .pvl-mdot{background:${p.am}$!}`,
+      `.pv-seg[data-layer-slice="0"],.pvl-leg-dots .pvl-ld:nth-child(1) i{background:${p.bf}$!;box-shadow:none$!}`,
+      `.pv-seg[data-layer-slice="1"],.pvl-leg-dots .pvl-ld:nth-child(2) i{background:${p.s1}$!;box-shadow:none$!}`,
+      `.pv-seg[data-layer-slice="2"],.pvl-leg-dots .pvl-ld:nth-child(3) i{background:${p.s2}$!;box-shadow:none$!}`,
+      `:host([data-t~="4"]) :is(.pv-seg[data-layer-slice="2"],.pvl-leg-dots .pvl-ld:nth-child(3) i),.pv-bw[data-warn="1"] .pv-seg[data-layer-slice="2"]{background:${p.am}$!}`,
+      `:host([data-t~="5"]) :is(.pv-seg[data-layer-slice="2"],.pvl-leg-dots .pvl-ld:nth-child(3) i),.pv-bw[data-warn="2"] .pv-seg[data-layer-slice="2"]{background:${p.cr}$!}`,
+      `.pv-cb>i,.track>i,.pv-qs{background:${p.ht},linear-gradient(90deg,${p.bf},${p.s1})$!;border-radius:999px$!;box-shadow:none$!}`,
+      `.pv-qrow[data-warn="1"] .pv-qs{background:${p.ht},linear-gradient(90deg,${p.am},${p.am})$!}.pv-qrow[data-warn="2"] .pv-qs{background:${p.ht},linear-gradient(90deg,${p.cr},${p.cr})$!}`,
+      `.pv-pace{border:0$!;border-radius:999px$!;background:${p.wl}$!;color:${p.i2}$!;box-shadow:none$!}.pv-pace[data-pace="ok"]{background:${p.okb}$!;color:${p.oki}$!}.pv-pace[data-pace="tight"]{background:${p.ms}$!;color:${p.am}$!}.pv-pace[data-pace="low"]{background:${p.cs}$!;color:${p.cr}$!}`,
+      `.ag-pcg-lbl{color:${p.i1}$!;font-weight:600$!}.ag-pcg-st{background:${p.wl}$!;color:${p.i2}$!;border:0$!;border-radius:7px$!}`,
+      `.ag-pcg-st[data-tone="ok"]{background:${p.okb}$!;color:${p.oki}$!}.ag-pcg-st[data-tone="warn"]{background:${p.ms}$!;color:${p.am}$!}.ag-pcg-st[data-tone="err"]{background:${p.cs}$!;color:${p.cr}$!}`,
+      `.ag-pcg-seg{background:${p.wl}$!;border:0$!;border-radius:999px$!;padding:3px$!;gap:2px$!}`,
+      `.ag-pcg-btn{border:0$!;border-radius:999px$!;color:${p.i2}$!}.ag-pcg-btn:hover{background:${p.hv}$!;color:${p.i1}$!}`,
+      `.ag-pcg-act-btn{background:${p.wl}$!;color:${p.i1}$!;border:0$!;border-radius:999px$!;font-weight:550$!}.ag-pcg-act-btn:hover:not(:disabled){background:${p.hv}$!}`,
+    ]);
   }
 
   function buildPromptEnhancerCeramicCss(isLight) {
     const p = pal(isLight);
-    return [
-      `:host,:host([data-pe-theme]),.ag-pe-root,.ag-pe-root[data-pe-theme]{--ag-prism-pe-bg:${p.sf}!important;--ag-prism-pe-bg2:${p.hi}!important;--ag-prism-pe-sfc:${p.sf}!important;--ag-prism-pe-sheen:none!important;--ag-prism-pe-hov:${p.hv}!important;--ag-prism-pe-sel:${p.wl}!important;--ag-prism-pe-bdr:transparent!important;--ag-prism-pe-bds:transparent!important;--ag-prism-pe-bdh:transparent!important;--ag-prism-pe-crs:transparent!important;--ag-prism-pe-shd:${p.e2}!important;--ag-prism-pe-csh:${p.e1}!important;--ag-prism-pe-txt:${p.i1}!important;--ag-prism-pe-sec:${p.i2}!important;--ag-prism-pe-mut:${p.i3}!important}`,
-      `:host([data-pe-dock="right"]) .ag-pe-ear,.ag-pe-root[data-pe-dock="right"] .ag-pe-ear{width:22px!important;min-height:32px!important;border:0!important;border-radius:0 10px 10px 0!important;background:${p.wl}!important;box-shadow:none!important;color:${p.i3}!important;opacity:0.54!important;transition:opacity 160ms ease,background-color 160ms ease,color 160ms ease,box-shadow 180ms ease!important}`,
-      `:host([data-pe-dock="right"]) .ag-pe-ear:is(:hover,:focus-visible,[aria-expanded="true"],[data-pe-has-draft="1"]),.ag-pe-root[data-pe-dock="right"] .ag-pe-ear:is(:hover,:focus-visible,[aria-expanded="true"],[data-pe-has-draft="1"]){opacity:0.96!important;background:${p.hv}!important;color:${p.i1}!important;box-shadow:${p.e1}!important;border:0!important}`,
-      `:host([data-pe-dock="top"]) .ag-pe-ear,.ag-pe-root[data-pe-dock="top"] .ag-pe-ear,.ag-pe-undo{border:0!important;border-radius:999px!important;background:${p.sf}!important;box-shadow:${p.e1}!important;color:${p.i2}!important}`,
-      `.ag-pe-menu,.ag-pe-panel,.ag-pe-toast{border:0!important;outline:0!important;background:${p.sf}!important;backdrop-filter:none!important;box-shadow:${p.e2}!important;color:${p.i1}!important}`,
-      '.ag-pe-menu,.ag-pe-panel{border-radius:16px!important}.ag-pe-mi{border-radius:10px!important;border:0!important}.ag-pe-sep{opacity:0.12!important}',
-      `.ag-pe-sw{border:0!important;background:${p.hi}!important}.ag-pe-sw::after{background:${p.sf}!important;box-shadow:0 1px 2px rgba(0,0,0,0.22)!important}`,
-      `.ag-pe-mi[data-on="1"] .ag-pe-sw{background:${p.i1}!important}.ag-pe-mi[data-on="1"] .ag-pe-sw::after{background:${p.cv}!important}`,
-      `.ag-pe-preview,.ag-pe-btn,.ag-pe-notice{border:0!important;background:${p.wl}!important;border-radius:10px!important;color:${p.i1}!important}`,
-      `.ag-pe-err{border:0!important;background:${p.cs}!important;color:${p.cr}!important;border-radius:10px!important}`,
-      `.ag-pe-pri{border:0!important;border-radius:999px!important;background:${p.i1}!important;color:${p.sf}!important;font-weight:600!important}`,
-    ].join('');
+    return imp([
+      `:host,:host([data-pe-theme]),.ag-pe-root,.ag-pe-root[data-pe-theme]{--ag-prism-pe-bg:${p.sf}$!;--ag-prism-pe-bg2:${p.hi}$!;--ag-prism-pe-sfc:${p.sf}$!;--ag-prism-pe-sheen:none$!;--ag-prism-pe-hov:${p.hv}$!;--ag-prism-pe-sel:${p.wl}$!;--ag-prism-pe-bdr:transparent$!;--ag-prism-pe-bds:transparent$!;--ag-prism-pe-bdh:transparent$!;--ag-prism-pe-crs:transparent$!;--ag-prism-pe-shd:${p.e2}$!;--ag-prism-pe-csh:${p.e1}$!;--ag-prism-pe-txt:${p.i1}$!;--ag-prism-pe-sec:${p.i2}$!;--ag-prism-pe-mut:${p.i3}$!}`,
+      `:host([data-pe-dock="right"]) .ag-pe-ear,.ag-pe-root[data-pe-dock="right"] .ag-pe-ear{width:22px$!;min-height:32px$!;border:0$!;border-radius:0 10px 10px 0$!;background:${p.wl}$!;box-shadow:none$!;color:${p.i3}$!;opacity:0.54$!;transition:opacity 160ms ease,background-color 160ms ease,color 160ms ease,box-shadow 180ms ease$!}`,
+      `:host([data-pe-dock="right"]) .ag-pe-ear:is(:hover,:focus-visible,[aria-expanded="true"],[data-pe-has-draft="1"]),.ag-pe-root[data-pe-dock="right"] .ag-pe-ear:is(:hover,:focus-visible,[aria-expanded="true"],[data-pe-has-draft="1"]){opacity:0.96$!;background:${p.hv}$!;color:${p.i1}$!;box-shadow:${p.e1}$!;border:0$!}`,
+      `:host([data-pe-dock="top"]) .ag-pe-ear,.ag-pe-root[data-pe-dock="top"] .ag-pe-ear,.ag-pe-undo{border:0$!;border-radius:999px$!;background:${p.sf}$!;box-shadow:${p.e1}$!;color:${p.i2}$!}`,
+      `.ag-pe-menu,.ag-pe-panel,.ag-pe-toast{border:0$!;outline:0$!;background:${p.sf}$!;backdrop-filter:none$!;box-shadow:${p.e2}$!;color:${p.i1}$!}`,
+      '.ag-pe-menu,.ag-pe-panel{border-radius:16px$!}.ag-pe-mi{border-radius:10px$!;border:0$!}.ag-pe-sep{opacity:0.12$!}',
+      `.ag-pe-sw{border:0$!;background:${p.hi}$!}.ag-pe-sw::after{background:${p.sf}$!;box-shadow:0 1px 2px rgba(0,0,0,0.22)$!}`,
+      `.ag-pe-mi[data-on="1"] .ag-pe-sw{background:${p.i1}$!}.ag-pe-mi[data-on="1"] .ag-pe-sw::after{background:${p.cv}$!}`,
+      `.ag-pe-preview,.ag-pe-btn,.ag-pe-notice{border:0$!;background:${p.wl}$!;border-radius:10px$!;color:${p.i1}$!}`,
+      `.ag-pe-err{border:0$!;background:${p.cs}$!;color:${p.cr}$!;border-radius:10px$!}`,
+      `.ag-pe-pri{border:0$!;border-radius:999px$!;background:${p.i1}$!;color:${p.sf}$!;font-weight:600$!}`,
+    ]);
   }
 
   function buildDockCeramicCss(isLight) {
     const p = pal(isLight);
     const h = ':host,:host([data-theme]),:host([data-dark-tone]),:host([data-theme][data-dark-tone]),:host(:not([data-theme="light"])[data-dark-tone])';
-    return [
-      `${h}{color-scheme:${isLight ? 'light' : 'dark'}!important;--font-sans:"Google Sans Flex","Google Sans","Inter","Noto Sans SC","PingFang SC","Microsoft YaHei UI",sans-serif!important;--font-mono:"Google Sans Code","JetBrains Mono",ui-monospace,monospace!important;--swiss-shell:${p.sh}!important;--swiss-canvas:${p.cv}!important;--swiss-stage:${p.wl}!important;--swiss-stage-inner:${p.sf}!important;--swiss-stage-bar:${p.sh}!important;--swiss-notice:${p.sf}!important;--sw-surf:${p.sf}!important;--sw-surf-bd:transparent!important;--sw-surf-in:${p.wl}!important;--sw-sep:rgba(128,134,150,0.11)!important;--sw-trk:${p.wl}!important;--sw-trk-bd:transparent!important;--sw-thmb:${p.pk}!important;--sw-thmb-bd:transparent!important;--sw-thmb-sh:${p.e1}!important;--sw-seg-ink:${p.i2}!important;--swiss-seam:transparent!important;--swiss-baseline:rgba(128,134,150,0.22)!important;--swiss-tick:rgba(128,134,150,0.28)!important;--swiss-tick-major:rgba(128,134,150,0.52)!important;--swiss-cursor:${p.i1}!important;--swiss-qpill:${p.hv}!important;--swiss-qpill-hover:${p.hf}!important;--swiss-signal-off:${p.i3}!important;--rail-bg:${p.sh}!important;--dock-bg:${p.cv}!important;--dock-solid:${p.cv}!important;--group-bg:${p.sf}!important;--group-hover:${p.hv}!important;--recessed:${p.wl}!important;--recessed-focus:${p.hi}!important;--mod-card-bg:${p.sf}!important;--ink-primary:${p.i1}!important;--ink-secondary:${p.i2}!important;--ink-muted:${p.i3}!important;--seg-active-bg:${p.pk}!important;--seg-active-ink:${p.i1}!important;--seg-active-shadow:${p.e1}!important;--switch-track:${p.hi}!important;--switch-track-on:${p.i1}!important;--switch-thumb:${p.sf}!important;--switch-thumb-on:${p.cv}!important;--btn-primary-bg:${p.i1}!important;--btn-primary-bg-hover:${p.i2}!important;--btn-primary-border:transparent!important;--btn-primary-ink:${p.sf}!important;--rail-active-bg:${p.sa}!important;--rail-blade:${p.i1}!important;--accent:${p.ac}!important;--accent-soft:${p.as}!important;--accent-edge:transparent!important;--ok:${p.sg}!important;--ok-soft:${p.ss}!important;--warn:${p.am}!important;--warn-soft:${p.ms}!important;--hairline:transparent!important;--hairline-strong:transparent!important;--sheen-opacity:0!important;--prism-top-sheen:none!important;--dock-blur:none!important;--dock-shadow:${p.e3}!important;--radius-group:16px!important;--radius-control:10px!important}`,
-      `.prism-dock{background:${p.cv}!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:0!important;border-top-left-radius:20px!important;box-shadow:${p.e3}!important}`,
-      '.prism-dock::before,.rail-btn.is-active::before,.swiss-rail-needle-fly,.dock-subtab-btn.is-active::after,.swiss-flip-line{display:none!important}',
-      `.dock-head{background:${p.sh}!important;border:0!important;padding:12px 16px 10px!important}.head-btn{border-radius:9px!important;color:${p.i2}!important}.head-btn:hover{background:${p.hv}!important;color:${p.i1}!important}`,
-      `.dock-search-wrap{height:30px!important;padding:0 10px!important;border:0!important;border-radius:10px!important;background:${p.sf}!important;box-shadow:${p.is}!important}`,
-      `.dock-rail{background:${p.sh}!important;border:0!important;padding:12px 6px 10px!important}.rail-btn{width:36px!important;height:36px!important;border-radius:11px!important;margin:0 auto!important;color:${p.i2}!important}.rail-btn:hover{background:${p.hv}!important;color:${p.i1}!important}`,
-      `.rail-btn.is-active,:host([data-theme="light"]) .rail-btn.is-active{background:${p.sa}!important;color:${p.i1}!important;box-shadow:${p.is}!important}`,
-      `.dock-main{background:${p.cv}!important}`,
-      `:is(.dock-group,.prism-group,.dock-card,.prism-card,.dock-profile-card,.dock-profile-item,.dock-mod-card,.dock-guide-card,.dock-shortcut-row,.dock-modal,.dock-modal-card,.dock-toast,.dock-search-card,.dock-modified-row,.dock-bridge-migrated,.dock-bridge-ready,.dock-bridge-fallback,.dock-tab-ai .dock-subblock,.prism-fold.swiss-drawer>.prism-fold-body){background:${p.sf}!important;border:0!important;border-radius:16px!important;box-shadow:${p.is}!important}`,
-      '.dock-tab-ai .dock-card,.dock-tab-system :is([data-dock-section="modules-standalone"],[data-dock-section="modules-beta"],[data-dock-section="dlc-extras"]){background:transparent!important;border:0!important;box-shadow:none!important}',
-      '.prism-fold.swiss-drawer,.dock-group+.prism-fold.swiss-drawer{border:0!important;margin-top:8px!important}.prism-fold.swiss-drawer>.prism-fold-body{margin:8px 16px 6px!important}',
-      `.prism-fold.swiss-drawer>.prism-fold-summary{margin:0 16px!important;padding:11px 14px!important;border-radius:12px!important;background:${p.sf}!important;box-shadow:${p.is}!important;color:${p.i2}!important}.prism-fold.swiss-drawer>.prism-fold-summary:hover{background:${p.hv}!important;color:${p.i1}!important}`,
-      `.dock-subtabs{border:0!important;padding:8px 16px 4px!important;gap:4px!important}.dock-subtab-btn{border-radius:999px!important;padding:6px 10px!important;color:${p.i2}!important}.dock-subtab-btn.is-active,:host([data-theme="light"]) .dock-subtab-btn.is-active{background:${p.pk}!important;color:${p.i1}!important;box-shadow:${p.e1}!important}`,
-      `:is(.seg-group,.prism-seg,.dock-segment,.dock-zoom-bar){background:${p.wl}!important;border:0!important;border-radius:999px!important;padding:3px!important;box-shadow:none!important}:is(.seg-btn,.prism-seg-btn,.dock-seg-btn,.dock-zoom-btn){border:0!important;border-radius:999px!important}`,
-      `:is(.seg-btn.is-active,.prism-seg-btn.is-active,.prism-seg-btn[data-active="1"],.prism-seg-btn[aria-pressed="true"],.dock-seg-btn.is-active,.dock-zoom-val,.swiss-flip-thumb){background:${p.pk}!important;border:0!important;border-radius:999px!important;box-shadow:${p.e1}!important;color:${p.i1}!important}`,
-      `:is(.prism-select,.prism-input,.dock-input,.dock-textarea){background-color:${p.wl}!important;border:0!important;border-radius:10px!important;box-shadow:none!important;color:${p.i1}!important}`,
-      `:is(.btn-subtle,.dock-btn,.prism-btn-ghost,.dock-dlc-node,.micro-badge,.dock-badge,.dock-badge-subtle,.dock-badge-key){background:${p.wl}!important;border:0!important;border-radius:999px!important;box-shadow:none!important;color:${p.i1}!important}`,
-      `:is(.btn-primary,.dock-btn-primary,.prism-btn-accent){background:${p.i1}!important;color:${p.sf}!important;border:0!important;border-radius:999px!important;box-shadow:none!important}`,
-      ':is(.prism-switch,.dock-switch){border:0!important;box-shadow:none!important;border-radius:999px!important}',
-      `:is(.swiss-specimen,.swiss-type-plate,.wp-current-strip.swiss-viewfinder){background:${p.wl}!important;border:0!important;border-radius:16px!important;box-shadow:none!important}.swiss-spec-ide{background:${p.sf}!important;border:0!important;border-radius:10px!important;box-shadow:${p.e1}!important}`,
-      '.swiss-spec-side,.swiss-spec-comp,.swiss-spec-user,.swiss-status-bar,.dock-footer-note,.dock-footer-quiet,.prism-quiet-strip,.dock-mod-dlc-tree{border:0!important}',
-      `.wp-strip-meta.swiss-vf-hud,:host([data-theme="light"]) .wp-strip-meta.swiss-vf-hud,:host([data-theme="light"][data-dark-tone="host"]) .wp-strip-meta.swiss-vf-hud{left:8px!important;right:8px!important;bottom:8px!important;border:0!important;border-radius:10px!important;background:${p.sf}!important;backdrop-filter:none!important;box-shadow:${p.e1}!important}`,
-      `.rail-tooltip{background:${p.sf}!important;border:0!important;border-radius:10px!important;box-shadow:${p.e2}!important;color:${p.i1}!important}.dock-modal-backdrop{background:${p.sc}!important;backdrop-filter:none!important}`,
-    ].join('');
+    return imp([
+      `${h}{color-scheme:${isLight ? 'light' : 'dark'}$!;--font-sans:"Google Sans Flex","Google Sans","Inter","Noto Sans SC","PingFang SC","Microsoft YaHei UI",sans-serif$!;--font-mono:"Google Sans Code","JetBrains Mono",ui-monospace,monospace$!;--swiss-shell:${p.sh}$!;--swiss-canvas:${p.cv}$!;--swiss-stage:${p.wl}$!;--swiss-stage-inner:${p.sf}$!;--swiss-stage-bar:${p.sh}$!;--swiss-notice:${p.sf}$!;--sw-surf:${p.sf}$!;--sw-surf-bd:transparent$!;--sw-surf-in:${p.wl}$!;--sw-sep:rgba(128,134,150,0.11)$!;--sw-trk:${p.wl}$!;--sw-trk-bd:transparent$!;--sw-thmb:${p.pk}$!;--sw-thmb-bd:transparent$!;--sw-thmb-sh:${p.e1}$!;--sw-seg-ink:${p.i2}$!;--swiss-seam:transparent$!;--swiss-baseline:rgba(128,134,150,0.22)$!;--swiss-tick:rgba(128,134,150,0.28)$!;--swiss-tick-major:rgba(128,134,150,0.52)$!;--swiss-cursor:${p.i1}$!;--swiss-qpill:${p.hv}$!;--swiss-qpill-hover:${p.hf}$!;--swiss-signal-off:${p.i3}$!;--rail-bg:${p.sh}$!;--dock-bg:${p.cv}$!;--dock-solid:${p.cv}$!;--group-bg:${p.sf}$!;--group-hover:${p.hv}$!;--recessed:${p.wl}$!;--recessed-focus:${p.hi}$!;--mod-card-bg:${p.sf}$!;--ink-primary:${p.i1}$!;--ink-secondary:${p.i2}$!;--ink-muted:${p.i3}$!;--seg-active-bg:${p.pk}$!;--seg-active-ink:${p.i1}$!;--seg-active-shadow:${p.e1}$!;--switch-track:${p.hi}$!;--switch-track-on:${p.i1}$!;--switch-thumb:${p.sf}$!;--switch-thumb-on:${p.cv}$!;--btn-primary-bg:${p.i1}$!;--btn-primary-bg-hover:${p.i2}$!;--btn-primary-border:transparent$!;--btn-primary-ink:${p.sf}$!;--rail-active-bg:${p.sa}$!;--rail-blade:${p.i1}$!;--accent:${p.ac}$!;--accent-soft:${p.as}$!;--accent-edge:transparent$!;--ok:${p.sg}$!;--ok-soft:${p.ss}$!;--warn:${p.am}$!;--warn-soft:${p.ms}$!;--hairline:transparent$!;--hairline-strong:transparent$!;--sheen-opacity:0$!;--prism-top-sheen:none$!;--dock-blur:none$!;--dock-shadow:${p.e3}$!;--radius-group:16px$!;--radius-control:10px$!}`,
+      `.prism-dock{background:${p.cv}$!;backdrop-filter:none$!;-webkit-backdrop-filter:none$!;border:0$!;border-top-left-radius:20px$!;box-shadow:${p.e3}$!}`,
+      '.prism-dock::before,.rail-btn.is-active::before,.swiss-rail-needle-fly,.dock-subtab-btn.is-active::after,.swiss-flip-line{display:none$!}',
+      `.dock-head{background:${p.sh}$!;border:0$!;padding:12px 16px 10px$!}.head-btn{border-radius:9px$!;color:${p.i2}$!}.head-btn:hover{background:${p.hv}$!;color:${p.i1}$!}`,
+      `.dock-search-wrap{height:30px$!;padding:0 10px$!;border:0$!;border-radius:10px$!;background:${p.sf}$!;box-shadow:${p.is}$!}`,
+      `.dock-rail{background:${p.sh}$!;border:0$!;padding:12px 6px 10px$!}.rail-btn{width:36px$!;height:36px$!;border-radius:11px$!;margin:0 auto$!;color:${p.i2}$!}.rail-btn:hover{background:${p.hv}$!;color:${p.i1}$!}`,
+      `.rail-btn.is-active,:host([data-theme="light"]) .rail-btn.is-active{background:${p.sa}$!;color:${p.i1}$!;box-shadow:${p.is}$!}`,
+      `.dock-main{background:${p.cv}$!}`,
+      `:is(.dock-group,.prism-group,.dock-card,.prism-card,.dock-profile-card,.dock-profile-item,.dock-mod-card,.dock-guide-card,.dock-shortcut-row,.dock-modal,.dock-modal-card,.dock-toast,.dock-search-card,.dock-modified-row,.dock-bridge-migrated,.dock-bridge-ready,.dock-bridge-fallback,.dock-tab-ai .dock-subblock,.prism-fold.swiss-drawer>.prism-fold-body){background:${p.sf}$!;border:0$!;border-radius:16px$!;box-shadow:${p.is}$!}`,
+      '.dock-tab-ai .dock-card,.dock-tab-system :is([data-dock-section="modules-standalone"],[data-dock-section="modules-beta"],[data-dock-section="dlc-extras"]){background:transparent$!;border:0$!;box-shadow:none$!}',
+      '.prism-fold.swiss-drawer,.dock-group+.prism-fold.swiss-drawer{border:0$!;margin-top:8px$!}.prism-fold.swiss-drawer>.prism-fold-body{margin:8px 16px 6px$!}',
+      `.prism-fold.swiss-drawer>.prism-fold-summary{margin:0 16px$!;padding:11px 14px$!;border-radius:12px$!;background:${p.sf}$!;box-shadow:${p.is}$!;color:${p.i2}$!}.prism-fold.swiss-drawer>.prism-fold-summary:hover{background:${p.hv}$!;color:${p.i1}$!}`,
+      `.dock-subtabs{border:0$!;padding:8px 16px 4px$!;gap:4px$!}.dock-subtab-btn{border-radius:999px$!;padding:6px 10px$!;color:${p.i2}$!}.dock-subtab-btn.is-active,:host([data-theme="light"]) .dock-subtab-btn.is-active{background:${p.pk}$!;color:${p.i1}$!;box-shadow:${p.e1}$!}`,
+      `:is(.seg-group,.prism-seg,.dock-segment,.dock-zoom-bar){background:${p.wl}$!;border:0$!;border-radius:999px$!;padding:3px$!;box-shadow:none$!}:is(.seg-btn,.prism-seg-btn,.dock-seg-btn,.dock-zoom-btn){border:0$!;border-radius:999px$!}`,
+      `:is(.seg-btn.is-active,.prism-seg-btn.is-active,.prism-seg-btn[data-active="1"],.prism-seg-btn[aria-pressed="true"],.dock-seg-btn.is-active,.dock-zoom-val,.swiss-flip-thumb){background:${p.pk}$!;border:0$!;border-radius:999px$!;box-shadow:${p.e1}$!;color:${p.i1}$!}`,
+      `:is(.prism-select,.prism-input,.dock-input,.dock-textarea){background-color:${p.wl}$!;border:0$!;border-radius:10px$!;box-shadow:none$!;color:${p.i1}$!}`,
+      `:is(.btn-subtle,.dock-btn,.prism-btn-ghost,.dock-dlc-node,.micro-badge,.dock-badge,.dock-badge-subtle,.dock-badge-key){background:${p.wl}$!;border:0$!;border-radius:999px$!;box-shadow:none$!;color:${p.i1}$!}`,
+      `:is(.btn-primary,.dock-btn-primary,.prism-btn-accent){background:${p.i1}$!;color:${p.sf}$!;border:0$!;border-radius:999px$!;box-shadow:none$!}`,
+      ':is(.prism-switch,.dock-switch){border:0$!;box-shadow:none$!;border-radius:999px$!}',
+      `:is(.swiss-specimen,.swiss-type-plate,.wp-current-strip.swiss-viewfinder){background:${p.wl}$!;border:0$!;border-radius:16px$!;box-shadow:none$!}.swiss-spec-ide{background:${p.sf}$!;border:0$!;border-radius:10px$!;box-shadow:${p.e1}$!}`,
+      '.swiss-spec-side,.swiss-spec-comp,.swiss-spec-user,.swiss-status-bar,.dock-footer-note,.dock-footer-quiet,.prism-quiet-strip,.dock-mod-dlc-tree{border:0$!}',
+      `.wp-strip-meta.swiss-vf-hud,:host([data-theme="light"]) .wp-strip-meta.swiss-vf-hud,:host([data-theme="light"][data-dark-tone="host"]) .wp-strip-meta.swiss-vf-hud{left:8px$!;right:8px$!;bottom:8px$!;border:0$!;border-radius:10px$!;background:${p.sf}$!;backdrop-filter:none$!;box-shadow:${p.e1}$!}`,
+      `.rail-tooltip{background:${p.sf}$!;border:0$!;border-radius:10px$!;box-shadow:${p.e2}$!;color:${p.i1}$!}.dock-modal-backdrop{background:${p.sc}$!;backdrop-filter:none$!}`,
+    ]);
   }
 
   function isElementVisible(el) {
@@ -481,11 +532,28 @@
     compatDestroyed = false;
     const injectedStyles = new Set();
     const pulseObservers = new Map();
-    const touchedRoots = new Set();
+    const touchedRoots = new Map();
     let lastPolarity = '';
     let pulseCount = 0;
     let peCount = 0;
     let dockCount = 0;
+
+    function pruneDetached() {
+      for (const [host, obs] of Array.from(pulseObservers.entries())) {
+        if (!host || host.isConnected === false) {
+          try { obs.disconnect(); } catch {}
+          pulseObservers.delete(host);
+        }
+      }
+      for (const [host, sr] of Array.from(touchedRoots.entries())) {
+        if (!host || host.isConnected === false || host.shadowRoot !== sr) {
+          touchedRoots.delete(host);
+        }
+      }
+      for (const s of Array.from(injectedStyles)) {
+        if (!s || s.isConnected === false) injectedStyles.delete(s);
+      }
+    }
 
     function upsertShadowStyle(container, styleId, cssText) {
       if (!container || !doc || typeof doc.createElement !== 'function') return;
@@ -524,6 +592,7 @@
 
     function sync(polarity) {
       if (compatDestroyed || !doc || typeof doc.querySelectorAll !== 'function') return;
+      pruneDetached();
       const isLight = polarity === 'light';
       lastPolarity = isLight ? 'light' : 'dark';
 
@@ -533,11 +602,11 @@
       for (let i = 0; i < pulseHosts.length; i += 1) {
         const host = pulseHosts[i];
         const sr = host?.shadowRoot;
-        if (!sr) continue;
+        if (!sr || host.isConnected === false) continue;
         upsertShadowStyle(sr, PULSE_STYLE_ID, pulseCss);
         syncDualSheetAttrs(sr);
         ensurePulseObserver(host, sr);
-        touchedRoots.add(sr);
+        touchedRoots.set(host, sr);
         pulseCount += 1;
       }
 
@@ -546,7 +615,7 @@
       peCount = 0;
       for (let i = 0; i < peHosts.length; i += 1) {
         const target = peHosts[i]?.shadowRoot || peHosts[i];
-        if (!target) continue;
+        if (!target || peHosts[i]?.isConnected === false) continue;
         upsertShadowStyle(target, PE_STYLE_ID, peCss);
         peCount += 1;
       }
@@ -556,20 +625,11 @@
       dockCount = 0;
       for (let i = 0; i < dockHosts.length; i += 1) {
         const sr = dockHosts[i]?.shadowRoot;
-        if (!sr) continue;
+        if (!sr || dockHosts[i]?.isConnected === false) continue;
         upsertShadowStyle(sr, DOCK_STYLE_ID, dockCss);
         dockCount += 1;
       }
-
-      for (const [host, obs] of Array.from(pulseObservers.entries())) {
-        if (!host || host.isConnected === false) {
-          try { obs.disconnect(); } catch {}
-          pulseObservers.delete(host);
-        }
-      }
-      for (const s of Array.from(injectedStyles)) {
-        if (!s || s.isConnected === false) injectedStyles.delete(s);
-      }
+      pruneDetached();
     }
 
     function destroy() {
@@ -579,7 +639,7 @@
         try { obs.disconnect(); } catch {}
       }
       pulseObservers.clear();
-      for (const sr of touchedRoots) clearDualSheetAttrs(sr);
+      for (const sr of touchedRoots.values()) clearDualSheetAttrs(sr);
       touchedRoots.clear();
       for (const s of injectedStyles) {
         try { s?.remove?.(); } catch {}
@@ -600,6 +660,7 @@
         dockHostsStyled: dockCount,
         injectedStyleCount: injectedStyles.size,
         pulseObservers: pulseObservers.size,
+        touchedRoots: touchedRoots.size,
       }),
     };
   }

@@ -51,18 +51,28 @@
       });
     }
 
+    function isSubagentNodeRunning(node) {
+      if (!node || node.isConnected === false) return false;
+      if (node.getAttribute?.('data-ag-sub-running') === '1') return true;
+      if (node.querySelector?.('.ag-br-status-slot[data-state="thinking"], .ag-br-status-slot[data-state="task"]')) return true;
+      const spinner = node.querySelector?.('[data-testid="status-loading-spinner"]');
+      if (spinner && spinner.getAttribute?.('data-ag-br-hidden-native') !== '1' && spinner.style?.display !== 'none') return true;
+      return /\b(?:working|running|active)\b/i.test(String(node.textContent || ''));
+    }
+
     function detectSwarmStats() {
       if (!doc?.querySelectorAll) return { visible: false, active: 0, total: 0 };
       const subNodes = doc.querySelectorAll('[data-testid="subagent-node"]');
-      const runningSubs = doc.querySelectorAll('[data-testid="subagent-node"][data-ag-sub-running="1"], [data-testid="subagent-node"] [data-testid="status-loading-spinner"], [data-testid="subagent-node"] .ag-br-status-slot[data-state="thinking"], [data-testid="subagent-node"] .ag-br-status-slot[data-state="task"]');
-      let active = runningSubs.length;
-      const total = subNodes.length;
-      const swarmTrigger = doc.querySelector('[data-testid="conversation-view"] button[aria-label*="Swarm" i], [data-testid="conversation-view"] a[href*="swarm"]');
-      if (active === 0 && total > 0) {
-        for (let i = 0; i < subNodes.length; i += 1) {
-          if (/working|running|active/i.test(String(subNodes[i].textContent || ''))) active += 1;
-        }
+      const seen = new Set();
+      let active = 0;
+      for (let i = 0; i < subNodes.length; i += 1) {
+        const node = subNodes[i];
+        if (!node || seen.has(node)) continue;
+        seen.add(node);
+        if (isSubagentNodeRunning(node)) active += 1;
       }
+      const total = seen.size;
+      const swarmTrigger = doc.querySelector('[data-testid="conversation-view"] button[aria-label*="Swarm" i], [data-testid="conversation-view"] a[href*="swarm"]');
       const hasAny = total > 0 || Boolean(swarmTrigger);
       return { visible: hasAny, active, total };
     }

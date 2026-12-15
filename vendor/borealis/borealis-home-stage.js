@@ -51,10 +51,11 @@
     const computeAnalogDotAvoidDeg = hh?.computeAnalogDotAvoidDeg;
 
     const ui = {};
-    const engines = { fluid: null, orb: null, props: null, popovers: null, piano: null };
+    const eng = { fluid: null, orb: null, props: null, popovers: null, piano: null };
     const st = {
       presetId: 'terracotta', polarity: 'dark', clockShapeIdx: 0, clockAnalog: false,
-      suspended: false, reducedMotion: false, destroyed: false, lastHomeWidth: 0,
+      suspended: false, reducedMotion: false, pageHidden: Boolean(doc?.hidden), destroyed: false,
+      mountGen: 0, lastHomeWidth: 0, lastUsageReqAt: 0,
       clockTimer: 0, clockMorphRaf: 0, clockMorphDir: 1, pendingDblOriginIdx: null, pendingDblOriginAt: 0,
       subtitleIdleTimer: 0, subtitleSwapTimer: 0, resizeObs: null,
       velvetReq: { pile: false, normal: false },
@@ -64,7 +65,7 @@
     let mountListeners = [];
     const activeTimers = new Set();
 
-    function scheduleTimer(fn, ms) {
+    function after(fn, ms) {
       if (typeof root.setTimeout !== 'function') return 0;
       const id = root.setTimeout(() => { activeTimers.delete(id); if (!st.destroyed) fn(); }, ms);
       activeTimers.add(id);
@@ -92,13 +93,15 @@
       return st.polarity;
     }
 
-    /* Paint 1 static compositor frame on WebGL2 hosts while keeping 0fps suspended state (rAF cancelled synchronously) */
     function paintStaticOnce(host) {
       if (!host || st.destroyed || doc?.hidden) return;
-      try {
-        if (host.isSuspended?.()) { host.setSuspended?.(false); host.setSuspended?.(true); }
-        else host.paintNow?.();
-      } catch {}
+      try { if (host.isSuspended?.()) { host.setSuspended?.(false); host.setSuspended?.(true); } else host.paintNow?.(); } catch {}
+    }
+    function snapAllStaticFrames() {
+      if (st.destroyed || doc?.hidden) return;
+      eng.fluid?.setPalette?.(resolveStudio(st.presetId, st.polarity).fluid, true);
+      paintStaticOnce(eng.orb);
+      paintStaticOnce(eng.props);
     }
 
     function setSubtitle(text, holdMs = 3400) {
@@ -111,7 +114,7 @@
       ui.subtitleWrap.setAttribute('data-idle', 'false');
       if (ui.subtitle.textContent && ui.subtitle.textContent !== text && !st.reducedMotion && !st.suspended) {
         ui.subtitle.setAttribute('data-swapping', 'true');
-        st.subtitleSwapTimer = scheduleTimer(() => {
+        st.subtitleSwapTimer = after(() => {
           st.subtitleSwapTimer = 0;
           if (!ui.subtitle) return;
           ui.subtitle.textContent = text;
@@ -122,7 +125,7 @@
         ui.subtitle.textContent = text;
       }
       if (holdMs > 0) {
-        st.subtitleIdleTimer = scheduleTimer(() => {
+        st.subtitleIdleTimer = after(() => {
           st.subtitleIdleTimer = 0;
           ui.subtitleWrap?.setAttribute?.('data-idle', 'true');
         }, holdMs);
@@ -140,7 +143,7 @@
       slot.appendChild(el(doc, 'span', 'hv4-roll-out', null, prev || nextText));
       slot.appendChild(el(doc, 'span', 'hv4-roll-in', null, nextText));
       hostEl.appendChild(slot);
-      scheduleTimer(() => { if (hostEl.getAttribute('data-val') === nextText) hostEl.textContent = nextText; }, 340);
+      after(() => { if (hostEl.getAttribute('data-val') === nextText) hostEl.textContent = nextText; }, 340);
     }
 
     function updateClockTime(forceRoll) {
@@ -216,22 +219,22 @@
       btn.removeAttribute('data-jelly');
       void btn.offsetWidth;
       btn.setAttribute('data-jelly', 'true');
-      scheduleTimer(() => btn.removeAttribute('data-jelly'), 380);
+      after(() => btn.removeAttribute('data-jelly'), 380);
     }
 
     function updateDockStates() {
       for (let i = 0; i < presetBtns.length; i += 1) {
         presetBtns[i].setAttribute('aria-pressed', presetBtns[i].getAttribute('data-preset') === st.presetId ? 'true' : 'false');
       }
-      const activeSkin = engines.orb?.getSkin?.() || 'classic';
+      const activeSkin = eng.orb?.getSkin?.() || 'classic';
       for (let i = 0; i < skinBtns.length; i += 1) {
         skinBtns[i].setAttribute('aria-pressed', skinBtns[i].getAttribute('data-skin') === activeSkin ? 'true' : 'false');
       }
-      const activePop = engines.popovers?.getActive?.() || null;
+      const activePop = eng.popovers?.getActive?.() || null;
       ui.quotasBtn?.setAttribute?.('data-expanded', String(activePop === 'quotas'));
       ui.overviewBtn?.setAttribute?.('data-expanded', String(activePop === 'overview'));
       ui.hostHome?.setAttribute?.('data-island-open', activePop ? 'true' : 'false');
-      engines.fluid?.setForegroundFocus?.(Boolean(activePop));
+      eng.fluid?.setForegroundFocus?.(Boolean(activePop));
     }
 
     function populateRulerBtn(btn, items, fallbackLabel) {
@@ -268,20 +271,26 @@
 
       const oItems = [];
       const u = snap.usage;
-      const tok = u && u.totalTokens > 0 ? (mods.prismCompat?.formatCompactTokens?.(u.totalTokens) || '') : '';
+      const totTok = Number(u?.totalTokens ?? u?.tokens ?? u?.total) || 0;
+      const tok = totTok > 0 ? (mods.prismCompat?.formatCompactTokens?.(totTok) || '') : '';
       if (u && u.sessions > 0) oItems.push({ dot: '', value: String(u.sessions), label: '会话', valFirst: true });
       if (tok) oItems.push({ dot: '', value: tok, label: '', sepBefore: oItems.length > 0 });
       populateRulerBtn(ui.overviewBtn, oItems, '本地脉搏');
-      engines.popovers?.refresh?.();
+      eng.popovers?.refresh?.();
+      if (oItems.length === 0 && Date.now() - st.lastUsageReqAt > 4000) {
+        st.lastUsageReqAt = Date.now();
+        const gen = st.mountGen;
+        mods.prismCompat?.requestUsageSummary?.(() => { if (!st.destroyed && st.mountGen === gen) refreshLiveStats(); });
+      }
     }
 
     function buildBottomBar() {
       const bar = el(doc, 'div', 'ag-br-home-bar', { 'data-testid': 'borealis-home-dock' });
       ui.quotasBtn = el(doc, 'button', 'ag-br-ruler-btn', { type: 'button', 'data-panel': 'quotas', 'data-testid': 'borealis-home-quotas-btn', 'data-expanded': 'false' });
-      ui.quotasBtn.addEventListener('click', (ev) => { ev.stopPropagation(); triggerJelly(ui.quotasBtn); engines.popovers?.open?.('quotas'); });
+      ui.quotasBtn.addEventListener('click', (ev) => { ev.stopPropagation(); triggerJelly(ui.quotasBtn); eng.popovers?.open?.('quotas'); });
 
       ui.overviewBtn = el(doc, 'button', 'ag-br-ruler-btn', { type: 'button', 'data-panel': 'overview', 'data-testid': 'borealis-home-overview-btn', 'data-expanded': 'false' });
-      ui.overviewBtn.addEventListener('click', (ev) => { ev.stopPropagation(); triggerJelly(ui.overviewBtn); engines.popovers?.open?.('overview'); });
+      ui.overviewBtn.addEventListener('click', (ev) => { ev.stopPropagation(); triggerJelly(ui.overviewBtn); eng.popovers?.open?.('overview'); });
 
       const controls = el(doc, 'div', 'ag-br-ruler-controls');
       const presetGroup = el(doc, 'div', 'ag-br-home-dock-group');
@@ -310,10 +319,10 @@
         const btn = el(doc, 'button', 'ag-br-swatch-btn is-pearl', { type: 'button', 'data-skin': sid, 'aria-label': `Orb skin ${sSpec?.en || sid}`, title: sSpec?.name || sid });
         btn.style.background = sid === 'amber_gold' ? '#f7e86d' : (sSpec?.swatch || FALLBACK_SKIN_SWATCH[sid] || '#456bd1');
         btn.addEventListener('click', () => {
-          engines.orb?.setSkin?.(sid, { persist: true, instant: st.suspended || st.reducedMotion });
-          if (st.suspended) paintStaticOnce(engines.orb);
+          eng.orb?.setSkin?.(sid, { persist: true, instant: st.suspended || st.reducedMotion });
+          if (st.suspended) paintStaticOnce(eng.orb);
           const orb = getOrbCircle();
-          engines.fluid?.triggerRadialPulse?.(orb.cx, orb.cy, 0.55);
+          eng.fluid?.triggerRadialPulse?.(orb.cx, orb.cy, 0.55);
           setSubtitle(`极光球已换装「${sSpec?.name || sid}」丝绒皮肤`);
           updateDockStates();
         });
@@ -362,8 +371,8 @@
         const nextShape = morphClockToIndex(st.clockShapeIdx + 1, false);
         updateClockTime(!st.clockAnalog);
         const r = ui.clockBtn.getBoundingClientRect?.();
-        if (r) { engines.fluid?.triggerRadialPulse?.(r.left + r.width * 0.5, r.top + r.height * 0.5, 0.85); engines.fluid?.pulseTypingBeat?.(0.5); }
-        engines.props?.gentleLiftAll?.(0.7);
+        if (r) { eng.fluid?.triggerRadialPulse?.(r.left + r.width * 0.5, r.top + r.height * 0.5, 0.85); eng.fluid?.pulseTypingBeat?.(0.5); }
+        eng.props?.gentleLiftAll?.(0.7);
         setSubtitle(`Pixel M3E 时钟已弹性形变为「${CLOCK_LABELS[nextShape] || nextShape}」`);
       });
 
@@ -378,7 +387,7 @@
         st.clockAnalog = !st.clockAnalog;
         updateClockTime(false);
         const r = ui.clockBtn.getBoundingClientRect?.();
-        if (r) engines.fluid?.triggerRadialPulse?.(r.left + r.width * 0.5, r.top + r.height * 0.5, 0.65);
+        if (r) eng.fluid?.triggerRadialPulse?.(r.left + r.width * 0.5, r.top + r.height * 0.5, 0.65);
         setSubtitle(st.clockAnalog ? 'Pixel M3E 时钟已切换为「极简模拟双针」表盘' : 'Pixel M3E 时钟已切换为「数字钟」表盘');
       });
 
@@ -386,6 +395,7 @@
     }
 
     function unmount() {
+      st.mountGen += 1;
       doc?.documentElement?.removeAttribute?.('data-ag-borealis-home-active');
       if (st.clockMorphRaf) { root.cancelAnimationFrame?.(st.clockMorphRaf); st.clockMorphRaf = 0; }
       for (const id of activeTimers) root.clearTimeout?.(id);
@@ -397,8 +407,8 @@
       if (st.resizeObs) { try { st.resizeObs.disconnect(); } catch {} st.resizeObs = null; }
       if (st.clockTimer) { root.clearInterval?.(st.clockTimer); st.clockTimer = 0; }
       for (const k of ['piano', 'popovers', 'fluid', 'orb', 'props']) {
-        try { engines[k]?.destroy?.(); } catch {}
-        engines[k] = null;
+        try { eng[k]?.destroy?.(); } catch {}
+        eng[k] = null;
       }
       ui.stage?.remove?.();
       ui.greetingWrap?.removeAttribute?.('data-ag-br-home-greeting-wrap');
@@ -433,12 +443,28 @@
         }
         cur = cur.parentElement;
       }
+      /* Also tag inline workspace/branch context pill row inside .surface-composer-card above editor */
+      if (!ui.wsBar && inputBox) {
+        const card = inputBox.querySelector?.('.surface-composer-card');
+        const kids = card?.children || [];
+        for (let i = 0; i < kids.length; i += 1) {
+          const k = kids[i];
+          if (k.querySelector?.('[data-lexical-editor="true"], [contenteditable="true"], textarea')) break;
+          if (!k.classList?.contains?.('agy-composer-footer') && k.querySelector?.('button, [role="combobox"]')) {
+            k.setAttribute('data-ag-br-home-ws-bar', '1');
+            ui.wsBar = k;
+            break;
+          }
+        }
+      }
     }
 
     function mount(homeEl) {
       if (st.destroyed || !homeEl || !resolveStudio || !buildClockPath) return;
       if (ui.hostHome === homeEl && ui.stage && ui.stage.isConnected) return;
       unmount();
+      const gen = ++st.mountGen;
+      st.pageHidden = Boolean(doc?.hidden);
 
       syncPolarityFromDom();
       ui.hostHome = homeEl;
@@ -454,7 +480,7 @@
       const heroRow = el(doc, 'div', 'ag-br-home-hero');
       const titleEl = el(doc, 'h1', 'ag-br-home-title', { 'aria-label': 'Make it real' });
       if (typeof hh?.createWingPianoController === 'function') {
-        engines.piano = hh.createWingPianoController(doc, titleEl, {
+        eng.piano = hh.createWingPianoController(doc, titleEl, {
           getSpec: () => resolveStudio(st.presetId, st.polarity),
           isSuspended: () => st.suspended,
           isReduced: () => st.reducedMotion,
@@ -466,8 +492,8 @@
       ui.orbResetBtn = el(doc, 'button', 'ag-br-orb-reset-btn', { type: 'button', 'data-visible': 'false', 'aria-label': 'Reset orb orientation' }, '↺ 回正');
       ui.orbResetBtn.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        engines.orb?.resetOrientation?.();
-        if (st.suspended) paintStaticOnce(engines.orb);
+        eng.orb?.resetOrientation?.();
+        if (st.suspended) paintStaticOnce(eng.orb);
         ui.orbResetBtn?.setAttribute?.('data-visible', 'false');
         setSubtitle('3D 丝绒极光球已轻盈回正');
       });
@@ -479,13 +505,13 @@
       addAll(ui.subtitleWrap, [ui.subtitle]);
       addAll(ui.stage, [heroRow, ui.subtitleWrap, buildClockElement(), buildBottomBar()]);
       updateClockTime(false);
-      if (typeof root.setInterval === 'function') st.clockTimer = root.setInterval(() => { if (!st.suspended && !st.destroyed) updateClockTime(false); }, 15000);
+      if (typeof root.setInterval === 'function') st.clockTimer = root.setInterval(() => { if (!doc?.hidden && !st.destroyed && st.mountGen === gen) updateClockTime(false); }, 15000);
       homeEl.insertBefore(ui.stage, homeEl.firstChild || null);
       tagHomeAuxiliaryNodes(homeEl);
 
       if (typeof mods.createHomeStatsPopoversController === 'function') {
         try {
-          engines.popovers = mods.createHomeStatsPopoversController(doc, {
+          eng.popovers = mods.createHomeStatsPopoversController(doc, {
             hostEl: ui.stage,
             getStageCenterX: () => {
               const sr = ui.stage?.getBoundingClientRect?.();
@@ -494,122 +520,124 @@
             isReducedMotion: () => st.reducedMotion || st.suspended,
             onStateChange: () => updateDockStates(),
           });
-        } catch { engines.popovers = null; }
+        } catch { eng.popovers = null; }
       }
-      mods.prismCompat?.requestUsageSummary?.(() => refreshLiveStats());
+      mods.prismCompat?.requestUsageSummary?.(() => { if (!st.destroyed && st.mountGen === gen) refreshLiveStats(); });
 
       const spec = resolveStudio(st.presetId, st.polarity);
       const fluidEng = root.__agPrismBorealisFluidEngine;
       if (fluidEng && typeof fluidEng.createFluidBackdrop === 'function') {
         try {
-          engines.fluid = fluidEng.createFluidBackdrop(ui.bgCanvas, ui.surgeCanvas, spec.fluid, { reducedMotion: st.reducedMotion });
-          engines.fluid?.setPodiumAnchorProvider?.(getPodiumAnchor);
-          engines.fluid?.setPalette?.(spec.fluid, true);
-          engines.fluid?.setSuspended?.(st.suspended);
-        } catch { engines.fluid = null; }
+          eng.fluid = fluidEng.createFluidBackdrop(ui.bgCanvas, ui.surgeCanvas, spec.fluid, { reducedMotion: st.reducedMotion });
+          eng.fluid?.setPodiumAnchorProvider?.(getPodiumAnchor);
+          eng.fluid?.setPalette?.(spec.fluid, true);
+          eng.fluid?.setSuspended?.(st.suspended);
+        } catch { eng.fluid = null; }
       }
 
       const orbEng = root.__agPrismBorealisOrbEngine;
       if (orbEng && typeof orbEng.createBorealisOrbHost === 'function') {
         try {
-          engines.orb = orbEng.createBorealisOrbHost({
+          eng.orb = orbEng.createBorealisOrbHost({
             orbCanvas: ui.orbCanvas, whipCanvas: ui.whipCanvas,
             initialBgHex: spec.baseBg, initialRimTint: spec.rimTint, initialSuspended: st.suspended,
             loadAssetUrl(rel) {
+              if (st.destroyed || st.mountGen !== gen) return Promise.reject(new Error('stale_home_mount'));
               if (String(rel).includes('pile')) st.velvetReq.pile = true;
               if (String(rel).includes('normal')) st.velvetReq.normal = true;
               const bridge = root.__agPrismBorealisAssetBridge;
-              return bridge && typeof bridge.loadAssetObjectUrl === 'function'
-                ? bridge.loadAssetObjectUrl(rel, 'borealis')
-                : Promise.reject(new Error('no_asset_bridge'));
+              if (!bridge || typeof bridge.loadAssetObjectUrl !== 'function') return Promise.reject(new Error('no_asset_bridge'));
+              return Promise.resolve(bridge.loadAssetObjectUrl(rel, 'borealis')).then((url) => {
+                if (st.destroyed || st.mountGen !== gen) throw new Error('stale_home_mount');
+                return url;
+              });
             },
             onReady() {
-              if (st.destroyed || !engines.orb) return;
+              if (st.destroyed || st.mountGen !== gen || !eng.orb) return;
               const cur = resolveStudio(st.presetId, st.polarity);
-              engines.orb.setBgHex?.(cur.baseBg, true, false);
-              engines.orb.setRimTint?.(cur.rimTint, cur.rimStrength, true);
-              if (st.suspended) paintStaticOnce(engines.orb);
+              eng.orb.setBgHex?.(cur.baseBg, true, false);
+              eng.orb.setRimTint?.(cur.rimTint, cur.rimStrength, true);
+              if (st.suspended && !doc?.hidden) paintStaticOnce(eng.orb);
             },
             onSkinChange: () => updateDockStates(),
             onTiltChange: (tilted) => ui.orbResetBtn?.setAttribute?.('data-visible', tilted ? 'true' : 'false'),
             onRetreatChange: (retreating) => ui.hostHome?.setAttribute?.('data-retreating', retreating ? 'true' : 'false'),
           });
-        } catch { engines.orb = null; }
+        } catch { eng.orb = null; }
       }
 
       const propsEng = root.__agPrismBorealisProps3DEngine;
       if (propsEng && typeof propsEng.createProps3DStage === 'function') {
         try {
-          engines.props = propsEng.createProps3DStage({
+          eng.props = propsEng.createProps3DStage({
             canvas: ui.propsCanvas, stageEl: homeEl, initialEnv: spec.propsEnv, getOrbCircle, initialSuspended: st.suspended,
             interactiveUiSelector: 'button, a, input, select, [role="combobox"], [contenteditable="true"], .ag-br-home-bar, .ag-br-clock, .ag-br-home-orb-slot, .hv4-island-stack, .surface-composer, [data-testid="agent-input-box"], [data-ag-br-home-ws-bar="1"]',
-            onDragLook(cx, cy) { engines.orb?.setExternalLookTarget?.(cx, cy); engines.fluid?.setSculptureProximity?.(cx, cy); },
+            onDragLook(cx, cy) { eng.orb?.setExternalLookTarget?.(cx, cy); eng.fluid?.setSculptureProximity?.(cx, cy); },
             onSculptureHover(sp) {
               ui.hostHome?.setAttribute?.('data-prop-hover', sp ? 'true' : 'false');
-              if (!sp) engines.fluid?.setSculptureProximity?.(null, null);
+              if (!sp) eng.fluid?.setSculptureProximity?.(null, null);
             },
             onSculptureTap(sp, x, y) {
-              engines.orb?.glanceAt?.(x, y, 760);
-              engines.fluid?.triggerRadialPulse?.(x, y, 0.5);
+              eng.orb?.glanceAt?.(x, y, 760);
+              eng.fluid?.triggerRadialPulse?.(x, y, 0.5);
               if (sp?.id && PROP_HINTS[sp.id]) setSubtitle(PROP_HINTS[sp.id], 3200);
             },
             onOrbGraze(cx, cy, sp) {
-              engines.orb?.triggerPropBump?.(cx, cy);
+              eng.orb?.triggerPropBump?.(cx, cy);
               setSubtitle(`${sp?.name || '陶瓷雕塑'} 轻掠极光球安全圈，激起一缕清透张力丝带`, 3400);
             },
           });
-          if (st.suspended) paintStaticOnce(engines.props);
-        } catch { engines.props = null; }
+          if (st.suspended) paintStaticOnce(eng.props);
+        } catch { eng.props = null; }
       }
 
-      const fireSend = () => { engines.fluid?.triggerSendMorph?.(); engines.props?.gentleLiftAll?.(1.0); };
-      const fireRail = (exp) => { engines.fluid?.triggerRailPushWave?.(exp); engines.props?.triggerRailTideWave?.(exp); };
-      listen(homeEl, 'pointermove', (ev) => { if (!st.destroyed && !st.suspended) { engines.piano?.setPointer?.(ev.clientX, ev.clientY); engines.fluid?.setPointer?.(ev.clientX, ev.clientY); } }, { passive: true });
-      listen(homeEl, 'pointerleave', () => { engines.piano?.setPointer?.(null, null); engines.fluid?.setPointer?.(null, null); }, { passive: true });
-      listen(homeEl, 'input', (ev) => { if (!st.destroyed && !st.suspended && ev?.target?.closest?.('[data-testid="agent-input-box"]')) { engines.fluid?.pulseTypingBeat?.(0.9); engines.piano?.triggerKey?.(1.0); } }, true);
-      listen(homeEl, 'focusin', (ev) => { const b = ev?.target?.closest?.('[data-testid="agent-input-box"]'); if (b) { b.setAttribute('data-ag-borealis-focused', '1'); engines.fluid?.setComposerActive?.(true); } }, true);
-      listen(homeEl, 'focusout', (ev) => { const b = ev?.target?.closest?.('[data-testid="agent-input-box"]'); if (b && !(ev.relatedTarget && b.contains?.(ev.relatedTarget))) { b.removeAttribute('data-ag-borealis-focused'); engines.fluid?.setComposerActive?.(false); } }, true);
+      const fireSend = () => { eng.fluid?.triggerSendMorph?.(); eng.props?.gentleLiftAll?.(1.0); };
+      const fireRail = (exp) => { eng.fluid?.triggerRailPushWave?.(exp); eng.props?.triggerRailTideWave?.(exp); };
+      listen(homeEl, 'pointermove', (ev) => { if (!st.destroyed && !st.suspended) { eng.piano?.setPointer?.(ev.clientX, ev.clientY); eng.fluid?.setPointer?.(ev.clientX, ev.clientY); } }, { passive: true });
+      listen(homeEl, 'pointerleave', () => { eng.piano?.setPointer?.(null, null); eng.fluid?.setPointer?.(null, null); }, { passive: true });
+      listen(homeEl, 'input', (ev) => { if (!st.destroyed && !st.suspended && ev?.target?.closest?.('[data-testid="agent-input-box"]')) { eng.fluid?.pulseTypingBeat?.(0.9); eng.piano?.triggerKey?.(1.0); } }, true);
+      listen(homeEl, 'focusin', (ev) => { const b = ev?.target?.closest?.('[data-testid="agent-input-box"]'); if (b) { b.setAttribute('data-ag-borealis-focused', '1'); eng.fluid?.setComposerActive?.(true); } }, true);
+      listen(homeEl, 'focusout', (ev) => { const b = ev?.target?.closest?.('[data-testid="agent-input-box"]'); if (b && !(ev.relatedTarget && b.contains?.(ev.relatedTarget))) { b.removeAttribute('data-ag-borealis-focused'); eng.fluid?.setComposerActive?.(false); } }, true);
       listen(homeEl, 'keydown', (ev) => { if (!st.destroyed && !st.suspended && !ev.isComposing && ev.key === 'Enter' && !ev.shiftKey && ev?.target?.closest?.('[data-testid="agent-input-box"]')) fireSend(); }, true);
       listen(homeEl, 'click', (ev) => { if (!st.destroyed && !st.suspended && ev?.target?.closest?.('[data-testid="send-button"], [data-testid="input-send-button"]')) fireSend(); }, true);
       listen(doc, 'click', (ev) => { const tb = !st.destroyed && !st.suspended && ev?.target?.closest?.('[data-testid="sidebar-toggle"], [data-testid="toggle-sidebar-button"]'); if (tb) fireRail(tb.getAttribute('aria-expanded') !== 'true'); }, true);
       listen(root, 'ag-borealis-sidebar-toggle', (ev) => { if (!st.destroyed && !st.suspended) fireRail(Boolean(ev?.detail?.expanded)); }, false);
-      listen(doc, 'pointerdown', (ev) => { const t = ev?.target; if (engines.popovers?.getActive?.() && !engines.popovers.contains(t) && !ui.quotasBtn?.contains?.(t) && !ui.overviewBtn?.contains?.(t)) engines.popovers.close(); }, true);
-      listen(doc, 'keydown', (ev) => { if (ev?.key === 'Escape' && engines.popovers?.getActive?.()) engines.popovers.close(); }, true);
+      listen(doc, 'pointerdown', (ev) => { const t = ev?.target; if (eng.popovers?.getActive?.() && !eng.popovers.contains(t) && !ui.quotasBtn?.contains?.(t) && !ui.overviewBtn?.contains?.(t)) eng.popovers.close(); }, true);
+      listen(doc, 'keydown', (ev) => { if (ev?.key === 'Escape' && eng.popovers?.getActive?.()) eng.popovers.close(); }, true);
+      const onReveal = () => {
+        if (st.destroyed || st.mountGen !== gen) return;
+        st.pageHidden = Boolean(doc?.hidden);
+        if (st.pageHidden) return;
+        updateClockTime(false);
+        refreshLiveStats();
+        if (st.suspended) snapAllStaticFrames();
+      };
+      listen(doc, 'visibilitychange', onReveal, false);
+      listen(root, 'focus', onReveal, false);
 
       if (typeof root.ResizeObserver === 'function') {
         st.lastHomeWidth = homeEl.getBoundingClientRect?.()?.width || 0;
         st.resizeObs = new root.ResizeObserver((entries) => {
-          if (st.destroyed) return;
+          if (st.destroyed || st.mountGen !== gen) return;
           const w = entries[0]?.contentRect?.width || 0;
-          if (!st.suspended && w > 20 && st.lastHomeWidth > 20 && Math.abs(w - st.lastHomeWidth) >= 28) {
-            engines.fluid?.triggerRailPushWave?.(w < st.lastHomeWidth);
-            engines.props?.triggerRailTideWave?.(w < st.lastHomeWidth);
-          }
+          if (!st.suspended && w > 20 && st.lastHomeWidth > 20 && Math.abs(w - st.lastHomeWidth) >= 28) fireRail(w < st.lastHomeWidth);
           if (w > 20) st.lastHomeWidth = w;
-          if (st.suspended) {
-            engines.fluid?.setPalette?.(resolveStudio(st.presetId, st.polarity).fluid, true);
-            paintStaticOnce(engines.orb);
-            paintStaticOnce(engines.props);
-          }
-          engines.popovers?.syncPosition?.();
+          if (st.suspended) snapAllStaticFrames();
+          eng.popovers?.syncPosition?.();
         });
         try { st.resizeObs.observe(homeEl); } catch {}
       }
 
-      engines.orb?.setReducedMotion?.(st.reducedMotion);
-      engines.props?.setReducedMotion?.(st.reducedMotion);
-      engines.fluid?.setReducedMotion?.(st.reducedMotion);
-      engines.piano?.snapRest?.();
+      eng.orb?.setReducedMotion?.(st.reducedMotion);
+      eng.props?.setReducedMotion?.(st.reducedMotion);
+      eng.fluid?.setReducedMotion?.(st.reducedMotion);
+      eng.piano?.snapRest?.();
       updateDockStates();
-      scheduleTimer(() => {
-        if (st.destroyed || !ui.stage) return;
+      after(() => {
+        if (st.destroyed || st.mountGen !== gen || !ui.stage) return;
         tagHomeAuxiliaryNodes(homeEl);
-        if (st.suspended) {
-          engines.fluid?.setPalette?.(resolveStudio(st.presetId, st.polarity).fluid, true);
-          paintStaticOnce(engines.orb);
-          paintStaticOnce(engines.props);
-        }
-        engines.popovers?.syncPosition?.();
+        if (st.suspended) snapAllStaticFrames();
+        eng.popovers?.syncPosition?.();
       }, 160);
     }
 
@@ -617,17 +645,17 @@
       if (!resolveStudio) return;
       const spec = resolveStudio(st.presetId, st.polarity);
       const shouldSnap = Boolean(instant || st.suspended || st.reducedMotion);
-      engines.orb?.setBgHex?.(spec.baseBg, shouldSnap, !shouldSnap);
-      engines.orb?.setRimTint?.(spec.rimTint, spec.rimStrength, shouldSnap);
-      engines.props?.setEnv?.(spec.propsEnv, shouldSnap);
+      eng.orb?.setBgHex?.(spec.baseBg, shouldSnap, !shouldSnap);
+      eng.orb?.setRimTint?.(spec.rimTint, spec.rimStrength, shouldSnap);
+      eng.props?.setEnv?.(spec.propsEnv, shouldSnap);
       if (shouldSnap) {
-        engines.fluid?.setPalette?.(spec.fluid, true);
-        if (st.suspended) { paintStaticOnce(engines.orb); paintStaticOnce(engines.props); }
+        eng.fluid?.setPalette?.(spec.fluid, true);
+        if (st.suspended) { paintStaticOnce(eng.orb); paintStaticOnce(eng.props); }
       } else {
-        engines.fluid?.transitionToStudio?.(spec.fluid, false);
+        eng.fluid?.transitionToStudio?.(spec.fluid, false);
       }
-      engines.piano?.snapRest?.();
-      if (!shouldSnap) engines.piano?.triggerSweep?.(0.75, 0.85);
+      eng.piano?.snapRest?.();
+      if (!shouldSnap) eng.piano?.triggerSweep?.(0.75, 0.85);
       updateDockStates();
     }
 
@@ -667,57 +695,54 @@
 
     function setReducedMotion(flag) {
       st.reducedMotion = Boolean(flag);
-      engines.orb?.setReducedMotion?.(st.reducedMotion);
-      engines.props?.setReducedMotion?.(st.reducedMotion);
-      engines.fluid?.setReducedMotion?.(st.reducedMotion);
-      if (st.reducedMotion) engines.piano?.snapRest?.();
+      eng.orb?.setReducedMotion?.(st.reducedMotion);
+      eng.props?.setReducedMotion?.(st.reducedMotion);
+      eng.fluid?.setReducedMotion?.(st.reducedMotion);
+      if (st.reducedMotion) eng.piano?.snapRest?.();
     }
 
     function setSuspended(flag) {
       const next = Boolean(flag);
-      if (next === st.suspended) return;
+      const wasHidden = st.pageHidden;
+      st.pageHidden = Boolean(doc?.hidden);
+      if (next === st.suspended) {
+        if (next && !st.pageHidden && (wasHidden || eng.orb?.getDrawCount?.() === 0 || eng.props?.getDrawCount?.() === 0)) snapAllStaticFrames();
+        return;
+      }
       st.suspended = next;
-      engines.orb?.setSuspended?.(st.suspended);
-      engines.props?.setSuspended?.(st.suspended);
-      engines.fluid?.setSuspended?.(st.suspended);
+      eng.orb?.setSuspended?.(st.suspended);
+      eng.props?.setSuspended?.(st.suspended);
+      eng.fluid?.setSuspended?.(st.suspended);
       if (st.suspended) {
-        engines.piano?.stop?.();
+        eng.piano?.stop?.();
         if (st.clockMorphRaf) { root.cancelAnimationFrame?.(st.clockMorphRaf); st.clockMorphRaf = 0; }
       }
     }
 
     return {
       syncVisibility, setPreset, setPolarity, setReducedMotion, setSuspended,
-      setOrbSkin: (sid, opts) => { const res = engines.orb?.setSkin?.(sid, opts) || 'classic'; if (st.suspended) paintStaticOnce(engines.orb); return res; },
-      pokeOrb: () => engines.orb?.triggerWhip?.('poke_snap'),
-      triggerOrbAction: (name) => engines.orb?.playAction?.(name) || false,
-      triggerPropSpin: (idx) => engines.props?.triggerShowcaseSpin?.(idx) || null,
-      triggerPianoKeyRipple: (amp) => engines.piano?.triggerKey?.(amp),
-      triggerRailPushWave: (expanding) => { engines.fluid?.triggerRailPushWave?.(Boolean(expanding)); engines.props?.triggerRailTideWave?.(Boolean(expanding)); },
+      setOrbSkin: (sid, opts) => { const res = eng.orb?.setSkin?.(sid, opts) || 'classic'; if (st.suspended) paintStaticOnce(eng.orb); return res; },
+      pokeOrb: () => eng.orb?.triggerWhip?.('poke_snap'),
+      triggerOrbAction: (name) => eng.orb?.playAction?.(name) || false,
+      triggerPropSpin: (idx) => eng.props?.triggerShowcaseSpin?.(idx) || null,
+      triggerPianoKeyRipple: (amp) => eng.piano?.triggerKey?.(amp),
+      triggerRailPushWave: (expanding) => { eng.fluid?.triggerRailPushWave?.(Boolean(expanding)); eng.props?.triggerRailTideWave?.(Boolean(expanding)); },
       playReturnBloom() {
         if (st.destroyed || st.suspended || st.reducedMotion) return;
-        engines.fluid?.playReturnBloom?.(560);
-        engines.props?.playReturnBloom?.();
-        engines.piano?.triggerSweep?.(0.82, 0.9);
+        eng.fluid?.playReturnBloom?.(560);
+        eng.props?.playReturnBloom?.();
+        eng.piano?.triggerSweep?.(0.82, 0.9);
       },
-      openStatsPopover: (kind) => engines.popovers?.open?.(kind),
+      openStatsPopover: (kind) => eng.popovers?.open?.(kind),
       getDebugState() {
-        const orbSnap = engines.orb?.getSnapshot?.() || null;
+        const os = eng.orb?.getSnapshot?.() || null;
         return {
           mounted: Boolean(ui.stage && ui.stage.isConnected), presetId: st.presetId, polarity: st.polarity, suspended: st.suspended,
-          backdropEngine: engines.fluid ? 'fluid-1d-verbatim' : 'none', backdropDraws: engines.fluid?.getDrawCount?.() ?? 0,
-          wingCharCount: engines.piano?.getCount?.() ?? 0, activeStatsPopover: engines.popovers?.getActive?.() || null,
+          backdropEngine: eng.fluid ? 'fluid-1d-verbatim' : 'none', backdropDraws: eng.fluid?.getDrawCount?.() ?? 0,
+          wingCharCount: eng.piano?.getCount?.() ?? 0, activeStatsPopover: eng.popovers?.getActive?.() || null,
           clockShape: CLOCK_SHAPES[st.clockShapeIdx], clockAnalog: st.clockAnalog,
-          orb: engines.orb ? {
-            engine: 'v7-verbatim', ready: Boolean(engines.orb.isReady?.()), skinId: engines.orb.getSkin?.() || 'classic',
-            glError: orbSnap ? orbSnap.glError : 0, drawCount: engines.orb.getDrawCount?.() ?? 0,
-            suspended: Boolean(engines.orb.isSuspended?.()), velvetAssetsRequested: { ...st.velvetReq }, snapshot: orbSnap,
-          } : null,
-          props: engines.props ? {
-            engine: 'r21-three-verbatim', webgl2: true, glError: engines.props.getGlError?.() ?? 0,
-            drawCount: engines.props.getDrawCount?.() ?? 0, suspended: Boolean(engines.props.isSuspended?.()),
-            sculptures: engines.props.getSnapshots?.() || [],
-          } : null,
+          orb: eng.orb ? { engine: 'v7-verbatim', ready: Boolean(eng.orb.isReady?.()), skinId: eng.orb.getSkin?.() || 'classic', glError: os ? os.glError : 0, drawCount: eng.orb.getDrawCount?.() ?? 0, suspended: Boolean(eng.orb.isSuspended?.()), velvetAssetsRequested: { ...st.velvetReq }, snapshot: os } : null,
+          props: eng.props ? { engine: 'r21-three-verbatim', webgl2: true, glError: eng.props.getGlError?.() ?? 0, drawCount: eng.props.getDrawCount?.() ?? 0, suspended: Boolean(eng.props.isSuspended?.()), sculptures: eng.props.getSnapshots?.() || [] } : null,
         };
       },
       destroy() { if (st.destroyed) return; st.destroyed = true; unmount(); },

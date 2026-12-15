@@ -3,8 +3,10 @@
   if (!root || root.__agPrismBorealisAssetBridge) return;
 
   const pending = new Map();
+  const inFlight = new Map();
   const objectUrls = new Map();
   let nextRequestId = 0;
+  let epoch = 0;
   let destroyed = false;
 
   function validAssetPath(raw, themeId) {
@@ -86,15 +88,32 @@
     }
     const key = `${themeId}:${assetPath}`;
     if (objectUrls.has(key)) return Promise.resolve(objectUrls.get(key));
-    return requestAsset(themeId, assetPath).then((blob) => {
-      if (destroyed) throw new Error('theme_asset_cancelled');
+    if (inFlight.has(key)) return inFlight.get(key);
+    const reqEpoch = epoch;
+    const job = requestAsset(themeId, assetPath).then((blob) => {
+      if (destroyed || reqEpoch !== epoch) throw new Error('theme_asset_cancelled');
+      if (objectUrls.has(key)) return objectUrls.get(key);
       const objectUrl = URL.createObjectURL(blob);
+      if (destroyed || reqEpoch !== epoch) {
+        try { URL.revokeObjectURL(objectUrl); } catch {}
+        throw new Error('theme_asset_cancelled');
+      }
+      const prevUrl = objectUrls.get(key);
+      if (prevUrl && prevUrl !== objectUrl) {
+        try { URL.revokeObjectURL(prevUrl); } catch {}
+      }
       objectUrls.set(key, objectUrl);
       return objectUrl;
+    }).finally(() => {
+      if (inFlight.get(key) === job) inFlight.delete(key);
     });
+    inFlight.set(key, job);
+    return job;
   }
 
   function revokeAll() {
+    epoch += 1;
+    inFlight.clear();
     for (const objectUrl of objectUrls.values()) {
       try { URL.revokeObjectURL(objectUrl); } catch {}
     }

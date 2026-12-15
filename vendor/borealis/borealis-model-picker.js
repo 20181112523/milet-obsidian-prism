@@ -83,6 +83,7 @@
     const rememberedEffort = new Map();
     const triggerIcons = new Map();
     const hiddenTrigIcons = new Set();
+    const closingPortals = new Set();
     let portal = null;
     let dom = null;
     let activeTrigger = null;
@@ -99,8 +100,24 @@
     let suppressClickUntil = 0;
     let destroyed = false;
 
+    function isHostTriggerLocked(trigger, ctx) {
+      if (!trigger || trigger.isConnected === false) return true;
+      if (trigger.disabled === true) return true;
+      if (trigger.getAttribute?.('aria-disabled') === 'true') return true;
+      if (trigger.getAttribute?.('data-disabled') === 'true' || trigger.hasAttribute?.('disabled')) return true;
+      if (ctx?.disabled === true) return true;
+      return false;
+    }
+
+    function pruneHiddenTriggerIcons() {
+      for (const orig of Array.from(hiddenTrigIcons)) {
+        if (!orig || orig.isConnected === false) hiddenTrigIcons.delete(orig);
+      }
+    }
+
     function syncTriggerIcons() {
       if (destroyed || !doc?.querySelectorAll) return;
+      pruneHiddenTriggerIcons();
       const triggers = doc.querySelectorAll(TRIGGER_SEL);
       for (let i = 0; i < triggers.length; i += 1) {
         const trig = triggers[i];
@@ -277,19 +294,23 @@
 
     function selectModelIndex(idx) {
       if (idx < 0 || idx >= catalog.length) return;
+      if (isHostTriggerLocked(activeTrigger, hostCtx)) { close(false); return; }
+      const nextModel = catalog[idx];
+      const nextOwner = (nextModel.isOrchEntry && plannerFamilies.length > 0)
+        ? (plannerFamilies[selectedPlannerIdx] || plannerFamilies[0])
+        : nextModel;
+      const nextEffort = pickEffortForOwner(nextOwner);
+      const targetOpt = nextModel.isOrchEntry
+        ? (nextModel.orchOption || nextModel.defaultOption)
+        : ((nextModel.optionsByEffort && nextModel.optionsByEffort[nextEffort]) || nextModel.defaultOption);
+
+      const committed = Boolean(mf?.commitStandardOption?.(hostCtx, targetOpt, activeTrigger));
+      if (!committed) return;
+
       selectedModelIdx = idx;
       kbdFocusIdx = idx;
-      const nextModel = catalog[selectedModelIdx];
-      const owner = getActiveEffortOwner();
-      selectedEffort = pickEffortForOwner(owner);
-      if (owner && owner.efforts.length > 1) rememberedEffort.set(owner.id, selectedEffort);
-
-      if (nextModel.isOrchEntry) {
-        mf?.commitStandardOption?.(hostCtx, nextModel.orchOption || nextModel.defaultOption, activeTrigger);
-      } else {
-        const opt = (nextModel.optionsByEffort && nextModel.optionsByEffort[selectedEffort]) || nextModel.defaultOption;
-        mf?.commitStandardOption?.(hostCtx, opt, activeTrigger);
-      }
+      selectedEffort = nextEffort;
+      if (nextOwner && nextOwner.efforts.length > 1) rememberedEffort.set(nextOwner.id, selectedEffort);
       closeCompetingPopups(hostCtx);
       syncPortalInPlace(false);
       syncTriggerIcons();
@@ -297,28 +318,33 @@
 
     function selectPlannerIndex(pIdx) {
       if (pIdx < 0 || pIdx >= plannerFamilies.length) return;
-      selectedPlannerIdx = pIdx;
+      if (isHostTriggerLocked(activeTrigger, hostCtx)) { close(false); return; }
       const fam = plannerFamilies[pIdx];
-      selectedEffort = pickEffortForOwner(fam);
+      const nextEffort = pickEffortForOwner(fam);
+      const opt = (fam.optionsByEffort && fam.optionsByEffort[nextEffort]) || fam.defaultOption;
+      const committed = Boolean(mf?.commitOrchestratorPlanner?.(hostCtx, catalog[selectedModelIdx], opt, activeTrigger));
+      if (!committed) return;
+
+      selectedPlannerIdx = pIdx;
+      selectedEffort = nextEffort;
       if (fam.efforts.length > 1) rememberedEffort.set(fam.id, selectedEffort);
-      const opt = (fam.optionsByEffort && fam.optionsByEffort[selectedEffort]) || fam.defaultOption;
-      mf?.commitOrchestratorPlanner?.(hostCtx, catalog[selectedModelIdx], opt, activeTrigger);
       closeCompetingPopups(hostCtx);
       syncPortalInPlace(false);
     }
 
     function selectEffortKey(ef) {
+      if (isHostTriggerLocked(activeTrigger, hostCtx)) { close(false); return; }
       const owner = getActiveEffortOwner();
       if (!owner || !owner.efforts || !owner.efforts.includes(ef)) return;
-      selectedEffort = ef;
-      rememberedEffort.set(owner.id, ef);
       const curModel = catalog[selectedModelIdx];
       const opt = (owner.optionsByEffort && owner.optionsByEffort[ef]) || owner.defaultOption;
-      if (curModel?.isOrchEntry && plannerFamilies.length > 0) {
-        mf?.commitOrchestratorPlanner?.(hostCtx, curModel, opt, activeTrigger);
-      } else {
-        mf?.commitStandardOption?.(hostCtx, opt, activeTrigger);
-      }
+      const committed = curModel?.isOrchEntry && plannerFamilies.length > 0
+        ? Boolean(mf?.commitOrchestratorPlanner?.(hostCtx, curModel, opt, activeTrigger))
+        : Boolean(mf?.commitStandardOption?.(hostCtx, opt, activeTrigger));
+      if (!committed) return;
+
+      selectedEffort = ef;
+      rememberedEffort.set(owner.id, ef);
       closeCompetingPopups(hostCtx);
       syncPortalInPlace(false);
     }
@@ -506,19 +532,23 @@
         root.clearTimeout?.(closeTimer);
         closeTimer = 0;
       }
+      for (const dead of Array.from(closingPortals)) {
+        try { dead?.remove?.(); } catch {}
+      }
+      closingPortals.clear();
       portal?.remove();
       portal = null;
       dom = null;
     }
 
     function close(focusTrigger) {
-      if (!open && !portal) return;
+      if (!open && !portal && !activeTrigger) return;
       open = false;
       kbdFocusIdx = -1;
       clearNeighborPush();
       doc?.documentElement?.removeAttribute?.('data-ag-br-mp-open');
       if (activeTrigger) {
-        activeTrigger.setAttribute('aria-expanded', 'false');
+        try { activeTrigger.setAttribute('aria-expanded', 'false'); } catch {}
         if (focusTrigger) activeTrigger.focus?.();
       }
       activeTrigger = null;
@@ -529,9 +559,14 @@
         portal = null;
         dom = null;
         if (typeof root.setTimeout === 'function') {
+          closingPortals.add(deadPortal);
+          if (closeTimer) { root.clearTimeout?.(closeTimer); closeTimer = 0; }
           closeTimer = root.setTimeout(() => {
             closeTimer = 0;
-            try { deadPortal.remove(); } catch {}
+            for (const dead of Array.from(closingPortals)) {
+              try { dead?.remove?.(); } catch {}
+            }
+            closingPortals.clear();
           }, 150);
         } else {
           deadPortal.remove();
@@ -540,7 +575,9 @@
     }
 
     function tryOpenOrPassthrough(trigger) {
+      if (isHostTriggerLocked(trigger, null)) { close(false); return false; }
       const ctx = mf?.readRealHostModelContext?.(trigger, doc) || null;
+      if (isHostTriggerLocked(trigger, ctx)) { close(false); return false; }
       const built = mf?.buildCatalogFromFiber?.(ctx) || { models: [], plannerFamilies: [] };
       if (!ctx || built.models.length === 0) {
         close(false);
@@ -604,6 +641,7 @@
       if (destroyed || (isPointerDown && ev.button != null && ev.button !== 0)) return;
       const trigger = findTrigger(ev);
       if (trigger) {
+        if (isHostTriggerLocked(trigger, null)) { close(false); return; }
         if (passthroughOnce || hasBypassMod(ev)) { passthroughOnce = false; close(false); return; }
         stopEvent(ev);
         if (isPointerDown) suppressClickUntil = Date.now() + 450;
@@ -619,7 +657,8 @@
     const onCaptureClick = (ev) => handleTriggerActivation(ev, false);
     const onCaptureMouseDown = (ev) => {
       if (destroyed || (ev.button != null && ev.button !== 0)) return;
-      if (!findTrigger(ev) || passthroughOnce || hasBypassMod(ev)) return;
+      const trigger = findTrigger(ev);
+      if (!trigger || isHostTriggerLocked(trigger, null) || passthroughOnce || hasBypassMod(ev)) return;
       stopEvent(ev);
     };
 
@@ -629,12 +668,13 @@
         if (ev.isComposing || hasBypassMod(ev)) return;
         if (ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'ArrowDown') return;
         const trigger = findTrigger(ev);
-        if (!trigger) return;
+        if (!trigger || isHostTriggerLocked(trigger, null)) return;
         stopEvent(ev);
         tryOpenOrPassthrough(trigger);
         return;
       }
       if (ev.key === 'Escape') { stopEvent(ev); close(true); return; }
+      if (isHostTriggerLocked(activeTrigger, hostCtx)) { close(false); return; }
       if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
         stopEvent(ev);
         kbdFocusIdx = (kbdFocusIdx + (ev.key === 'ArrowDown' ? 1 : -1) + catalog.length) % catalog.length;
@@ -672,7 +712,10 @@
       isOpen: () => open,
       refreshPolarity() {
         syncTriggerIcons();
-        if (open) syncPortalInPlace(false);
+        if (open) {
+          if (isHostTriggerLocked(activeTrigger, hostCtx)) close(false);
+          else syncPortalInPlace(false);
+        }
       },
       getDebugState: () => ({
         open,
@@ -687,6 +730,7 @@
       close,
       destroy() {
         destroyed = true;
+        close(false);
         teardownPortalImmediate();
         doc?.documentElement?.removeAttribute?.('data-ag-br-mp-open');
         open = false;

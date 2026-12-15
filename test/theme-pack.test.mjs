@@ -355,3 +355,57 @@ test('offline Workbench injects Ch30, serves Borealis assets, and rejects traver
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('asset bridge deduplicates concurrent requests and revokes all ObjectURLs cleanly across destroy/revokeAll', async () => {
+  const bridgeSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-asset-bridge.js'), 'utf8');
+  let urlSeq = 0;
+  const created = new Set();
+  const revoked = new Set();
+  const requests = [];
+  const win = {
+    __agPrismThemeAssetCall(raw) {
+      requests.push(JSON.parse(raw));
+    },
+  };
+  const ctx = vm.createContext({
+    window: win,
+    globalThis: win,
+    Blob: class FakeBlob { constructor(parts, opts) { this.parts = parts; this.type = opts?.type || ''; } },
+    URL: {
+      createObjectURL() { const u = `blob:test-${++urlSeq}`; created.add(u); return u; },
+      revokeObjectURL(u) { revoked.add(u); },
+    },
+    URLSearchParams,
+    atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+    setTimeout,
+    clearTimeout,
+  });
+  ctx.globalThis = win;
+  vm.runInContext(bridgeSrc, ctx);
+
+  const bridge = win.__agPrismBorealisAssetBridge;
+  const p1 = bridge.loadAssetObjectUrl('velvet_micro_pile_2k.webp', 'borealis');
+  const p2 = bridge.loadAssetObjectUrl('velvet_micro_pile_2k.webp', 'borealis');
+  assert.equal(requests.length, 1);
+  win.__agPrismThemeAssetResolve(requests[0].reqId, {
+    ok: true,
+    mimeType: 'image/webp',
+    base64: Buffer.from('pile').toString('base64'),
+  });
+  const [u1, u2] = await Promise.all([p1, p2]);
+  assert.equal(u1, u2);
+  assert.equal(created.size, 1);
+
+  const p3 = bridge.loadAssetObjectUrl('velvet_micro_normal_2k.webp', 'borealis');
+  assert.equal(requests.length, 2);
+  bridge.revokeAll();
+  await assert.rejects(p3, /theme_asset_cancelled/);
+  win.__agPrismThemeAssetResolve(requests[1].reqId, {
+    ok: true,
+    mimeType: 'image/webp',
+    base64: Buffer.from('normal').toString('base64'),
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual([...revoked], [...created]);
+  bridge.destroy();
+});

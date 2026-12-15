@@ -95,6 +95,16 @@
       armedChip = null;
     }
 
+    function pruneDisconnected() {
+      if (armedChip && armedChip.isConnected === false) disarm();
+      for (const chip of Array.from(taggedChips)) {
+        if (!chip || chip.isConnected === false) taggedChips.delete(chip);
+      }
+      for (const sc of Array.from(activeSurfaces)) {
+        if (!sc || sc.isConnected === false) activeSurfaces.delete(sc);
+      }
+    }
+
     function tagChipShapes(chips, newSet, allowEnter) {
       for (let i = 0; i < chips.length; i += 1) {
         const chip = chips[i];
@@ -171,6 +181,7 @@
       }
 
       if (armedChip && !nowSet.has(armedChip)) disarm();
+      pruneDisconnected();
       tagChipShapes(nowChips, addedSet, allowEffects);
 
       if (allowEffects && (nowChips.length > 0 || prevChips.length > 0)) {
@@ -217,11 +228,21 @@
       const entry = boxes.get(box);
       if (!entry) return;
       try { entry.observer?.disconnect?.(); } catch {}
+      if (entry.chips) {
+        for (let i = 0; i < entry.chips.length; i += 1) {
+          const c = entry.chips[i];
+          if (c && c.isConnected === false) taggedChips.delete(c);
+        }
+        entry.chips = [];
+      }
+      entry.rects?.clear?.();
       boxes.delete(box);
+      pruneDisconnected();
     }
 
     function sync() {
       if (destroyed || !doc || typeof doc.querySelectorAll !== 'function') return;
+      pruneDisconnected();
       const found = doc.querySelectorAll(BOX_SEL);
       const live = new Set();
       for (let i = 0; i < found.length; i += 1) {

@@ -214,6 +214,11 @@
 
     return {
       isReplicaFiber: found.isReplica,
+      disabled: Boolean(
+        outerPopover?.disabled || innerPopover?.disabled || selectorCtx?.disabled ||
+        outerPopover?.isDisabled || innerPopover?.isDisabled || selectorCtx?.isDisabled ||
+        outerPopover?.locked || selectorCtx?.locked
+      ),
       effortIndex: normalizeEffortIndex(selectorCtx?.effortIndex, modelOptions),
       modelOptions: Array.isArray(modelOptions) ? modelOptions : [],
       selectedModel: selectedModel || null,
