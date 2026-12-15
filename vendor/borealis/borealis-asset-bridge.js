@@ -114,17 +114,19 @@
   function revokeAll() {
     epoch += 1;
     inFlight.clear();
-    for (const objectUrl of objectUrls.values()) {
-      try { URL.revokeObjectURL(objectUrl); } catch {}
-    }
+    const urlsToRevoke = Array.from(objectUrls.values());
     objectUrls.clear();
-    for (const [reqId, waiter] of pending) {
-      pending.delete(reqId);
-      waiter.reject(new Error('theme_asset_cancelled'));
+    const waitersToCancel = Array.from(pending.entries());
+    pending.clear();
+    for (let i = 0; i < urlsToRevoke.length; i += 1) {
+      try { URL.revokeObjectURL(urlsToRevoke[i]); } catch {}
+    }
+    for (let i = 0; i < waitersToCancel.length; i += 1) {
+      waitersToCancel[i][1].reject(new Error('theme_asset_cancelled'));
     }
   }
 
-  root.__agPrismBorealisAssetBridge = Object.freeze({
+  const bridgeApi = Object.freeze({
     loadAssetObjectUrl,
     revokeAll,
     getStats() {
@@ -133,6 +135,12 @@
     destroy() {
       destroyed = true;
       revokeAll();
+      try {
+        if (root.__agPrismBorealisAssetBridge === bridgeApi) {
+          delete root.__agPrismBorealisAssetBridge;
+        }
+      } catch {}
     },
   });
+  root.__agPrismBorealisAssetBridge = bridgeApi;
 })(typeof window !== 'undefined' ? window : globalThis);

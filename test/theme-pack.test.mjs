@@ -452,3 +452,71 @@ test('themePack computeSpecCfgSig and planChannelsForHeal detect borealisHomePre
   assert.ok(item);
   assert.equal(item.needsHeal, true);
 });
+
+test('asset bridge hot-reload revokeAll and destroy allow new instance asset loads to succeed cleanly', async () => {
+  const bridgeSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-asset-bridge.js'), 'utf8');
+  let urlSeq = 0;
+  const activeUrls = new Set();
+  const revokedUrls = new Set();
+  const requests = [];
+  const win = {
+    __agPrismThemeAssetCall(raw) {
+      requests.push(JSON.parse(raw));
+    },
+  };
+  const ctx = vm.createContext({
+    window: win,
+    globalThis: win,
+    Blob: class FakeBlob { constructor(parts, opts) { this.parts = parts; this.type = opts?.type || ''; } },
+    URL: {
+      createObjectURL() { const u = `blob:reload-${++urlSeq}`; activeUrls.add(u); return u; },
+      revokeObjectURL(u) { activeUrls.delete(u); revokedUrls.add(u); },
+    },
+    URLSearchParams,
+    atob: (s) => Buffer.from(s, 'base64').toString('binary'),
+    setTimeout,
+    clearTimeout,
+  });
+  ctx.globalThis = win;
+  vm.runInContext(bridgeSrc, ctx);
+
+  const b1 = win.__agPrismBorealisAssetBridge;
+  const oldReq = b1.loadAssetObjectUrl('velvet_micro_pile_2k.webp', 'borealis');
+  assert.equal(requests.length, 1);
+
+  // Simulate outgoing instance calling revokeAll() while new mount immediately fetches the same asset
+  b1.revokeAll();
+  const newReq = b1.loadAssetObjectUrl('velvet_micro_pile_2k.webp', 'borealis');
+  assert.equal(requests.length, 2);
+
+  await assert.rejects(oldReq, /theme_asset_cancelled/);
+  // Late response for cancelled old request must be ignored; new request resolves cleanly
+  win.__agPrismThemeAssetResolve(requests[0].reqId, {
+    ok: true,
+    mimeType: 'image/webp',
+    base64: Buffer.from('stale').toString('base64'),
+  });
+  win.__agPrismThemeAssetResolve(requests[1].reqId, {
+    ok: true,
+    mimeType: 'image/webp',
+    base64: Buffer.from('fresh').toString('base64'),
+  });
+  const freshUrl = await newReq;
+  assert.equal(freshUrl, 'blob:reload-1');
+  assert.ok(activeUrls.has(freshUrl));
+
+  // Full destroy clears global so re-running bridge script produces a live non-destroyed bridge
+  b1.destroy();
+  assert.ok(revokedUrls.has(freshUrl));
+  assert.equal(win.__agPrismBorealisAssetBridge, undefined);
+  vm.runInContext(bridgeSrc, ctx);
+  const b2 = win.__agPrismBorealisAssetBridge;
+  const postDestroyReq = b2.loadAssetObjectUrl('velvet_micro_normal_2k.webp', 'borealis');
+  win.__agPrismThemeAssetResolve(requests[2].reqId, {
+    ok: true,
+    mimeType: 'image/webp',
+    base64: Buffer.from('normal2').toString('base64'),
+  });
+  assert.equal(await postDestroyReq, 'blob:reload-2');
+  b2.destroy();
+});
