@@ -1,7 +1,8 @@
 /* Borealis Theme Pack - Dual-Polarity Ceramic & 4-Studio Tokens (100% Pure ASCII, zero dynamic parent selectors) */
 
-html[data-ag-theme-id="borealis"],
-html[data-ag-cs-style][data-ag-theme-id="borealis"] {
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_),
+html[data-ag-theme-id="borealis"]:not(#_):not(#_) {
+  color-scheme: dark !important;
   --ag-borealis-sans: "Google Sans Flex", "Google Sans", "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif;
   --ag-borealis-mono: "Google Sans Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
   --ag-borealis-spring-fast: cubic-bezier(0.24, 1.06, 0.34, 1);
@@ -40,22 +41,52 @@ html[data-ag-cs-style][data-ag-theme-id="borealis"] {
   --ag-borealis-shadow-e2: 0 14px 36px -10px rgba(0, 0, 0, 0.52), 0 3px 10px -2px rgba(0, 0, 0, 0.28);
   --ag-borealis-shadow-e3: 0 22px 50px -12px rgba(0, 0, 0, 0.64), 0 5px 14px -2px rgba(0, 0, 0, 0.34);
 
-  /* Bridge Antigravity 2.41.1 Inline html[style] & Prism Core Tokens (!important beats inline styles) */
+  /* V4.5 Kit Status Tokens (Dark Polarity) */
+  --v4-spring: cubic-bezier(0.24, 1.06, 0.34, 1);
+  --v4-status-mono: #c8ccd6;
+  --v4-status-gold: #f6b94e;
+  --v4-status-coral: #f26b74;
+  --v4-status-blue: #5b9bff;
+  --v4-status-sage: #52c48a;
+
+  /* Bridge Antigravity 2.41.1 Inline html[style] & Prism style.css:30-85 (!important + high specificity) */
+  --font-sans: var(--ag-borealis-sans) !important;
   --background: var(--ag-borealis-canvas) !important;
   --content: var(--ag-borealis-canvas) !important;
+  --body-background: var(--ag-borealis-canvas) !important;
   --color-background: var(--ag-borealis-canvas) !important;
   --_cv: var(--ag-borealis-canvas) !important;
   --sidebar: var(--ag-borealis-shell) !important;
   --color-sidebar: var(--ag-borealis-shell) !important;
   --shell: var(--ag-borealis-shell) !important;
   --shell-canvas: var(--ag-borealis-shell) !important;
+  --ag-cs-sidebar: var(--ag-borealis-shell) !important;
   --ag-prism-winbar-bg: var(--ag-borealis-shell) !important;
   --card: var(--ag-borealis-surface) !important;
   --color-card: var(--ag-borealis-surface) !important;
   --_k0: var(--ag-borealis-surface) !important;
-  --_k1: var(--ag-borealis-surface-high) !important;
+  --_k1: var(--ag-borealis-well) !important;
+  --_k2: var(--ag-borealis-surface-high) !important;
+  --_kh: var(--ag-borealis-hover) !important;
+  --_cg: var(--ag-borealis-surface) !important;
+  --_cw: var(--ag-borealis-well) !important;
+  --_ss: var(--ag-borealis-pill-active) !important;
+  --_sv: var(--ag-borealis-hover) !important;
+  --_sr: var(--ag-borealis-hover) !important;
+  --_sy: var(--ag-borealis-shadow-e1) !important;
   --ag-cs-panel-bg: var(--ag-borealis-surface) !important;
   --ag-cs-popover-bg: var(--ag-borealis-surface) !important;
+  --ag-cs-menu-bg: var(--ag-borealis-surface) !important;
+  --ag-cs-menu-bg-l: var(--ag-borealis-surface) !important;
+  --ag-cs-menu-sheen: none !important;
+  --_sh: none !important;
+  --ag-cs-pill-bg: var(--ag-borealis-surface-high) !important;
+  --ag-cs-hover-wash: var(--ag-borealis-hover) !important;
+  --ag-cs-bubble: var(--ag-borealis-surface-high) !important;
+  --ag-cs-dlg-bg: var(--ag-borealis-canvas) !important;
+  --ag-cs-dlg-nav-bg: var(--ag-borealis-shell) !important;
+  --ag-cs-dlg-nav-hov: var(--ag-borealis-hover) !important;
+  --ag-cs-dlg-nav-act: var(--ag-borealis-pill-active) !important;
   --ag-cs-tonal-0: var(--ag-borealis-shell) !important;
   --ag-cs-tonal-1: var(--ag-borealis-canvas) !important;
   --ag-cs-tonal-2: var(--ag-borealis-well) !important;
@@ -68,14 +99,23 @@ html[data-ag-cs-style][data-ag-theme-id="borealis"] {
   --foreground: var(--ag-borealis-ink-1) !important;
   --secondary-foreground: var(--ag-borealis-ink-2) !important;
   --muted-foreground: var(--ag-borealis-ink-3) !important;
+  --placeholder: var(--ag-borealis-ink-3) !important;
   --primary: var(--ag-borealis-accent) !important;
   --primary-foreground: #0e121b !important;
+  --link: var(--ag-borealis-accent-ink) !important;
+  --error: var(--ag-borealis-coral) !important;
+  --warning: var(--ag-borealis-amber) !important;
+  --success: var(--ag-borealis-sage) !important;
+  --scrim: rgba(8, 9, 12, 0.62) !important;
   --border: transparent !important;
   --card-border: transparent !important;
   --color-border: transparent !important;
   --color-card-border: transparent !important;
   --ag-cs-border-1: transparent !important;
   --ag-cs-border-2: transparent !important;
+  --ag-cs-menu-bd: transparent !important;
+  --_kb: transparent !important;
+  --_kd: transparent !important;
 
   /* Default Home Preset: Dark-Polarity Eye-Comfort Terracotta (Seamless with Dark Shell) */
   --ag-borealis-home-bg: #171312;
@@ -93,52 +133,82 @@ html[data-ag-cs-style][data-ag-theme-id="borealis"] {
   --ag-borealis-home-shadow-e3: 0 26px 56px -12px rgba(4, 3, 3, 0.68), 0 5px 14px -2px rgba(4, 3, 3, 0.38);
 }
 
-/* Light Daylight Porcelain Polarity */
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"],
-html[data-ag-cs-style][data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"],
-html[data-ag-theme-id="borealis"][data-ag-cs-theme="light"],
-html[data-ag-cs-style][data-ag-theme-id="borealis"][data-ag-cs-theme="light"] {
+/* Light Daylight Porcelain Polarity (Beats style.css:40-85 & inline html[style]) */
+html[data-ag-cs-style][data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"]:not(#_):not(#_),
+html[data-ag-cs-style][data-ag-theme-id="borealis"][data-ag-cs-theme="light"]:not(#_):not(#_),
+html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"]:not(#_):not(#_),
+html[data-ag-theme-id="borealis"][data-ag-cs-theme="light"]:not(#_):not(#_),
+html[data-ag-theme-id="borealis"].theme-light:not(#_):not(#_) {
+  color-scheme: light !important;
   --ag-borealis-shell: #eff0f3;
   --ag-borealis-canvas: #fafafc;
   --ag-borealis-surface: #ffffff;
-  --ag-borealis-surface-high: #eef0f5;
+  --ag-borealis-surface-high: #eff1f5;
   --ag-borealis-well: #f1f3f7;
   --ag-borealis-hover: #e5e8ef;
   --ag-borealis-pill-active: #ffffff;
   --ag-borealis-ink-1: #18191c;
-  --ag-borealis-ink-body: #393d47;
+  --ag-borealis-ink-body: #3c4049;
   --ag-borealis-ink-2: #5a5e69;
-  --ag-borealis-ink-3: #838896;
+  --ag-borealis-ink-3: #8c919e;
   --ag-borealis-accent: #246bfd;
   --ag-borealis-accent-soft: rgba(36, 107, 253, 0.10);
   --ag-borealis-accent-ink: #1d4ed8;
-  --ag-borealis-sage: #1d8f5c;
-  --ag-borealis-sage-soft: rgba(29, 143, 92, 0.10);
-  --ag-borealis-coral: #c93b4b;
-  --ag-borealis-coral-soft: rgba(201, 59, 75, 0.09);
-  --ag-borealis-amber: #b46914;
-  --ag-borealis-amber-soft: rgba(180, 105, 20, 0.11);
+  --ag-borealis-sage: #249a64;
+  --ag-borealis-sage-soft: rgba(36, 154, 100, 0.11);
+  --ag-borealis-coral: #d93846;
+  --ag-borealis-coral-soft: rgba(217, 56, 70, 0.09);
+  --ag-borealis-amber: #d98218;
+  --ag-borealis-amber-soft: rgba(217, 130, 24, 0.11);
   --ag-borealis-caret: #246bfd;
   --ag-borealis-send-ripple: rgba(36, 107, 253, 0.13);
-  --ag-borealis-shadow-e1: 0 6px 16px -6px rgba(22, 26, 36, 0.09), 0 1px 4px rgba(22, 26, 36, 0.04);
-  --ag-borealis-shadow-e2: 0 14px 34px -10px rgba(22, 26, 36, 0.12), 0 3px 10px -2px rgba(22, 26, 36, 0.055);
-  --ag-borealis-shadow-e3: 0 22px 48px -12px rgba(22, 26, 36, 0.17), 0 5px 14px -2px rgba(22, 26, 36, 0.075);
+  --ag-borealis-shadow-e1: 0 4px 14px -4px rgba(22, 26, 36, 0.095), 0 1px 3px rgba(22, 26, 36, 0.055);
+  --ag-borealis-shadow-e2: 0 14px 36px -10px rgba(22, 26, 36, 0.145), 0 3px 10px -2px rgba(22, 26, 36, 0.075), 0 0 0 1px rgba(22, 26, 36, 0.035);
+  --ag-borealis-shadow-e3: 0 22px 50px -12px rgba(22, 26, 36, 0.195), 0 5px 14px -2px rgba(22, 26, 36, 0.095), 0 0 0 1px rgba(22, 26, 36, 0.045);
+
+  /* V4.5 Kit Status Tokens (Light Polarity) */
+  --v4-status-mono: #2b2e36;
+  --v4-status-gold: #d98218;
+  --v4-status-coral: #d93846;
+  --v4-status-blue: #2563eb;
+  --v4-status-sage: #249a64;
 
   --background: var(--ag-borealis-canvas) !important;
   --content: var(--ag-borealis-canvas) !important;
+  --body-background: var(--ag-borealis-canvas) !important;
   --color-background: var(--ag-borealis-canvas) !important;
   --_cv: var(--ag-borealis-canvas) !important;
   --sidebar: var(--ag-borealis-shell) !important;
   --color-sidebar: var(--ag-borealis-shell) !important;
   --shell: var(--ag-borealis-shell) !important;
   --shell-canvas: var(--ag-borealis-shell) !important;
+  --ag-cs-sidebar: var(--ag-borealis-shell) !important;
   --ag-prism-winbar-bg: var(--ag-borealis-shell) !important;
   --card: var(--ag-borealis-surface) !important;
   --color-card: var(--ag-borealis-surface) !important;
   --_k0: var(--ag-borealis-surface) !important;
-  --_k1: var(--ag-borealis-surface-high) !important;
+  --_k1: var(--ag-borealis-well) !important;
+  --_k2: var(--ag-borealis-surface-high) !important;
+  --_kh: var(--ag-borealis-hover) !important;
+  --_cg: var(--ag-borealis-surface) !important;
+  --_cw: var(--ag-borealis-well) !important;
+  --_ss: var(--ag-borealis-pill-active) !important;
+  --_sv: var(--ag-borealis-hover) !important;
+  --_sr: var(--ag-borealis-hover) !important;
+  --_sy: var(--ag-borealis-shadow-e1) !important;
   --ag-cs-panel-bg: var(--ag-borealis-surface) !important;
   --ag-cs-popover-bg: var(--ag-borealis-surface) !important;
+  --ag-cs-menu-bg: var(--ag-borealis-surface) !important;
+  --ag-cs-menu-bg-l: var(--ag-borealis-surface) !important;
+  --ag-cs-menu-sheen: none !important;
+  --_sh: none !important;
+  --ag-cs-pill-bg: var(--ag-borealis-surface-high) !important;
+  --ag-cs-hover-wash: var(--ag-borealis-hover) !important;
+  --ag-cs-bubble: var(--ag-borealis-surface-high) !important;
+  --ag-cs-dlg-bg: var(--ag-borealis-canvas) !important;
+  --ag-cs-dlg-nav-bg: var(--ag-borealis-shell) !important;
+  --ag-cs-dlg-nav-hov: var(--ag-borealis-hover) !important;
+  --ag-cs-dlg-nav-act: var(--ag-borealis-pill-active) !important;
   --ag-cs-tonal-0: var(--ag-borealis-shell) !important;
   --ag-cs-tonal-1: var(--ag-borealis-canvas) !important;
   --ag-cs-tonal-2: var(--ag-borealis-well) !important;
@@ -151,14 +221,23 @@ html[data-ag-cs-style][data-ag-theme-id="borealis"][data-ag-cs-theme="light"] {
   --foreground: var(--ag-borealis-ink-1) !important;
   --secondary-foreground: var(--ag-borealis-ink-2) !important;
   --muted-foreground: var(--ag-borealis-ink-3) !important;
+  --placeholder: var(--ag-borealis-ink-3) !important;
   --primary: var(--ag-borealis-accent) !important;
   --primary-foreground: #ffffff !important;
+  --link: var(--ag-borealis-accent-ink) !important;
+  --error: var(--ag-borealis-coral) !important;
+  --warning: var(--ag-borealis-amber) !important;
+  --success: var(--ag-borealis-sage) !important;
+  --scrim: rgba(18, 22, 32, 0.34) !important;
   --border: transparent !important;
   --card-border: transparent !important;
   --color-border: transparent !important;
   --color-card-border: transparent !important;
   --ag-cs-border-1: transparent !important;
   --ag-cs-border-2: transparent !important;
+  --ag-cs-menu-bd: transparent !important;
+  --_kb: transparent !important;
+  --_kd: transparent !important;
 }
 
 /* Home Preset 1 (Dark Polarity): Warm Obsidian Terracotta */

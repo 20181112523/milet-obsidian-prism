@@ -1,0 +1,404 @@
+/* Borealis Theme Pack - Full Antigravity 2.41.1 Native Host Surface, Overlays, Kit Icons & 6-State Status (Pure ASCII, zero parent selectors) */
+
+/* 1. Close remaining 2.41.1 native-black leaks on main content body, pane containers & side panel (cutout-safe) */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-main-content-body], [data-tiling-pane] > [data-pane-id], [data-tiling-pane] > [data-pane-id] > div.flex-1.min-h-0.flex.flex-col, [data-side-panel-body], [data-testid="conversation-view"], [data-testid="autoscroll-viewport"]):not([data-has-browser-hole="true"]),
+html[data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-main-content-body], [data-tiling-pane] > [data-pane-id], [data-tiling-pane] > [data-pane-id] > div.flex-1.min-h-0.flex.flex-col, [data-side-panel-body], [data-testid="conversation-view"], [data-testid="autoscroll-viewport"]):not([data-has-browser-hole="true"]) {
+  background-color: var(--ag-borealis-canvas) !important;
+  background-image: none !important;
+  color: var(--ag-borealis-ink-1);
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="conversation-view"]::before {
+  background: linear-gradient(var(--ag-borealis-canvas), transparent) !important;
+}
+
+/* 2. Replace Prism blue glide pill & left running stripes with Borealis borderless ceramic sidebar */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-sidebar-glide-pill,
+html[data-ag-theme-id="borealis"] .ag-cs-sidebar-glide-pill {
+  display: none !important;
+  opacity: 0 !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row) {
+  --row-bg: var(--ag-borealis-shell) !important;
+  border: 0 !important;
+  border-radius: var(--ag-borealis-radius-sm) !important;
+  color: var(--ag-borealis-ink-2) !important;
+  background-image: none !important;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 180ms ease !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row)::before,
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row)::after {
+  content: none !important;
+  display: none !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row)[data-selected="true"] {
+  --row-bg: var(--ag-borealis-pill-active) !important;
+  background: var(--ag-borealis-pill-active) !important;
+  background-color: var(--ag-borealis-pill-active) !important;
+  background-image: none !important;
+  box-shadow: var(--ag-borealis-shadow-e1) !important;
+  color: var(--ag-borealis-ink-1) !important;
+  font-weight: 560 !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="conversation-row-sidebar"], .agy-sidebar-row):hover:not([data-selected="true"]) {
+  --row-bg: var(--ag-borealis-hover) !important;
+  background: var(--ag-borealis-hover) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="new-conversation-button"], [data-testid="automations-button"], [data-testid="plugins-button"], [data-testid="settings-button"], [data-testid="sidebar-search-button"], [data-testid="conversation-filter-button"], [data-testid="customize-sidebar-button"], [data-testid="sidebar-navigation-items"] :is(button, a)) {
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: var(--ag-borealis-radius-sm) !important;
+  color: var(--ag-borealis-ink-2) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transition: background-color 140ms ease, color 140ms ease, transform 160ms var(--ag-borealis-spring-fast) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="new-conversation-button"], [data-testid="automations-button"], [data-testid="plugins-button"], [data-testid="settings-button"], [data-testid="sidebar-search-button"], [data-testid="conversation-filter-button"], [data-testid="customize-sidebar-button"], [data-testid="sidebar-navigation-items"] :is(button, a)):hover {
+  background: var(--ag-borealis-hover) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="project-header"], [data-testid="section-header"], [data-testid="pinned-section-header"], [data-testid="coordinator-section-header"]) {
+  color: var(--ag-borealis-ink-3) !important;
+  background: transparent !important;
+  border: 0 !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="project-header"]:hover {
+  background: var(--ag-borealis-hover) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="pane-titlebar-toolbar"] button, [data-testid="toggle-aux-sidebar"], [data-testid="toggle-maximize-pane"], [data-testid="sidebar-toggle"], [data-testid="toggle-sidebar-button"], .agy-aux-tab) {
+  border: 0 !important;
+  border-radius: var(--ag-borealis-radius-xs) !important;
+  color: var(--ag-borealis-ink-2) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="pane-titlebar-toolbar"] button, [data-testid="toggle-aux-sidebar"], [data-testid="toggle-maximize-pane"], [data-testid="sidebar-toggle"], [data-testid="toggle-sidebar-button"], .agy-aux-tab):hover {
+  background: var(--ag-borealis-hover) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+/* 3. Kit Dual-State Rounded Icons & 6-State Pixel Living Sidebar Status Indicators */
+html[data-ag-theme-id="borealis"] [data-ag-br-orig-icon-hidden="1"],
+html[data-ag-theme-id="borealis"] [data-ag-br-status-replaced="1"] {
+  display: none !important;
+}
+
+html[data-ag-theme-id="borealis"] .ag-br-kit-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: currentColor;
+  pointer-events: none;
+  line-height: 0;
+}
+
+html[data-ag-theme-id="borealis"] .v4-micro-dual {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  line-height: 0;
+}
+
+html[data-ag-theme-id="borealis"] .v4-micro-layer {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: opacity 180ms var(--ag-borealis-spring-fast), transform 180ms var(--ag-borealis-spring-fast);
+}
+
+html[data-ag-theme-id="borealis"] .v4-micro-layer.is-outline {
+  opacity: 1;
+  transform: scale(1);
+}
+
+html[data-ag-theme-id="borealis"] .v4-micro-layer.is-filled {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: scale(0.94);
+}
+
+html[data-ag-theme-id="borealis"] :is(button:hover, button:focus-visible, button[aria-pressed="true"], button[aria-expanded="true"], a:hover, .is-active) .v4-micro-dual > .v4-micro-layer.is-outline {
+  opacity: 0;
+  transform: scale(0.94);
+}
+
+html[data-ag-theme-id="borealis"] :is(button:hover, button:focus-visible, button[aria-pressed="true"], button[aria-expanded="true"], a:hover, .is-active) .v4-micro-dual > .v4-micro-layer.is-filled {
+  opacity: 1;
+  transform: scale(1);
+}
+
+html[data-ag-theme-id="borealis"]:not([data-ag-borealis-polarity="light"]) .v4-micro-dual .micro-stroke {
+  stroke-width: 1.82;
+}
+
+html[data-ag-theme-id="borealis"] .ag-br-status-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  flex: none;
+  pointer-events: none;
+  position: relative;
+}
+
+html[data-ag-theme-id="borealis"] .ag-br-status-slot[data-state="idle"] {
+  display: none;
+}
+
+html[data-ag-theme-id="borealis"] .v4-status-canvas,
+html[data-ag-theme-id="borealis"] .v4-status-svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  overflow: visible;
+}
+
+html[data-ag-theme-id="borealis"] .v4-status-shield-path,
+html[data-ag-theme-id="borealis"] .v4-status-shield-check,
+html[data-ag-theme-id="borealis"] .v4-status-bubble-path,
+html[data-ag-theme-id="borealis"] .v4-status-error-diamond,
+html[data-ag-theme-id="borealis"] .v4-status-error-excl {
+  stroke: var(--v4-status-mono);
+}
+
+html[data-ag-theme-id="borealis"] .v4-status-error-excl-dot { fill: var(--v4-status-mono); }
+html[data-ag-theme-id="borealis"] .v4-status-error-dot { fill: var(--v4-status-coral); }
+html[data-ag-theme-id="borealis"] .v4-status-approval-dot { fill: var(--v4-status-gold); animation: v4-approval-dot-breathe 2.4s ease-in-out infinite; }
+html[data-ag-theme-id="borealis"] .v4-status-approval-halo { fill: none; stroke: var(--v4-status-gold); stroke-width: 0.9; transform-box: fill-box; transform-origin: center; animation: v4-approval-halo-breathe 2.4s ease-in-out infinite; }
+html[data-ag-theme-id="borealis"] .v4-status-q-dot { fill: var(--v4-status-mono); opacity: 0.46; transform-box: fill-box; transform-origin: center; animation: v4-question-dot-wave 2.4s ease-in-out infinite; }
+html[data-ag-theme-id="borealis"] .v4-status-q-dot.is-dot-1 { animation-delay: 0ms; }
+html[data-ag-theme-id="borealis"] .v4-status-q-dot.is-dot-2 { animation-delay: 240ms; }
+html[data-ag-theme-id="borealis"] .v4-status-q-dot.is-dot-3 { animation-delay: 480ms; }
+html[data-ag-theme-id="borealis"] .v4-status-error-svg.is-entering { transform-origin: center; animation: v4-error-reject-tremor 240ms cubic-bezier(0.36, 0.07, 0.19, 0.97) 1 forwards; }
+html[data-ag-theme-id="borealis"] .v4-status-unread-dot { display: block; width: 4.5px; height: 4.5px; border-radius: 999px; background: var(--v4-status-sage); }
+
+@keyframes v4-approval-dot-breathe { 0%, 100% { opacity: 0.84; } 50% { opacity: 1; } }
+@keyframes v4-approval-halo-breathe { 0% { opacity: 0.44; transform: scale(1); } 65%, 100% { opacity: 0; transform: scale(1.72); } }
+@keyframes v4-question-dot-wave { 0%, 54%, 100% { fill: var(--v4-status-mono); opacity: 0.46; transform: translateY(0px); } 18% { fill: var(--v4-status-gold); opacity: 1; transform: translateY(-1.35px); } 34% { fill: var(--v4-status-gold); opacity: 0.92; transform: translateY(-0.2px); } }
+@keyframes v4-error-reject-tremor { 0%, 100% { transform: translate3d(0, 0, 0); } 18% { transform: translate3d(-1.15px, 0, 0); } 42% { transform: translate3d(1.15px, 0, 0); } 66% { transform: translate3d(-0.65px, 0, 0); } 84% { transform: translate3d(0.4px, 0, 0); } }
+
+html[data-ag-theme-id="borealis"]:is([data-ag-cs-win-blur="1"], [data-ag-borealis-motion="off"]) :is(.v4-status-approval-dot, .v4-status-approval-halo, .v4-status-q-dot, .v4-status-error-svg.is-entering) {
+  animation: none !important;
+}
+
+/* 4. Native Overlays, Slash/At Menus, Permissions, Command Palette & Dialogs (Strip frosted blur & 1px gray lines) */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.agy-overlay:not([data-testid="model-selector-panel"]), .surface-glass, [role="menu"]:not([data-testid="model-selector-panel"]), [role="listbox"]:not(.ag-br-mp-sheet-top), [role="tooltip"], [data-testid="permissions-menu"], [data-testid="context-menu-popup"], [data-testid="context-menu-submenu-popup"], [data-testid="agy-context-popup"], [data-testid="agy-subagent-popover"], [data-testid="agy-stats-popup"], [data-testid="slash-command-menu"], .agy-fastpick, [data-testid="fastpick"], .quick-input-widget, .aux-drawer-popup, [data-hover-card-popup]):not([data-has-browser-hole="true"]) {
+  background: var(--ag-borealis-surface) !important;
+  background-color: var(--ag-borealis-surface) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: 16px !important;
+  box-shadow: var(--ag-borealis-shadow-e3) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.agy-overlay, [data-testid="permissions-menu"], [data-testid="context-menu-popup"], [data-testid="context-menu-submenu-popup"], [data-ag-cs-overview-shell="1"], .animate-overview-panel)::before {
+  display: none !important;
+  content: none !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.agy-overlay-item, [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [id^="typeahead-item-"], [role="listbox"]:not(.ag-br-mp-sheet-top) [role="option"]) {
+  border: 0 !important;
+  border-radius: var(--ag-borealis-radius-sm) !important;
+  color: var(--ag-borealis-ink-2) !important;
+  transition: background-color 130ms ease, color 130ms ease !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.agy-overlay-item, [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [id^="typeahead-item-"], [role="listbox"]:not(.ag-br-mp-sheet-top) [role="option"]):is(:hover, [data-highlighted], [data-mention-highlighted="true"], [aria-selected="true"]) {
+  background: var(--ag-borealis-hover) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+/* Native Dialogs, Modals & Settings */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.agy-dialog, div[role="dialog"]:not(.agy-overlay)):not([data-has-browser-hole="true"]) {
+  background: var(--ag-borealis-canvas) !important;
+  background-color: var(--ag-borealis-canvas) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: 20px !important;
+  box-shadow: var(--ag-borealis-shadow-e3) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) div[role="dialog"][data-ag-cs-settings-dlg="1"] [data-ag-cs-settings-nav="1"] {
+  background: var(--ag-borealis-shell) !important;
+  border-right: 0 !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) div[role="dialog"][data-ag-cs-settings-dlg="1"] [data-ag-cs-settings-nav="1"] [data-ag-cs-nav-active="1"] {
+  background: var(--ag-borealis-pill-active) !important;
+  box-shadow: var(--ag-borealis-shadow-e1) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.agy-dialog, div[role="dialog"]) :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select) {
+  background: var(--ag-borealis-well) !important;
+  border: 0 !important;
+  border-radius: var(--ag-borealis-radius-sm) !important;
+  color: var(--ag-borealis-ink-1) !important;
+  box-shadow: none !important;
+}
+
+/* 5. Native Conversation Flow Cards, Overview, Step Plan, Queued, Takeover, Attachments, History & Terminal */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="step-plan"], [data-testid="queued-messages-card"], [data-testid="interaction-takeover-card"], .agy-takeover-frame, [data-testid="side-question-panel"], [data-testid="artifact-card"], [data-testid="bubble-artifact-card"], .artifact-card, [data-testid="cleared-step-notice"], [data-testid="running-items-panel"], [data-testid="changed-files-card"] > div > div) {
+  background: var(--ag-borealis-surface) !important;
+  background-color: var(--ag-borealis-surface) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: 16px !important;
+  box-shadow: var(--ag-borealis-shadow-e1) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="step-plan"][data-ag-sp-running="1"]::after,
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-ag-cs-overview-shell="1"][data-ag-overview-running="1"]::after {
+  display: none !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="side-question-panel"] .agy-card,
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="ask-question-option"],
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) label[for$="-__write_in__"] {
+  background: var(--ag-borealis-well) !important;
+  border: 0 !important;
+  border-radius: var(--ag-borealis-radius-sm) !important;
+  box-shadow: none !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="ask-question-option"]:is(:hover, [aria-selected="true"], [aria-checked="true"], [data-selected="true"]) {
+  background: var(--ag-borealis-accent-soft) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="agent-error-banner"] {
+  background: var(--ag-borealis-coral-soft) !important;
+  color: var(--ag-borealis-coral) !important;
+  border: 0 !important;
+  border-radius: var(--ag-borealis-radius-md) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="attached-context-pill"], [data-testid="input-attachment"], [data-testid="user-message-document-chip"], [data-testid="entity-pill"], .inline-pill) {
+  background: var(--ag-borealis-well) !important;
+  border: 0 !important;
+  border-radius: var(--ag-borealis-radius-xs) !important;
+  box-shadow: none !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="attached-context-pill"], [data-testid="input-attachment"], [data-testid="entity-pill"], .inline-pill):hover {
+  background: var(--ag-borealis-hover) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="user-message-media-scroll"] > :is(div, button, a) {
+  border: 0 !important;
+  border-radius: 12px !important;
+  box-shadow: var(--ag-borealis-shadow-e1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="artifact-editor-header"] {
+  background: var(--ag-borealis-well) !important;
+  border: 0 !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="artifact-card"] > div.mt-1::before {
+  display: none !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="overview-panel"] :is([data-testid^="overview-panel-row-"], [data-testid="subagent-node"], [data-testid="artifact-row"], .p-1 > button) {
+  border: 0 !important;
+  border-radius: var(--ag-borealis-radius-sm) !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="overview-panel"] :is([data-testid^="overview-panel-row-"], [data-testid="subagent-node"], [data-testid="artifact-row"], .p-1 > button):hover {
+  background: var(--ag-borealis-hover) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="conversation-row-history"] {
+  border: 0 !important;
+  border-radius: var(--ag-borealis-radius-md) !important;
+  background: transparent !important;
+  transition: background-color 140ms ease !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="conversation-row-history"]:hover {
+  background: var(--ag-borealis-surface) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="bottom-terminal-panel"]:not([data-has-browser-hole="true"]) {
+  background: var(--ag-borealis-shell) !important;
+  border-top: 0 !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-nav-outline-trigger {
+  border: 0 !important;
+  background: var(--ag-borealis-surface) !important;
+  color: var(--ag-borealis-ink-2) !important;
+  box-shadow: var(--ag-borealis-shadow-e1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-nav-outline-popover {
+  background: var(--ag-borealis-surface) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  border: 0 !important;
+  border-radius: 16px !important;
+  box-shadow: var(--ag-borealis-shadow-e3) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-nav-outline-search {
+  border: 0 !important;
+  background: var(--ag-borealis-well) !important;
+  border-radius: var(--ag-borealis-radius-xs) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="planner-response-text"], [data-testid="agent-response"], [data-testid="artifact-view"]) :is(.agy-md-table.md-table-frame, .md-table-host > .md-table-scroll, table:not(.md-table-el)) {
+  border: 0 !important;
+  background: var(--ag-borealis-well) !important;
+  border-radius: var(--ag-borealis-radius-md) !important;
+  box-shadow: none !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="planner-response-text"], [data-testid="agent-response"], [data-testid="artifact-view"]) :is(blockquote, .markdown-alert) {
+  background: var(--ag-borealis-well) !important;
+  background-image: none !important;
+  border-radius: var(--ag-borealis-radius-sm) !important;
+  box-shadow: none !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="overlay-scrollbar-thumb"], [data-testid="vertical-scrollbar-thumb"], [data-testid="horizontal-scrollbar-thumb"]) {
+  background: var(--ag-borealis-ink-3) !important;
+  opacity: 0.42 !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="overlay-scrollbar"]:hover [data-testid="overlay-scrollbar-thumb"], [data-testid="vertical-scrollbar-thumb"]:hover, [data-testid="horizontal-scrollbar-thumb"]:hover) {
+  background: var(--ag-borealis-ink-2) !important;
+  opacity: 0.78 !important;
+}

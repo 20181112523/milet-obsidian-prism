@@ -533,6 +533,18 @@ html[data-ag-theme-id="borealis"] .ag-br-orb-slot[data-orb-state="steer"] .ag-br
   transform: translate(-50%, -50%) scale(1);
 }
 
+/* Light polarity: remove dark scrim so bright misty-lavender/aurora orb stays crystal clean */
+html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"] .ag-br-orb-scrim,
+html[data-ag-theme-id="borealis"][data-ag-cs-theme="light"] .ag-br-orb-scrim {
+  display: none !important;
+  opacity: 0 !important;
+}
+
+html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"] .ag-br-orb-glyph,
+html[data-ag-theme-id="borealis"][data-ag-cs-theme="light"] .ag-br-orb-glyph {
+  filter: drop-shadow(0 1px 1.2px rgba(18, 28, 56, 0.24));
+}
+
 html[data-ag-theme-id="borealis"] .ag-br-orb-glyph {
   position: absolute;
   left: 50%;
@@ -562,23 +574,9 @@ html[data-ag-theme-id="borealis"] .ag-br-orb-slot[data-orb-state="waiting"] .ag-
 
 html[data-ag-theme-id="borealis"] .ag-br-orb-g-check { transform: translate(-50%, -50%) scale(0.64); }
 html[data-ag-theme-id="borealis"] .ag-br-orb-slot[data-orb-state="settling"][data-settle-anim="done"] .ag-br-orb-g-check { animation: ag-br-settle-check 420ms var(--ag-borealis-ease-out) forwards; }
-
-@keyframes ag-br-wait-dot {
-  0%, 100% { opacity: 0.46; }
-  50% { opacity: 1; }
-}
-
-@keyframes ag-br-settle-check {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.62); }
-  25% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
-  68% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.76); }
-}
-
-@keyframes ag-br-stop-abort {
-  0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.32); }
-}
+@keyframes ag-br-wait-dot { 0%, 100% { opacity: 0.46; } 50% { opacity: 1; } }
+@keyframes ag-br-settle-check { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.62); } 25% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); } 68% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.76); } }
+@keyframes ag-br-stop-abort { 0% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.32); } }
 
 /* 7. Borderless Spatial Dual-Sheet Model & Effort Picker (V6.13 Spec: 5px Gap, 20/10 + 10/20, HoverSteady, data-push) */
 html[data-ag-theme-id="borealis"] .ag-br-mp-portal {

@@ -23,7 +23,7 @@
   };
 
   const DORMANT_WS = {
-    light: ['#DCDFE6', '#CFD3DC'],
+    light: ['#D5D7FA', '#C3C8F6'],
     dark: ['#323338', '#3F4149'],
   };
 

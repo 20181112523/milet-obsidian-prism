@@ -1,0 +1,261 @@
+/* Borealis Theme Pack - Full Obsidian Prism Light-DOM Addon Channels Ceramic Skin (Pure ASCII, zero parent selectors) */
+
+/* 1. Global Toasts (Ch1 / Ch16) */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.agy-toast, .toast-root, .ag-cs-ctx-toast) {
+  background: var(--ag-borealis-surface) !important;
+  background-color: var(--ag-borealis-surface) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: var(--ag-borealis-radius-md) !important;
+  box-shadow: var(--ag-borealis-shadow-e2) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+/* 2. Ch2 Omni Viewer & Ch3 Sidebar Studio */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-omni-aux-overlay, #ag-omni-aux-overlay, [data-testid="omni-viewer-shell"], .ag-prism-sidebar-studio, [data-ag-sidebar-studio="1"]):not([data-has-browser-hole="true"]) {
+  background-color: var(--ag-borealis-canvas) !important;
+  border: 0 !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+/* 3. Ch5 Thought Translator Overlays, Pills & Controls */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="thinking-collapsible-trigger"][aria-expanded="true"] + div {
+  border-left: 2px solid var(--ag-borealis-surface-high) !important;
+  color: var(--ag-borealis-ink-2) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-thought-code, .ag-prism-thought-file-pill, .ag-prism-thought-raw-toggle, .ag-prism-thought-retry-btn, .ag-prism-thought-cache-badge) {
+  background: var(--ag-borealis-well) !important;
+  border: 0 !important;
+  border-radius: var(--ag-borealis-radius-xs) !important;
+  color: var(--ag-borealis-ink-1) !important;
+  box-shadow: none !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-thought-file-pill, .ag-prism-thought-raw-toggle, .ag-prism-thought-retry-btn, .ag-prism-thought-retranslate-btn):hover {
+  background: var(--ag-borealis-hover) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-prism-thought-pre {
+  background: var(--ag-borealis-well) !important;
+  border: 0 !important;
+  border-radius: var(--ag-borealis-radius-md) !important;
+  color: var(--ag-borealis-ink-body) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-thought-fallback-badge, .ag-prism-thought-error-bar) {
+  background: var(--ag-borealis-amber-soft) !important;
+  border: 0 !important;
+  color: var(--ag-borealis-amber) !important;
+}
+
+/* 4. Ch6 Inline Diff Cards & Diff Context Menus */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-inline-diff-box, .ag-cs-diff-ctx-menu) {
+  background: var(--ag-borealis-surface) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  border: 0 !important;
+  border-radius: 16px !important;
+  box-shadow: var(--ag-borealis-shadow-e2) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-diff-ctx-item {
+  border: 0 !important;
+  border-radius: var(--ag-borealis-radius-xs) !important;
+  color: var(--ag-borealis-ink-2) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-diff-ctx-item:hover {
+  background: var(--ag-borealis-hover) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+/* 5. Ch7 Wallpaper HUD & Ch9 Legacy Settings Section */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-wp-hud, [data-testid="prism-wp-hud"]) {
+  background: var(--ag-borealis-surface) !important;
+  backdrop-filter: none !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  box-shadow: var(--ag-borealis-shadow-e2) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) #ag-cs-settings-sec :is(.ag-cs-settings-fold-head, .ag-cs-about-box) {
+  background: var(--ag-borealis-surface) !important;
+  background-image: none !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  box-shadow: var(--ag-borealis-shadow-e1) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) #ag-cs-settings-sec :is(.ag-cs-repo-chip, [data-ag-cs-repo-status], .ag-cs-settings-ver, .ag-cs-repo-sync-btn) {
+  background: var(--ag-borealis-well) !important;
+  border: 0 !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) #ag-cs-settings-sec [role="group"][data-ui-kind="switch"] {
+  background: var(--ag-borealis-surface-high) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) #ag-cs-settings-sec [role="group"][data-ui-kind="switch"][data-switch-on="1"] {
+  background: var(--ag-borealis-accent) !important;
+}
+
+/* 6. Ch11 Prompt Suggester Cards & Chips */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="prism-suggest-trigger"], .ag-prism-sug-pill, .ag-prism-sug-chip) {
+  background: var(--ag-borealis-surface-high) !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  color: var(--ag-borealis-ink-2) !important;
+  box-shadow: none !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="prism-suggest-trigger"], .ag-prism-sug-pill, .ag-prism-sug-chip):hover {
+  background: var(--ag-borealis-hover) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-prism-sug-card {
+  background: var(--ag-borealis-surface) !important;
+  backdrop-filter: none !important;
+  border: 0 !important;
+  border-radius: 16px !important;
+  box-shadow: var(--ag-borealis-shadow-e2) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+/* 7. Ch16 Context Menu, /btw Card & Share Card */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-ctx-menu, .ag-cs-ctx-submenu, .ag-btw-card, .ag-btw-panel, [data-testid="prism-btw-card"], .ag-cs-share-modal, .ag-cs-share-card) {
+  background: var(--ag-borealis-surface) !important;
+  background-color: var(--ag-borealis-surface) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: 16px !important;
+  box-shadow: var(--ag-borealis-shadow-e3) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-ctx-item {
+  border: 0 !important;
+  border-radius: var(--ag-borealis-radius-xs) !important;
+  color: var(--ag-borealis-ink-2) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-ctx-item:hover {
+  background: var(--ag-borealis-hover) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+/* 8. Ch17 Project Partitions Popups & Dialogs */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-part-popup, .ag-prism-part-submenu, .ag-prism-part-dialog) {
+  background: var(--ag-borealis-surface) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  border: 0 !important;
+  border-radius: 16px !important;
+  box-shadow: var(--ag-borealis-shadow-e3) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-part-menu-item, .ag-prism-part-add-btn) {
+  border: 0 !important;
+  border-radius: var(--ag-borealis-radius-xs) !important;
+  color: var(--ag-borealis-ink-2) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-part-menu-item, .ag-prism-part-add-btn):hover {
+  background: var(--ag-borealis-hover) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+/* 9. Ch18 Side Panel Vertical Tabs */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-side-panel-strip], .ag-vtabs-strip):not([data-has-browser-hole="true"]) {
+  background: var(--ag-borealis-shell) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-side-panel-strip] button, .ag-vtabs-tab) {
+  border: 0 !important;
+  border-radius: var(--ag-borealis-radius-sm) !important;
+  color: var(--ag-borealis-ink-2) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-side-panel-strip] button, .ag-vtabs-tab):is(:hover, [aria-selected="true"], [data-active="true"], .is-active) {
+  background: var(--ag-borealis-pill-active) !important;
+  color: var(--ag-borealis-ink-1) !important;
+  box-shadow: var(--ag-borealis-shadow-e1) !important;
+}
+
+/* 10. Ch22 Visual Accents Suppression (Pure Borderless Ceramic Discipline) */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-liftoff-veil,
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-ag-cs-sonar="1"]::after,
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-ag-cs-fiber-camp]::after,
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-ag-cs-thought-streaming="1"]::after {
+  display: none !important;
+  opacity: 0 !important;
+  animation: none !important;
+}
+
+/* 11. Ch25 Composer Drafts & Quote Scope Pills */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="quote-scope-pill"], .ag-draft-pill, [data-testid="composer-draft-banner"]) {
+  background: var(--ag-borealis-well) !important;
+  border: 0 !important;
+  border-radius: var(--ag-borealis-radius-sm) !important;
+  color: var(--ag-borealis-ink-1) !important;
+  box-shadow: none !important;
+}
+
+/* 12. Ch27 Codex Flow Lightbox, Media Gallery & Customizations Nav */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cf-lb-hud, .ag-cf-lb-title, .ag-cf-gallery, .ag-cf-cust-back) {
+  background: var(--ag-borealis-surface) !important;
+  backdrop-filter: none !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  box-shadow: var(--ag-borealis-shadow-e2) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cf-lb-btn, .ag-cf-gal-toggle, .ag-cf-thumb) {
+  border: 0 !important;
+  border-radius: var(--ag-borealis-radius-xs) !important;
+  background: var(--ag-borealis-well) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cf-lb-btn, .ag-cf-gal-toggle, .ag-cf-cust-back):hover {
+  background: var(--ag-borealis-hover) !important;
+}
+
+/* 13. Ch28 Side Stage Annotation Basket & Mini Pod HUD */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-ann-basket, .ag-prism-side-stage-hud, [data-testid="prism-annotation-basket"], .ag-ss-pod, .ag-ss-hud) {
+  background: var(--ag-borealis-surface) !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  border: 0 !important;
+  border-radius: 16px !important;
+  box-shadow: var(--ag-borealis-shadow-e2) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}
+
+/* 14. Ch1 Code Fold & Outline Controls */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-code-fold-btn, .ag-cs-nav-fold-steps-btn) {
+  border: 0 !important;
+  background: var(--ag-borealis-surface-high) !important;
+  color: var(--ag-borealis-ink-2) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-code-fold-btn, .ag-cs-nav-fold-steps-btn):hover {
+  background: var(--ag-borealis-hover) !important;
+  color: var(--ag-borealis-ink-1) !important;
+}

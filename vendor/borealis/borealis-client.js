@@ -20,17 +20,33 @@
     workspaceFx: null,
     homeStage: null,
     prismCompat: null,
+    iconsStatus: null,
   };
 
   function resolvePolarity(doc, config) {
     const html = doc?.documentElement;
     const body = doc?.body;
+    const domOverride = html?.getAttribute?.('data-ag-cs-theme-override');
+    if (domOverride === 'light' || domOverride === 'dark') return domOverride;
+    const csTheme = html?.getAttribute?.('data-ag-cs-theme');
+    if (csTheme === 'light' || csTheme === 'dark') return csTheme;
+    const cls = `${String(html?.className || '')} ${String(body?.className || '')}`;
+    if (/(?:^|\s)(?:theme-light|light-theme|light|vs)(?:\s|$)/.test(cls)) return 'light';
+    if (/(?:^|\s)(?:theme-dark|dark-theme|dark|vs-dark)(?:\s|$)/.test(cls)) return 'dark';
+    const agyHtml = html?.getAttribute?.('data-agy-theme');
+    if (agyHtml === 'light' || agyHtml === 'dark') return agyHtml;
+    const agyBody = body?.getAttribute?.('data-agy-theme');
+    if (agyBody === 'light' || agyBody === 'dark') return agyBody;
+    try {
+      const gcs = root.getComputedStyle;
+      if (typeof gcs === 'function' && html) {
+        const cs = String(gcs(html)?.colorScheme || '').toLowerCase();
+        if (cs.includes('light') && !cs.includes('dark')) return 'light';
+        if (cs.includes('dark') && !cs.includes('light')) return 'dark';
+      }
+    } catch {}
     const override = config?.themeOverride;
     if (override === 'light' || override === 'dark') return override;
-    if (html?.getAttribute?.('data-ag-cs-theme') === 'light') return 'light';
-    if (html?.getAttribute?.('data-agy-theme') === 'light') return 'light';
-    if (body?.classList?.contains?.('light')) return 'light';
-    if (body?.getAttribute?.('data-agy-theme') === 'light') return 'light';
     return 'dark';
   }
 
@@ -48,6 +64,7 @@
     if (next) state.actionOrb?.pause?.();
     else state.actionOrb?.resume?.();
     state.homeStage?.setSuspended?.(next);
+    state.iconsStatus?.setSuspended?.(next);
   }
 
   function runSubmoduleScan(doc) {
@@ -59,10 +76,12 @@
       html?.setAttribute?.('data-ag-borealis-polarity', nextPolarity);
     }
     state.prismCompat?.sync?.(state.polarity);
+    state.iconsStatus?.sync?.(state.polarity, state.suspended);
     state.homeStage?.setPolarity?.(state.polarity);
     state.homeStage?.syncVisibility?.();
     state.actionOrb?.syncDom?.();
     state.workspaceFx?.sync?.();
+    state.modelPicker?.refreshPolarity?.(state.polarity);
     applyPauseState(doc);
   }
 
@@ -83,6 +102,11 @@
     if (!mods || !doc?.body) return;
     if (!state.prismCompat && typeof mods.createPrismCompatController === 'function') {
       state.prismCompat = mods.createPrismCompatController(doc);
+    }
+    if (!state.iconsStatus && typeof mods.createIconsStatusController === 'function') {
+      state.iconsStatus = mods.createIconsStatusController(doc, {
+        isSuspended: () => state.suspended || state.motionOff,
+      });
     }
     if (!state.workspaceFx && typeof mods.createWorkspaceFxController === 'function') {
       state.workspaceFx = mods.createWorkspaceFxController();
@@ -123,13 +147,13 @@
       try {
         obs.observe(doc.documentElement, {
           attributes: true,
-          attributeFilter: ['data-ag-cs-theme', 'data-ag-cs-win-blur', 'data-agy-theme', 'data-has-browser-hole', 'class'],
+          attributeFilter: ['data-ag-cs-theme', 'data-ag-cs-theme-override', 'data-ag-cs-win-blur', 'data-agy-theme', 'data-has-browser-hole', 'class', 'style'],
         });
         obs.observe(doc.body, {
           childList: true,
           subtree: true,
           attributes: true,
-          attributeFilter: ['class', 'data-agy-theme', 'data-has-browser-hole', 'disabled'],
+          attributeFilter: ['class', 'style', 'data-agy-theme', 'data-has-browser-hole', 'disabled', 'data-selected', 'data-ag-cs-row-running', 'data-ag-sub-running'],
         });
         state.observers.add(obs);
       } catch {}
@@ -207,6 +231,7 @@
       modelPicker: pickerStats,
       home: homeStats,
       prismCompat: state.prismCompat?.getDebugState?.() || null,
+      iconsStatus: state.iconsStatus?.getDebugState?.() || null,
     };
   }
 
@@ -232,11 +257,13 @@
     try { state.modelPicker?.destroy?.(); } catch {}
     try { state.workspaceFx?.destroy?.(); } catch {}
     try { state.homeStage?.destroy?.(); } catch {}
+    try { state.iconsStatus?.destroy?.(); } catch {}
     try { state.prismCompat?.destroy?.(); } catch {}
     state.actionOrb = null;
     state.modelPicker = null;
     state.workspaceFx = null;
     state.homeStage = null;
+    state.iconsStatus = null;
     state.prismCompat = null;
 
     root.__agPrismBorealisAssetBridge?.revokeAll?.();
