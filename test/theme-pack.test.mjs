@@ -167,6 +167,10 @@ test('Borealis mounts its preset, loads assets through the binding, and removes 
   assert.equal(typeof runtime.root.__agPrismBorealisOrbEngine.createBorealisOrbHost, 'function');
   assert.ok(runtime.root.__agPrismBorealisProps3DEngine);
   assert.equal(typeof runtime.root.__agPrismBorealisProps3DEngine.createProps3DStage, 'function');
+  assert.ok(runtime.root.__agPrismBorealisKitEngine);
+  assert.equal(typeof runtime.root.__agPrismBorealisKitEngine.createBorealisBrandMark, 'function');
+  assert.equal(typeof runtime.root.__agPrismBorealisKitEngine.SidebarStatusEngine, 'function');
+  assert.equal(typeof runtime.root.__agPrismBorealisKitEngine.runThemeCircularReveal, 'function');
   await runtime.root.__agPrismBorealisAssetBridge.loadAssetObjectUrl('sticker_banana.png');
   assert.equal(requests[0].themeId, 'borealis');
   assert.equal(requests[0].assetPath, 'sticker_banana.png');
@@ -178,6 +182,7 @@ test('Borealis mounts its preset, loads assets through the binding, and removes 
   assert.equal(runtime.root.__agPrismBorealisAssetBridge, undefined);
   assert.equal(runtime.root.__agPrismBorealisOrbEngine, undefined);
   assert.equal(runtime.root.__agPrismBorealisProps3DEngine, undefined);
+  assert.equal(runtime.root.__agPrismBorealisKitEngine, undefined);
   assert.deepEqual(runtime.revoked, ['blob:theme-asset-1']);
 });
 
