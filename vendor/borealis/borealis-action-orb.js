@@ -4,18 +4,16 @@
   const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const TAU = Math.PI * 2;
-  const CANVAS_W = 1.88;
-  const CANVAS_H = 1.56;
-  const RAD = 1 / CANVAS_H;
+  const RAD = 1 / 1.28;
   const RMAX = 1 / RAD;
   const SETTLE_MS = 420;
 
   const TARGETS = {
     idle: { aspectX: 1.0, scale: 0.88, wobble: 0.0, speed: 0.05, chroma: 0.3, inner: 0.0, rim: 0.0, spec: 0.0, aberr: 0.0, shift: 0.0, dormant: 1.0 },
-    ready: { aspectX: 1.0, scale: 1.08, wobble: 0.2, speed: 0.8, chroma: 1.24, inner: 0.44, rim: 1.26, spec: 0.4, aberr: 0.72, shift: 0.08, dormant: 0.0 },
-    running: { aspectX: 1.0, scale: 1.02, wobble: 0.72, speed: 1.45, chroma: 1.24, inner: 0.42, rim: 1.2, spec: 0.36, aberr: 0.78, shift: 0.22, dormant: 0.0 },
-    steer: { aspectX: 1.38, scale: 1.04, wobble: 0.54, speed: 1.85, chroma: 1.28, inner: 0.44, rim: 1.18, spec: 0.38, aberr: 0.85, shift: 0.34, dormant: 0.0 },
-    waiting: { aspectX: 1.0, scale: 0.98, wobble: 0.05, speed: 0.22, chroma: 0.64, inner: 0.16, rim: 0.38, spec: 0.1, aberr: 0.16, shift: 0.05, dormant: 0.34 },
+    ready: { aspectX: 1.0, scale: 1.04, wobble: 0.2, speed: 0.8, chroma: 1.24, inner: 0.44, rim: 1.26, spec: 0.4, aberr: 0.72, shift: 0.08, dormant: 0.0 },
+    running: { aspectX: 1.0, scale: 1.0, wobble: 0.72, speed: 1.45, chroma: 1.24, inner: 0.42, rim: 1.2, spec: 0.36, aberr: 0.78, shift: 0.22, dormant: 0.0 },
+    steer: { aspectX: 1.38, scale: 1.02, wobble: 0.54, speed: 1.85, chroma: 1.28, inner: 0.44, rim: 1.18, spec: 0.38, aberr: 0.85, shift: 0.34, dormant: 0.0 },
+    waiting: { aspectX: 1.0, scale: 0.96, wobble: 0.05, speed: 0.22, chroma: 0.64, inner: 0.16, rim: 0.38, spec: 0.1, aberr: 0.16, shift: 0.05, dormant: 0.34 },
     settling: { aspectX: 1.0, scale: 0.9, wobble: 0.0, speed: 0.08, chroma: 0.35, inner: 0.02, rim: 0.05, spec: 0.0, aberr: 0.02, shift: 0.0, dormant: 0.96 },
   };
 
@@ -30,10 +28,18 @@
   };
 
   const DORMANT_HOME = {
-    terracotta: ['#EFE3D8', '#E3D1C2'],
-    porcelain: ['#DCE5F4', '#CBD8EE'],
-    lilac_mint: ['#E4DCFA', '#D3E9E2'],
-    deep_night: ['#232E4D', '#2E3C63'],
+    light: {
+      terracotta: ['#EFE3D8', '#E3D1C2'],
+      porcelain: ['#DCE5F4', '#CBD8EE'],
+      lilac_mint: ['#E4DCFA', '#D3E9E2'],
+      deep_night: ['#232E4D', '#2E3C63'],
+    },
+    dark: {
+      terracotta: ['#3A2E2A', '#4A3A34'],
+      porcelain: ['#273044', '#333F59'],
+      lilac_mint: ['#2F2843', '#3D3456'],
+      deep_night: ['#232E4D', '#2E3C63'],
+    },
   };
 
   const VS = `#version 300 es
@@ -438,16 +444,26 @@ void main(){
       const breath = !reduced && inst.state === 'waiting' ? 0.026 * Math.sin(nowMs * 0.0022) : 0;
       const effScale = Math.max(0.2, cur.scale + pulse + breath);
 
+      const isWide = inst.state === 'steer' || cur.aspectX > 1.04;
+      inst.slot.setAttribute('data-orb-wide', isWide ? '1' : '0');
+      const cssW = isWide ? 54 : 36;
+      const cssH = 34;
+      const preset = ctx.getPreset();
+      const pol = inst.isHome && preset === 'deep_night' ? 'dark' : ctx.getPolarity();
+      const homeMap = DORMANT_HOME[pol] || DORMANT_HOME.dark;
+      const dormPair = inst.isHome ? (homeMap[preset] || homeMap.terracotta) : (DORMANT_WS[pol] || DORMANT_WS.dark);
+
       const sr = getSharedGl(doc);
       if (!sr || !inst.ctx2d) {
         if (inst.ctx2d) {
-          const w = 68; const h = 56;
-          if (inst.canvas.width !== w) { inst.canvas.width = w; inst.canvas.height = h; }
-          inst.ctx2d.clearRect(0, 0, w, h);
-          const dorm = inst.isHome ? (DORMANT_HOME[ctx.getPreset()] || DORMANT_HOME.terracotta) : DORMANT_WS[ctx.getPolarity()];
-          inst.ctx2d.fillStyle = cur.dormant > 0.7 ? dorm[0] : '#246BFD';
+          if (inst.canvas.width !== cssW || inst.canvas.height !== cssH) {
+            inst.canvas.width = cssW;
+            inst.canvas.height = cssH;
+          }
+          inst.ctx2d.clearRect(0, 0, cssW, cssH);
+          inst.ctx2d.fillStyle = cur.dormant > 0.7 ? dormPair[0] : '#246BFD';
           inst.ctx2d.beginPath();
-          inst.ctx2d.ellipse(w / 2, h / 2, 18 * cur.aspectX * effScale, 18 * effScale, 0, 0, TAU);
+          inst.ctx2d.ellipse(cssW / 2, cssH / 2, 12.5 * cur.aspectX * effScale, 12.5 * effScale, 0, 0, TAU);
           inst.ctx2d.fill();
           drawCount += 1;
         }
@@ -455,15 +471,13 @@ void main(){
       }
 
       const dpr = Math.min(Number(root.devicePixelRatio) || 1, 2);
-      const w = Math.max(2, Math.round(36 * CANVAS_W * dpr));
-      const h = Math.max(2, Math.round(36 * CANVAS_H * dpr));
+      const w = Math.max(2, Math.round(cssW * dpr));
+      const h = Math.max(2, Math.round(cssH * dpr));
       const gl = sr.gl;
       if (sr.canvas.width < w || sr.canvas.height < h) {
         sr.canvas.width = Math.max(sr.canvas.width, w);
         sr.canvas.height = Math.max(sr.canvas.height, h);
       }
-      const pol = inst.isHome ? (ctx.getPreset() === 'deep_night' ? 'dark' : 'light') : ctx.getPolarity();
-      const dormPair = inst.isHome ? (DORMANT_HOME[ctx.getPreset()] || DORMANT_HOME.terracotta) : DORMANT_WS[pol];
       gl.useProgram(sr.prog);
       gl.viewport(0, 0, w, h);
       gl.uniform2f(sr.U.uRes, w, h);

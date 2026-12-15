@@ -1,10 +1,16 @@
 /* Borealis Theme Pack - 1:1 Verbatim 7.0 Velvet Orb, R21 3D Props & M3E Studio Home Stage (Pure ASCII) */
 
+html[data-ag-cs-style][data-ag-theme-id="borealis"] .agy-home,
 html[data-ag-theme-id="borealis"] .agy-home {
   --ag-br-orb-vis: clamp(96px, 8.8vw, 146px);
   --ag-br-orb-css: calc(var(--ag-br-orb-vis) / 0.785);
   position: relative !important;
   overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  padding: 0 !important;
   background-color: var(--ag-borealis-home-bg) !important;
   color: var(--ag-borealis-home-ink-1) !important;
   font-family: var(--ag-borealis-sans) !important;
@@ -21,29 +27,79 @@ html[data-ag-theme-id="borealis"][data-has-browser-hole="true"] .ag-br-home-stag
   display: none !important;
 }
 
-/* Suppress classic ripple/home-panel overlays inside Home while Borealis 4-Studio Stage is mounted */
+/* Suppress classic ripple/Studio home-panel & native greeting cleanly when Borealis mounts */
+html[data-ag-cs-style][data-ag-theme-id="borealis"] .agy-home .ag-cs-ripple-host,
+html[data-ag-cs-style][data-ag-theme-id="borealis"] .agy-home .ag-cs-home-panel,
+html[data-ag-cs-style][data-ag-theme-id="borealis"] .agy-home .ag-cs-home-panel-seat,
 html[data-ag-theme-id="borealis"] .agy-home .ag-cs-ripple-host,
 html[data-ag-theme-id="borealis"] .agy-home .ag-cs-home-panel,
-html[data-ag-theme-id="borealis"] .agy-home .ag-cs-home-panel-seat {
+html[data-ag-theme-id="borealis"] .agy-home .ag-cs-home-panel-seat,
+html[data-ag-theme-id="borealis"] .agy-home[data-ag-br-home-ready="1"] [data-testid="home-greeting"],
+html[data-ag-theme-id="borealis"] .agy-home[data-ag-br-home-ready="1"] [data-ag-br-home-greeting-wrap="1"],
+html[data-ag-theme-id="borealis"] .agy-home[data-ag-br-home-ready="1"] div[style*="flex-basis"] {
   display: none !important;
 }
 
-/* Hide default native home greeting & logo cleanly when Borealis Home Stage mounts */
-html[data-ag-theme-id="borealis"] .agy-home[data-ag-br-home-ready="1"] [data-testid="home-greeting"] {
-  display: none !important;
-}
-
-html[data-ag-theme-id="borealis"] .agy-home[data-ag-br-home-ready="1"] > div:not(.ag-br-home-stage-layer):not(.ag-cs-ripple-host) {
+/* Center native Home inner column & beat style.css:314/321 studio/crab paddings on 2.41.1 + replica */
+html[data-ag-cs-style][data-ag-theme-id="borealis"] .agy-home[data-ag-br-home-ready="1"] > div:not(.ag-cs-ripple-host):not([data-testid*="home-wallpaper"]):not(.home-wallpaper):not(.plugin-theme-home-wallpaper),
+html[data-ag-theme-id="borealis"] .agy-home[data-ag-br-home-ready="1"] > div:not(.ag-cs-ripple-host):not([data-testid*="home-wallpaper"]):not(.home-wallpaper):not(.plugin-theme-home-wallpaper) {
   position: relative !important;
   z-index: 12 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  margin: 0 auto !important;
+  padding: 0 24px 66px 24px !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
   justify-content: flex-end !important;
-  padding-bottom: 68px !important;
-  margin-top: auto !important;
-  max-width: 680px !important;
+  pointer-events: none !important;
 }
 
-html[data-ag-theme-id="borealis"] .agy-home[data-ag-br-home-ready="1"] > div:not(.ag-br-home-stage-layer):not(.ag-cs-ripple-host) > div:first-child {
-  display: none !important;
+html[data-ag-cs-style][data-ag-cs-home="studio"][data-ag-theme-id="borealis"] .agy-home > div:not(.ag-cs-ripple-host) > div:first-child,
+html[data-ag-cs-style][data-ag-cs-home="studio"][data-ag-cs-has-crab="1"][data-ag-theme-id="borealis"] .agy-home > div:not(.ag-cs-ripple-host) > div:first-child,
+html[data-ag-cs-style][data-ag-theme-id="borealis"] .agy-home[data-ag-br-home-ready="1"] > div:not(.ag-cs-ripple-host) > div:first-child {
+  width: 100% !important;
+  max-width: 680px !important;
+  min-height: 100% !important;
+  margin-inline: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  padding-block: 0 !important;
+  padding-bottom: 0 !important;
+  gap: 10px !important;
+  pointer-events: none !important;
+}
+
+html[data-ag-theme-id="borealis"] .agy-home[data-ag-br-home-ready="1"] .mt-auto,
+html[data-ag-theme-id="borealis"] .agy-home[data-ag-br-home-ready="1"] [data-testid="agent-input-box"],
+html[data-ag-theme-id="borealis"] .agy-home[data-ag-br-home-ready="1"] [data-ag-br-home-ws-bar="1"] {
+  width: 100% !important;
+  max-width: 680px !important;
+  margin-inline: auto !important;
+  pointer-events: auto !important;
+}
+
+/* Native workspace selector bar centered cleanly above Home composer */
+html[data-ag-theme-id="borealis"] .agy-home[data-ag-br-home-ready="1"] [data-ag-br-home-ws-bar="1"] {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  color: var(--ag-borealis-home-ink-2) !important;
+}
+
+html[data-ag-theme-id="borealis"] .agy-home[data-ag-br-home-ready="1"] [data-ag-br-home-ws-bar="1"] :is(button, select, [role="combobox"]) {
+  background: var(--ag-borealis-home-pill) !important;
+  color: var(--ag-borealis-home-ink-1) !important;
+  border: 0 !important;
+  outline: 0 !important;
+  border-radius: 999px !important;
+  box-shadow: none !important;
 }
 
 html[data-ag-theme-id="borealis"][data-ag-borealis-preset] body .agy-home [data-testid="agent-input-box"] .surface-composer {
@@ -91,14 +147,15 @@ html[data-ag-theme-id="borealis"][data-ag-borealis-preset] body .agy-home [data-
   box-shadow: none !important;
 }
 
-/* Layered Stage Container */
-html[data-ag-theme-id="borealis"] .agy-home > .ag-br-home-stage-layer,
+/* Layered Stage Container (<section> completely bypasses style.css:198 > div rule) */
+html[data-ag-cs-style][data-ag-theme-id="borealis"] .agy-home > section.ag-br-home-stage-layer,
+html[data-ag-theme-id="borealis"] .agy-home > section.ag-br-home-stage-layer,
 html[data-ag-theme-id="borealis"] .ag-br-home-stage-layer {
   position: absolute !important;
   inset: 0 !important;
   width: 100% !important;
   height: 100% !important;
-  pointer-events: none;
+  pointer-events: none !important;
   z-index: 1 !important;
   overflow: hidden;
   user-select: none;
@@ -152,8 +209,8 @@ html[data-ag-theme-id="borealis"] .ag-br-home-title {
   transition: color 240ms ease;
 }
 
-/* Baseline Orb Period Slot: 0 circular mask, 0 CSS shadow, overflow: visible for #whipCanvas */
-html[data-ag-theme-id="borealis"] .ag-br-orb-slot {
+/* Baseline Orb Period Slot: dedicated class avoids colliding with composer Action Orb */
+html[data-ag-theme-id="borealis"] .ag-br-home-orb-slot {
   position: relative;
   z-index: 6;
   display: inline-block;
@@ -286,6 +343,10 @@ html[data-ag-theme-id="borealis"] .ag-br-home-bar {
   gap: 10px;
   pointer-events: auto;
   white-space: nowrap;
+}
+
+html[data-ag-theme-id="borealis"] .ag-br-home-stat-pill[hidden] {
+  display: none !important;
 }
 
 html[data-ag-theme-id="borealis"] .ag-br-home-stat-pill,

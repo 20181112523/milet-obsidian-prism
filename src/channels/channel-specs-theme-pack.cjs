@@ -18,6 +18,7 @@ const THEME_PACK_SPECS = Object.freeze([
       'vendor/borealis/borealis-asset-bridge.js',
       'vendor/borealis/engines/borealis-orb-v7.bundle.js',
       'vendor/borealis/engines/borealis-props-3d.bundle.js',
+      'vendor/borealis/borealis-prism-compat.js',
       'vendor/borealis/borealis-action-orb.js',
       'vendor/borealis/borealis-model-picker.js',
       'vendor/borealis/borealis-workspace-fx.js',

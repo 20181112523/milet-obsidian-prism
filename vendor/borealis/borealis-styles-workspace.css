@@ -1,14 +1,28 @@
 /* Borealis Theme Pack - Borderless Ceramic Workspace, Action Orb & Dual-Sheet Picker (Pure ASCII) */
 
-/* 1. Shell, Sidebar & Main Column Neutral Ceramic Chassis */
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] .ag-cs-prism-rim-cv,
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] .ag-cs-conv-aura-host,
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] .ag-cs-snow-shed-cv,
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] [data-ag-cs-prism-box="1"]::before,
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] [data-ag-cs-prism-box="1"] .surface-composer-card::before,
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] [data-ag-cs-caustic="1"]::after {
+/* 1. Shell, Sidebar, Real 2.41.1 Topbar & Main Column Neutral Ceramic Chassis + Global Ch10 Mascot Auto-Hide */
+html[data-ag-cs-style][data-ag-theme-id="borealis"] .ag-cs-prism-rim-cv,
+html[data-ag-cs-style][data-ag-theme-id="borealis"] .ag-cs-conv-aura-host,
+html[data-ag-cs-style][data-ag-theme-id="borealis"] .ag-cs-snow-shed-cv,
+html[data-ag-cs-style][data-ag-theme-id="borealis"] [data-ag-cs-prism-box="1"]::before,
+html[data-ag-cs-style][data-ag-theme-id="borealis"] [data-ag-cs-prism-box="1"] .surface-composer-card::before,
+html[data-ag-cs-style][data-ag-theme-id="borealis"] [data-ag-cs-caustic="1"]::after,
+html[data-ag-theme-id="borealis"] .ag-cs-crab,
+html[data-ag-theme-id="borealis"] .ag-cs-dual-stage,
+html[data-ag-theme-id="borealis"] .ag-cs-crab-stage,
+html[data-ag-theme-id="borealis"] .ag-cs-mascot-stage,
+html[data-ag-theme-id="borealis"] .ag-cs-mascot,
+html[data-ag-theme-id="borealis"] .ag-v2-mascot-stage,
+html[data-ag-theme-id="borealis"] .ag-v2-habitat-prop,
+html[data-ag-theme-id="borealis"] [data-ag-cs-mascot] {
   display: none !important;
   opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"][data-ag-cs-has-crab="1"] [data-testid="conversation-view"] [data-testid="autoscroll-viewport"] > div.mx-auto.w-full {
+  padding-bottom: 18px !important;
 }
 
 html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="title-menu-bar"],
@@ -31,49 +45,57 @@ html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body .border-b {
   backdrop-filter: none !important;
 }
 
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="title-menu-bar"],
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body .bg-shell {
+/* Real Antigravity 2.41.1 Topbar, Inset Shell, Sidebar & Splitters (Beats style.css:176 + inline vars, cutout-safe) */
+html[data-ag-cs-style][data-ag-theme-id="borealis"][data-ag-borealis-polarity]:not([data-ag-cs-palette="host"]) :is(div.agy-inset-shell, div.agy-shell, [aria-label="Sidebar"], [aria-label="Sidebar"].bg-sidebar, [aria-label="Sidebar"] > div.shrink-0[style*="height: 46px"], [data-testid="pinned-section-header"].bg-sidebar, div.shrink-0[style*="height: 46px"], [data-testid="tiling-splitter"] > [data-splitter-band], [data-testid="title-menu-bar"], .bg-shell):not([data-has-browser-hole="true"]),
+html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] :is(div.agy-inset-shell, div.agy-shell, [aria-label="Sidebar"], [aria-label="Sidebar"].bg-sidebar, [data-testid="pinned-section-header"].bg-sidebar, div.shrink-0[style*="height: 46px"], [data-testid="title-menu-bar"], .bg-shell):not([data-has-browser-hole="true"]) {
+  background: var(--ag-borealis-shell) !important;
   background-color: var(--ag-borealis-shell) !important;
-}
-
-html[data-ag-theme-id="borealis"] body {
-  font-family: var(--ag-borealis-sans);
-  color: var(--ag-borealis-ink-1);
-}
-
-html[data-ag-theme-id="borealis"] [data-testid="sidebar-split"] {
-  background-color: var(--ag-borealis-shell) !important;
-}
-
-html[data-ag-theme-id="borealis"] [data-testid="sidebar-split"] > div:first-child,
-html[data-ag-theme-id="borealis"] [data-testid="sidebar-split"] .bg-sidebar {
-  background-color: var(--ag-borealis-shell) !important;
+  background-image: none !important;
+  --shell-canvas: var(--ag-borealis-shell) !important;
+  --color-sidebar: var(--ag-borealis-shell) !important;
+  --sidebar: var(--ag-borealis-shell) !important;
   border-color: transparent !important;
 }
 
+html[data-ag-cs-style][data-ag-theme-id="borealis"] [data-testid="sidebar-split"] div.contents,
+html[data-ag-theme-id="borealis"] [data-testid="sidebar-split"] div.contents {
+  --color-sidebar: var(--ag-borealis-shell) !important;
+  --sidebar: var(--ag-borealis-shell) !important;
+  --shell-canvas: var(--ag-borealis-shell) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"][data-ag-borealis-polarity]:not([data-ag-cs-palette="host"]) :is(div.agy-sheet[data-sheet-inset], [data-tiling-pane], [data-ag-cs-conv-seat="1"], [data-testid="aux-pane-split"] > div:first-child):not([data-has-browser-hole="true"]),
+html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] :is(div.agy-sheet[data-sheet-inset], [data-tiling-pane], [data-ag-cs-conv-seat="1"], [data-testid="aux-pane-split"] > div:first-child):not([data-has-browser-hole="true"]) {
+  background: var(--ag-borealis-canvas) !important;
+  background-color: var(--ag-borealis-canvas) !important;
+  background-image: none !important;
+  --shell-canvas: var(--ag-borealis-shell) !important;
+}
+
+html[data-ag-cs-style][data-ag-theme-id="borealis"] :is([data-testid="sidebar-split"], [data-testid="aux-pane-split"][data-ag-cs-aux-dual="1"]) > div:nth-child(2):not([data-sash-handle]),
 html[data-ag-theme-id="borealis"] [data-testid="sidebar-sash"] {
+  background: transparent !important;
   background-color: transparent !important;
 }
 
-html[data-ag-theme-id="borealis"] [data-testid="aux-pane-split"] > div:first-child {
-  background-color: var(--ag-borealis-canvas) !important;
-}
+html[data-ag-theme-id="borealis"] body { font-family: var(--ag-borealis-sans); color: var(--ag-borealis-ink-1); }
+html[data-ag-theme-id="borealis"] [data-testid="sidebar-split"] { background-color: var(--ag-borealis-shell) !important; }
+html[data-ag-theme-id="borealis"] [data-testid="sidebar-split"] > div:first-child,
+html[data-ag-theme-id="borealis"] [data-testid="sidebar-split"] .bg-sidebar { background-color: var(--ag-borealis-shell) !important; border-color: transparent !important; }
 
-html[data-ag-theme-id="borealis"] [data-testid="conversation-row-sidebar"] {
-  border-radius: var(--ag-borealis-radius-sm) !important;
-  border: none !important;
-  transition: background-color 150ms ease, color 150ms ease, box-shadow 180ms ease;
+html[data-ag-theme-id="borealis"] nav[aria-label="Breadcrumb"],
+html[data-ag-theme-id="borealis"] [data-testid="pane-titlebar-toolbar"] button {
+  color: var(--ag-borealis-ink-2) !important;
+  border: 0 !important;
 }
-
-html[data-ag-theme-id="borealis"] [data-testid="conversation-row-sidebar"][data-selected="true"] {
-  background-color: var(--ag-borealis-pill-active) !important;
+html[data-ag-theme-id="borealis"] [data-testid="pane-titlebar-toolbar"] button:hover {
+  background: var(--ag-borealis-hover) !important;
   color: var(--ag-borealis-ink-1) !important;
-  box-shadow: var(--ag-borealis-shadow-e1) !important;
 }
 
-html[data-ag-theme-id="borealis"] [data-testid="conversation-row-sidebar"]:hover:not([data-selected="true"]) {
-  background-color: var(--ag-borealis-hover) !important;
-}
+html[data-ag-theme-id="borealis"] [data-testid="conversation-row-sidebar"] { border-radius: var(--ag-borealis-radius-sm) !important; border: none !important; transition: background-color 150ms ease, color 150ms ease, box-shadow 180ms ease; }
+html[data-ag-theme-id="borealis"] [data-testid="conversation-row-sidebar"][data-selected="true"] { background-color: var(--ag-borealis-pill-active) !important; color: var(--ag-borealis-ink-1) !important; box-shadow: var(--ag-borealis-shadow-e1) !important; }
+html[data-ag-theme-id="borealis"] [data-testid="conversation-row-sidebar"]:hover:not([data-selected="true"]) { background-color: var(--ag-borealis-hover) !important; }
 
 html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="overview-panel-host"] [data-testid="overview-panel-host-sibling"].animate-overview-panel,
 html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="overview-panel-host"] [data-ag-cs-overview-shell="1"],
@@ -349,6 +371,14 @@ html[data-ag-theme-id="borealis"][data-ag-borealis-polarity] body [data-testid="
   background: var(--ag-borealis-hover) !important;
 }
 
+/* Neutralize Ch14 purple effort text inside model selector trigger */
+html[data-ag-cs-style][data-ag-theme-id="borealis"] [data-testid="model-selector-trigger"] [data-ces-part="trigger-effort"],
+html[data-ag-theme-id="borealis"] [data-testid="model-selector-trigger"] [data-ces-part="trigger-effort"] {
+  color: var(--ag-borealis-ink-2) !important;
+  font-weight: 500 !important;
+  opacity: 0.86 !important;
+}
+
 html[data-ag-theme-id="borealis"] .ag-br-composer-ripple {
   position: absolute;
   inset: 0;
@@ -391,9 +421,10 @@ html[data-ag-theme-id="borealis"] [data-ag-br-native-send-hidden="1"] {
 
 html[data-ag-theme-id="borealis"] .ag-br-orb-slot {
   position: relative;
-  width: 36px;
-  height: 34px;
-  margin-left: 4px;
+  width: 30px;
+  height: 28px;
+  margin-left: 6px;
+  margin-right: 4px;
   display: grid;
   place-items: center;
   overflow: visible;
@@ -402,8 +433,9 @@ html[data-ag-theme-id="borealis"] .ag-br-orb-slot {
 }
 
 html[data-ag-theme-id="borealis"] .ag-br-orb-slot[data-orb-state="steer"] {
-  width: 54px;
-  margin-left: 8px;
+  width: 48px;
+  margin-left: 6px;
+  margin-right: 4px;
 }
 
 html[data-ag-theme-id="borealis"] .ag-br-orb-btn {
@@ -452,10 +484,16 @@ html[data-ag-theme-id="borealis"] .ag-br-orb-canvas {
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: 68px;
-  height: 56px;
+  width: 36px;
+  height: 34px;
   pointer-events: none;
   z-index: 0;
+}
+
+html[data-ag-theme-id="borealis"] .ag-br-orb-slot[data-orb-wide="1"] .ag-br-orb-canvas,
+html[data-ag-theme-id="borealis"] .ag-br-orb-slot[data-orb-state="steer"] .ag-br-orb-canvas {
+  width: 54px;
+  height: 34px;
 }
 
 html[data-ag-theme-id="borealis"] .ag-br-orb-glyph-layer {

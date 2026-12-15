@@ -11,88 +11,24 @@
 
   const PRESET_SPECS = {
     terracotta: {
-      label: 'Terracotta',
-      swatch: '#ee9b6b',
-      light: {
-        baseBg: '#f6efe7',
-        leftArch: '#ead6c2',
-        podiumColor: '#ee9b6b',
-        rimTint: [0.98, 0.66, 0.48],
-        propsEnv: 'terracotta',
-      },
-      dark: {
-        baseBg: '#171312',
-        leftArch: '#2b201b',
-        podiumColor: '#b9653f',
-        rimTint: [0.78, 0.46, 0.34],
-        propsEnv: 'midnight',
-      },
-      podiumShape: 'cookie12',
-      podiumRot: 0,
-      defaultClockShape: 0,
+      label: 'Terracotta', swatch: '#ee9b6b', podiumShape: 'cookie12', podiumRot: 0, defaultClockShape: 0,
+      light: { baseBg: '#f6efe7', leftArch: '#ead6c2', podiumColor: '#ee9b6b', rimTint: [0.98, 0.66, 0.48], propsEnv: 'terracotta' },
+      dark: { baseBg: '#171312', leftArch: '#2b201b', podiumColor: '#b9653f', rimTint: [0.78, 0.46, 0.34], propsEnv: 'midnight' },
     },
     porcelain: {
-      label: 'Porcelain',
-      swatch: '#8fb9fa',
-      light: {
-        baseBg: '#f3f6fb',
-        leftArch: '#dce8fc',
-        podiumColor: '#8fb9fa',
-        rimTint: [0.62, 0.80, 0.92],
-        propsEnv: 'mint',
-      },
-      dark: {
-        baseBg: '#13161e',
-        leftArch: '#1e2638',
-        podiumColor: '#3b64b8',
-        rimTint: [0.36, 0.56, 0.90],
-        propsEnv: 'midnight',
-      },
-      podiumShape: 'softSquare',
-      podiumRot: -8,
-      defaultClockShape: 2,
+      label: 'Porcelain', swatch: '#8fb9fa', podiumShape: 'softSquare', podiumRot: -8, defaultClockShape: 2,
+      light: { baseBg: '#f3f6fb', leftArch: '#dce8fc', podiumColor: '#8fb9fa', rimTint: [0.62, 0.80, 0.92], propsEnv: 'mint' },
+      dark: { baseBg: '#13161e', leftArch: '#1e2638', podiumColor: '#3b64b8', rimTint: [0.36, 0.56, 0.90], propsEnv: 'midnight' },
     },
     lilac_mint: {
-      label: 'Lilac Mint',
-      swatch: '#b399f4',
-      light: {
-        baseBg: '#f3eefa',
-        leftArch: '#cbeee4',
-        podiumColor: '#b399f4',
-        rimTint: [0.72, 0.66, 0.98],
-        propsEnv: 'lilac',
-      },
-      dark: {
-        baseBg: '#15121d',
-        leftArch: '#193131',
-        podiumColor: '#6f55b8',
-        rimTint: [0.56, 0.46, 0.90],
-        propsEnv: 'midnight',
-      },
-      podiumShape: 'clover4',
-      podiumRot: 14,
-      defaultClockShape: 1,
+      label: 'Lilac Mint', swatch: '#b399f4', podiumShape: 'clover4', podiumRot: 14, defaultClockShape: 1,
+      light: { baseBg: '#f3eefa', leftArch: '#cbeee4', podiumColor: '#b399f4', rimTint: [0.72, 0.66, 0.98], propsEnv: 'lilac' },
+      dark: { baseBg: '#15121d', leftArch: '#193131', podiumColor: '#6f55b8', rimTint: [0.56, 0.46, 0.90], propsEnv: 'midnight' },
     },
     deep_night: {
-      label: 'Deep Night',
-      swatch: '#2654f0',
-      light: {
-        baseBg: '#060810',
-        leftArch: '#142654',
-        podiumColor: '#2654f0',
-        rimTint: [0.22, 0.50, 0.94],
-        propsEnv: 'midnight',
-      },
-      dark: {
-        baseBg: '#060810',
-        leftArch: '#142654',
-        podiumColor: '#2654f0',
-        rimTint: [0.22, 0.50, 0.94],
-        propsEnv: 'midnight',
-      },
-      podiumShape: 'flower8',
-      podiumRot: 14,
-      defaultClockShape: 0,
+      label: 'Deep Night', swatch: '#2654f0', podiumShape: 'flower8', podiumRot: 14, defaultClockShape: 0,
+      light: { baseBg: '#060810', leftArch: '#142654', podiumColor: '#2654f0', rimTint: [0.22, 0.50, 0.94], propsEnv: 'midnight' },
+      dark: { baseBg: '#060810', leftArch: '#142654', podiumColor: '#2654f0', rimTint: [0.22, 0.50, 0.94], propsEnv: 'midnight' },
     },
   };
 
@@ -183,6 +119,9 @@
     let clockPathEl = null;
     let clockFaceEl = null;
     let clockTimer = 0;
+    let statsPillEl = null;
+    let taggedGreetingWrap = null;
+    let taggedWsBar = null;
     let presetBtns = [];
     let skinBtns = [];
 
@@ -387,37 +326,55 @@
       }
     }
 
+    function refreshLiveStats() {
+      if (!statsPillEl || destroyed) return;
+      const compat = mods.prismCompat;
+      const snap = compat && typeof compat.readHomeTelemetry === 'function' ? compat.readHomeTelemetry() : null;
+      const segs = snap && Array.isArray(snap.segments) ? snap.segments : [];
+      statsPillEl.replaceChildren();
+      if (segs.length === 0) {
+        statsPillEl.hidden = true;
+        return;
+      }
+      for (let i = 0; i < segs.length; i += 1) {
+        const item = segs[i];
+        if (item.sep) {
+          const div = doc.createElement('span');
+          div.className = 'ag-br-home-dock-sep';
+          statsPillEl.appendChild(div);
+          continue;
+        }
+        const seg = doc.createElement('span');
+        seg.className = 'ag-br-home-stat-seg';
+        if (item.dot) {
+          const dot = doc.createElement('span');
+          dot.className = `ag-br-home-stat-dot ${item.dot}`;
+          seg.appendChild(dot);
+        }
+        if (item.label) {
+          const lbl = doc.createElement('span');
+          lbl.className = 'ag-br-home-stat-lbl';
+          lbl.textContent = item.label;
+          seg.appendChild(lbl);
+        }
+        const vEl = doc.createElement('strong');
+        vEl.className = 'ag-br-home-stat-val';
+        vEl.textContent = item.value;
+        seg.appendChild(vEl);
+        statsPillEl.appendChild(seg);
+      }
+      statsPillEl.hidden = false;
+    }
+
     function buildBottomBar() {
       const bar = createEl(doc, 'div', 'ag-br-home-bar');
       bar.setAttribute('data-testid', 'borealis-home-dock');
 
-      /* Left lightweight telemetry capsules matching qa_V631_clock_verify.png */
-      const statsPill = createEl(doc, 'div', 'ag-br-home-stat-pill');
-      const addMetric = (dotCls, label, val) => {
-        const seg = doc.createElement('span');
-        seg.className = 'ag-br-home-stat-seg';
-        if (dotCls) {
-          const dot = doc.createElement('span');
-          dot.className = `ag-br-home-stat-dot ${dotCls}`;
-          seg.appendChild(dot);
-        }
-        const lbl = doc.createElement('span');
-        lbl.className = 'ag-br-home-stat-lbl';
-        lbl.textContent = label;
-        const vEl = doc.createElement('strong');
-        vEl.className = 'ag-br-home-stat-val';
-        vEl.textContent = val;
-        seg.appendChild(lbl);
-        seg.appendChild(vEl);
-        statsPill.appendChild(seg);
-      };
-      addMetric('is-cobalt', 'Gemini', '78%');
-      addMetric('is-sage', 'GPT', '91%');
-      const div1 = doc.createElement('span');
-      div1.className = 'ag-br-home-dock-sep';
-      statsPill.appendChild(div1);
-      addMetric('', '148 会话', '4.82M');
-      bar.appendChild(statsPill);
+      /* Left live telemetry capsule: 100% real data only, hidden when offline/unavailable */
+      statsPillEl = createEl(doc, 'div', 'ag-br-home-stat-pill');
+      statsPillEl.hidden = true;
+      bar.appendChild(statsPillEl);
+      refreshLiveStats();
 
       /* Right Studio Preset + Velvet Skin switcher capsule */
       const dock = createEl(doc, 'div', 'ag-br-home-dock');
@@ -489,6 +446,14 @@
         stageEl.remove?.();
         stageEl = null;
       }
+      if (taggedGreetingWrap) {
+        taggedGreetingWrap.removeAttribute?.('data-ag-br-home-greeting-wrap');
+        taggedGreetingWrap = null;
+      }
+      if (taggedWsBar) {
+        taggedWsBar.removeAttribute?.('data-ag-br-home-ws-bar');
+        taggedWsBar = null;
+      }
       if (hostHome) {
         hostHome.removeAttribute?.('data-ag-br-home-ready');
         hostHome = null;
@@ -502,8 +467,30 @@
       clockBtn = null;
       clockPathEl = null;
       clockFaceEl = null;
+      statsPillEl = null;
       presetBtns = [];
       skinBtns = [];
+    }
+
+    function tagHomeAuxiliaryNodes(homeEl) {
+      const inputBox = homeEl.querySelector?.('[data-testid="agent-input-box"]');
+      const greeting = homeEl.querySelector?.('[data-testid="home-greeting"]');
+      if (greeting && inputBox) {
+        let wrap = greeting;
+        while (wrap.parentElement && wrap.parentElement !== homeEl && !wrap.parentElement.contains(inputBox)) {
+          wrap = wrap.parentElement;
+        }
+        wrap.setAttribute('data-ag-br-home-greeting-wrap', '1');
+        taggedGreetingWrap = wrap;
+      }
+      const boxParent = inputBox?.parentElement;
+      if (boxParent && boxParent !== homeEl) {
+        const prev = inputBox.previousElementSibling;
+        if (prev && prev !== stageEl && prev !== taggedGreetingWrap && !prev.classList?.contains('ag-cs-home-panel-seat')) {
+          prev.setAttribute('data-ag-br-home-ws-bar', '1');
+          taggedWsBar = prev;
+        }
+      }
     }
 
     function mount(homeEl) {
@@ -514,7 +501,7 @@
       hostHome = homeEl;
       hostHome.setAttribute('data-ag-br-home-ready', '1');
 
-      stageEl = createEl(doc, 'div', 'ag-br-home-stage-layer');
+      stageEl = createEl(doc, 'section', 'ag-br-home-stage-layer');
       stageEl.setAttribute('data-testid', 'borealis-home-stage');
 
       bgCanvas = createEl(doc, 'canvas', 'ag-br-home-bg-canvas');
@@ -528,7 +515,7 @@
       const heroRow = createEl(doc, 'div', 'ag-br-home-hero');
       const titleEl = createEl(doc, 'h1', 'ag-br-home-title');
       titleEl.textContent = 'Make it real';
-      orbSlotEl = createEl(doc, 'span', 'ag-br-orb-slot');
+      orbSlotEl = createEl(doc, 'span', 'ag-br-home-orb-slot');
       orbSlotEl.setAttribute('data-testid', 'borealis-home-orb');
       const orbAnchor = createEl(doc, 'span', 'ag-br-orb-anchor');
       orbCanvas = createEl(doc, 'canvas', 'ag-br-home-orb-canvas');
@@ -575,6 +562,8 @@
       stageEl.appendChild(buildBottomBar());
 
       homeEl.insertBefore(stageEl, homeEl.firstChild || null);
+      tagHomeAuxiliaryNodes(homeEl);
+      mods.prismCompat?.requestUsageSummary?.(() => refreshLiveStats());
 
       /* Boot 100% Verbatim 7.0 Borealis Orb Engine & R21 Three.js 4-Sculpture Engine */
       const activeSpec = resolveStudio(presetId, polarity);
@@ -612,7 +601,7 @@
             initialEnv: activeSpec.propsEnv,
             getOrbCircle,
             initialSuspended: suspended,
-            interactiveUiSelector: 'button, a, input, [contenteditable="true"], .ag-br-home-bar, .ag-br-clock, .ag-br-orb-slot, .surface-composer, [data-testid="agent-input-box"]',
+            interactiveUiSelector: 'button, a, input, select, [role="combobox"], [contenteditable="true"], .ag-br-home-bar, .ag-br-clock, .ag-br-home-orb-slot, .surface-composer, [data-testid="agent-input-box"]',
             onDragLook(cx, cy) {
               orbHost?.setExternalLookTarget?.(cx, cy);
             },
@@ -686,6 +675,8 @@
       }
       if (hostHome !== homeEl || !stageEl) {
         mount(homeEl);
+      } else {
+        refreshLiveStats();
       }
     }
 

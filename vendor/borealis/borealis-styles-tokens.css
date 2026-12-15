@@ -1,6 +1,7 @@
 /* Borealis Theme Pack - Dual-Polarity Ceramic & 4-Studio Tokens (100% Pure ASCII, zero dynamic parent selectors) */
 
-html[data-ag-theme-id="borealis"] {
+html[data-ag-theme-id="borealis"],
+html[data-ag-cs-style][data-ag-theme-id="borealis"] {
   --ag-borealis-sans: "Google Sans Flex", "Google Sans", "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif;
   --ag-borealis-mono: "Google Sans Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
   --ag-borealis-spring-fast: cubic-bezier(0.24, 1.06, 0.34, 1);
@@ -39,21 +40,42 @@ html[data-ag-theme-id="borealis"] {
   --ag-borealis-shadow-e2: 0 14px 36px -10px rgba(0, 0, 0, 0.52), 0 3px 10px -2px rgba(0, 0, 0, 0.28);
   --ag-borealis-shadow-e3: 0 22px 50px -12px rgba(0, 0, 0, 0.64), 0 5px 14px -2px rgba(0, 0, 0, 0.34);
 
-  /* Bridge Antigravity Native Tokens (Dark Graphite) */
-  --background: var(--ag-borealis-canvas);
-  --sidebar: var(--ag-borealis-shell);
-  --card: var(--ag-borealis-surface);
-  --muted: var(--ag-borealis-well);
-  --secondary: var(--ag-borealis-surface-high);
-  --sidebar-muted: var(--ag-borealis-hover);
-  --sidebar-secondary: var(--ag-borealis-pill-active);
-  --foreground: var(--ag-borealis-ink-1);
-  --secondary-foreground: var(--ag-borealis-ink-2);
-  --muted-foreground: var(--ag-borealis-ink-3);
-  --primary: var(--ag-borealis-accent);
-  --primary-foreground: #0e121b;
-  --border: transparent;
-  --card-border: transparent;
+  /* Bridge Antigravity 2.41.1 Inline html[style] & Prism Core Tokens (!important beats inline styles) */
+  --background: var(--ag-borealis-canvas) !important;
+  --content: var(--ag-borealis-canvas) !important;
+  --color-background: var(--ag-borealis-canvas) !important;
+  --_cv: var(--ag-borealis-canvas) !important;
+  --sidebar: var(--ag-borealis-shell) !important;
+  --color-sidebar: var(--ag-borealis-shell) !important;
+  --shell: var(--ag-borealis-shell) !important;
+  --shell-canvas: var(--ag-borealis-shell) !important;
+  --ag-prism-winbar-bg: var(--ag-borealis-shell) !important;
+  --card: var(--ag-borealis-surface) !important;
+  --color-card: var(--ag-borealis-surface) !important;
+  --_k0: var(--ag-borealis-surface) !important;
+  --_k1: var(--ag-borealis-surface-high) !important;
+  --ag-cs-panel-bg: var(--ag-borealis-surface) !important;
+  --ag-cs-popover-bg: var(--ag-borealis-surface) !important;
+  --ag-cs-tonal-0: var(--ag-borealis-shell) !important;
+  --ag-cs-tonal-1: var(--ag-borealis-canvas) !important;
+  --ag-cs-tonal-2: var(--ag-borealis-well) !important;
+  --ag-cs-tonal-3: var(--ag-borealis-surface) !important;
+  --ag-cs-tonal-4: var(--ag-borealis-surface-high) !important;
+  --muted: var(--ag-borealis-well) !important;
+  --secondary: var(--ag-borealis-surface-high) !important;
+  --sidebar-muted: var(--ag-borealis-hover) !important;
+  --sidebar-secondary: var(--ag-borealis-pill-active) !important;
+  --foreground: var(--ag-borealis-ink-1) !important;
+  --secondary-foreground: var(--ag-borealis-ink-2) !important;
+  --muted-foreground: var(--ag-borealis-ink-3) !important;
+  --primary: var(--ag-borealis-accent) !important;
+  --primary-foreground: #0e121b !important;
+  --border: transparent !important;
+  --card-border: transparent !important;
+  --color-border: transparent !important;
+  --color-card-border: transparent !important;
+  --ag-cs-border-1: transparent !important;
+  --ag-cs-border-2: transparent !important;
 
   /* Default Home Preset: Dark-Polarity Eye-Comfort Terracotta (Seamless with Dark Shell) */
   --ag-borealis-home-bg: #171312;
@@ -73,7 +95,9 @@ html[data-ag-theme-id="borealis"] {
 
 /* Light Daylight Porcelain Polarity */
 html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"],
-html[data-ag-theme-id="borealis"][data-ag-cs-theme="light"] {
+html[data-ag-cs-style][data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"],
+html[data-ag-theme-id="borealis"][data-ag-cs-theme="light"],
+html[data-ag-cs-style][data-ag-theme-id="borealis"][data-ag-cs-theme="light"] {
   --ag-borealis-shell: #eff0f3;
   --ag-borealis-canvas: #fafafc;
   --ag-borealis-surface: #ffffff;
@@ -100,18 +124,41 @@ html[data-ag-theme-id="borealis"][data-ag-cs-theme="light"] {
   --ag-borealis-shadow-e2: 0 14px 34px -10px rgba(22, 26, 36, 0.12), 0 3px 10px -2px rgba(22, 26, 36, 0.055);
   --ag-borealis-shadow-e3: 0 22px 48px -12px rgba(22, 26, 36, 0.17), 0 5px 14px -2px rgba(22, 26, 36, 0.075);
 
-  --background: var(--ag-borealis-canvas);
-  --sidebar: var(--ag-borealis-shell);
-  --card: var(--ag-borealis-surface);
-  --muted: var(--ag-borealis-well);
-  --secondary: var(--ag-borealis-surface-high);
-  --sidebar-muted: var(--ag-borealis-hover);
-  --sidebar-secondary: var(--ag-borealis-pill-active);
-  --foreground: var(--ag-borealis-ink-1);
-  --secondary-foreground: var(--ag-borealis-ink-2);
-  --muted-foreground: var(--ag-borealis-ink-3);
-  --primary: var(--ag-borealis-accent);
-  --primary-foreground: #ffffff;
+  --background: var(--ag-borealis-canvas) !important;
+  --content: var(--ag-borealis-canvas) !important;
+  --color-background: var(--ag-borealis-canvas) !important;
+  --_cv: var(--ag-borealis-canvas) !important;
+  --sidebar: var(--ag-borealis-shell) !important;
+  --color-sidebar: var(--ag-borealis-shell) !important;
+  --shell: var(--ag-borealis-shell) !important;
+  --shell-canvas: var(--ag-borealis-shell) !important;
+  --ag-prism-winbar-bg: var(--ag-borealis-shell) !important;
+  --card: var(--ag-borealis-surface) !important;
+  --color-card: var(--ag-borealis-surface) !important;
+  --_k0: var(--ag-borealis-surface) !important;
+  --_k1: var(--ag-borealis-surface-high) !important;
+  --ag-cs-panel-bg: var(--ag-borealis-surface) !important;
+  --ag-cs-popover-bg: var(--ag-borealis-surface) !important;
+  --ag-cs-tonal-0: var(--ag-borealis-shell) !important;
+  --ag-cs-tonal-1: var(--ag-borealis-canvas) !important;
+  --ag-cs-tonal-2: var(--ag-borealis-well) !important;
+  --ag-cs-tonal-3: var(--ag-borealis-surface) !important;
+  --ag-cs-tonal-4: var(--ag-borealis-surface-high) !important;
+  --muted: var(--ag-borealis-well) !important;
+  --secondary: var(--ag-borealis-surface-high) !important;
+  --sidebar-muted: var(--ag-borealis-hover) !important;
+  --sidebar-secondary: var(--ag-borealis-pill-active) !important;
+  --foreground: var(--ag-borealis-ink-1) !important;
+  --secondary-foreground: var(--ag-borealis-ink-2) !important;
+  --muted-foreground: var(--ag-borealis-ink-3) !important;
+  --primary: var(--ag-borealis-accent) !important;
+  --primary-foreground: #ffffff !important;
+  --border: transparent !important;
+  --card-border: transparent !important;
+  --color-border: transparent !important;
+  --color-card-border: transparent !important;
+  --ag-cs-border-1: transparent !important;
+  --ag-cs-border-2: transparent !important;
 }
 
 /* Home Preset 1 (Dark Polarity): Warm Obsidian Terracotta */

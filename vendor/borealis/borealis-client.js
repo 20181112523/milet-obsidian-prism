@@ -19,6 +19,7 @@
     modelPicker: null,
     workspaceFx: null,
     homeStage: null,
+    prismCompat: null,
   };
 
   function resolvePolarity(doc, config) {
@@ -57,6 +58,7 @@
       state.polarity = nextPolarity;
       html?.setAttribute?.('data-ag-borealis-polarity', nextPolarity);
     }
+    state.prismCompat?.sync?.(state.polarity);
     state.homeStage?.setPolarity?.(state.polarity);
     state.homeStage?.syncVisibility?.();
     state.actionOrb?.syncDom?.();
@@ -79,6 +81,9 @@
   function ensureSubmodules(doc) {
     const mods = root.__agPrismBorealisModules;
     if (!mods || !doc?.body) return;
+    if (!state.prismCompat && typeof mods.createPrismCompatController === 'function') {
+      state.prismCompat = mods.createPrismCompatController(doc);
+    }
     if (!state.workspaceFx && typeof mods.createWorkspaceFxController === 'function') {
       state.workspaceFx = mods.createWorkspaceFxController();
     }
@@ -201,6 +206,7 @@
       actionOrb: actionOrbStats,
       modelPicker: pickerStats,
       home: homeStats,
+      prismCompat: state.prismCompat?.getDebugState?.() || null,
     };
   }
 
@@ -226,10 +232,12 @@
     try { state.modelPicker?.destroy?.(); } catch {}
     try { state.workspaceFx?.destroy?.(); } catch {}
     try { state.homeStage?.destroy?.(); } catch {}
+    try { state.prismCompat?.destroy?.(); } catch {}
     state.actionOrb = null;
     state.modelPicker = null;
     state.workspaceFx = null;
     state.homeStage = null;
+    state.prismCompat = null;
 
     root.__agPrismBorealisAssetBridge?.revokeAll?.();
     const doc = root.document;
