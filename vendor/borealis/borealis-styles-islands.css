@@ -228,7 +228,7 @@ html[data-ag-theme-id="borealis"] .hv4-kpi-val { font-size: var(--hv4-fs-hero); 
 /* 3. M3E 20px Wavy Liquid Bar, Overview Mercury Switch, Heatmap & Tooltip */
 html[data-ag-theme-id="borealis"] .hv4-m3e-wavy-bar { width: 100%; height: 22px; border: 0; padding: 0; background: transparent; display: flex; align-items: center; gap: 4px; cursor: pointer; transition: transform 220ms var(--hv4-spring); }
 html[data-ag-theme-id="borealis"] .hv4-m3e-wavy-bar[data-tapped="true"] { transform: scale(0.985, 1.06); }
-html[data-ag-theme-id="borealis"] .hv4-wavy-fill { flex: 0 0 auto; width: calc(var(--pct, 0%) - 2px); min-width: 0; height: 20px; border-radius: 999px; position: relative; overflow: hidden; transition: width 420ms var(--hv4-spring-soft); }
+html[data-ag-theme-id="borealis"] .hv4-wavy-fill { flex: 0 0 auto; width: max(0px, calc(var(--pct, 0%) - 2px)); min-width: 0; height: 20px; border-radius: 999px; position: relative; overflow: hidden; transition: width 420ms var(--hv4-spring-soft); }
 html[data-ag-theme-id="borealis"] .hv4-m3e-wavy-bar.is-cobalt .hv4-wavy-fill { background: var(--hv4-cobalt-bar); }
 html[data-ag-theme-id="borealis"] .hv4-m3e-wavy-bar.is-sage .hv4-wavy-fill { background: var(--hv4-sage-bar); }
 html[data-ag-theme-id="borealis"] .hv4-wavy-svg { position: absolute; left: 0; top: 0; width: 200%; height: 100%; pointer-events: none; animation: hv4-wavy-slide 3.4s linear infinite; }
@@ -240,18 +240,23 @@ html[data-ag-theme-id="borealis"] .hv4-wavy-stop-dot { width: 4px; height: 4px; 
 html[data-ag-theme-id="borealis"] .hv4-pool-week { display: flex; flex-direction: column; gap: 5px; }
 html[data-ag-theme-id="borealis"] .hv4-pool-week-pct,
 html[data-ag-theme-id="borealis"] .hv4-model-bar-pct { font-size: var(--hv4-fs-meta); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--hv4-ink-1); }
-html[data-ag-theme-id="borealis"] .hv4-week-track,
-html[data-ag-theme-id="borealis"] .hv4-model-bar-track { position: relative; width: 100%; height: 9px; border-radius: 999px; background: var(--hv4-track); overflow: hidden; }
+html[data-ag-theme-id="borealis"] .hv4-week-track { position: relative; width: 100%; height: 10px; border-radius: 999px; background: var(--hv4-track); overflow: hidden; display: flex; align-items: center; }
+html[data-ag-theme-id="borealis"] .hv4-model-bar-track { position: relative; width: 100%; height: 11px; border-radius: 999px; background: var(--hv4-track); overflow: hidden; display: flex; align-items: center; }
 html[data-ag-theme-id="borealis"] .hv4-week-fill,
-html[data-ag-theme-id="borealis"] .hv4-model-bar-fill { height: 100%; width: var(--pct, 0%); border-radius: 999px; transition: width 440ms var(--hv4-spring-soft); }
-html[data-ag-theme-id="borealis"] .hv4-week-track.is-cobalt .hv4-week-fill,
-html[data-ag-theme-id="borealis"] .hv4-model-bar-fill.is-cobalt,
-html[data-ag-theme-id="borealis"] .hv4-model-bar-fill.is-cobaltSoft { background: var(--hv4-cobalt-bar); }
-html[data-ag-theme-id="borealis"] .hv4-week-track.is-sage .hv4-week-fill,
-html[data-ag-theme-id="borealis"] .hv4-model-bar-fill.is-sage,
-html[data-ag-theme-id="borealis"] .hv4-model-bar-fill.is-sageSoft { background: var(--hv4-sage-bar); }
+html[data-ag-theme-id="borealis"] .hv4-model-bar-fill { display: block; flex: 0 0 auto; height: 100%; width: var(--pct, 0%); border-radius: 999px; transition: width 440ms var(--hv4-spring-soft); }
+html[data-ag-theme-id="borealis"] .hv4-week-track.is-cobalt .hv4-week-fill { background: color-mix(in srgb, var(--hv4-cobalt-bar) 78%, var(--hv4-cobalt-soft-bg)); }
+html[data-ag-theme-id="borealis"] .hv4-week-track.is-sage .hv4-week-fill { background: color-mix(in srgb, var(--hv4-sage-bar) 78%, var(--hv4-sage-soft-bg)); }
+html[data-ag-theme-id="borealis"] .hv4-week-end-dot { position: absolute; right: 3px; width: 4px; height: 4px; border-radius: 999px; opacity: 0.65; pointer-events: none; }
+html[data-ag-theme-id="borealis"] .hv4-week-track.is-cobalt .hv4-week-end-dot { background: var(--hv4-cobalt-bar); }
+html[data-ag-theme-id="borealis"] .hv4-week-track.is-sage .hv4-week-end-dot { background: var(--hv4-sage-bar); }
+html[data-ag-theme-id="borealis"] .hv4-model-bar-fill.is-cobalt { background: var(--hv4-cobalt-bar); }
+html[data-ag-theme-id="borealis"] .hv4-model-bar-fill.is-sage { background: var(--hv4-sage-bar); }
+html[data-ag-theme-id="borealis"] .hv4-model-bar-fill.is-cobaltSoft { background: color-mix(in srgb, var(--hv4-cobalt-bar) 72%, var(--hv4-cobalt-soft-bg)); }
+html[data-ag-theme-id="borealis"] .hv4-model-bar-fill.is-sageSoft { background: color-mix(in srgb, var(--hv4-sage-bar) 68%, var(--hv4-sage-soft-bg)); }
 html[data-ag-theme-id="borealis"] .hv4-pool-models { display: flex; flex-wrap: wrap; gap: 6px; }
-html[data-ag-theme-id="borealis"] .hv4-pool-model-pill { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: var(--hv4-r-chip); background: var(--hv4-well); color: var(--hv4-ink-2); font-size: var(--hv4-fs-meta); }
+html[data-ag-theme-id="borealis"] .hv4-pool-model-pill:not([hidden]) { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: var(--hv4-r-chip); background: var(--hv4-well); color: var(--hv4-ink-2); font-size: var(--hv4-fs-meta); }
+html[data-ag-theme-id="borealis"] .hv4-pool-model-pill[hidden],
+html[data-ag-theme-id="borealis"] .hv4-model-bar-row[hidden] { display: none !important; }
 html[data-ag-theme-id="borealis"] .hv4-pool-model-dot { width: 5px; height: 5px; border-radius: 999px; background: var(--hv4-cobalt-dot); }
 html[data-ag-theme-id="borealis"] .hv4-pool-model-pill.is-sage .hv4-pool-model-dot { background: var(--hv4-sage-dot); }
 
@@ -263,15 +268,20 @@ html[data-ag-theme-id="borealis"] .hv4-kpi-delta,
 html[data-ag-theme-id="borealis"] .hv4-subcard-pill { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: var(--hv4-r-chip); background: var(--hv4-well); color: var(--hv4-ink-2); font-size: var(--hv4-fs-meta); }
 html[data-ag-theme-id="borealis"] .hv4-heat-legend { display: inline-flex; align-items: center; gap: 3px; font-size: var(--hv4-fs-min); color: var(--hv4-ink-3); }
 html[data-ag-theme-id="borealis"] .hv4-heat-legend-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--hv4-heat-0); }
-html[data-ag-theme-id="borealis"] .hv4-pixel-heat-grid { display: grid; grid-template-columns: repeat(var(--heat-cols, 10), minmax(0, 1fr)); gap: 4px; width: 100%; }
-html[data-ag-theme-id="borealis"] .hv4-pixel-dot { width: 100%; aspect-ratio: 1; border: 0; padding: 0; border-radius: 4px; background: var(--hv4-heat-0); cursor: pointer; transition: transform 200ms var(--hv4-spring); }
+html[data-ag-theme-id="borealis"] .hv4-pixel-heat-grid { display: grid; grid-template-columns: repeat(var(--heat-cols, 10), minmax(0, 1fr)); gap: 5px; width: 100%; max-width: 316px; margin: auto; }
+html[data-ag-theme-id="borealis"] .hv4-pixel-heat-grid[data-period="7d"] { gap: 7px; max-width: 266px; }
+html[data-ag-theme-id="borealis"] .hv4-pixel-heat-grid[data-period="26w"] { gap: 3px; max-width: 100%; }
+html[data-ag-theme-id="borealis"] .hv4-pixel-dot { width: 100%; aspect-ratio: 1; border: 0; padding: 0; border-radius: var(--hv4-r-xs); background: var(--hv4-heat-0); cursor: pointer; transition: transform 200ms var(--hv4-spring); }
+html[data-ag-theme-id="borealis"] .hv4-pixel-heat-grid[data-period="7d"] .hv4-pixel-dot { border-radius: var(--hv4-r-chip); }
+html[data-ag-theme-id="borealis"] .hv4-pixel-heat-grid[data-period="26w"] .hv4-pixel-dot { border-radius: 999px; }
+html[data-ag-theme-id="borealis"] .hv4-pixel-dot[data-future="true"] { opacity: 0.28; cursor: default; }
 html[data-ag-theme-id="borealis"] .hv4-pixel-dot:hover { transform: scale(1.28); }
 html[data-ag-theme-id="borealis"] :is(.hv4-heat-legend-dot, .hv4-pixel-dot)[data-lv="1"] { background: var(--hv4-heat-1); }
 html[data-ag-theme-id="borealis"] :is(.hv4-heat-legend-dot, .hv4-pixel-dot)[data-lv="2"] { background: var(--hv4-heat-2); }
 html[data-ag-theme-id="borealis"] :is(.hv4-heat-legend-dot, .hv4-pixel-dot)[data-lv="3"] { background: var(--hv4-heat-3); }
 html[data-ag-theme-id="borealis"] :is(.hv4-heat-legend-dot, .hv4-pixel-dot)[data-lv="4"] { background: var(--hv4-heat-4); }
 html[data-ag-theme-id="borealis"] .hv4-models-list { display: flex; flex-direction: column; gap: 9px; }
-html[data-ag-theme-id="borealis"] .hv4-model-bar-row { display: flex; flex-direction: column; gap: 4px; }
+html[data-ag-theme-id="borealis"] .hv4-model-bar-row:not([hidden]) { display: flex; flex-direction: column; gap: 4px; }
 html[data-ag-theme-id="borealis"] .hv4-model-bar-name { font-size: var(--hv4-fs-meta); color: var(--hv4-ink-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 html[data-ag-theme-id="borealis"] .hv4-island-tooltip {

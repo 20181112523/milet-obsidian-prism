@@ -169,8 +169,11 @@
 
     const theaters = new Map();
     const toolIcons = new Map();
+    const completionBadges = new Map();
+    const selLabels = new Set();
     const hiddenSvgs = new Set();
     const markedFooters = new Set();
+    const timers = new Set();
     let textObs = null;
     let textObsRoot = null;
     let textSyncTimer = 0;
@@ -404,13 +407,28 @@
     function unmountToolIcon(row) {
       const rec = toolIcons.get(row);
       if (!rec) return;
-      try { row.removeAttribute?.(TOOL_CAP_ATTR); } catch {}
+      try {
+        row.removeAttribute?.(TOOL_CAP_ATTR);
+        row.removeAttribute?.('data-ag-br-step-state');
+        row.removeAttribute?.('data-ag-br-step-pos');
+        row.style?.removeProperty?.('--ag-br-trace-idx');
+      } catch {}
       try { rec.wrap?.remove?.(); } catch {}
       toolIcons.delete(row);
     }
 
+    function isToolRowActive(row, isLastInStreaming) {
+      if (row.getAttribute?.('aria-busy') === 'true' || row.getAttribute?.('data-running') === 'true') return true;
+      const sp = row.querySelector?.('[data-testid="status-loading-spinner"], .animate-spin');
+      if (sp && sp.getAttribute?.(HIDDEN_ICON_ATTR) !== '1' && sp.style?.display !== 'none') return true;
+      const txt = String(row.textContent || '');
+      if (/\b(?:running|searching|reading|editing|executing)\b|\u6b63\u5728|\u6267\u884c\u4e2d|\u641c\u7d22\u4e2d/i.test(txt) && isLastInStreaming) return true;
+      return false;
+    }
+
     function syncToolIcons(forceRebuild) {
       if (!doc?.querySelectorAll) return;
+      const streaming = Boolean(doc.querySelector?.('[data-testid="input-cancel-button"]'));
 
       const rawRows = Array.from(doc.querySelectorAll(TOOL_SEL));
       const rows = [];
@@ -429,9 +447,14 @@
         if (!alive.has(row) || row.isConnected === false || forceRebuild) unmountToolIcon(row);
       }
 
+      const byGroup = new Map();
       for (let i = 0; i < rows.length; i += 1) {
         const row = rows[i];
         row.setAttribute(TOOL_CAP_ATTR, '1');
+        const grpKey = row.parentNode?.parentNode || row.parentNode || doc.body;
+        if (!byGroup.has(grpKey)) byGroup.set(grpKey, []);
+        byGroup.get(grpKey).push(row);
+
         if (toolIcons.has(row)) {
           hideLeadingNativeSvg(row);
           const rec = toolIcons.get(row);
@@ -454,20 +477,176 @@
         else row.appendChild(wrap);
         toolIcons.set(row, { wrap, kind });
       }
+
+      /* B-P1-19: Multi-step timeline spine state (active/pending/done) + 35ms/row stagger */
+      for (const list of byGroup.values()) {
+        if (list.length < 2) {
+          const single = list[0];
+          if (single) {
+            single.removeAttribute('data-ag-br-step-pos');
+            single.setAttribute('data-ag-br-step-state', isToolRowActive(single, streaming) ? 'active' : 'done');
+          }
+          continue;
+        }
+        let activeIdx = -1;
+        for (let i = 0; i < list.length; i += 1) {
+          if (isToolRowActive(list[i], streaming && i === list.length - 1)) activeIdx = i;
+        }
+        for (let i = 0; i < list.length; i += 1) {
+          const r = list[i];
+          const pos = i === 0 ? 'first' : (i === list.length - 1 ? 'last' : 'mid');
+          const st = activeIdx < 0 ? 'done' : (i === activeIdx ? 'active' : (i < activeIdx ? 'done' : 'pending'));
+          r.setAttribute('data-ag-br-step-pos', pos);
+          r.setAttribute('data-ag-br-step-state', st);
+          r.style?.setProperty?.('--ag-br-trace-idx', String(Math.min(i, 12)));
+        }
+      }
+    }
+
+    function buildCompletionStampSvg(variant) {
+      const svg = svgNode(doc, 'svg', { class: 'ag-br-comp-stamp-svg', width: '15', height: '15', viewBox: '0 0 100 100', 'aria-hidden': 'true' });
+      const ke = root.__agPrismBorealisKitEngine;
+      let cloverD = '';
+      if (ke && typeof ke.getStaticShapePathD === 'function') {
+        try { cloverD = ke.getStaticShapePathD('Clover4Leaf', 92); } catch {}
+      }
+      if (!cloverD) cloverD = 'M50,6 C68,6 72,28 50,50 C72,28 94,32 94,50 C94,68 72,72 50,50 C72,72 68,94 50,94 C32,94 28,72 50,50 C28,72 6,68 6,50 C6,32 28,28 50,50 C28,28 32,6 50,6 Z';
+      const bgAttrs = { class: 'ag-br-comp-stamp-bg', d: cloverD };
+      if (ke && cloverD) bgAttrs.transform = 'translate(4 4)';
+      svg.appendChild(svgNode(doc, 'path', bgAttrs));
+      if (variant === 'files') {
+        svg.appendChild(svgNode(doc, 'path', { class: 'ag-br-comp-stamp-check', d: 'M32 52L45 64L70 37', fill: 'none', 'stroke-width': '10', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+      } else {
+        svg.appendChild(svgNode(doc, 'path', { class: 'ag-br-comp-stamp-star', d: 'M50 24 C50 43 57 50 76 50 C57 50 50 57 50 76 C50 57 43 50 24 50 C43 50 50 43 50 24 Z' }));
+      }
+      tagKitSvgs(svg);
+      return svg;
+    }
+
+    function extractTurnCompletionInfo(respEl) {
+      const turn = respEl?.closest?.('[data-testid="assistant-message"], [data-testid="turn-container"]') || respEl?.parentNode;
+      const turnText = String(turn?.textContent || '');
+      const secM = turnText.match(/(?:Thought|Worked)\s+for\s+([0-9]+(?:\.[0-9]+)?)\s*(s|m)/i) || turnText.match(/(?:\u601d\u8003|\u5de5\u4f5c)\u4e86?\s*([0-9]+(?:\.[0-9]+)?)\s*(?:\u79d2|s)/i);
+      const elapsed = secM ? `${secM[1]}${secM[2] === 'm' ? 'm' : 's'}` : '';
+      const diffCard = turn?.querySelector?.('[data-testid="changed-files-card"]');
+      if (diffCard) {
+        const rows = diffCard.querySelectorAll?.('[data-testid="changed-file-row"], button[data-diff-action="accept"]');
+        const txt = String(diffCard.textContent || '');
+        const addM = txt.match(/\+(\d+)/);
+        const delM = txt.match(/(?:^|\s)-(\d+)/);
+        return {
+          variant: 'files',
+          elapsed,
+          fileCount: rows?.length || 1,
+          added: addM ? Number(addM[1]) : 0,
+          removed: delM ? Number(delM[1]) : 0,
+          card: diffCard,
+        };
+      }
+      const modelTrig = doc.querySelector?.('[data-testid="model-selector-trigger"]');
+      const modelName = String(modelTrig?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 26);
+      return { variant: 'plain', elapsed, modelName };
     }
 
     function syncMessageFooters() {
       if (!doc?.querySelectorAll) return;
-      const responses = doc.querySelectorAll('[data-testid="conversation-view"] :is([data-testid="planner-response-text"], [data-testid="agent-response"])');
+      const streaming = Boolean(doc.querySelector?.('[data-testid="input-cancel-button"]'));
+      const responses = Array.from(doc.querySelectorAll('[data-testid="conversation-view"] [data-testid="planner-response-text"], [data-testid="conversation-view"] [data-testid="agent-response"]'));
+      for (const [sib, badge] of Array.from(completionBadges.entries())) {
+        if (!sib || sib.isConnected === false) {
+          try { badge?.remove?.(); } catch {}
+          completionBadges.delete(sib);
+        }
+      }
       for (let i = 0; i < responses.length; i += 1) {
-        const sib = responses[i]?.nextElementSibling;
-        if (!sib || sib.getAttribute?.(MSG_FOOTER_ATTR) === '1') continue;
-        if (sib.matches?.('[data-testid="user-input-step"], [data-testid="agent-input-box"]')) continue;
-        const btns = sib.querySelectorAll?.('button');
-        if (btns && btns.length >= 1 && btns.length <= 6 && String(sib.textContent || '').trim().length < 48) {
+        const resp = responses[i];
+        const sib = resp?.nextElementSibling;
+        if (!sib || sib.matches?.('[data-testid="user-input-step"], [data-testid="agent-input-box"]')) continue;
+        const btns = sib.querySelectorAll?.('button:not([data-ag-prism-theme-pack-owned="1"])');
+        if (!btns || btns.length < 1 || btns.length > 6) continue;
+        if (sib.getAttribute?.(MSG_FOOTER_ATTR) !== '1') {
+          if (String(sib.textContent || '').trim().length >= 48) continue;
           sib.setAttribute(MSG_FOOTER_ATTR, '1');
           markedFooters.add(sib);
         }
+        if (streaming && i === responses.length - 1) continue;
+        if (completionBadges.has(sib)) continue;
+
+        const info = extractTurnCompletionInfo(resp);
+        const isFiles = info.variant === 'files';
+        const badge = doc.createElement(isFiles ? 'button' : 'div');
+        if (isFiles) badge.type = 'button';
+        badge.className = 'ag-br-completion-badge';
+        badge.setAttribute(OWNED_ATTR, '1');
+        badge.setAttribute('data-testid', 'borealis-completion-badge');
+        badge.setAttribute('data-variant', info.variant);
+        const stamp = doc.createElement('span');
+        stamp.className = 'ag-br-comp-stamp';
+        stamp.setAttribute('aria-hidden', 'true');
+        stamp.appendChild(buildCompletionStampSvg(info.variant));
+        badge.appendChild(stamp);
+
+        const meta = doc.createElement('span');
+        meta.className = 'ag-br-comp-meta';
+        if (isFiles) {
+          meta.textContent = info.elapsed ? `${info.elapsed} \u00b7 ${info.fileCount} \u6587\u4ef6` : `${info.fileCount} \u6587\u4ef6\u53d8\u66f4`;
+          badge.appendChild(meta);
+          if (info.added > 0 || info.removed > 0) {
+            const diffWrap = doc.createElement('span');
+            diffWrap.className = 'ag-br-comp-diff';
+            const addEl = doc.createElement('span'); addEl.className = 'is-add'; addEl.textContent = `+${info.added}`;
+            const delEl = doc.createElement('span'); delEl.className = 'is-del'; delEl.textContent = `-${info.removed}`;
+            diffWrap.appendChild(addEl); diffWrap.appendChild(delEl);
+            badge.appendChild(diffWrap);
+          }
+          const chev = doc.createElement('span');
+          chev.className = 'ag-br-comp-chev';
+          chev.setAttribute('aria-hidden', 'true');
+          chev.textContent = '\u203a';
+          badge.appendChild(chev);
+          badge.addEventListener('click', (ev) => {
+            ev.preventDefault(); ev.stopPropagation();
+            if (info.card && info.card.isConnected !== false) info.card.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+            else doc.querySelector?.('[data-testid="toggle-aux-sidebar"]')?.click?.();
+          });
+        } else {
+          const parts = [info.elapsed, info.modelName].filter(Boolean);
+          meta.textContent = parts.length > 0 ? parts.join(' \u00b7 ') : '\u5df2\u5b8c\u6210';
+          badge.appendChild(meta);
+        }
+
+        if (!isSuspendedFn()) {
+          badge.classList.add('is-entering');
+          const tid = root.setTimeout?.(() => { timers.delete(tid); badge.classList.remove('is-entering'); }, 260);
+          if (tid) timers.add(tid);
+        }
+        if (sib.firstChild) sib.insertBefore(badge, sib.firstChild);
+        else sib.appendChild(badge);
+        completionBadges.set(sib, badge);
+      }
+    }
+
+    function syncFloatingToolbar() {
+      if (!doc?.querySelectorAll) return;
+      for (const el of Array.from(selLabels)) {
+        if (!el || el.isConnected === false) selLabels.delete(el);
+      }
+      const btns = doc.querySelectorAll('[data-testid="selection-toolbar"] button, .agy-selection-toolbar button');
+      for (let i = 0; i < btns.length; i += 1) {
+        const b = btns[i];
+        if (!b || b.querySelector?.('.ag-br-sel-label-wrap')) continue;
+        const lbl = String(b.getAttribute?.('aria-label') || b.getAttribute?.('title') || '').trim();
+        if (!lbl || lbl.length > 16 || String(b.textContent || '').trim().length > 0) continue;
+        const wrap = doc.createElement('span');
+        wrap.className = 'ag-br-sel-label-wrap';
+        wrap.setAttribute(OWNED_ATTR, '1');
+        wrap.setAttribute('aria-hidden', 'true');
+        const inner = doc.createElement('span');
+        inner.className = 'ag-br-sel-label';
+        inner.textContent = lbl;
+        wrap.appendChild(inner);
+        b.appendChild(wrap);
+        selLabels.add(wrap);
       }
     }
 
@@ -487,6 +666,7 @@
       syncThinkingTheaters();
       syncToolIcons(polChanged);
       syncMessageFooters();
+      syncFloatingToolbar();
       if (suspended || isSuspendedFn()) stopRaf();
     }
 
@@ -503,8 +683,14 @@
       destroyed = true;
       stopRaf();
       disconnectTextObs();
+      for (const tid of timers) root.clearTimeout?.(tid);
+      timers.clear();
       for (const hostEl of Array.from(theaters.keys())) unmountTheater(hostEl);
       for (const row of Array.from(toolIcons.keys())) unmountToolIcon(row);
+      for (const badge of completionBadges.values()) { try { badge?.remove?.(); } catch {} }
+      completionBadges.clear();
+      for (const wrap of selLabels) { try { wrap?.remove?.(); } catch {} }
+      selLabels.clear();
       for (const el of markedFooters) {
         try { el?.removeAttribute?.(MSG_FOOTER_ATTR); } catch {}
       }

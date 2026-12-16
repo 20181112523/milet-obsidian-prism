@@ -1,4 +1,8 @@
 /* Borealis Theme Pack - Full Obsidian Prism Light-DOM Addon Channels (Ch1-Ch28) Ceramic Skin (Pure ASCII, zero parent selectors) */
+@keyframes ag-br-dot-in {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: scale(1); }
+}
 
 /* Ch10 Mascot Hide Guard Completion (Always Active Even Without Ch1 Attr) */
 html[data-ag-theme-id="borealis"] :is(.ag-v2-mascot-actor, .ag-v2-mascot-canvas, .ag-v2-mini-crab-canvas, .ag-v2-mini-pile, .ag-cs-dual-stage) {
@@ -126,6 +130,29 @@ html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) {
     box-shadow: none !important;
   }
   & .ag-prism-modal-btn:hover { background: var(--ag-borealis-hover) !important; }
+  & .ag-prism-chat-policy-chip {
+    background: var(--ag-borealis-surface) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 0 !important;
+    box-shadow: var(--ag-borealis-shadow-e1) !important;
+    color: var(--ag-borealis-ink-2) !important;
+  }
+  & .ag-prism-chat-policy-chip:hover { background: var(--ag-borealis-hover) !important; color: var(--ag-borealis-ink-1) !important; }
+  & .ag-prism-chat-policy-dot { background: var(--ag-borealis-ink-2) !important; }
+  & .ag-prism-chat-policy-chip[data-kind="spark"] .ag-prism-chat-policy-dot { background: var(--ag-borealis-accent) !important; }
+  & .ag-prism-sb-footer-dock { border-top: 0 !important; }
+  & .ag-prism-policy-sec { background: var(--ag-borealis-well) !important; border: 0 !important; border-radius: 14px !important; box-shadow: none !important; }
+  & .ag-prism-policy-tabs { background: var(--ag-borealis-well) !important; border: 0 !important; border-radius: 999px !important; }
+  & .ag-prism-policy-tab[data-active="1"] { background: var(--onyx-key) !important; color: var(--ag-borealis-ink-1) !important; box-shadow: var(--ag-borealis-shadow-e1) !important; }
+  & .ag-prism-switch-row:hover { background: var(--ag-borealis-hover) !important; }
+  & .ag-prism-policy-tag { background: var(--ag-borealis-surface-high) !important; color: var(--ag-borealis-ink-2) !important; border: 0 !important; }
+  & .ag-prism-policy-tag[data-tone="warn"] { background: var(--ag-borealis-amber-soft) !important; color: var(--ag-borealis-amber) !important; }
+  & span.ag-prism-switch { background: var(--ag-borealis-surface-high) !important; border: 0 !important; box-shadow: none !important; }
+  & span.ag-prism-switch::after { background: var(--ag-borealis-surface) !important; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22) !important; }
+  & span.ag-prism-switch[data-checked="1"] { background: var(--ag-borealis-ink-1) !important; }
+  & span.ag-prism-switch[data-checked="1"]::after { background: var(--ag-borealis-canvas) !important; }
 
   /* 4. Ch5 Thought Translator Stream Pills & Settings UI */
   & [data-testid="thinking-collapsible-trigger"][aria-expanded="true"] + div {
@@ -317,7 +344,8 @@ html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) {
     background: var(--ag-borealis-hover) !important;
     color: var(--ag-borealis-ink-1) !important;
   }
-  & :is(.ag-prism-share-seg, .ag-prism-diff-modal-list) { background: var(--ag-borealis-well) !important; border: 0 !important; border-radius: 12px !important; }
+  & :is(.ag-prism-share-seg, .ag-prism-diff-modal-list, .ag-prism-share-preview) { background: var(--ag-borealis-well) !important; border: 0 !important; border-radius: 12px !important; }
+  & :is(.ag-prism-share-head, .ag-prism-share-foot) { border: 0 !important; }
 
   /* 13. Ch17 Project Partitions Popups, Submenus, Dialogs & Toast */
   & :is(.ag-prism-part-popup, .ag-prism-part-submenu, .ag-prism-part-dialog, .ag-prism-part-toast) {
@@ -378,8 +406,8 @@ html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) {
   }
   & :is(.ag-cf-lb-btn, .ag-cf-lb-nav, .ag-cf-gal-toggle, .ag-cf-cust-back, .ag-af-recall-btn, .ag-af-perm-toggle):hover { background: var(--ag-borealis-hover) !important; }
 
-  /* 18. Ch28 Side Stage & Annotation Basket */
-  & :is(.ag-ab-dock, .ag-ab-toast, .ag-ss-stage-frame, .ag-ss-cap-hud, .ag-ss-cap-editor) {
+  /* 18. Ch28 Side Stage & Annotation Basket (Preserve .ag-ss-stage-frame Transparent Viewfinder Cutout + Outer Scrim) */
+  & :is(.ag-ab-dock, .ag-ab-toast, .ag-ss-cap-hud, .ag-ss-cap-editor) {
     background: var(--ag-borealis-surface) !important;
     background-image: none !important;
     backdrop-filter: none !important;
@@ -387,6 +415,14 @@ html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) {
     border-radius: 16px !important;
     box-shadow: var(--ag-borealis-shadow-e2) !important;
     color: var(--ag-borealis-ink-1) !important;
+  }
+  & .ag-ss-stage-frame {
+    background: transparent !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    border: 1.5px solid var(--ag-borealis-ink-2) !important;
+    border-radius: 12px !important;
+    box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.46) !important;
   }
   & :is(.ag-ab-head, .ag-ab-row) { border: 0 !important; color: var(--ag-borealis-ink-1) !important; }
   & :is(.ag-ab-btn, .ag-ab-icon-btn, .ag-ab-title-btn, .ag-ab-badge, .ag-ss-cap-ta, .ag-ss-cap-btn, .ag-ss-cap-badge, .ag-ss-icon-btn) {
@@ -567,4 +603,17 @@ html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_) {
   & .ag-cf-lb-wipe-rail { background: var(--ag-borealis-ink-1) !important; box-shadow: none !important; }
   & .ag-cf-lb-wipe-knob { background: var(--ag-borealis-surface) !important; border: 0 !important; box-shadow: var(--ag-borealis-shadow-e2) !important; color: var(--ag-borealis-ink-1) !important; }
   & .ag-cf-thumb-name { background: var(--ag-borealis-surface) !important; border: 0 !important; box-shadow: var(--ag-borealis-shadow-e1) !important; color: var(--ag-borealis-ink-1) !important; }
+
+  /* Ch6 Inline Diff Annotation Save/Delete High-Contrast Paired Semantics (>= 7:1) */
+  & .ag-cs-inline-diff-ann-btn.is-save { background: var(--ag-borealis-ink-1) !important; color: var(--ag-borealis-canvas) !important; border: 0 !important; font-weight: 600 !important; }
+  & .ag-cs-inline-diff-ann-btn.is-save:hover { background: var(--ag-borealis-ink-1) !important; color: var(--ag-borealis-canvas) !important; opacity: 0.9 !important; }
+  & .ag-cs-inline-diff-ann-btn.is-del { background: var(--ag-borealis-coral-soft) !important; color: var(--ag-borealis-coral) !important; border: 0 !important; }
+  & .ag-cs-inline-diff-ann-btn.is-del:hover { background: var(--ag-borealis-coral) !important; color: var(--ag-borealis-canvas) !important; }
+
+  /* Ch27 New Output Dot & Subagent Badge (Zero Hard Outer Ring, Single Subtle Reveal) */
+  & .ag-af-new-out-dot { background: var(--ag-borealis-accent) !important; box-shadow: none !important; animation: ag-br-dot-in 220ms var(--ag-borealis-spring-fast) both !important; }
+  & .ag-af-subagent-badge { background: var(--ag-borealis-amber) !important; box-shadow: none !important; }
+}
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:is([data-ag-borealis-motion="off"], [data-ag-cs-motion="off"]):not(#_):not(#_):not(#_) .ag-af-new-out-dot {
+  animation: none !important;
 }

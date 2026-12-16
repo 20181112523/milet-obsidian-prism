@@ -36,6 +36,8 @@ const THEME_PACK_SPECS = Object.freeze([
       'vendor/borealis/borealis-home-popovers.js',
       'vendor/borealis/borealis-home-theater.js',
       'vendor/borealis/borealis-home-stage.js',
+      'vendor/borealis/borealis-quick-settings.js',
+      'vendor/borealis/borealis-session-masthead.js',
       'vendor/borealis/borealis-client.js',
     ],
     mountGlobal: '__agPrismThemePack',

@@ -29,18 +29,18 @@ html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) {
     box-shadow: var(--ag-borealis-shadow-e3) !important;
     color: var(--ag-borealis-ink-1) !important;
   }
-  & :is(.agy-overlay, [data-testid="permissions-menu"], [data-testid="context-menu-popup"], [data-testid="context-menu-submenu-popup"], [data-ag-cs-overview-shell="1"], .animate-overview-panel, .agy-overlay-item, [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [data-testid^="permissions-preset-option-"], .agy-toast, .toast-root, .agy-callout, .agy-tip-card, [data-testid="conversation-row-history"], [data-slot="toggle-group"] > button)::before {
+  & :is(.agy-overlay, [data-testid="permissions-menu"], [data-testid="context-menu-popup"], [data-testid="context-menu-submenu-popup"], [data-ag-cs-overview-shell="1"], .animate-overview-panel, .agy-overlay-item, [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"]:not(.ag-br-mp-row), [data-testid^="permissions-preset-option-"], .agy-toast, .toast-root, .agy-callout, .agy-tip-card, [data-testid="conversation-row-history"], [data-slot="toggle-group"] > button)::before {
     display: none !important;
     content: none !important;
   }
-  & :is(.agy-overlay-item, [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [id^="typeahead-item-"], [data-testid="diff-view-mode-option"], [data-testid^="permissions-preset-option-"], [role="listbox"]:not(.ag-br-mp-sheet-top) [role="option"], .agy-fastpick [role="option"]) {
+  & :is(.agy-overlay-item, [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [id^="typeahead-item-"], [data-testid="diff-view-mode-option"], [data-testid^="permissions-preset-option-"], [role="listbox"]:not(.ag-br-mp-sheet-top) [role="option"]:not(.ag-br-mp-row), .agy-fastpick [role="option"]) {
     border: 0 !important;
     border-radius: var(--ag-borealis-radius-sm) !important;
     box-shadow: none !important;
     color: var(--ag-borealis-ink-2) !important;
     transition: background-color 130ms ease, color 130ms ease !important;
   }
-  & :is(.agy-overlay-item, [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [id^="typeahead-item-"], [data-testid="diff-view-mode-option"], [data-testid^="permissions-preset-option-"], [role="listbox"]:not(.ag-br-mp-sheet-top) [role="option"], .agy-fastpick [role="option"]):is(:hover, [data-highlighted], [data-mention-highlighted="true"], [aria-selected="true"], [data-selected="true"], [data-ag-perm-selected="1"]) {
+  & :is(.agy-overlay-item, [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [id^="typeahead-item-"], [data-testid="diff-view-mode-option"], [data-testid^="permissions-preset-option-"], [role="listbox"]:not(.ag-br-mp-sheet-top) [role="option"]:not(.ag-br-mp-row), .agy-fastpick [role="option"]):is(:hover, [data-highlighted], [data-mention-highlighted="true"], [aria-selected="true"], [data-selected="true"], [data-ag-perm-selected="1"]) {
     background: var(--ag-borealis-hover) !important;
     background-image: none !important;
     box-shadow: none !important;
@@ -97,8 +97,14 @@ html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) {
   & :is(.agy-toast, .toast-root) {
     border-radius: var(--ag-borealis-radius-md) !important;
     padding-left: 14px !important;
-    animation: ag-br-toast-in 260ms var(--ag-borealis-spring-fast) both !important;
+    background: var(--v4-toast-bg) !important;
+    color: var(--v4-toast-ink) !important;
+    box-shadow: var(--v4-toast-shadow) !important;
   }
+  & :is(.agy-toast, .toast-root)[data-type="success"] { --v4-stamp-bg: var(--v4-toast-success-bg); --v4-stamp-ink: var(--v4-toast-success-ink); }
+  & :is(.agy-toast, .toast-root)[data-type="info"] { --v4-stamp-bg: var(--v4-toast-info-bg); --v4-stamp-ink: var(--v4-toast-info-ink); }
+  & :is(.agy-toast, .toast-root)[data-type="warning"] { --v4-stamp-bg: var(--v4-toast-warn-bg); --v4-stamp-ink: var(--v4-toast-warn-ink); }
+  & :is(.agy-toast, .toast-root)[data-type="error"] { --v4-stamp-bg: var(--v4-toast-error-bg); --v4-stamp-ink: var(--v4-toast-error-ink); }
   & :is(.agy-toast, .toast-root) button:hover {
     background: var(--ag-borealis-hover) !important;
     border-radius: 8px !important;
@@ -558,4 +564,13 @@ html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_) {
     --tw-ring-color: transparent !important;
     --tw-ring-shadow: 0 0 #0000 !important;
   }
+}
+
+/* 11. Motion-Aware Entrance Animations (Strict Off Guard for motionLevel="off") */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not([data-ag-borealis-motion="off"]):not([data-ag-cs-motion="off"]):not(#_):not(#_) :is(.agy-toast, .toast-root) {
+  animation: ag-br-toast-in 260ms var(--ag-borealis-spring-fast) both !important;
+}
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:is([data-ag-borealis-motion="off"], [data-ag-cs-motion="off"]):not(#_):not(#_):not(#_) :is(.agy-toast, .toast-root, .agy-overlay, div[role="dialog"]) {
+  animation: none !important;
+  transition: none !important;
 }

@@ -191,6 +191,13 @@
 
       entry.chips = nowChips;
       entry.rects = snapshotRects(nowChips);
+      if (addedSet.size > 0 || removed) {
+        try {
+          if (typeof root.CustomEvent === 'function' && typeof box.dispatchEvent === 'function') {
+            box.dispatchEvent(new root.CustomEvent('ag-borealis-draft-change', { bubbles: true, detail: { count: nowChips.length } }));
+          }
+        } catch {}
+      }
     }
 
     function isIgnoredMutation(mutation) {
@@ -348,5 +355,6 @@
     };
   }
 
+  mods.countComposerAttachments = queryChips;
   mods.createComposerAttachmentsController = createComposerAttachmentsController;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -72,6 +72,21 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_) {
   --v4-status-coral: #f26b74;
   --v4-status-blue: #5b9bff;
   --v4-status-sage: #52c48a;
+  --v4-reading-scale: 1;
+  --v4-toast-bg: #22242b;
+  --v4-toast-ink: #f2f3f5;
+  --v4-toast-shadow: 0 12px 30px rgba(0, 0, 0, 0.44), 0 2px 6px rgba(0, 0, 0, 0.26);
+  --v4-toast-action-bg: #eceef2;
+  --v4-toast-action-bg-hover: #ffffff;
+  --v4-toast-action-ink: #141518;
+  --v4-toast-success-bg: #1d352b;
+  --v4-toast-success-ink: #5ce0a0;
+  --v4-toast-info-bg: #1e2636;
+  --v4-toast-info-ink: #8ab8ff;
+  --v4-toast-warn-bg: #35291a;
+  --v4-toast-warn-ink: #f6b94e;
+  --v4-toast-error-bg: #361e22;
+  --v4-toast-error-ink: #f28b95;
 
   /* Bridge Antigravity 2.41.1 Inline html[style], SDK/NUX & Prism style.css:30-90 */
   --font-sans: var(--ag-borealis-sans) !important;
@@ -243,6 +258,20 @@ html[data-ag-theme-id="borealis"].theme-light:not(#_):not(#_) {
   --v4-status-coral: #d93846;
   --v4-status-blue: #2563eb;
   --v4-status-sage: #249a64;
+  --v4-toast-bg: #ffffff;
+  --v4-toast-ink: #18191c;
+  --v4-toast-shadow: 0 10px 26px rgba(24, 25, 28, 0.11), 0 2px 6px rgba(24, 25, 28, 0.05);
+  --v4-toast-action-bg: #18191c;
+  --v4-toast-action-bg-hover: #282a30;
+  --v4-toast-action-ink: #fafafc;
+  --v4-toast-success-bg: #dff3e8;
+  --v4-toast-success-ink: #16794b;
+  --v4-toast-info-bg: #dce7fa;
+  --v4-toast-info-ink: #1e4e9e;
+  --v4-toast-warn-bg: #faeedb;
+  --v4-toast-warn-ink: #9a5a0a;
+  --v4-toast-error-bg: #fce4e6;
+  --v4-toast-error-ink: #b91c2b;
 
   --background: var(--ag-borealis-canvas) !important;
   --content: var(--ag-borealis-canvas) !important;

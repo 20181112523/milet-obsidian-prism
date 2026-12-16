@@ -25,8 +25,13 @@
     observers: new Set(),
     listeners: [],
     rescanTimer: 0,
+    fontFace: null,
+    fontLoading: false,
+    fontLoaded: false,
     actionOrb: null,
     modelPicker: null,
+    quickSettings: null,
+    sessionMasthead: null,
     workspaceFx: null,
     homeStage: null,
     prismCompat: null,
@@ -96,6 +101,8 @@
     state.workspaceFx?.sync?.();
     state.composerAttachments?.sync?.();
     state.conversationFx?.sync?.(state.polarity, state.suspended);
+    state.quickSettings?.sync?.(state.polarity);
+    state.sessionMasthead?.sync?.(state.polarity, state.suspended);
     state.modelPicker?.refreshPolarity?.(state.polarity);
     applyPauseState(doc);
   }
@@ -138,6 +145,30 @@
     } catch {
       return false;
     }
+  }
+
+  function ensureFlexFont() {
+    if (state.destroyed || state.fontLoaded || state.fontLoading) return;
+    const bridge = root.__agPrismBorealisAssetBridge;
+    const FontCtor = root.FontFace;
+    const fonts = root.document?.fonts;
+    if (typeof bridge?.loadAssetObjectUrl !== 'function' || typeof FontCtor !== 'function' || !fonts?.add) return;
+    state.fontLoading = true;
+    Promise.resolve(bridge.loadAssetObjectUrl('google-sans-flex-latin-full-normal.woff2', 'borealis'))
+      .then((url) => {
+        if (!url || state.destroyed) return null;
+        const face = new FontCtor('Google Sans Flex', `url("${url}")`, { weight: '100 1000', style: 'normal', display: 'swap' });
+        return face.load().then((loaded) => {
+          if (state.destroyed) return;
+          fonts.add(loaded);
+          state.fontFace = loaded;
+          state.fontLoaded = true;
+        });
+      })
+      .catch(() => {})
+      .finally(() => {
+        state.fontLoading = false;
+      });
   }
 
   function applyHomePresetSelection(doc, nextPreset, meta = null) {
@@ -218,6 +249,24 @@
         onPresetSelected(nextPreset, meta) {
           applyHomePresetSelection(doc, nextPreset, meta);
         },
+      });
+    }
+    if (!state.quickSettings && typeof mods.createQuickSettingsController === 'function') {
+      state.quickSettings = mods.createQuickSettingsController(doc, {
+        persistSettingBatch,
+        toggleTheme: (pol, x, y) => {
+          state.suppressSwitchUntil = Date.now() + 360;
+          if (typeof root.__agPrismToggleTheme === 'function') {
+            try { root.__agPrismToggleTheme(pol, x, y); } catch {}
+          }
+        },
+        getPolarity: () => state.polarity,
+      });
+    }
+    if (!state.sessionMasthead && typeof mods.createSessionMastheadController === 'function') {
+      state.sessionMasthead = mods.createSessionMastheadController(doc, {
+        isSuspended: () => state.suspended || state.motionOff,
+        getPolarity: () => state.polarity,
       });
     }
     if (state.observers.size === 0 && typeof root.MutationObserver === 'function') {
@@ -315,6 +364,7 @@
     html.setAttribute('data-ag-borealis-polarity', state.polarity);
     html.setAttribute('data-ag-borealis-motion', state.motionOff ? 'off' : 'full');
 
+    ensureFlexFont();
     ensureSubmodules(doc);
     state.homeStage?.setPolarity?.(state.polarity);
     state.homeStage?.setPreset?.(preset);
@@ -377,6 +427,14 @@
     try { state.homeStage?.destroy?.(); } catch {}
     try { state.iconsStatus?.destroy?.(); } catch {}
     try { state.prismCompat?.destroy?.(); } catch {}
+    try { state.quickSettings?.destroy?.(); } catch {}
+    try { state.sessionMasthead?.destroy?.(); } catch {}
+    if (state.fontFace && root.document?.fonts?.delete) {
+      try { root.document.fonts.delete(state.fontFace); } catch {}
+    }
+    state.fontFace = null;
+    state.fontLoaded = false;
+    state.fontLoading = false;
     state.actionOrb = null;
     state.modelPicker = null;
     state.workspaceFx = null;
@@ -385,6 +443,8 @@
     state.homeStage = null;
     state.iconsStatus = null;
     state.prismCompat = null;
+    state.quickSettings = null;
+    state.sessionMasthead = null;
 
     root.__agPrismBorealisAssetBridge?.revokeAll?.();
     const doc = root.document;

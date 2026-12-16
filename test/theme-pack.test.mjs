@@ -636,3 +636,80 @@ test('Borealis theme fuses Prism Ch1 effects, sidebar-motion, orch-crystal-panel
   assert.equal(uiRuntimeSrc.includes("const isExtTheme = () => ga(de(), 'data-ag-theme-id') === 'borealis'"), true);
   assert.equal(uiRuntimeSrc.includes('isCaretOn = () => !isExtTheme()'), true);
 });
+
+test('Round 9: Google Sans Flex woff2 RPC, FontFace registration, Omni viewer theme, Codex Shadow DOM & Ch22/Ch3 yield', async () => {
+  // 1. WOFF2 asset payload & FontFace lifecycle
+  const fontRes = resolveThemeAssetPayload({
+    themeId: 'borealis',
+    assetPath: 'google-sans-flex-latin-full-normal.woff2',
+    rootDir: ROOT,
+  });
+  assert.equal(fontRes.ok, true);
+  assert.equal(fontRes.mimeType, 'font/woff2');
+  assert.ok(fontRes.bytes > 1000000);
+
+  const clientSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-client.js'), 'utf8');
+  const addedFaces = [];
+  const deletedFaces = [];
+  const htmlAttrs = new Map();
+  const doc = {
+    documentElement: {
+      style: { setProperty() {}, removeProperty() {} },
+      classList: { contains: () => false },
+      setAttribute: (k, v) => htmlAttrs.set(k, String(v)),
+      getAttribute: (k) => (htmlAttrs.has(k) ? htmlAttrs.get(k) : null),
+      removeAttribute: (k) => htmlAttrs.delete(k),
+      hasAttribute: (k) => htmlAttrs.has(k),
+    },
+    body: { classList: { contains: () => false } },
+    head: { appendChild() {} },
+    fonts: { add: (f) => addedFaces.push(f), delete: (f) => deletedFaces.push(f) },
+    getElementById: () => null,
+    createElement: (tag) => ({ tagName: tag.toUpperCase(), style: {}, setAttribute() {}, remove() {} }),
+  };
+  class FakeFontFace {
+    constructor(family, src, desc) { this.family = family; this.src = src; this.desc = desc; }
+    async load() { return this; }
+  }
+  const win = {
+    document: doc,
+    FontFace: FakeFontFace,
+    __agPrismBorealisCss: 'html{color:inherit}',
+    __agPrismBorealisModules: {},
+    __agPrismBorealisAssetBridge: { loadAssetObjectUrl: async () => 'blob:flex-woff2', revokeAll() {} },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  const ctx = vm.createContext({ window: win, globalThis: win, document: doc, FontFace: FakeFontFace, Promise, JSON, Map, Set, Object, String, Boolean, Number, Math });
+  ctx.globalThis = win;
+  vm.runInContext(clientSrc, ctx);
+  win.__agPrismBorealis.syncConfig({ themeId: 'borealis', borealisHomePreset: 'terracotta', themeOverride: 'light' });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(addedFaces.length, 1);
+  assert.equal(addedFaces[0].family, 'Google Sans Flex');
+  win.__agPrismBorealis.destroy();
+  assert.equal(deletedFaces.length, 1);
+
+  // 2. A-09 Omni Viewer workbench theme tokens & HUD blur removal
+  const wbStyles = await import('../vendor/omni-viewer/workbench-styles.mjs');
+  assert.ok(wbStyles.WORKBENCH_CSS.includes('html[data-ag-theme-id="borealis"] .wb-float-hud'));
+  assert.ok(wbStyles.WORKBENCH_CSS.includes('backdrop-filter: none !important'));
+  const wbPageSrc = fs.readFileSync(path.join(ROOT, 'vendor/omni-viewer/workbench-page.mjs'), 'utf8');
+  assert.ok(wbPageSrc.includes("htmlEl.setAttribute('data-ag-theme-id', state.themeId)"));
+
+  // 3. A-10 Codex Shadow DOM style injection
+  const codexSrc = fs.readFileSync(path.join(ROOT, 'src/runtime/mascot-codex-ui.js'), 'utf8');
+  assert.ok(codexSrc.includes(':host-context(html[data-ag-theme-id="borealis"])'));
+  assert.ok(codexSrc.includes('syncShadowStyle'));
+
+  // 4. A-12/A-13 visualAccents & A-06 Ch3 minimal CSS yield
+  const { isSpecEnabledForConfig } = await import('../src/daemon/channel-coordinator.mjs');
+  assert.equal(isSpecEnabledForConfig(cdp, { id: 'visualAccents' }, { themeId: 'borealis' }), false);
+  const vaMod = require('../src/runtime/visual-accents.js');
+  htmlAttrs.set('data-ag-theme-id', 'borealis');
+  const vaCtl = vaMod.mountVisualAccents({ doc, root: win, config: { userBubbleStyle: 'prism', permissionIconTone: 'duotone' } });
+  assert.equal(vaCtl.getStatus().status, 'destroyed');
+  assert.equal(htmlAttrs.has('data-ag-prism-bubble-style'), false);
+  const sbSrc = fs.readFileSync(path.join(ROOT, 'vendor/sidebar-studio/sidebar-client.js'), 'utf8');
+  assert.ok(sbSrc.includes('isBor ? CHAT_PULSE_MINIMAL_SHADOW_CSS.replace('));
+});

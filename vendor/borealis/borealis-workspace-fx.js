@@ -37,6 +37,21 @@
     let swarmPill = null;
     let swarmLabelEl = null;
     let dragDepth = 0;
+    let activeVeil = null;
+    let toastEl = null;
+    let toastHideTimer = 0;
+    let toastMorphTimer = 0;
+
+    function buildDropIconSvg() {
+      const svg = doc.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('width', '15'); svg.setAttribute('height', '15'); svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('fill', 'none'); svg.setAttribute('aria-hidden', 'true');
+      const p1 = doc.createElementNS(SVG_NS, 'path');
+      p1.setAttribute('d', 'M8 10.5V3M8 3L5.2 5.8M8 3L10.8 5.8'); p1.setAttribute('stroke', 'currentColor'); p1.setAttribute('stroke-width', '1.45'); p1.setAttribute('stroke-linecap', 'round'); p1.setAttribute('stroke-linejoin', 'round');
+      const p2 = doc.createElementNS(SVG_NS, 'path');
+      p2.setAttribute('d', 'M3 10.5V12a1.2 1.2 0 0 0 1.2 1.2h7.6A1.2 1.2 0 0 0 13 12v-1.5'); p2.setAttribute('stroke', 'currentColor'); p2.setAttribute('stroke-width', '1.45'); p2.setAttribute('stroke-linecap', 'round');
+      svg.appendChild(p1); svg.appendChild(p2);
+      return svg;
+    }
 
     function ensureRipples() {
       if (destroyed || !doc?.querySelectorAll) return;
@@ -48,8 +63,93 @@
           rip.setAttribute('aria-hidden', 'true');
           sc.insertBefore(rip, sc.firstChild);
         }
+        if (!sc.querySelector('.ag-br-drop-overlay')) {
+          const ov = doc.createElement('div');
+          ov.className = 'ag-br-drop-overlay';
+          ov.setAttribute(OWNED_ATTR, '1');
+          ov.setAttribute('data-testid', 'borealis-drop-hint');
+          ov.setAttribute('aria-hidden', 'true');
+          const pill = doc.createElement('span');
+          pill.className = 'ag-br-drop-pill';
+          pill.appendChild(buildDropIconSvg());
+          const txt = doc.createElement('span');
+          txt.textContent = '\u677e\u624b\u6302\u8f7d\u4e3a\u4e0a\u4e0b\u6587\u82af\u7247';
+          pill.appendChild(txt);
+          ov.appendChild(pill);
+          sc.appendChild(ov);
+        }
       });
     }
+
+    function spawnDepartureVeil(kind, durationMs) {
+      if (destroyed || isSuspended() || !doc?.body) return;
+      try { activeVeil?.remove?.(); } catch {}
+      const veil = doc.createElement('div');
+      veil.className = 'ag-br-trans-veil';
+      veil.setAttribute(OWNED_ATTR, '1');
+      veil.setAttribute('data-kind', kind);
+      veil.setAttribute('aria-hidden', 'true');
+      doc.body.appendChild(veil);
+      activeVeil = veil;
+      const tid = setTimeout(() => {
+        timers.delete(tid);
+        if (activeVeil === veil) activeVeil = null;
+        try { veil.remove(); } catch {}
+      }, durationMs);
+      timers.add(tid);
+    }
+
+    function showBorealisToast(opts = {}) {
+      if (destroyed || !doc?.body) return;
+      const tone = opts.tone === 'success' || opts.tone === 'warn' ? opts.tone : 'info';
+      const msg = String(opts.message || '').trim();
+      if (!msg) return;
+      if (toastHideTimer) { clearTimeout(toastHideTimer); timers.delete(toastHideTimer); toastHideTimer = 0; }
+      if (toastMorphTimer) { clearTimeout(toastMorphTimer); timers.delete(toastMorphTimer); toastMorphTimer = 0; }
+
+      const alreadyShown = Boolean(toastEl && toastEl.isConnected);
+      if (!toastEl) {
+        toastEl = doc.createElement('div');
+        toastEl.className = 'ag-br-toast';
+        toastEl.setAttribute(OWNED_ATTR, '1');
+        toastEl.setAttribute('data-testid', 'borealis-toast');
+        toastEl.setAttribute('role', 'status');
+        toastEl.setAttribute('aria-live', 'polite');
+        const dot = doc.createElement('span'); dot.className = 'ag-br-toast-stamp'; dot.setAttribute('aria-hidden', 'true');
+        const txt = doc.createElement('span'); txt.className = 'ag-br-toast-msg';
+        toastEl.appendChild(dot); toastEl.appendChild(txt);
+        doc.body.appendChild(toastEl);
+      }
+      toastEl.setAttribute('data-tone', tone);
+      const txtEl = toastEl.querySelector('.ag-br-toast-msg');
+      if (txtEl) txtEl.textContent = msg;
+      toastEl.setAttribute('data-phase', alreadyShown ? 'morphing' : 'entering');
+      if (!isSuspended()) {
+        toastMorphTimer = setTimeout(() => {
+          timers.delete(toastMorphTimer); toastMorphTimer = 0;
+          if (toastEl && !destroyed) toastEl.setAttribute('data-phase', 'shown');
+        }, alreadyShown ? 180 : 220);
+        timers.add(toastMorphTimer);
+      } else {
+        toastEl.setAttribute('data-phase', 'shown');
+      }
+      const holdMs = Math.max(1200, Number(opts.durationMs) || 2400);
+      toastHideTimer = setTimeout(() => {
+        timers.delete(toastHideTimer); toastHideTimer = 0;
+        if (!toastEl || destroyed) return;
+        toastEl.setAttribute('data-phase', 'exiting');
+        const outId = setTimeout(() => {
+          timers.delete(outId);
+          if (toastEl && toastEl.getAttribute('data-phase') === 'exiting') {
+            try { toastEl.remove(); } catch {}
+            toastEl = null;
+          }
+        }, isSuspended() ? 0 : 180);
+        timers.add(outId);
+      }, holdMs);
+      timers.add(toastHideTimer);
+    }
+    mods.showBorealisToast = showBorealisToast;
 
     function isSubagentNodeRunning(node) {
       if (!node || node.isConnected === false) return false;
@@ -195,9 +295,10 @@
 
       if (isSuspended()) return;
 
-      /* Path 4: Workspace -> Return Home */
+      /* Path 4: Workspace -> Return Home (micro-shrink departure veil + layered bloom) */
       if (view.isHome) {
         lastTransitionMode = 'return-home';
+        spawnDepartureVeil('return-home', 260);
         try { onHomeReturn?.(); } catch {}
         if (typeof view.el.animate === 'function') {
           try {
@@ -206,7 +307,7 @@
                 { opacity: 0.01, transform: 'translate3d(0, 10px, 0) scale(0.985)' },
                 { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
               ],
-              { duration: 320, easing: SPRING_DEFAULT }
+              { duration: 320, delay: 40, easing: SPRING_DEFAULT, fill: 'backwards' }
             );
             transitionCount += 1;
           } catch {}
@@ -214,10 +315,12 @@
         return;
       }
 
-      /* Path 1: Home Prompt Submit -> Workspace Breakthrough (~340ms spring emerge + message stagger) */
-      const isBreakthrough = cameFromHome && (Date.now() - lastHomeSendAt < 1800);
+      /* Path 1: Home Prompt Submit -> Workspace Breakthrough (70/320/580ms staged choreography) */
+      const latestSendAt = Math.max(lastHomeSendAt, Number(root.__agPrismBorealisLastHomeSendAt) || 0);
+      const isBreakthrough = cameFromHome && (Date.now() - latestSendAt < 1800);
       if (isBreakthrough) {
         lastTransitionMode = 'breakthrough';
+        spawnDepartureVeil('breakthrough', 580);
         if (typeof view.el.animate === 'function') {
           try {
             view.el.animate(
@@ -225,28 +328,36 @@
                 { opacity: 0.01, transform: 'translate3d(0, 14px, 0) scale(0.955)' },
                 { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
               ],
-              { duration: 340, easing: SPRING_DEFAULT }
+              { duration: 340, delay: 70, easing: SPRING_DEFAULT, fill: 'backwards' }
             );
             transitionCount += 1;
+          } catch {}
+        }
+        const mh = view.el.querySelector?.('[data-testid="borealis-session-masthead"]');
+        if (mh && typeof mh.animate === 'function') {
+          try {
+            mh.animate([{ opacity: 0.01, transform: 'translate3d(0, 10px, 0)' }, { opacity: 1, transform: 'translate3d(0, 0, 0)' }],
+              { duration: 280, delay: 140, easing: SPRING_DEFAULT, fill: 'backwards' });
           } catch {}
         }
         if (view.viewport && view.viewport !== view.el && typeof view.viewport.animate === 'function') {
           try {
             view.viewport.animate(
               [
-                { opacity: 0.01, transform: 'translate3d(0, 10px, 0)' },
+                { opacity: 0.01, transform: 'translate3d(0, 12px, 0)' },
                 { opacity: 1, transform: 'translate3d(0, 0, 0)' },
               ],
-              { duration: 280, delay: 50, easing: SPRING_DEFAULT, fill: 'backwards' }
+              { duration: 320, delay: 220, easing: SPRING_DEFAULT, fill: 'backwards' }
             );
           } catch {}
         }
         return;
       }
 
-      /* Path 2: Home Thread Click -> Workspace Small Slide-In (300ms spring from right) */
+      /* Path 2: Home Thread Click -> Workspace Small Slide-In (departure fade + 300ms spring) */
       if (cameFromHome) {
         lastTransitionMode = 'thread-enter';
+        spawnDepartureVeil('thread-enter', 280);
         if (typeof view.el.animate === 'function') {
           try {
             view.el.animate(
@@ -254,9 +365,16 @@
                 { opacity: 0.01, transform: 'translate3d(34px, 0, 0) scale(0.972)' },
                 { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
               ],
-              { duration: 300, easing: SPRING_DEFAULT }
+              { duration: 300, delay: 30, easing: SPRING_DEFAULT, fill: 'backwards' }
             );
             transitionCount += 1;
+          } catch {}
+        }
+        const mh = view.el.querySelector?.('[data-testid="borealis-session-masthead"]');
+        if (mh && typeof mh.animate === 'function') {
+          try {
+            mh.animate([{ opacity: 0.01, transform: 'translate3d(12px, 0, 0)' }, { opacity: 1, transform: 'translate3d(0, 0, 0)' }],
+              { duration: 260, delay: 90, easing: SPRING_DEFAULT, fill: 'backwards' });
           } catch {}
         }
         return;
@@ -308,30 +426,66 @@
       box.removeAttribute('data-ag-borealis-focused');
     };
 
+    function hasFileDrag(ev) {
+      const dt = ev?.dataTransfer;
+      if (!dt) return false;
+      const types = dt.types;
+      if (!types) return false;
+      if (typeof types.includes === 'function') return types.includes('Files');
+      for (let i = 0; i < types.length; i += 1) if (types[i] === 'Files') return true;
+      return false;
+    }
+
+    function clearDragState() {
+      dragDepth = 0;
+      doc?.querySelectorAll?.('[data-ag-br-drag-over]').forEach((n) => n.removeAttribute('data-ag-br-drag-over'));
+    }
+
     const onDragEnter = (ev) => {
+      if (!hasFileDrag(ev)) return;
       const box = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-testid="agent-input-box"]') : null;
       if (!box) return;
+      ensureRipples();
       dragDepth += 1;
       box.setAttribute('data-ag-br-drag-over', '1');
     };
 
+    const onDragOver = (ev) => {
+      if (!hasFileDrag(ev)) return;
+      const box = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-testid="agent-input-box"]') : null;
+      if (box && box.getAttribute('data-ag-br-drag-over') !== '1') {
+        ensureRipples();
+        box.setAttribute('data-ag-br-drag-over', '1');
+      }
+    };
+
     const onDragLeave = (ev) => {
+      if (dragDepth === 0) return;
       const box = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-testid="agent-input-box"]') : null;
       if (!box) return;
       dragDepth = Math.max(0, dragDepth - 1);
       if (dragDepth === 0) box.removeAttribute('data-ag-br-drag-over');
     };
 
-    const onDrop = () => {
-      dragDepth = 0;
-      doc?.querySelectorAll?.('[data-ag-br-drag-over]').forEach((n) => n.removeAttribute('data-ag-br-drag-over'));
+    const onDrop = () => clearDragState();
+    const onDragEnd = () => clearDragState();
+    const onHomeSendEv = (ev) => {
+      if (destroyed) return;
+      const at = Number(ev?.detail?.at) || Date.now();
+      lastHomeSendAt = Math.max(lastHomeSendAt, at);
+      if (ev?.detail?.box) triggerSendRipple(ev.detail.box);
     };
 
     doc?.addEventListener?.('focusin', onFocusIn, true);
     doc?.addEventListener?.('focusout', onFocusOut, true);
     doc?.addEventListener?.('dragenter', onDragEnter, true);
+    doc?.addEventListener?.('dragover', onDragOver, true);
     doc?.addEventListener?.('dragleave', onDragLeave, true);
     doc?.addEventListener?.('drop', onDrop, true);
+    doc?.addEventListener?.('dragend', onDragEnd, true);
+    root.addEventListener?.('dragend', onDragEnd, true);
+    root.addEventListener?.('blur', onDragEnd);
+    root.addEventListener?.('ag-borealis-home-send', onHomeSendEv);
 
     return {
       sync() {
@@ -340,6 +494,7 @@
         syncViewTransitions();
       },
       triggerSendRipple,
+      showToast: showBorealisToast,
       getDebugState: () => ({
         lastViewKey,
         lastTransitionMode,
@@ -351,13 +506,24 @@
         doc?.removeEventListener?.('focusin', onFocusIn, true);
         doc?.removeEventListener?.('focusout', onFocusOut, true);
         doc?.removeEventListener?.('dragenter', onDragEnter, true);
+        doc?.removeEventListener?.('dragover', onDragOver, true);
         doc?.removeEventListener?.('dragleave', onDragLeave, true);
         doc?.removeEventListener?.('drop', onDrop, true);
+        doc?.removeEventListener?.('dragend', onDragEnd, true);
+        root.removeEventListener?.('dragend', onDragEnd, true);
+        root.removeEventListener?.('blur', onDragEnd);
+        root.removeEventListener?.('ag-borealis-home-send', onHomeSendEv);
         for (const tid of timers) clearTimeout(tid);
         timers.clear();
+        try { activeVeil?.remove?.(); } catch {}
+        activeVeil = null;
+        try { toastEl?.remove?.(); } catch {}
+        toastEl = null;
+        if (mods.showBorealisToast === showBorealisToast) delete mods.showBorealisToast;
         swarmPill?.remove?.();
         swarmPill = null;
         swarmLabelEl = null;
+        doc?.querySelectorAll?.('.ag-br-drop-overlay').forEach((n) => { try { n.remove(); } catch {} });
         doc?.documentElement?.removeAttribute?.('data-ag-br-view');
         doc?.querySelectorAll?.('[data-ag-borealis-focused]').forEach((n) => n.removeAttribute('data-ag-borealis-focused'));
         doc?.querySelectorAll?.('[data-ag-br-drag-over]').forEach((n) => n.removeAttribute('data-ag-br-drag-over'));

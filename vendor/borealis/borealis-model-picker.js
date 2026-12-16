@@ -11,12 +11,9 @@
     const el = doc.createElement(tag);
     if (cls) el.className = cls;
     if (text != null) el.textContent = text;
-    if (attrs) {
-      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
-    }
+    if (attrs) for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
     return el;
   }
-
   function svgEl(doc, tag, attrs) {
     const el = doc.createElementNS(SVG_NS, tag);
     for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
@@ -94,7 +91,7 @@
     let open = false, orchSubOpen = false, closeTimer = 0, posRaf = 0, triggerRo = null;
     let catalog = [], plannerFamilies = [];
     let selectedModelIdx = 0, selectedPlannerIdx = 0, selectedEffort = 'high', kbdFocusIdx = -1;
-    let passthroughOnce = false, suppressClickUntil = 0, destroyed = false;
+    let passthroughOnce = false, suppressClickUntil = 0, destroyed = false, holdState = null;
 
     function isHostTriggerLocked(trigger, ctx) {
       if (!trigger || trigger.isConnected === false) return true;
@@ -437,7 +434,7 @@
     function buildOrchSubcard() {
       if (plannerFamilies.length === 0) return null;
       const card = mkEl(doc, 'div', 'ag-br-orch-subcard', null, {
-        [OWNED_ATTR]: '1', 'data-testid': 'borealis-orchestrator-subcard', role: 'dialog',
+        [OWNED_ATTR]: '1', 'data-testid': 'borealis-orchestrator-subcard', role: 'region',
         'aria-label': 'Orchestrator Planner Picker', 'data-open': '0',
       });
       const head = mkEl(doc, 'div', 'ag-br-orch-head');
@@ -446,7 +443,7 @@
       head.appendChild(badge);
       card.appendChild(head);
 
-      const list = mkEl(doc, 'div', 'ag-br-orch-list', null, { role: 'listbox' });
+      const list = mkEl(doc, 'div', 'ag-br-orch-list ag-br-mp-list', null, { role: 'listbox' });
       const orchMercury = mkEl(doc, 'div', 'ag-br-orch-mercury');
       list.appendChild(orchMercury);
       const orchRows = [];
@@ -618,16 +615,50 @@
     const stopEvent = (ev) => { ev.preventDefault?.(); ev.stopPropagation?.(); ev.stopImmediatePropagation?.(); };
     const hasBypassMod = (ev) => Boolean(ev.altKey || ev.shiftKey || ev.ctrlKey || ev.metaKey);
     const isInsideOwnedPopup = (t) => Boolean(t && ((portal && portal.contains(t)) || (subcard && subcard.contains(t))));
+    const isPeriodicEnabled = () => {
+      const p = root.__agPrismPeriodicPicker;
+      if (p && typeof p.open === 'function') return p.getStatus?.()?.mode !== 'off';
+      const st = root.__agPrismPeriodicStub;
+      return Boolean(st && st.getStatus?.()?.mode !== 'off');
+    };
+    function cancelHold() {
+      if (!holdState) return;
+      if (holdState.timer) root.clearTimeout?.(holdState.timer);
+      holdState = null;
+    }
+    function openPeriodicForTrigger(trigger, downAt, pointerId) {
+      close(false);
+      suppressClickUntil = Date.now() + 500;
+      const p = root.__agPrismPeriodicPicker;
+      if (p && typeof p.open === 'function') { try { p.open(trigger); } catch {} return; }
+      try {
+        root.__agPeriodicPendingOpen = { trigger, pointerDownAt: downAt, pointerId: pointerId ?? 1, autoOpen: true };
+        root.__agPrismSetting?.('{"action":"request-periodic-picker","reason":"pointerdown"}');
+      } catch {}
+    }
 
     function handleTriggerActivation(ev, isPointerDown) {
       if (destroyed || (isPointerDown && ev.button != null && ev.button !== 0)) return;
       const trigger = findTrigger(ev);
       if (trigger) {
-        if (isHostTriggerLocked(trigger, null)) { close(false); return; }
-        if (passthroughOnce || hasBypassMod(ev)) { passthroughOnce = false; close(false); return; }
+        if (isHostTriggerLocked(trigger, null)) { cancelHold(); close(false); return; }
+        if (passthroughOnce || hasBypassMod(ev)) { passthroughOnce = false; cancelHold(); close(false); return; }
         stopEvent(ev);
-        if (isPointerDown) suppressClickUntil = Date.now() + 450;
-        else if (Date.now() <= suppressClickUntil) return;
+        if (isPointerDown) {
+          suppressClickUntil = Date.now() + 550;
+          if (isPeriodicEnabled() && typeof root.setTimeout === 'function') {
+            cancelHold();
+            const downAt = Date.now(), sx = Number(ev.clientX) || 0, sy = Number(ev.clientY) || 0, pid = ev.pointerId;
+            const st = { trigger, downAt, sx, sy, pid, drifted: false, firedLong: false, timer: 0 };
+            st.timer = root.setTimeout(() => {
+              if (holdState !== st || destroyed || isHostTriggerLocked(trigger, null)) { cancelHold(); return; }
+              st.timer = 0; st.firedLong = true; holdState = null;
+              openPeriodicForTrigger(trigger, downAt, pid);
+            }, 420);
+            holdState = st;
+            return;
+          }
+        } else if (Date.now() <= suppressClickUntil) return;
         if (open && activeTrigger === trigger) close(false);
         else tryOpenOrPassthrough(trigger);
         return;
@@ -637,6 +668,22 @@
 
     const onCapturePointerDown = (ev) => handleTriggerActivation(ev, true);
     const onCaptureClick = (ev) => handleTriggerActivation(ev, false);
+    const onCapturePointerMove = (ev) => {
+      if (!holdState || destroyed) return;
+      const dx = (Number(ev.clientX) || 0) - holdState.sx, dy = (Number(ev.clientY) || 0) - holdState.sy;
+      if (dx * dx + dy * dy >= 64) { holdState.drifted = true; cancelHold(); }
+    };
+    const onCapturePointerUp = (ev) => {
+      clearNeighborPush();
+      const st = holdState;
+      if (!st || destroyed) return;
+      cancelHold();
+      if (st.firedLong || st.drifted || isHostTriggerLocked(st.trigger, null)) return;
+      suppressClickUntil = Date.now() + 550;
+      if (open && activeTrigger === st.trigger) close(false);
+      else tryOpenOrPassthrough(st.trigger);
+    };
+    const onCapturePointerCancel = () => { clearNeighborPush(); cancelHold(); };
     const onCaptureMouseDown = (ev) => {
       if (destroyed || (ev.button != null && ev.button !== 0)) return;
       const trigger = findTrigger(ev);
@@ -645,9 +692,9 @@
     };
 
     const onKeyDown = (ev) => {
-      if (destroyed) return;
+      if (destroyed || ev.defaultPrevented || ev.isComposing || ev.keyCode === 229) return;
       if (!open) {
-        if (ev.isComposing || hasBypassMod(ev)) return;
+        if (hasBypassMod(ev)) return;
         if (ev.key !== 'Enter' && ev.key !== ' ' && ev.key !== 'ArrowDown') return;
         const trigger = findTrigger(ev);
         if (!trigger || isHostTriggerLocked(trigger, null)) return;
@@ -655,25 +702,27 @@
         tryOpenOrPassthrough(trigger);
         return;
       }
-      if (ev.key === 'Escape') { stopEvent(ev); close(true); return; }
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (ev.key === 'Escape' && !ev.shiftKey) { stopEvent(ev); close(true); return; }
       if (isHostTriggerLocked(activeTrigger, hostCtx)) { close(false); return; }
-      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && !ev.shiftKey) {
         stopEvent(ev);
         kbdFocusIdx = (kbdFocusIdx + (ev.key === 'ArrowDown' ? 1 : -1) + catalog.length) % catalog.length;
         syncPortalInPlace(false);
         dom?.rows?.[kbdFocusIdx]?.btn?.scrollIntoView?.({ block: 'nearest' });
         return;
       }
-      if (ev.key === 'Enter' || ev.key === ' ') {
+      if ((ev.key === 'Enter' || ev.key === ' ') && !ev.shiftKey) {
         if (kbdFocusIdx >= 0 && kbdFocusIdx < catalog.length) { stopEvent(ev); selectModelIndex(kbdFocusIdx, true); }
         return;
       }
-      if (ev.key === 'ArrowRight' && kbdFocusIdx >= 0 && catalog[kbdFocusIdx]?.isOrchEntry && plannerFamilies.length > 0 && !orchSubOpen) {
+      if (ev.key === 'ArrowRight' && !ev.shiftKey && kbdFocusIdx >= 0 && catalog[kbdFocusIdx]?.isOrchEntry && plannerFamilies.length > 0 && !orchSubOpen) {
         stopEvent(ev);
         selectModelIndex(kbdFocusIdx, false);
         return;
       }
       if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight' || ev.key === 'Tab') {
+        if (ev.key !== 'Tab' && ev.shiftKey) return;
         const owner = getActiveEffortOwner();
         if (!owner || owner.efforts.length <= 1) return;
         stopEvent(ev);
@@ -683,7 +732,6 @@
       }
     };
 
-    const onPointerUp = () => clearNeighborPush();
     const onLayoutShift = () => schedulePosition();
     const onScrollShift = (ev) => {
       if (!open) return;
@@ -691,52 +739,39 @@
       schedulePosition();
     };
 
-    captureHost?.addEventListener?.('pointerdown', onCapturePointerDown, true);
-    captureHost?.addEventListener?.('mousedown', onCaptureMouseDown, true);
-    captureHost?.addEventListener?.('click', onCaptureClick, true);
-    captureHost?.addEventListener?.('keydown', onKeyDown, true);
+    const removeAllListeners = () => {
+      const cap = [['pointerdown', onCapturePointerDown], ['pointermove', onCapturePointerMove], ['pointerup', onCapturePointerUp],
+        ['pointercancel', onCapturePointerCancel], ['mousedown', onCaptureMouseDown], ['click', onCaptureClick], ['keydown', onKeyDown]];
+      for (let i = 0; i < cap.length; i += 1) captureHost?.removeEventListener?.(cap[i][0], cap[i][1], true);
+      doc?.removeEventListener?.('scroll', onScrollShift, true);
+      root.removeEventListener?.('resize', onLayoutShift);
+      root.removeEventListener?.('ag-borealis-sidebar-toggle', onLayoutShift);
+    };
+    const capBindings = [['pointerdown', onCapturePointerDown], ['pointermove', onCapturePointerMove], ['pointerup', onCapturePointerUp],
+      ['pointercancel', onCapturePointerCancel], ['mousedown', onCaptureMouseDown], ['click', onCaptureClick], ['keydown', onKeyDown]];
+    for (let i = 0; i < capBindings.length; i += 1) captureHost?.addEventListener?.(capBindings[i][0], capBindings[i][1], true);
     doc?.addEventListener?.('scroll', onScrollShift, true);
-    root.addEventListener?.('pointerup', onPointerUp);
     root.addEventListener?.('resize', onLayoutShift, { passive: true });
     root.addEventListener?.('ag-borealis-sidebar-toggle', onLayoutShift);
     syncTriggerIcons();
 
     return {
       isOpen: () => open,
-      refreshPolarity() {
-        syncTriggerIcons();
-        if (open) {
-          if (isHostTriggerLocked(activeTrigger, hostCtx)) close(false);
-          else syncPortalInPlace(false);
-        }
-      },
+      refreshPolarity() { syncTriggerIcons(); if (open) { if (isHostTriggerLocked(activeTrigger, hostCtx)) close(false); else syncPortalInPlace(false); } },
       getDebugState: () => ({
         open, orchSubcardOpen: orchSubOpen, catalogCount: catalog.length, plannerCount: plannerFamilies.length,
         selectedModelIdx, selectedPlannerIdx, selectedEffort, kbdFocusIdx, styledTriggers: triggerIcons.size,
       }),
       close,
       destroy() {
-        destroyed = true;
-        close(false);
-        teardownPortalImmediate();
+        destroyed = true; cancelHold(); close(false); teardownPortalImmediate();
         doc?.documentElement?.removeAttribute?.('data-ag-br-mp-open');
-        open = false;
-        rememberedEffort.clear();
-        for (const [trig, rec] of triggerIcons.entries()) {
-          try { trig?.removeAttribute?.('data-ag-br-trig-icon'); } catch {}
-          try { rec.el?.remove?.(); } catch {}
-        }
+        open = false; rememberedEffort.clear();
+        for (const [trig, rec] of triggerIcons.entries()) { try { trig?.removeAttribute?.('data-ag-br-trig-icon'); rec.el?.remove?.(); } catch {} }
         triggerIcons.clear();
         for (const orig of hiddenTrigIcons) { try { orig?.removeAttribute?.('data-ag-br-orig-trig-icon'); } catch {} }
         hiddenTrigIcons.clear();
-        captureHost?.removeEventListener?.('pointerdown', onCapturePointerDown, true);
-        captureHost?.removeEventListener?.('mousedown', onCaptureMouseDown, true);
-        captureHost?.removeEventListener?.('click', onCaptureClick, true);
-        captureHost?.removeEventListener?.('keydown', onKeyDown, true);
-        doc?.removeEventListener?.('scroll', onScrollShift, true);
-        root.removeEventListener?.('pointerup', onPointerUp);
-        root.removeEventListener?.('resize', onLayoutShift);
-        root.removeEventListener?.('ag-borealis-sidebar-toggle', onLayoutShift);
+        removeAllListeners();
       },
     };
   }

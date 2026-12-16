@@ -141,7 +141,7 @@ export function buildSidebarCleanupExpression(force = false) {
 
 export function isSpecEnabledForConfig(cdpMod, spec, cfg) {
   if (!spec) return false;
-  if (spec.id === 'wallpaper' && cfg?.themeId === 'borealis') return false;
+  if ((spec.id === 'wallpaper' || spec.id === 'visualAccents') && cfg?.themeId === 'borealis') return false;
   try {
     const cdpShouldName = spec.fields?.cdpShouldFn;
     if (cdpShouldName && typeof cdpMod?.[cdpShouldName] === 'function') {

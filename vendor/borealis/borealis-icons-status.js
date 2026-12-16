@@ -20,7 +20,7 @@
   const ACTIVE_ROW_SEL = `${ROW_SB}[data-selected="true"],.agy-sidebar-row[data-selected="true"],${ROW_PP}[data-selected="true"],${ROW_PP}.is-active`;
   const NATIVE_SP_SEL = `${T('status-loading-spinner')},${T('status-task-running')}`;
   const RAIL_TIP_SEL = `.ag-br-rail-mono-btn,${T('new-conversation-button')},${T('automations-button')},${T('plugins-button')},${SET_SEL},.ag-cs-sb-more-btn`;
-  const SETTINGS_DLG_SEL = '[data-ag-cs-settings-dlg="1"],div[role="dialog"][aria-label*="Settings" i],div[role="dialog"][aria-label*="设置"]';
+  const SETTINGS_DLG_SEL = '#ag-br-qs-popover[data-open="true"],[data-ag-cs-settings-dlg="1"],div[role="dialog"][aria-label*="Settings" i],div[role="dialog"][aria-label*="设置"]';
   const CLICK_SYNC_SEL = `${TOGGLE_SEL},${ROW_SB},${ROW_PP},${PROJ_HDR},.ag-prism-part-proj-btn,${SET_SEL}`;
   const WS_ID_ATTRS = ['data-project-id', 'data-sidebar-section-drop-id', 'data-sidebar-section-id', 'data-workspace-id', 'data-path'];
   const TIME_RE = /^(?:刚刚|now|\d+\s*(?:s|m|h|d|w|mo|y|秒|分|分钟|小时|天|周|个月|年))$/i;
