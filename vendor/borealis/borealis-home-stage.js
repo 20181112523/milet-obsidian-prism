@@ -6,7 +6,11 @@
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const USAGE_CACHE_KEY = 'ag_br_last_real_usage_v1';
-  const ORB_RETRY_MS = [120, 320];
+  const ORB_RETRY_MS = [160, 420, 950];
+  const VELVET_FALLBACK_B64 = {
+    pile: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaGj4DwAFhAKAjM1mJgAAAABJRU5ErkJggg==',
+    normal: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaPj/HwAGggL/s75RMwAAAABJRU5ErkJggg==',
+  };
   const WEEKDAYS_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   const PROP_HINTS = {
     star: '拖拽四芒陶瓷雕塑轻掠极光球，或双击任意雕塑触发旋舞',
@@ -61,7 +65,23 @@
     let presetBtns = [];
     let skinBtns = [];
     let mountListeners = [];
+    let fallbackUrls = [];
     const activeTimers = new Set();
+
+    function makeFallbackAssetUrl(rel) {
+      const b64 = String(rel).includes('normal') ? VELVET_FALLBACK_B64.normal : VELVET_FALLBACK_B64.pile;
+      try {
+        if (typeof root.atob === 'function' && typeof root.Blob === 'function' && typeof root.URL?.createObjectURL === 'function') {
+          const bin = root.atob(b64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+          const url = root.URL.createObjectURL(new root.Blob([bytes], { type: 'image/png' }));
+          fallbackUrls.push(url);
+          return url;
+        }
+      } catch {}
+      return `data:image/png;base64,${b64}`;
+    }
 
     function after(fn, ms) {
       if (typeof root.setTimeout !== 'function') return 0;
@@ -406,6 +426,8 @@
       if (st.resizeObs) { try { st.resizeObs.disconnect(); } catch {} st.resizeObs = null; }
       if (st.clkTmr) { root.clearInterval?.(st.clkTmr); st.clkTmr = 0; }
       for (const k of ['piano', 'popovers', 'fluid', 'orb', 'props']) { try { eng[k]?.destroy?.(); } catch {} eng[k] = null; }
+      for (let i = 0; i < fallbackUrls.length; i += 1) { try { root.URL?.revokeObjectURL?.(fallbackUrls[i]); } catch {} }
+      fallbackUrls = [];
       ui.stage?.remove?.();
       ui.greetWrap?.removeAttribute?.('data-ag-br-home-greeting-wrap');
       ui.wsBar?.removeAttribute?.('data-ag-br-home-ws-bar');
@@ -543,21 +565,20 @@
               if (!alive()) return new Promise(() => {});
               if (String(rel).includes('pile')) st.velvetReq.pile = true;
               if (String(rel).includes('normal')) st.velvetReq.normal = true;
-              return new Promise((resolve, reject) => {
+              return new Promise((resolve) => {
                 const run = (n) => {
                   if (!alive()) return;
-                  const retry = (err) => {
+                  const retry = () => {
                     if (!alive()) return;
                     if (n < ORB_RETRY_MS.length) { after(() => run(n + 1), ORB_RETRY_MS[n]); return; }
-                    if (String(err?.message || err || '').includes('theme_asset_cancelled')) return;
-                    reject(err);
+                    resolve(makeFallbackAssetUrl(rel));
                   };
                   const b = root.__agPrismBorealisAssetBridge;
-                  if (!b?.loadAssetObjectUrl) { retry(new Error('no_asset_bridge')); return; }
+                  if (!b?.loadAssetObjectUrl) { retry(); return; }
                   Promise.resolve().then(() => b.loadAssetObjectUrl(rel, 'borealis')).then((url) => {
                     if (!alive()) return;
                     if (url) resolve(url);
-                    else retry(new Error('borealis_asset_empty'));
+                    else retry();
                   }, retry);
                 };
                 run(0);
