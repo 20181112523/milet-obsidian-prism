@@ -115,22 +115,10 @@
     return `${d.getMonth() + 1}\u6708${d.getDate()}\u65e5 \u5468${WEEKDAYS_ZH[d.getDay()]}`;
   }
 
-  const FALLBACK_SPIN_SEL = '[data-testid="status-loading-spinner"], [data-testid="status-task-running"], [data-testid="task-running-spinner"], .animate-spin';
-  const SELF_HIDE_SEL = '[data-ag-br-status-replaced="1"], [data-ag-br-swarm-hidden-native="1"], [data-ag-br-orig-icon-hidden="1"]';
-
-  function hasLiveSpinner(node) {
-    if (typeof mods.swarmGlyphs?.hasLiveNativeSpinner === 'function') return mods.swarmGlyphs.hasLiveNativeSpinner(node);
-    const list = node.querySelectorAll?.(FALLBACK_SPIN_SEL);
-    if (!list) return false;
-    for (let i = 0; i < list.length; i += 1) {
-      const sp = list[i];
-      if (!sp || sp.isConnected === false || sp.hidden || sp.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
-      const selfHidden = Boolean(sp.matches?.(SELF_HIDE_SEL) || sp.closest?.(SELF_HIDE_SEL));
-      if (sp.style?.display === 'none' && !selfHidden) continue;
-      return true;
-    }
-    return false;
-  }
+  const FALLBACK_SPIN_SEL = '[data-testid="status-loading-spinner"],[data-testid="status-task-running"],[data-testid="task-running-spinner"],.animate-spin';
+  const SELF_HIDE_SEL = '[data-ag-br-status-replaced="1"],[data-ag-br-swarm-hidden-native="1"],[data-ag-br-orig-icon-hidden="1"]';
+  const hasLiveSpinner = (n) => mods.swarmGlyphs?.hasLiveNativeSpinner ? mods.swarmGlyphs.hasLiveNativeSpinner(n)
+    : Array.from(n.querySelectorAll?.(FALLBACK_SPIN_SEL) || []).some((sp) => sp && sp.isConnected !== false && !sp.hidden && !sp.closest?.(`[${OWNED_ATTR}="1"]`) && (sp.style?.display !== 'none' || sp.matches?.(SELF_HIDE_SEL) || sp.closest?.(SELF_HIDE_SEL)));
 
   function isSubagentRunning(node) {
     if (!node || node.isConnected === false) return false;
@@ -410,7 +398,7 @@
       /* Defect 5: Expanded aux-pane / side-panel-body Subagents rows (even when lacking subagent-node testid) */
       for (let i = 0; i < auxSpinners.length; i += 1) {
         const sp = auxSpinners[i];
-        if (!sp || sp.closest?.('[data-testid="conversation-view"], [data-testid="background-task-row"], [data-testid="step-plan"]')) continue;
+        if (!sp || sp.closest?.('[data-testid="conversation-view"], [data-testid="background-task-row"], [data-testid="step-plan"], [data-testid="step-plan-card"]')) continue;
         const row = sp.closest?.('[data-testid="subagent-node"], [data-testid*="subagent"], button, [role="button"], [role="listitem"], li, a') || sp.parentElement;
         if (!row || seen.has(row) || skipRow(row) || row.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
         const txt = extractCleanLabel(row);

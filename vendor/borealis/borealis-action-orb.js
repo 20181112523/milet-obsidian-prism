@@ -209,16 +209,12 @@ fragColor=vec4(outC*aB*(1.-rip)+vec3(.38,.68,1.)*rip,aB*(1.-rip)+rip);
   const BLOCKING_APPROVAL_SEL = '[data-testid="interaction-takeover-card"], [data-testid="side-question-panel"], [data-testid="ask-question-option"]';
   const ATTACHMENT_SEL = '[data-testid="attached-context-pill"], [data-testid="input-attachment"], [data-testid="user-message-document-chip"], [data-testid="quote-scope-pill"], [data-ag-attachment-chip="1"]';
   const CANCEL_BTN_SEL = '[data-testid="input-cancel-button"], [data-testid="stop-button"], button[aria-label*="Stop generating" i], button[aria-label*="Stop generation" i]';
-  const LIVE_STREAM_SEL = '[data-ag-br-thinking-live="1"], [data-ag-cs-thought-streaming="1"], [data-op-thought-state="streaming"], [data-ag-cs-spark-streaming="1"], [data-testid="running-row"], [data-testid="step-plan"][data-ag-sp-running="1"], [data-testid="step-plan-item"][data-status="in_progress"], [data-testid="tool-call-row"][aria-busy="true"]';
-  const NATIVE_SPIN_SEL = '[data-testid="status-loading-spinner"], [data-testid="status-task-running"], [data-testid="task-running-spinner"], .animate-spin';
-  const SELF_HIDE_SEL = '[data-ag-br-status-replaced="1"], [data-ag-br-swarm-hidden-native="1"], [data-ag-br-orig-icon-hidden="1"]';
-
-  function isSpinnerRunning(sp) {
-    if (typeof mods.swarmGlyphs?.isNativeSpinnerAlive === 'function') return mods.swarmGlyphs.isNativeSpinnerAlive(sp);
-    if (!sp || sp.isConnected === false || sp.hidden || sp.closest?.('[data-ag-prism-theme-pack-owned="1"]')) return false;
-    const selfHidden = Boolean(sp.matches?.(SELF_HIDE_SEL) || sp.closest?.(SELF_HIDE_SEL));
-    return sp.style?.display !== 'none' || selfHidden;
-  }
+  const LIVE_STREAM_SEL = '[data-ag-br-thinking-live="1"],[data-ag-cs-thought-streaming="1"],[data-op-thought-state="streaming"],[data-ag-cs-spark-streaming="1"],[data-testid="running-row"],[data-testid="step-plan"][data-ag-sp-running="1"],[data-testid="step-plan-card"][data-ag-sp-running="1"],[data-testid="step-plan-item"][data-status="in_progress"],[data-testid="tool-call-row"][aria-busy="true"]';
+  const NATIVE_SPIN_SEL = '[data-testid="status-loading-spinner"],[data-testid="status-task-running"],[data-testid="task-running-spinner"],.animate-spin';
+  const SELF_HIDE_SEL = '[data-ag-br-status-replaced="1"],[data-ag-br-swarm-hidden-native="1"],[data-ag-br-orig-icon-hidden="1"]';
+  const isSpinnerRunning = (sp) => mods.swarmGlyphs?.isNativeSpinnerAlive ? mods.swarmGlyphs.isNativeSpinnerAlive(sp)
+    : Boolean(sp && sp.isConnected !== false && !sp.hidden && !sp.closest?.('[data-ag-prism-theme-pack-owned="1"]') && (sp.style?.display !== 'none' || sp.matches?.(SELF_HIDE_SEL) || sp.closest?.(SELF_HIDE_SEL)));
+  const sa = (el, m) => { for (const k in m) el.setAttribute(k, String(m[k])); return el; };
 
   function isConversationStreaming(box, doc) {
     const cancel = box?.querySelector?.(CANCEL_BTN_SEL);
@@ -309,13 +305,9 @@ fragColor=vec4(outC*aB*(1.-rip)+vec3(.38,.68,1.)*rip,aB*(1.-rip)+rip);
     }
 
     function createSlot(box) {
-      const slot = doc.createElement('div');
-      slot.className = 'ag-br-orb-slot';
-      slot.setAttribute('data-ag-prism-theme-pack-owned', '1'); slot.setAttribute('data-ag-br-orb-slot', '1');
-      slot.setAttribute('data-orb-state', 'idle'); slot.setAttribute('data-hovered', 'false'); slot.setAttribute('data-pressed', 'false');
-      const btn = doc.createElement('button');
-      btn.type = 'button'; btn.className = 'ag-br-orb-btn'; btn.setAttribute('data-testid', 'borealis-action-orb'); btn.setAttribute('aria-label', 'Send'); btn.title = 'Send (Enter)';
-      const canvas = doc.createElement('canvas'); canvas.className = 'ag-br-orb-canvas';
+      const slot = sa(doc.createElement('div'), { class: 'ag-br-orb-slot', 'data-ag-prism-theme-pack-owned': 1, 'data-ag-br-orb-slot': 1, 'data-orb-state': 'idle', 'data-hovered': 'false', 'data-pressed': 'false' });
+      const btn = sa(doc.createElement('button'), { type: 'button', class: 'ag-br-orb-btn', 'data-testid': 'borealis-action-orb', 'aria-label': 'Send', title: 'Send (Enter)' });
+      const canvas = sa(doc.createElement('canvas'), { class: 'ag-br-orb-canvas' });
       const ctx2d = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
       btn.appendChild(canvas); btn.appendChild(buildGlyphLayer(doc)); slot.appendChild(btn);
 
@@ -516,8 +508,8 @@ fragColor=vec4(outC*aB*(1.-rip)+vec3(.38,.68,1.)*rip,aB*(1.-rip)+rip);
       const isWide = inst.state === 'steer' || effAspectX > 1.04;
       const wideVal = isWide ? '1' : '0';
       if (inst.slot.getAttribute?.('data-orb-wide') !== wideVal) inst.slot.setAttribute('data-orb-wide', wideVal);
-      const cssW = isWide ? 62 : 44;
-      const cssH = 40;
+      const cssW = isWide ? 54 : 38;
+      const cssH = 38;
       const preset = ctx.getPreset();
       const pol = inst.isHome && preset === 'deep_night' ? 'dark' : ctx.getPolarity();
       const homeMap = DORMANT_HOME[pol] || DORMANT_HOME.dark;
@@ -557,20 +549,16 @@ fragColor=vec4(outC*aB*(1.-rip)+vec3(.38,.68,1.)*rip,aB*(1.-rip)+rip);
         sr.canvas.width = Math.max(sr.canvas.width, w);
         sr.canvas.height = Math.max(sr.canvas.height, h);
       }
-      const U = sr.U;
+      const U = sr.U, u1 = (k, v) => gl.uniform1f(U[k], v);
       gl.useProgram(sr.prog); gl.viewport(0, 0, w, h); gl.uniform2f(U.uRes, w, h);
       gl.uniform3fv(U.uLab, sr.labByTheme[pol]); gl.uniform3fv(U.uDormantLab, packHexes(dormPair));
-      gl.uniform1f(U.uGlow, pol === 'dark' ? 0.18 : 0.12); gl.uniform1f(U.uDormant, cur.dormant);
-      gl.uniform1f(U.uScale, 1 / effScale); gl.uniform1f(U.uPhase, inst.phase);
-      gl.uniform1f(U.uAspectX, effAspectX); gl.uniform1f(U.uWobble, reduced ? 0 : cur.wobble);
-      gl.uniform1f(U.uChroma, cur.chroma); gl.uniform1f(U.uShift, cur.shift);
-      gl.uniform1f(U.uInner, cur.inner); gl.uniform1f(U.uRim, cur.rim);
-      gl.uniform1f(U.uSpec, cur.spec); gl.uniform1f(U.uAberr, cur.aberr);
-      gl.uniform1f(U.uSquashY, effSquashY);
+      u1('uGlow', pol === 'dark' ? 0.18 : 0.12); u1('uDormant', cur.dormant); u1('uScale', 1 / effScale); u1('uPhase', inst.phase);
+      u1('uAspectX', effAspectX); u1('uWobble', reduced ? 0 : cur.wobble); u1('uChroma', cur.chroma); u1('uShift', cur.shift);
+      u1('uInner', cur.inner); u1('uRim', cur.rim); u1('uSpec', cur.spec); u1('uAberr', cur.aberr); u1('uSquashY', effSquashY);
       gl.uniform2f(U.uReach, reduced ? 0 : (inst.reachX + tr.reachX), reduced ? 0 : (inst.reachY + tr.reachY));
       const ripActive = !reduced && (tr.rippleAlpha > 0.001 || (pAge >= 0 && pAge < 360));
-      gl.uniform1f(U.uRippleR, tr.rippleAlpha > 0.001 ? tr.rippleR : (ripActive ? 1.02 + 0.42 * (pAge / 360) : 0));
-      gl.uniform1f(U.uRippleAlpha, tr.rippleAlpha > 0.001 ? tr.rippleAlpha : (ripActive ? 0.34 * Math.sin((pAge / 360) * Math.PI) : 0));
+      u1('uRippleR', tr.rippleAlpha > 0.001 ? tr.rippleR : (ripActive ? 1.02 + 0.42 * (pAge / 360) : 0));
+      u1('uRippleAlpha', tr.rippleAlpha > 0.001 ? tr.rippleAlpha : (ripActive ? 0.34 * Math.sin((pAge / 360) * Math.PI) : 0));
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (inst.canvas.width !== w || inst.canvas.height !== h) { inst.canvas.width = w; inst.canvas.height = h; }
       inst.ctx2d.clearRect(0, 0, w, h); inst.ctx2d.drawImage(sr.canvas, 0, sr.canvas.height - h, w, h, 0, 0, w, h);

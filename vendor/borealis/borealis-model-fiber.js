@@ -13,46 +13,31 @@
   const POOL_ORDER = { gemini: 0, partner: 1, other: 2 };
 
   function classifyModelMeta(name, isOrch) {
-    const low = String(name || '').toLowerCase();
-    if (isOrch || low.includes('orchestrator')) return { pool: 'gemini', icon: 'orch' };
-    if (low.includes('claude') || low.includes('anthropic') || low.includes('opus') || low.includes('sonnet') || low.includes('haiku')) {
-      return { pool: 'partner', icon: 'claude' };
-    }
-    if (low.includes('gpt') || low.includes('codex') || low.includes('openai')) {
-      return { pool: 'partner', icon: 'gpt' };
-    }
-    if (low.includes('gemini') || low.includes('neon') || low.includes('hydrogen') || low.includes('argon') || low.includes('flash') || low.includes('carbon')) {
-      return { pool: 'gemini', icon: 'gemini' };
-    }
+    const s = String(name || '').toLowerCase();
+    if (isOrch || s.includes('orchestrator')) return { pool: 'gemini', icon: 'orch' };
+    if (/claude|anthropic|opus|sonnet|haiku/.test(s)) return { pool: 'partner', icon: 'claude' };
+    if (/gpt|codex|openai/.test(s)) return { pool: 'partner', icon: 'gpt' };
+    if (/gemini|neon|hydrogen|argon|flash|carbon/.test(s)) return { pool: 'gemini', icon: 'gemini' };
     return { pool: 'other', icon: 'gemini' };
   }
 
   function normalizeEffortKey(raw) {
     const s = String(raw || '').trim().toLowerCase();
     if (!s) return '';
-    if (s === 'xhigh' || s === 'extra' || s === 'extra high' || s === 'extra_high' || s === 'extrahigh' || s === 'max') return 'xhigh';
+    if (/^(?:xhigh|extra(?:[\s_]?high)?|max)$/.test(s)) return 'xhigh';
     if (s === 'high') return 'high';
-    if (s === 'medium' || s === 'med' || s === 'normal' || s === 'standard') return 'medium';
-    if (s === 'low' || s === 'minimal' || s === 'min') return 'low';
+    if (/^(?:medium|med|normal|standard)$/.test(s)) return 'medium';
+    if (/^(?:low|min(?:imal)?)$/.test(s)) return 'low';
     return '';
   }
 
   function parseEffortFromLabel(label, explicitEffort) {
     const direct = normalizeEffortKey(explicitEffort);
     if (direct) return direct;
-    const raw = String(label || '');
-    const m = raw.match(/\(([^)]+)\)\s*$/);
-    if (m) {
-      const inner = m[1].toLowerCase().replace(/\s+thinking$/i, '').trim();
-      const k = normalizeEffortKey(inner);
-      if (k) return k;
-    }
+    const raw = String(label || ''), m = raw.match(/\(([^)]+)\)\s*$/);
+    if (m) { const k = normalizeEffortKey(m[1].toLowerCase().replace(/\s+thinking$/i, '').trim()); if (k) return k; }
     const tail = raw.match(/\s+(extra\s+high|xhigh|extra|max|high|medium|med|low|minimal)(?:\s+thinking)?\s*$/i);
-    if (tail) {
-      const k2 = normalizeEffortKey(tail[1]);
-      if (k2) return k2;
-    }
-    return '';
+    return tail ? normalizeEffortKey(tail[1]) : '';
   }
 
   function stripEffortSuffix(label) {
@@ -79,50 +64,30 @@
     return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || fallback;
   }
 
-  /* Upstream-aligned effortIndex normalization (guarantees exact 3-tier Carbon / 4-tier Neon / locked tiers) */
   function normalizeEffortIndex(rawIndex, optionList) {
-    const out = new Map();
+    const out = new Map(), add = (base, ek, o) => { let b = out.get(base); if (!b) { b = new Map(); out.set(base, b); } if (!b.has(ek)) b.set(ek, o); };
     if (Array.isArray(optionList)) {
       for (let i = 0; i < optionList.length; i += 1) {
-        const opt = optionList[i];
-        if (!opt || opt.isCustom || typeof opt.label !== 'string' || isOrchestratorOpt(opt)) continue;
-        const ef = parseEffortFromLabel(opt.label, opt.effort);
-        if (!ef) continue;
-        const base = stripEffortSuffix(opt.label);
-        if (!base) continue;
-        let bucket = out.get(base);
-        if (!bucket) { bucket = new Map(); out.set(base, bucket); }
-        if (!bucket.has(ef)) bucket.set(ef, opt);
+        const o = optionList[i];
+        if (!o || o.isCustom || typeof o.label !== 'string' || isOrchestratorOpt(o)) continue;
+        const ef = parseEffortFromLabel(o.label, o.effort), base = ef && stripEffortSuffix(o.label);
+        if (base) add(base, ef, o);
       }
     }
     if (!isMapLike(rawIndex)) return out;
     rawIndex.forEach((inner, rawKey) => {
-      let derivedBase = '';
+      let derived = '';
       const entries = [];
-      if (isMapLike(inner)) {
-        inner.forEach((o, ek) => {
-          if (!o || typeof o !== 'object') return;
-          if (!derivedBase && typeof o.label === 'string') derivedBase = stripEffortSuffix(o.label);
-          const nk = normalizeEffortKey(ek) || parseEffortFromLabel(o.label, o.effort);
-          if (nk) entries.push([nk, o]);
-        });
-      } else if (Array.isArray(inner)) {
-        for (let i = 0; i < inner.length; i += 1) {
-          const o = inner[i];
-          if (!o || typeof o !== 'object') continue;
-          if (!derivedBase && typeof o.label === 'string') derivedBase = stripEffortSuffix(o.label);
-          const nk = parseEffortFromLabel(o.label, o.effort);
-          if (nk) entries.push([nk, o]);
-        }
-      }
-      const key = derivedBase || String(rawKey || '').trim();
-      if (!key || entries.length === 0) return;
-      let merged = out.get(key);
-      if (!merged) { merged = new Map(); out.set(key, merged); }
-      for (let i = 0; i < entries.length; i += 1) {
-        const [nk, opt] = entries[i];
-        if (!merged.has(nk)) merged.set(nk, opt);
-      }
+      const visit = (o, ek) => {
+        if (!o || typeof o !== 'object') return;
+        if (!derived && typeof o.label === 'string') derived = stripEffortSuffix(o.label);
+        const nk = normalizeEffortKey(ek) || parseEffortFromLabel(o.label, o.effort);
+        if (nk) entries.push([nk, o]);
+      };
+      if (isMapLike(inner)) inner.forEach(visit);
+      else if (Array.isArray(inner)) for (let i = 0; i < inner.length; i += 1) visit(inner[i]);
+      const key = derived || String(rawKey || '').trim();
+      if (key) for (let i = 0; i < entries.length; i += 1) add(key, entries[i][0], entries[i][1]);
     });
     return out;
   }

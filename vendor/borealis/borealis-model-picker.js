@@ -11,53 +11,41 @@
     const el = doc.createElement(tag);
     if (cls) el.className = cls;
     if (text != null) el.textContent = text;
-    if (attrs) for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+    if (attrs) for (const k in attrs) el.setAttribute(k, String(attrs[k]));
     return el;
   }
   function svgEl(doc, tag, attrs) {
     const el = doc.createElementNS(SVG_NS, tag);
-    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+    for (const k in attrs) el.setAttribute(k, String(attrs[k]));
     return el;
   }
 
   function buildModelIcon(doc, kind, cls) {
-    const svg = svgEl(doc, 'svg', {
-      class: cls || 'ag-br-mp-icon', viewBox: '0 0 16 16', width: '14', height: '14', fill: 'none', 'aria-hidden': 'true',
-    });
-    if (kind === 'orch') {
-      for (const [cx, cy] of [[4.5, 4.5], [11.5, 4.5], [4.5, 11.5], [11.5, 11.5]]) {
-        svg.appendChild(svgEl(doc, 'circle', { cx, cy, r: '1.9', stroke: 'currentColor', 'stroke-width': '1.3' }));
-      }
-    } else if (kind === 'claude') {
-      for (let i = 0; i < 4; i += 1) {
-        const a = (i * Math.PI) / 4, dx = Math.cos(a) * 5.2, dy = Math.sin(a) * 5.2;
-        svg.appendChild(svgEl(doc, 'line', {
-          x1: (8 - dx).toFixed(1), y1: (8 - dy).toFixed(1), x2: (8 + dx).toFixed(1), y2: (8 + dy).toFixed(1),
-          stroke: 'currentColor', 'stroke-width': '1.4', 'stroke-linecap': 'round',
-        }));
-      }
+    const svg = svgEl(doc, 'svg', { class: cls || 'ag-br-mp-icon', viewBox: '0 0 16 16', width: 14, height: 14, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3, 'aria-hidden': 'true' });
+    if (kind === 'orch') for (const [cx, cy] of [[4.5, 4.5], [11.5, 4.5], [4.5, 11.5], [11.5, 11.5]]) svg.appendChild(svgEl(doc, 'circle', { cx, cy, r: 1.9 }));
+    else if (kind === 'claude') {
+      let d = '';
+      for (let i = 0; i < 4; i += 1) { const a = (i * Math.PI) / 4, dx = Math.cos(a) * 5.2, dy = Math.sin(a) * 5.2; d += `M${(8 - dx).toFixed(1)} ${(8 - dy).toFixed(1)}L${(8 + dx).toFixed(1)} ${(8 + dy).toFixed(1)}`; }
+      svg.appendChild(svgEl(doc, 'path', { d, 'stroke-width': 1.4, 'stroke-linecap': 'round' }));
     } else if (kind === 'gpt') {
-      svg.appendChild(svgEl(doc, 'circle', { cx: '8', cy: '8', r: '5.2', stroke: 'currentColor', 'stroke-width': '1.3', 'stroke-dasharray': '2.6 1.5' }));
-      svg.appendChild(svgEl(doc, 'circle', { cx: '8', cy: '8', r: '2.1', stroke: 'currentColor', 'stroke-width': '1.3' }));
-    } else {
-      svg.appendChild(svgEl(doc, 'path', { d: 'M8 1.6L9.7 6.3L14.4 8L9.7 9.7L8 14.4L6.3 9.7L1.6 8L6.3 6.3Z', stroke: 'currentColor', 'stroke-width': '1.3', 'stroke-linejoin': 'round' }));
-    }
+      svg.appendChild(svgEl(doc, 'circle', { cx: 8, cy: 8, r: 5.2, 'stroke-dasharray': '2.6 1.5' }));
+      svg.appendChild(svgEl(doc, 'circle', { cx: 8, cy: 8, r: 2.1 }));
+    } else svg.appendChild(svgEl(doc, 'path', { d: 'M8 1.6L9.7 6.3L14.4 8L9.7 9.7L8 14.4L6.3 9.7L1.6 8L6.3 6.3Z', 'stroke-linejoin': 'round' }));
     return svg;
   }
 
   function buildPathBadge(doc, cls, size, d, sw) {
-    const wrap = mkEl(doc, 'span', cls, null, { 'aria-hidden': 'true' });
-    const svg = svgEl(doc, 'svg', { viewBox: '0 0 14 14', width: size, height: size, fill: 'none' });
-    svg.appendChild(svgEl(doc, 'path', { d, stroke: 'currentColor', 'stroke-width': sw, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-    wrap.appendChild(svg);
-    return wrap;
+    const w = mkEl(doc, 'span', cls, null, { 'aria-hidden': 'true' });
+    const s = svgEl(doc, 'svg', { viewBox: '0 0 14 14', width: size, height: size, fill: 'none' });
+    s.appendChild(svgEl(doc, 'path', { d, stroke: 'currentColor', 'stroke-width': sw, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    w.appendChild(s); return w;
   }
 
   function buildLockIcon(doc) {
-    const svg = svgEl(doc, 'svg', { viewBox: '0 0 16 16', width: '12', height: '12', fill: 'none', 'aria-hidden': 'true' });
-    svg.appendChild(svgEl(doc, 'rect', { x: '3.2', y: '7', width: '9.6', height: '6.8', rx: '2', stroke: 'currentColor', 'stroke-width': '1.35' }));
-    svg.appendChild(svgEl(doc, 'path', { d: 'M5.4 7V5.2a2.6 2.6 0 0 1 5.2 0V7', stroke: 'currentColor', 'stroke-width': '1.35', 'stroke-linecap': 'round' }));
-    return svg;
+    const s = svgEl(doc, 'svg', { viewBox: '0 0 16 16', width: 12, height: 12, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.35, 'aria-hidden': 'true' });
+    s.appendChild(svgEl(doc, 'rect', { x: 3.2, y: 7, width: 9.6, height: 6.8, rx: 2 }));
+    s.appendChild(svgEl(doc, 'path', { d: 'M5.4 7V5.2a2.6 2.6 0 0 1 5.2 0V7', 'stroke-linecap': 'round' }));
+    return s;
   }
 
   function shortPlannerName(name) {
@@ -732,20 +720,18 @@
       schedulePosition();
     };
 
-    const removeAllListeners = () => {
-      const cap = [['pointerdown', onCapturePointerDown], ['pointermove', onCapturePointerMove], ['pointerup', onCapturePointerUp],
-        ['pointercancel', onCapturePointerCancel], ['mousedown', onCaptureMouseDown], ['click', onCaptureClick], ['keydown', onKeyDown]];
-      for (let i = 0; i < cap.length; i += 1) captureHost?.removeEventListener?.(cap[i][0], cap[i][1], true);
-      doc?.removeEventListener?.('scroll', onScrollShift, true);
-      root.removeEventListener?.('resize', onLayoutShift);
-      root.removeEventListener?.('ag-borealis-sidebar-toggle', onLayoutShift);
+    const capBindings = [
+      ['pointerdown', onCapturePointerDown], ['pointermove', onCapturePointerMove], ['pointerup', onCapturePointerUp],
+      ['pointercancel', onCapturePointerCancel], ['mousedown', onCaptureMouseDown], ['click', onCaptureClick], ['keydown', onKeyDown],
+    ];
+    const bindListeners = (add) => {
+      const fn = add ? 'addEventListener' : 'removeEventListener';
+      for (let i = 0; i < capBindings.length; i += 1) captureHost?.[fn]?.(capBindings[i][0], capBindings[i][1], true);
+      doc?.[fn]?.('scroll', onScrollShift, true);
+      root[fn]?.('resize', onLayoutShift, add ? { passive: true } : undefined);
+      root[fn]?.('ag-borealis-sidebar-toggle', onLayoutShift);
     };
-    const capBindings = [['pointerdown', onCapturePointerDown], ['pointermove', onCapturePointerMove], ['pointerup', onCapturePointerUp],
-      ['pointercancel', onCapturePointerCancel], ['mousedown', onCaptureMouseDown], ['click', onCaptureClick], ['keydown', onKeyDown]];
-    for (let i = 0; i < capBindings.length; i += 1) captureHost?.addEventListener?.(capBindings[i][0], capBindings[i][1], true);
-    doc?.addEventListener?.('scroll', onScrollShift, true);
-    root.addEventListener?.('resize', onLayoutShift, { passive: true });
-    root.addEventListener?.('ag-borealis-sidebar-toggle', onLayoutShift);
+    bindListeners(true);
     syncTriggerIcons();
 
     return {
@@ -764,7 +750,7 @@
         triggerIcons.clear();
         for (const orig of hiddenTrigIcons) { try { orig?.removeAttribute?.('data-ag-br-orig-trig-icon'); } catch {} }
         hiddenTrigIcons.clear();
-        removeAllListeners();
+        bindListeners(false);
       },
     };
   }

@@ -206,7 +206,7 @@
       if (orbEng?.createBorealisOrbHost) {
         try {
           eng.orb = orbEng.createBorealisOrbHost({
-            orbCanvas: ui.orbCanvas, whipCanvas: ui.whipCanvas, initialBgHex: spec.baseBg, initialRimTint: spec.rimTint, initialSuspended: st.susp,
+            orbCanvas: ui.orbCanvas, whipCanvas: ui.whipCanvas, initialBgHex: spec.baseBg, initialRimTint: spec.rimTint, initialRimStrength: spec.rimStrength, initialSuspended: st.susp,
             loadAssetUrl: (rel) => eng.assets ? eng.assets.loadAssetUrl(rel) : Promise.reject(new Error('no_asset_loader')),
             onReady() {
               if (st.dead || st.mountGen !== gen || !eng.orb) return; const cur = currentStudio();

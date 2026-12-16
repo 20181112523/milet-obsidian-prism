@@ -8,19 +8,13 @@
   const FLOW_PERIOD_SEC = 1.8;
   const EXACT_ROLES = new Set(['research', 'browser', 'coder', 'review', 'image', 'self']);
 
+  const mkPal = (cobalt, rgb, sa, ma, core, dm, da, ba, hh, hd, sage) => Object.freeze({
+    cobalt, cobaltRgb: rgb, cobaltSoft: `rgba(${rgb},${sa})`, cobaltSoftA: sa, cobaltMuted: `rgba(${rgb},${ma})`, cobaltMutedA: ma,
+    coreInk: core, dormantInk: `rgba(${dm},${da})`, standbyBead: `rgba(${dm},${ba})`, hexHairline: hh, hexDormant: `rgba(${dm},${hd})`, sage,
+  });
   const PALETTE = Object.freeze({
-    dark: Object.freeze({
-      cobalt: '#5B9BFF', cobaltRgb: [91, 155, 255], cobaltSoft: 'rgba(91,155,255,0.44)', cobaltSoftA: 0.44,
-      cobaltMuted: 'rgba(91,155,255,0.26)', cobaltMutedA: 0.26, coreInk: '#F2F3F5',
-      dormantInk: 'rgba(200,204,214,0.54)', standbyBead: 'rgba(200,204,214,0.34)',
-      hexHairline: 'rgba(255,255,255,0.06)', hexDormant: 'rgba(200,204,214,0.24)', sage: '#52C48A',
-    }),
-    light: Object.freeze({
-      cobalt: '#2563EB', cobaltRgb: [37, 99, 235], cobaltSoft: 'rgba(37,99,235,0.36)', cobaltSoftA: 0.36,
-      cobaltMuted: 'rgba(37,99,235,0.22)', cobaltMutedA: 0.22, coreInk: '#18191C',
-      dormantInk: 'rgba(43,46,54,0.48)', standbyBead: 'rgba(43,46,54,0.28)',
-      hexHairline: 'rgba(24,25,28,0.06)', hexDormant: 'rgba(43,46,54,0.20)', sage: '#249A64',
-    }),
+    dark: mkPal('#5B9BFF', [91, 155, 255], 0.44, 0.26, '#F2F3F5', '200,204,214', 0.54, 0.34, 'rgba(255,255,255,0.06)', 0.24, '#52C48A'),
+    light: mkPal('#2563EB', [37, 99, 235], 0.36, 0.22, '#18191C', '43,46,54', 0.48, 0.28, 'rgba(24,25,28,0.06)', 0.20, '#249A64'),
   });
 
   function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
@@ -255,68 +249,59 @@
     ctx.restore();
   }
 
-  function drawSubagentRoleCore(ctx, size, role, running, tSec, pal, reduced) {
-    const sc = size / 18, anim = running && !reduced;
-    const col = running ? pal.coreInk : pal.dormantInk;
-    ctx.save(); ctx.translate(size * 0.5, size * 0.5); ctx.scale(sc, sc);
-    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const ln = (c, pts, close) => { c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); if (close) c.closePath(); c.stroke(); };
+  const circ = (c, x, y, r, fill) => { c.beginPath(); c.arc(x, y, r, 0, TWO_PI); if (fill) c.fill(); else c.stroke(); };
 
+  function drawSubagentRoleCore(c, size, role, running, tSec, pal, reduced) {
+    const sc = size / 18, anim = running && !reduced, col = running ? pal.coreInk : pal.dormantInk;
+    c.save(); c.translate(size * 0.5, size * 0.5); c.scale(sc, sc);
+    c.strokeStyle = col; c.fillStyle = col; c.lineCap = 'round'; c.lineJoin = 'round';
     if (role === 'research') {
-      if (anim) ctx.translate(0.42 * Math.cos((TWO_PI * tSec) / 3.0), 0.42 * Math.sin((TWO_PI * tSec) / 3.0));
-      ctx.lineWidth = 1.25;
-      ctx.beginPath(); ctx.arc(-0.65, -0.65, 2.55, 0, TWO_PI); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(1.18, 1.18); ctx.lineTo(2.9, 2.9); ctx.stroke();
+      if (anim) c.translate(0.42 * Math.cos((TWO_PI * tSec) / 3), 0.42 * Math.sin((TWO_PI * tSec) / 3));
+      c.lineWidth = 1.25; circ(c, -0.65, -0.65, 2.55); ln(c, [1.18, 1.18, 2.9, 2.9]);
     } else if (role === 'browser') {
-      const r = 3.85;
-      ctx.save(); ctx.beginPath(); ctx.arc(0, 0, r, 0, TWO_PI); ctx.clip();
-      ctx.lineWidth = 1.05;
-      ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(r, 0); ctx.stroke();
-      const step = Math.PI / 3, ph = anim ? ((tSec / 3.0) * step) % step : 0.36;
+      const r = 3.85, step = Math.PI / 3, ph = anim ? ((tSec / 3) * step) % step : 0.36;
+      c.save(); c.beginPath(); c.arc(0, 0, r, 0, TWO_PI); c.clip();
+      c.lineWidth = 1.05; ln(c, [-r, 0, r, 0]);
       for (let m = 0; m < 3; m += 1) {
         const sLon = Math.sin(-Math.PI / 2 + ph + m * step);
-        ctx.beginPath();
+        c.beginPath();
         for (let i = 0; i <= 18; i += 1) {
-          const lat = -Math.PI / 2 + (i / 18) * Math.PI;
-          const x = r * sLon * Math.cos(lat), y = r * Math.sin(lat);
-          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          const lat = -Math.PI / 2 + (i / 18) * Math.PI, x = r * sLon * Math.cos(lat), y = r * Math.sin(lat);
+          if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
         }
-        ctx.stroke();
+        c.stroke();
       }
-      ctx.restore();
-      ctx.lineWidth = 1.22; ctx.beginPath(); ctx.arc(0, 0, r, 0, TWO_PI); ctx.stroke();
+      c.restore(); c.lineWidth = 1.22; circ(c, 0, 0, r);
     } else if (role === 'coder') {
-      const wave = anim ? Math.sin((TWO_PI * tSec) / 2.0) : 0, dx = 0.42 * wave;
-      ctx.lineWidth = 1.25;
-      ctx.beginPath(); ctx.moveTo(-1.65 - dx, -2.05); ctx.lineTo(-3.65 - dx, 0); ctx.lineTo(-1.65 - dx, 2.05); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(1.65 + dx, -2.05); ctx.lineTo(3.65 + dx, 0); ctx.lineTo(1.65 + dx, 2.05); ctx.stroke();
-      ctx.save(); ctx.globalAlpha = anim ? 0.84 + 0.16 * (0.5 + 0.5 * wave) : 1;
-      ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(0.85, -2.6); ctx.lineTo(-0.85, 2.6); ctx.stroke(); ctx.restore();
+      const wave = anim ? Math.sin((TWO_PI * tSec) / 2) : 0, dx = 0.42 * wave;
+      c.lineWidth = 1.25;
+      ln(c, [-1.65 - dx, -2.05, -3.65 - dx, 0, -1.65 - dx, 2.05]);
+      ln(c, [1.65 + dx, -2.05, 3.65 + dx, 0, 1.65 + dx, 2.05]);
+      c.save(); c.globalAlpha = anim ? 0.84 + 0.16 * (0.5 + 0.5 * wave) : 1;
+      c.lineWidth = 1.2; ln(c, [0.85, -2.6, -0.85, 2.6]); c.restore();
     } else if (role === 'review') {
-      ctx.lineWidth = 1.22;
-      ctx.beginPath(); ctx.moveTo(0, -3.7); ctx.lineTo(3.25, -2.42); ctx.lineTo(3.25, 0.25);
-      ctx.bezierCurveTo(3.25, 2.22, 1.85, 3.35, 0, 4.02); ctx.bezierCurveTo(-1.85, 3.35, -3.25, 2.22, -3.25, 0.25);
-      ctx.lineTo(-3.25, -2.42); ctx.closePath(); ctx.stroke();
-      const s = anim ? 0.5 + 0.5 * Math.sin((TWO_PI * tSec) / 2.0) : 0.7;
-      ctx.save(); ctx.globalAlpha = anim ? 0.78 + 0.22 * s : 1;
-      ctx.translate(0, 0.25); const cs = anim ? 0.97 + 0.08 * s : 1; ctx.scale(cs, cs);
-      ctx.lineWidth = 1.24; ctx.beginPath(); ctx.moveTo(-1.45, 0.05); ctx.lineTo(-0.32, 1.18); ctx.lineTo(1.68, -1.12); ctx.stroke();
-      ctx.restore();
+      c.lineWidth = 1.22;
+      c.beginPath(); c.moveTo(0, -3.7); c.lineTo(3.25, -2.42); c.lineTo(3.25, 0.25);
+      c.bezierCurveTo(3.25, 2.22, 1.85, 3.35, 0, 4.02); c.bezierCurveTo(-1.85, 3.35, -3.25, 2.22, -3.25, 0.25);
+      c.lineTo(-3.25, -2.42); c.closePath(); c.stroke();
+      const s = anim ? 0.5 + 0.5 * Math.sin((TWO_PI * tSec) / 2) : 0.7, cs = anim ? 0.97 + 0.08 * s : 1;
+      c.save(); c.globalAlpha = anim ? 0.78 + 0.22 * s : 1; c.translate(0, 0.25); c.scale(cs, cs);
+      c.lineWidth = 1.24; ln(c, [-1.45, 0.05, -0.32, 1.18, 1.68, -1.12]); c.restore();
     } else if (role === 'image') {
       const h = 3.55, r = 1.25;
-      ctx.lineWidth = 1.22;
-      ctx.beginPath(); ctx.moveTo(0.25, -h); ctx.lineTo(-h + r, -h); ctx.arcTo(-h, -h, -h, -h + r, r);
-      ctx.lineTo(-h, h - r); ctx.arcTo(-h, h, -h + r, h, r); ctx.lineTo(h - r, h); ctx.arcTo(h, h, h, h - r, r);
-      ctx.lineTo(h, -0.25); ctx.stroke();
-      ctx.save(); ctx.translate(2.15, -2.15);
-      if (anim) { ctx.rotate((tSec * 15 * Math.PI) / 180); const p = 1 + 0.08 * Math.sin((TWO_PI * tSec) / 2.0); ctx.scale(p, p); }
-      fillFourPointStar(ctx, 1.95, col); ctx.restore();
+      c.lineWidth = 1.22;
+      c.beginPath(); c.moveTo(0.25, -h); c.lineTo(-h + r, -h); c.arcTo(-h, -h, -h, -h + r, r);
+      c.lineTo(-h, h - r); c.arcTo(-h, h, -h + r, h, r); c.lineTo(h - r, h); c.arcTo(h, h, h, h - r, r);
+      c.lineTo(h, -0.25); c.stroke();
+      c.save(); c.translate(2.15, -2.15);
+      if (anim) { c.rotate((tSec * 15 * Math.PI) / 180); const p = 1 + 0.08 * Math.sin((TWO_PI * tSec) / 2); c.scale(p, p); }
+      fillFourPointStar(c, 1.95, col); c.restore();
     } else {
-      const inS = anim ? 1 + 0.11 * Math.sin((TWO_PI * tSec) / 2.0) : 1;
-      const outS = anim ? 1 + 0.04 * Math.sin((TWO_PI * tSec) / 2.0 - Math.PI / 2) : 1;
-      ctx.lineWidth = 1.22; ctx.beginPath(); ctx.arc(0, 0, 3.45 * outS, 0, TWO_PI); ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, 0, 1.45 * inS, 0, TWO_PI); ctx.fill();
+      const inS = anim ? 1 + 0.11 * Math.sin((TWO_PI * tSec) / 2) : 1, outS = anim ? 1 + 0.04 * Math.sin((TWO_PI * tSec) / 2 - Math.PI / 2) : 1;
+      c.lineWidth = 1.22; circ(c, 0, 0, 3.45 * outS); circ(c, 0, 0, 1.45 * inS, 1);
     }
-    ctx.restore();
+    c.restore();
   }
 
   function drawSubagentGlyph(ctx, size, role, running, tSec, pal, reduced) {

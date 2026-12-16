@@ -425,22 +425,10 @@
       toolIcons.delete(row);
     }
 
-    const FALLBACK_SPIN_SEL = '[data-testid="status-loading-spinner"], [data-testid="status-task-running"], [data-testid="task-running-spinner"], .animate-spin';
-    const SELF_HIDE_SEL = '[data-ag-br-status-replaced="1"], [data-ag-br-swarm-hidden-native="1"], [data-ag-br-orig-icon-hidden="1"]';
-
-    function hasLiveToolSpinner(row) {
-      if (typeof mods.swarmGlyphs?.hasLiveNativeSpinner === 'function') return mods.swarmGlyphs.hasLiveNativeSpinner(row);
-      const list = row.querySelectorAll?.(FALLBACK_SPIN_SEL);
-      if (!list) return false;
-      for (let i = 0; i < list.length; i += 1) {
-        const sp = list[i];
-        if (!sp || sp.isConnected === false || sp.hidden || sp.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
-        const selfHidden = Boolean(sp.matches?.(SELF_HIDE_SEL) || sp.closest?.(SELF_HIDE_SEL));
-        if (sp.style?.display === 'none' && !selfHidden) continue;
-        return true;
-      }
-      return false;
-    }
+    const FALLBACK_SPIN_SEL = '[data-testid="status-loading-spinner"],[data-testid="status-task-running"],[data-testid="task-running-spinner"],.animate-spin';
+    const SELF_HIDE_SEL = '[data-ag-br-status-replaced="1"],[data-ag-br-swarm-hidden-native="1"],[data-ag-br-orig-icon-hidden="1"]';
+    const hasLiveToolSpinner = (row) => mods.swarmGlyphs?.hasLiveNativeSpinner ? mods.swarmGlyphs.hasLiveNativeSpinner(row)
+      : Array.from(row.querySelectorAll?.(FALLBACK_SPIN_SEL) || []).some((sp) => sp && sp.isConnected !== false && !sp.hidden && !sp.closest?.(`[${OWNED_ATTR}="1"]`) && (sp.style?.display !== 'none' || sp.matches?.(SELF_HIDE_SEL) || sp.closest?.(SELF_HIDE_SEL)));
 
     function isToolRowActive(row, isLastInStreaming) {
       if (row.getAttribute?.('aria-busy') === 'true' || row.getAttribute?.('data-running') === 'true') return true;
@@ -455,7 +443,7 @@
       const rows = [], seen = new Set();
       for (let i = 0; i < rawRows.length; i += 1) {
         const r = rawRows[i];
-        if (!r || seen.has(r) || r.closest?.(`[${OWNED_ATTR}="1"], [data-testid="overview-panel"], [data-testid="step-plan"]`)) continue;
+        if (!r || seen.has(r) || r.closest?.(`[${OWNED_ATTR}="1"], [data-testid="overview-panel"], [data-testid="step-plan"], [data-testid="step-plan-card"]`)) continue;
         if (r.matches?.('[data-testid="worked-for-collapsible"], [data-testid="thinking-collapsible-trigger"], [data-testid="step-plan-item"], [data-testid="subagent-node"]')) continue;
         if (r.getAttribute?.('data-ag-br-swarm-glyph') === '1' || mods.swarmGlyphs?.isSubagentLaunchRow?.(r)) continue;
         seen.add(r); rows.push(r);

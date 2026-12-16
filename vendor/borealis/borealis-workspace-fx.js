@@ -116,25 +116,14 @@
       try { mods.homeSurge?.playReturnBloom?.(preset); } catch {}
     }
 
-    const FALLBACK_SPIN_SEL = '[data-testid="status-loading-spinner"], [data-testid="status-task-running"], [data-testid="task-running-spinner"], .animate-spin';
-    const SELF_HIDE_SEL = '[data-ag-br-status-replaced="1"], [data-ag-br-swarm-hidden-native="1"], [data-ag-br-orig-icon-hidden="1"]';
-
-    function isSubagentNodeRunning(node) {
-      if (!node || node.isConnected === false) return false;
-      if (node.getAttribute?.('data-ag-sub-running') === '1' || node.getAttribute?.('aria-busy') === 'true') return true;
-      if (node.getAttribute?.('data-running') === 'true' || node.getAttribute?.('data-state') === 'running') return true;
-      if (node.querySelector?.('.ag-br-status-slot[data-state="thinking"], .ag-br-status-slot[data-state="task"], .ag-br-status-slot[data-state="tool"], [data-ag-br-status="thinking"], [data-ag-br-status="task"], [data-ag-br-status="tool"]')) return true;
-      if (typeof mods.swarmGlyphs?.hasLiveNativeSpinner === 'function') return mods.swarmGlyphs.hasLiveNativeSpinner(node);
-      const list = node.querySelectorAll?.(FALLBACK_SPIN_SEL);
-      if (!list) return false;
-      for (let i = 0; i < list.length; i += 1) {
-        const sp = list[i];
-        if (!sp || sp.isConnected === false || sp.hidden || sp.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
-        const selfHidden = Boolean(sp.matches?.(SELF_HIDE_SEL) || sp.closest?.(SELF_HIDE_SEL));
-        if (sp.style?.display === 'none' && !selfHidden) continue;
-        return true;
-      }
-      return false;
+    const FALLBACK_SPIN_SEL = '[data-testid="status-loading-spinner"],[data-testid="status-task-running"],[data-testid="task-running-spinner"],.animate-spin';
+    const SELF_HIDE_SEL = '[data-ag-br-status-replaced="1"],[data-ag-br-swarm-hidden-native="1"],[data-ag-br-orig-icon-hidden="1"]';
+    function isSubagentNodeRunning(n) {
+      if (!n || n.isConnected === false) return false;
+      if (n.getAttribute?.('data-ag-sub-running') === '1' || n.getAttribute?.('aria-busy') === 'true' || n.getAttribute?.('data-running') === 'true' || n.getAttribute?.('data-state') === 'running') return true;
+      if (n.querySelector?.('.ag-br-status-slot[data-state="thinking"],.ag-br-status-slot[data-state="task"],.ag-br-status-slot[data-state="tool"],[data-ag-br-status="thinking"],[data-ag-br-status="task"],[data-ag-br-status="tool"]')) return true;
+      return mods.swarmGlyphs?.hasLiveNativeSpinner ? mods.swarmGlyphs.hasLiveNativeSpinner(n)
+        : Array.from(n.querySelectorAll?.(FALLBACK_SPIN_SEL) || []).some((sp) => sp && sp.isConnected !== false && !sp.hidden && !sp.closest?.(`[${OWNED_ATTR}="1"]`) && (sp.style?.display !== 'none' || sp.matches?.(SELF_HIDE_SEL) || sp.closest?.(SELF_HIDE_SEL)));
     }
 
     function detectSwarmStats() {
