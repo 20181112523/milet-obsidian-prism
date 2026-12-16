@@ -27,7 +27,7 @@
     return d > 0 ? `${d}d${h}h` : h > 0 ? `${h}h${m}m` : `${Math.max(1, m)}m`;
   }
 
-  function parseQuotaWindow(b) {
+  function parseWin(b) {
     if (!b || typeof b !== 'object' || b.available === false || b.disabled) return null;
     const raw = b.resetAt ?? b.resetTime, resetMs = parseResetMs(raw);
     if (b.expired || (Number.isFinite(resetMs) && resetMs <= Date.now())) return { pct: 100, eta: '', resetMs: null };
@@ -37,7 +37,7 @@
     return { pct: Math.round(f * 100), eta: formatEta(raw), resetMs: Number.isFinite(resetMs) ? resetMs : null };
   }
 
-  function classifyQuotaGroup(g) {
+  function classifyGroup(g) {
     if (!g || typeof g !== 'object') return 'other';
     const k = String(run(() => root.__agCsUsageCore?.quotaGroupKind?.(g)) || '').toLowerCase();
     if (k === 'claude' || k === 'partner' || k === 'gpt') return 'partner';
@@ -47,7 +47,7 @@
     return Q_CLAUDE.test(t) ? 'partner' : Q_GEMINI.test(t) ? 'gemini' : 'other';
   }
 
-  function findLatestTelemetrySnapshot(anchor) {
+  function findSnap(anchor) {
     const tel = root.__agPrismTelemetry;
     if (tel && typeof tel === 'object') {
       const a = anchor && run(() => tel.getSnapshotForBar?.(tel.getBarForView?.(anchor) || anchor));
@@ -73,7 +73,7 @@
 
   function summarizePool(g) {
     if (!g) return null;
-    const w5 = parseQuotaWindow(g.windows?.['5h'] || g.fiveHour), wW = parseQuotaWindow(g.windows?.weekly || g.weekly);
+    const w5 = parseWin(g.windows?.['5h'] || g.fiveHour), wW = parseWin(g.windows?.weekly || g.weekly);
     if (!w5 && !wW) return null;
     const parts = [];
     if (w5) parts.push(`5h ${w5.pct}%${w5.eta ? ` (${w5.eta})` : ''}`);
@@ -85,11 +85,11 @@
   }
 
   function readLiveQuotas(anchor) {
-    const snap = findLatestTelemetrySnapshot(anchor);
+    const snap = findSnap(anchor);
     if (!Array.isArray(snap?.groups)) return { gemini: null, partner: null };
     let gem = null, part = null;
     for (const g of snap.groups) {
-      const k = classifyQuotaGroup(g);
+      const k = classifyGroup(g);
       if (k === 'gemini' && !gem) gem = g;
       else if (k === 'partner' && !part) part = g;
     }
@@ -115,7 +115,7 @@
     return ok;
   }
 
-  function sumRecordTokens(rec) {
+  function sumRecTokens(rec) {
     if (!rec || typeof rec !== 'object') return 0;
     const d = pos(rec.total, rec.totalTokens) || pos(rec.totals?.total, rec.totals?.totalTokens);
     if (d > 0) return d;
@@ -125,7 +125,7 @@
     return s;
   }
 
-  function accumulateRecordBreakdown(rawItem, dailyMap, modelMap, idx) {
+  function accRec(rawItem, dailyMap, modelMap, idx) {
     const rec = rawItem?.record || rawItem;
     if (!rec || typeof rec !== 'object') return { tokens: 0, input: 0, cacheRead: 0, id: '' };
     const sid = String(rec.cascadeId || rawItem?.cascadeId || rawItem?.id || `r:${idx}`).trim();
@@ -148,7 +148,7 @@
       }
       if (days.length) { days.sort(); const l = dailyMap.get(days[days.length - 1]); if (l) l.primarySessions += 1; }
     } else {
-      tokens = sumRecordTokens(rec);
+      tokens = sumRecTokens(rec);
       input = pos(rec.totals?.input ?? rec.input, rec.totals?.inputTokens ?? rec.inputTokens);
       cacheRead = pos(rec.totals?.cacheRead ?? rec.cacheRead, rec.totals?.cacheReadTokens ?? rec.cacheReadTokens);
     }
@@ -159,36 +159,36 @@
     return { tokens, input, cacheRead, id: sid };
   }
 
-  let usageCache = null, usageFetchedAt = 0, usageInFlight = false, compatDestroyed = false;
+  let usageCache = null, usageAt = 0, usageBusy = false, dead = false;
 
   function requestUsageSummary(onReady) {
-    if (compatDestroyed || usageInFlight || (usageCache && Date.now() - usageFetchedAt < 60000)) return;
+    if (dead || usageBusy || (usageCache && Date.now() - usageAt < 60000)) return;
     const br = root.__agPrismUsageBridge;
     if (typeof br?.listSummaries !== 'function' || (typeof br.isOnline === 'function' && !br.isOnline())) return;
-    usageInFlight = true;
+    usageBusy = true;
     try {
       Promise.resolve(br.listSummaries(10000)).then((res) => {
-        usageInFlight = false;
-        if (compatDestroyed || !res || res.ok === false || res.offline || res.timeout || res.disposed) return;
+        usageBusy = false;
+        if (dead || !res || res.ok === false || res.offline || res.timeout || res.disposed) return;
         const recs = Array.isArray(res.records) ? res.records : [], sums = Array.isArray(res.summaries) ? res.summaries : [];
         const dailyMap = new Map(), modelMap = new Map(), uniq = new Set();
-        let totalTokens = 0, totalInput = 0, totalCacheRead = 0;
+        let tot = 0, inpSum = 0, crSum = 0;
         for (let i = 0; i < recs.length; i += 1) {
-          const p = accumulateRecordBreakdown(recs[i], dailyMap, modelMap, i);
-          totalTokens += p.tokens; totalInput += p.input; totalCacheRead += p.cacheRead;
+          const p = accRec(recs[i], dailyMap, modelMap, i);
+          tot += p.tokens; inpSum += p.input; crSum += p.cacheRead;
           if (p.id) uniq.add(p.id);
         }
         for (const s of sums) { const id = String(s?.cascadeId || s?.id || '').trim(); if (id) uniq.add(id); }
-        const sessions = uniq.size || Math.max(sums.length, recs.length), denom = totalInput + totalCacheRead;
-        const cachePct = denom > 0 ? Math.round((totalCacheRead / denom) * 100) : null;
-        const models = Array.from(modelMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name, tok]) => ({ name, tokens: tok }));
-        if (sessions > 0 || totalTokens > 0) {
-          usageCache = { sessions, totalTokens, cachePct, dailyMap, models };
-          usageFetchedAt = Date.now();
+        const sessions = uniq.size || Math.max(sums.length, recs.length), den = inpSum + crSum;
+        const cachePct = den > 0 ? Math.round((crSum / den) * 100) : null;
+        const models = Array.from(modelMap.entries()).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name, tokens]) => ({ name, tokens }));
+        if (sessions > 0 || tot > 0) {
+          usageCache = { sessions, totalTokens: tot, cachePct, dailyMap, models };
+          usageAt = Date.now();
           run(() => onReady?.(usageCache));
         }
-      }).catch(() => { usageInFlight = false; });
-    } catch { usageInFlight = false; }
+      }).catch(() => { usageBusy = false; });
+    } catch { usageBusy = false; }
   }
 
   const readRealUsageBreakdown = () => usageCache;
@@ -207,7 +207,7 @@
     return { quotas, usage: usageCache, segments };
   }
 
-  /* 100% Pure-ASCII Shadow DOM CSS Builders (0 :has, 0 invalid :host:not, 0 1px borders, 0 backdrop-filter) */
+  /* 100% Pure-ASCII Shadow DOM CSS Builders (cached per polarity: build at most once per light/dark) */
   const pal = (L) => {
     const g = (a) => L ? `rgba(22,26,36,${a})` : `rgba(0,0,0,${a})`;
     const b = (a) => L ? `rgba(36,107,253,${a})` : `rgba(91,155,255,${a})`;
@@ -230,11 +230,14 @@
 
   const imp = (a) => a.join('')
     .replace(/\$!/g, '!important').replace(/\$d/g, 'border:0!important;').replace(/\$n/g, 'box-shadow:none!important;')
-    .replace(/\$f/g, 'backdrop-filter:none!important;').replace(/\$b/g, 'background:').replace(/\$r/g, 'border-radius:')
-    .replace(/\$s/g, 'box-shadow:').replace(/\$c/g, 'color:').replace(/\$t/g, 'transparent').replace(/\$p/g, 'padding:')
-    .replace(/\$m/g, 'margin:').replace(/\$o/g, 'opacity:').replace(/\$w/g, 'width:').replace(/\$h/g, 'height:').replace(/\$k/g, 'transition:');
+    .replace(/\$f/g, 'backdrop-filter:none!important;').replace(/\$q/g, 'border-radius:999px!important;')
+    .replace(/\$a/g, 'animation:').replace(/\$g/g, 'ease-in-out infinite')
+    .replace(/\$b/g, 'background:').replace(/\$r/g, 'border-radius:').replace(/\$s/g, 'box-shadow:')
+    .replace(/\$c/g, 'color:').replace(/\$t/g, 'transparent').replace(/\$p/g, 'padding:')
+    .replace(/\$m/g, 'margin:').replace(/\$o/g, 'opacity:').replace(/\$w/g, 'width:')
+    .replace(/\$h/g, 'height:').replace(/\$k/g, 'transition:').replace(/\$e/g, 'transform:');
 
-  function buildPulseCeramicCss(isLight) {
+  function buildPulseCss(isLight) {
     const p = pal(isLight), C = '#context-card[data-pvl="1"]', CC = '#context-card#context-card', B = '.bar>[data-card="context"]';
     const Q = '#context-card .pv-qrow', L2 = '.pvl-leg-dots .pvl-ld:nth-child(3) i', CM = ':host([data-ag-chat-minimal="1"])';
     return imp([
@@ -242,8 +245,8 @@
       `:host([${CTX_LVL}="warn"]){--pv-tint:${p.am}$!;--g0:${p.am}$!}:host([${CTX_LVL}="crit"]){--pv-tint:${p.cr}$!;--g0:${p.cr}$!}`,
       `.bar[${BAR_MGD}="1"]>.chip:not([${PRI_CHIP}="1"]),.bar>.dot,:host .pv-rail,:host #context-card .pv-rail,.pv-btn,:is(.card,#context-card,${C})[hidden],${C} .pvl-blk[data-pvl-blk="quota"][hidden]{display:none$!}`,
       `.bar>:is([data-card="context"],.chip[${PRI_CHIP}="1"])::before{content:none$!;display:none$!}`,
-      `.bar>:is([data-card="context"],.chip[${PRI_CHIP}="1"]){margin-left:0$!;$h28px$!;$p0 9px$!;gap:6px$!;$d$r999px$!;$b$t$!;$c${p.i2}$!;font-weight:560$!;$n}`,
-      `:host([data-t]) .bar>.chip[${PRI_CHIP}="1"]:not([data-card="context"]){max-width:168px$!;$o1$!;pointer-events:auto$!;$p0 9px$!;margin-left:0$!;transform:none$!}`,
+      `.bar>:is([data-card="context"],.chip[${PRI_CHIP}="1"]){margin-left:0$!;$h28px$!;$p0 9px$!;gap:6px$!;$d$q$b$t$!;$c${p.i2}$!;font-weight:560$!;$n}`,
+      `:host([data-t]) .bar>.chip[${PRI_CHIP}="1"]:not([data-card="context"]){max-width:168px$!;$o1$!;pointer-events:auto$!;$p0 9px$!;margin-left:0$!;$enone$!}`,
       `:host([data-t~="5"]) ${B}{$p0$!;$d$b$t$!;$n}`,
       `.bar>:is([data-card="context"],.chip[${PRI_CHIP}="1"]):is(:hover,[aria-expanded="true"]),:host([data-t~="5"]) ${B}:is(:hover,[aria-expanded="true"]){$b${p.hv}$!;$c${p.i1}$!;$n}`,
       `:host([${CTX_LVL}="warn"]) ${B}{$c${p.am}$!}:host([${CTX_LVL}="crit"]) ${B}{$b${p.cs}$!;$c${p.cr}$!;$d$n}`,
@@ -263,57 +266,57 @@
       `${C} .pvl-blk[data-pvl-blk="quota"]{order:10$!;$m5px 0 0$!;$p12px 14px 13px$!;$b${p.sf}$!;$r10px 10px 20px 20px$!}`,
       `.pvl-kpis,.pv-well,.ud-kpi,.pv-qsw,.pv-qtask{$b${p.wl}$!;$d$r12px$!;$n}.pvl-kpi~.pvl-kpi,.pvl-blk[data-sep="1"],.pv-qt{$dborder-color:$t$!}`,
       `.pvl-gear-btn,.pv-qbtn,.pv-cmp,.ud-tab{$b${p.wl}$!;$d$r9px$!;$c${p.i2}$!;$n}.pvl-gear-btn:hover,.pv-qbtn:hover,.pv-cmp:hover,.ud-tab:hover,.ud-tab[aria-selected="true"]{$b${p.hv}$!;$c${p.i1}$!}`,
-      `.pv-qtabs{$b${p.wl}$!;$d$r999px$!;$p2px$!;$n}.pv-qtabs :is(button,.pv-qtab){$d$r999px$!;$b$t$!;$c${p.i2}$!;$n}`,
+      `.pv-qtabs{$b${p.wl}$!;$d$q$p2px$!;$n}.pv-qtabs :is(button,.pv-qtab){$d$q$b$t$!;$c${p.i2}$!;$n}`,
       `.pv-qbtn:is([aria-pressed="true"],[aria-selected="true"],[data-active="1"]),.pv-qtabs :is(button,.pv-qtab):is([aria-pressed="true"],[aria-selected="true"],[data-active="1"],.is-active),.ag-pcg-seg [aria-pressed="true"]{$b${p.pk}$!;$c${p.i1}$!;$d$s${p.e1}$!;font-weight:600$!}`,
-      `.pvl-blk[data-pvl-drag="1"]{$b${p.sf}$!;$d$s${p.e3}$!;$r14px$!}.track,.pv-trk,.pv-cb{$b${p.bt}$!;$d$r999px$!;overflow:hidden$!;$n}`,
-      `.pv-qbar{$h7px$!;$b${p.qt}$!;$d$r999px$!;overflow:hidden$!;$n}${Q}[data-warn="1"] .pv-qbar{$b${p.ms}$!}${Q}[data-warn="2"] .pv-qbar{$b${p.cs}$!}`,
+      `.pvl-blk[data-pvl-drag="1"]{$b${p.sf}$!;$d$s${p.e3}$!;$r14px$!}.track,.pv-trk,.pv-cb{$b${p.bt}$!;$d$qoverflow:hidden$!;$n}`,
+      `.pv-qbar{$h7px$!;$b${p.qt}$!;$d$qoverflow:hidden$!;$n}${Q}[data-warn="1"] .pv-qbar{$b${p.ms}$!}${Q}[data-warn="2"] .pv-qbar{$b${p.cs}$!}`,
       `.pv-th{$b${p.rt}$!}.pvl-mdot{$b${p.i2}$!}.pvl-model[data-mismatch="1"] .pvl-mdot{$b${p.am}$!}`,
       `.pv-seg[data-layer-slice="0"],.pvl-leg-dots .pvl-ld:nth-child(1) i{$b${p.bf}$!;$n}.pv-seg[data-layer-slice="1"],.pvl-leg-dots .pvl-ld:nth-child(2) i{$b${p.s1}$!;$n}.pv-seg[data-layer-slice="2"],${L2}{$b${p.s2}$!;$n}`,
       `:host([${CTX_LVL}="warn"]) :is(.pv-seg[data-layer-slice="2"],${L2}),.pv-bw[data-warn="1"] .pv-seg[data-layer-slice="2"]{$b${p.am}$!}`,
       `:host([${CTX_LVL}="crit"]) :is(.pv-seg[data-layer-slice="2"],${L2}),.pv-bw[data-warn="2"] .pv-seg[data-layer-slice="2"]{$b${p.cr}$!}`,
-      `${Q} .pv-qbar .pv-qs{$h100%$!;$blinear-gradient(90deg,${p.q1},${p.q2})$!;$r999px$!;$n$kwidth 320ms cubic-bezier(0.22,1,0.36,1)$!}`,
-      `${Q}[data-warn="1"] .pv-qbar .pv-qs{$b${p.am}$!}${Q}[data-warn="2"] .pv-qbar .pv-qs{$b${p.cr}$!}.pv-cb>i,.track>i{$blinear-gradient(90deg,${p.bf},${p.s1})$!;$r999px$!;$n}`,
-      `.pv-pace{$d$r999px$!;$b${p.wl}$!;$c${p.i2}$!;$n}.pv-pace[data-pace="ok"]{$b${p.okb}$!;$c${p.oki}$!}.pv-pace[data-pace="tight"]{$b${p.ms}$!;$c${p.am}$!}.pv-pace[data-pace="low"]{$b${p.cs}$!;$c${p.cr}$!}`,
+      `${Q} .pv-qbar .pv-qs{$h100%$!;$blinear-gradient(90deg,${p.q1},${p.q2})$!;$q$n$kwidth 320ms cubic-bezier(0.22,1,0.36,1)$!}`,
+      `${Q}[data-warn="1"] .pv-qbar .pv-qs{$b${p.am}$!}${Q}[data-warn="2"] .pv-qbar .pv-qs{$b${p.cr}$!}.pv-cb>i,.track>i{$blinear-gradient(90deg,${p.bf},${p.s1})$!;$q$n}`,
+      `.pv-pace{$d$q$b${p.wl}$!;$c${p.i2}$!;$n}.pv-pace[data-pace="ok"]{$b${p.okb}$!;$c${p.oki}$!}.pv-pace[data-pace="tight"]{$b${p.ms}$!;$c${p.am}$!}.pv-pace[data-pace="low"]{$b${p.cs}$!;$c${p.cr}$!}`,
       `.ag-pcg-lbl{$c${p.i1}$!;font-weight:600$!}.ag-pcg-st{$b${p.wl}$!;$c${p.i2}$!;$d$r7px$!}.ag-pcg-st[data-tone="ok"]{$b${p.okb}$!;$c${p.oki}$!}.ag-pcg-st[data-tone="warn"]{$b${p.ms}$!;$c${p.am}$!}.ag-pcg-st[data-tone="err"]{$b${p.cs}$!;$c${p.cr}$!}`,
-      `.ag-pcg-seg{$b${p.wl}$!;$d$r999px$!;$p3px$!;gap:2px$!}.ag-pcg-btn{$d$r999px$!;$c${p.i2}$!}.ag-pcg-btn:hover{$b${p.hv}$!;$c${p.i1}$!}.ag-pcg-act-btn{$b${p.wl}$!;$c${p.i1}$!;$d$r999px$!;font-weight:550$!}.ag-pcg-act-btn:hover:not(:disabled){$b${p.hv}$!}`,
+      `.ag-pcg-seg{$b${p.wl}$!;$d$q$p3px$!;gap:2px$!}.ag-pcg-btn{$d$q$c${p.i2}$!}.ag-pcg-btn:hover{$b${p.hv}$!;$c${p.i1}$!}.ag-pcg-act-btn{$b${p.wl}$!;$c${p.i1}$!;$d$qfont-weight:550$!}.ag-pcg-act-btn:hover:not(:disabled){$b${p.hv}$!}`,
     ]);
   }
 
-  function buildPromptEnhancerCeramicCss(isLight) {
+  function buildPeCss(isLight) {
     const p = pal(isLight), sp = 'cubic-bezier(0.22,1,0.36,1)', Z = ':is(.ag-pe-ear,.ag-br-pe-star,.ag-br-pe-s1,.ag-br-pe-s2)';
     const R = (s) => `:host([data-pe-dock="right"]) ${s},.ag-pe-root[data-pe-dock="right"] ${s}`;
     const T = (s) => `:host([data-pe-dock="top"]) ${s},.ag-pe-root[data-pe-dock="top"] ${s}`;
     const ps = [`:host([${PE_PAUSE}="1"])`, ':host-context(html[data-ag-cs-win-blur="1"])', ':host-context(html[data-ag-borealis-motion="off"])', ':host-context(html[data-ag-cs-motion="off"])', ':host-context(html[data-ag-cs-perf-mode="performance"])', `.ag-pe-root[${PE_PAUSE}="1"]`].map((x) => `${x} ${Z},${x} .ag-pe-ear::before`).join(',');
     return imp([
-      '@keyframes agBrPeBreath{0%,100%{transform:scale(1);$r999px}50%{transform:scale(1.045);$r14px}}',
-      '@keyframes agBrPeMorph{0%,100%{$r17px 14px 17px 14px;transform:scale(1)}50%{$r12px 17px 12px 17px;transform:scale(1.07)}}',
-      '@keyframes agBrPeRing{0%,100%{transform:scale(0.96);$o0.48}50%{transform:scale(1.16);$o0.9}}',
-      '@keyframes agBrPeSpin{0%{transform:rotate(0deg) scale(1)}50%{transform:rotate(180deg) scale(0.92)}100%{transform:rotate(360deg) scale(1)}}',
-      '@keyframes agBrPeTwinkle{0%,100%{$o0.45;transform:scale(0.84)}50%{$o1;transform:scale(1.22)}}',
+      '@keyframes agBrPeBreath{0%,100%{$escale(1);$r999px}50%{$escale(1.045);$r14px}}',
+      '@keyframes agBrPeMorph{0%,100%{$r17px 14px 17px 14px;$escale(1)}50%{$r12px 17px 12px 17px;$escale(1.07)}}',
+      '@keyframes agBrPeRing{0%,100%{$escale(0.96);$o0.48}50%{$escale(1.16);$o0.9}}',
+      '@keyframes agBrPeSpin{0%{$erotate(0deg) scale(1)}50%{$erotate(180deg) scale(0.92)}100%{$erotate(360deg) scale(1)}}',
+      '@keyframes agBrPeTwinkle{0%,100%{$o0.45;$escale(0.84)}50%{$o1;$escale(1.22)}}',
       `:host,:host([data-pe-theme]),.ag-pe-root,.ag-pe-root[data-pe-theme]{--ag-prism-pe-bg:${p.sf}$!;--ag-prism-pe-bg2:${p.hi}$!;--ag-prism-pe-sfc:${p.sf}$!;--ag-prism-pe-sheen:none$!;--ag-prism-pe-hov:${p.hv}$!;--ag-prism-pe-sel:${p.wl}$!;--ag-prism-pe-bdr:$t$!;--ag-prism-pe-bds:$t$!;--ag-prism-pe-bdh:$t$!;--ag-prism-pe-crs:$t$!;--ag-prism-pe-shd:${p.e2}$!;--ag-prism-pe-csh:${p.e1}$!;--ag-prism-pe-txt:${p.i1}$!;--ag-prism-pe-sec:${p.i2}$!;--ag-prism-pe-mut:${p.i3}$!}`,
       `${R('.ag-pe-ear-wrap')}{left:calc(100% + 8px)$!;bottom:14px$!;$p0$!;gap:6px$!}${R('.ag-pe-menu')}{left:calc(100% + 48px)}`,
-      `${R('.ag-pe-ear')}{position:relative$!;overflow:visible$!;$w34px$!;$h34px$!;min-height:34px$!;$p0$!;$d$r999px$!;$b${p.sf}$!;$s${p.is}$!;$c${p.i3}$!;$o0.84$!;$ktransform 280ms ${sp},border-radius 280ms ${sp},background-color 180ms,color 180ms,box-shadow 220ms,opacity 180ms$!}`,
-      `.ag-pe-ear::before{content:""$!;position:absolute$!;inset:-4px$!;$rinherit$!;$b${p.pa}$!;$o0$!;pointer-events:none$!;z-index:-1$!;transform:scale(0.86);$kopacity 200ms,transform 280ms ${sp}$!}`,
-      `${R('.ag-pe-ear[data-pe-has-draft="1"][data-pe-state="idle"]')}{$o1$!;$b${p.pb}$!;$c${p.pi}$!;$s${p.e1}$!;animation:agBrPeBreath 3.6s ease-in-out infinite$!}`,
-      `${R('.ag-pe-ear:is(:hover,:focus-visible,[aria-expanded="true"])')}{$o1$!;$b${p.pb}$!;$c${p.pi}$!;$r13px$!;$s${p.e2}$!;transform:translate3d(2px,-1px,0) scale(1.07)$!;animation:none$!}`,
-      '.ag-pe-ear:is(:hover,:focus-visible,[aria-expanded="true"])::before{$o0.72$!;transform:scale(1.04)$!}',
-      `${R('.ag-pe-ear:active')}{transform:translate3d(1px,0,0) scale(0.94)$!;$r16px$!;transition-duration:80ms$!}`,
-      `${R('.ag-pe-ear[data-pe-state="running"]')}{$o1$!;$b${p.pb}$!;$c${p.pi}$!;$s${p.e2}$!;animation:agBrPeMorph 1.8s ease-in-out infinite$!}`,
-      '.ag-pe-ear[data-pe-state="running"]::before{$o0.78$!;animation:agBrPeRing 1.8s ease-in-out infinite$!}',
-      `${T('.ag-pe-ear')}{position:relative$!;$h28px$!;$p0 11px$!;$d$r999px$!;$b${p.sf}$!;$s${p.e1}$!;$c${p.i2}$!;$o0.94$!}`,
-      `${T('.ag-pe-ear:is(:hover,[data-pe-has-draft="1"],[data-pe-state="running"])')}{$b${p.pb}$!;$c${p.pi}$!;$o1$!}.ag-pe-undo{$d$r999px$!;$b${p.sf}$!;$s${p.e1}$!;$c${p.i2}$!}`,
-      '.ag-br-pe-star{$w17px$!;$h17px$!;fill:currentColor$!;stroke:none$!;display:block$!;flex:none$!;overflow:visible$!;animation:none$!}',
+      `${R('.ag-pe-ear')}{position:relative$!;overflow:visible$!;$w34px$!;$h34px$!;min-height:34px$!;$p0$!;$d$q$b${p.sf}$!;$s${p.is}$!;$c${p.i3}$!;$o0.84$!;$ktransform 280ms ${sp},border-radius 280ms ${sp},background-color 180ms,color 180ms,box-shadow 220ms,opacity 180ms$!}`,
+      `.ag-pe-ear::before{content:""$!;position:absolute$!;inset:-4px$!;$rinherit$!;$b${p.pa}$!;$o0$!;pointer-events:none$!;z-index:-1$!;$escale(0.86);$kopacity 200ms,transform 280ms ${sp}$!}`,
+      `${R('.ag-pe-ear[data-pe-has-draft="1"][data-pe-state="idle"]')}{$o1$!;$b${p.pb}$!;$c${p.pi}$!;$s${p.e1}$!;$aagBrPeBreath 3.6s $g$!}`,
+      `${R('.ag-pe-ear:is(:hover,:focus-visible,[aria-expanded="true"])')}{$o1$!;$b${p.pb}$!;$c${p.pi}$!;$r13px$!;$s${p.e2}$!;$etranslate3d(2px,-1px,0) scale(1.07)$!;$anone$!}`,
+      '.ag-pe-ear:is(:hover,:focus-visible,[aria-expanded="true"])::before{$o0.72$!;$escale(1.04)$!}',
+      `${R('.ag-pe-ear:active')}{$etranslate3d(1px,0,0) scale(0.94)$!;$r16px$!;transition-duration:80ms$!}`,
+      `${R('.ag-pe-ear[data-pe-state="running"]')}{$o1$!;$b${p.pb}$!;$c${p.pi}$!;$s${p.e2}$!;$aagBrPeMorph 1.8s $g$!}`,
+      '.ag-pe-ear[data-pe-state="running"]::before{$o0.78$!;$aagBrPeRing 1.8s $g$!}',
+      `${T('.ag-pe-ear')}{position:relative$!;$h28px$!;$p0 11px$!;$d$q$b${p.sf}$!;$s${p.e1}$!;$c${p.i2}$!;$o0.94$!}`,
+      `${T('.ag-pe-ear:is(:hover,[data-pe-has-draft="1"],[data-pe-state="running"])')}{$b${p.pb}$!;$c${p.pi}$!;$o1$!}.ag-pe-undo{$d$q$b${p.sf}$!;$s${p.e1}$!;$c${p.i2}$!}`,
+      '.ag-br-pe-star{$w17px$!;$h17px$!;fill:currentColor$!;stroke:none$!;display:block$!;flex:none$!;overflow:visible$!;$anone$!}',
       `.ag-br-pe-s1{transform-origin:10px 10px;$ktransform 300ms ${sp}}.ag-br-pe-s2{transform-origin:15.8px 4.6px;$o0.58;$ktransform 340ms ${sp},opacity 200ms}`,
-      '.ag-pe-ear:hover .ag-br-pe-s1{transform:rotate(14deg) scale(1.06)}.ag-pe-ear:hover .ag-br-pe-s2{transform:scale(1.24) rotate(-18deg);$o1}',
-      '.ag-pe-ear[data-pe-state="running"] .ag-br-pe-s1{animation:agBrPeSpin 2.2s cubic-bezier(0.45,0,0.55,1) infinite$!}.ag-pe-ear[data-pe-state="running"] .ag-br-pe-s2{animation:agBrPeTwinkle 1.1s ease-in-out infinite$!;$o1$!}',
+      '.ag-pe-ear:hover .ag-br-pe-s1{$erotate(14deg) scale(1.06)}.ag-pe-ear:hover .ag-br-pe-s2{$escale(1.24) rotate(-18deg);$o1}',
+      '.ag-pe-ear[data-pe-state="running"] .ag-br-pe-s1{$aagBrPeSpin 2.2s cubic-bezier(0.45,0,0.55,1) infinite$!}.ag-pe-ear[data-pe-state="running"] .ag-br-pe-s2{$aagBrPeTwinkle 1.1s $g$!;$o1$!}',
       `.ag-pe-menu,.ag-pe-panel,.ag-pe-toast{$doutline:0$!;$b${p.sf}$!;$f$s${p.e2}$!;$c${p.i1}$!}.ag-pe-menu,.ag-pe-panel{$r16px$!}.ag-pe-mi{$r10px$!;$d}.ag-pe-sep{$o0.12$!}`,
       `.ag-pe-sw{$d$b${p.hi}$!}.ag-pe-sw::after{$b${p.sf}$!;$s0 1px 2px rgba(0,0,0,0.22)$!}.ag-pe-mi[data-on="1"] .ag-pe-sw{$b${p.i1}$!}.ag-pe-mi[data-on="1"] .ag-pe-sw::after{$b${p.cv}$!}`,
-      `.ag-pe-preview,.ag-pe-btn,.ag-pe-notice{$d$b${p.wl}$!;$r10px$!;$c${p.i1}$!}.ag-pe-err{$d$b${p.cs}$!;$c${p.cr}$!;$r10px$!}.ag-pe-pri{$d$r999px$!;$b${p.i1}$!;$c${p.sf}$!;font-weight:600$!}`,
-      `${ps}{animation:none$!;$knone$!}@media (prefers-reduced-motion:reduce){${Z},.ag-pe-ear::before{animation:none$!;$knone$!}}`,
+      `.ag-pe-preview,.ag-pe-btn,.ag-pe-notice{$d$b${p.wl}$!;$r10px$!;$c${p.i1}$!}.ag-pe-err{$d$b${p.cs}$!;$c${p.cr}$!;$r10px$!}.ag-pe-pri{$d$q$b${p.i1}$!;$c${p.sf}$!;font-weight:600$!}`,
+      `${ps}{$anone$!;$knone$!}@media (prefers-reduced-motion:reduce){${Z},.ag-pe-ear::before{$anone$!;$knone$!}}`,
     ]);
   }
 
-  function buildDockCeramicCss(isLight) {
+  function buildDockCss(isLight) {
     const p = pal(isLight), F = '.prism-fold.swiss-drawer', LT = ':host([data-theme="light"])';
     const h = ':host,:host([data-theme]),:host([data-dark-tone]),:host([data-theme][data-dark-tone]),:host(:not([data-theme="light"])[data-dark-tone])';
     const m = (s) => s.split('|').map((e) => { const i = e.indexOf(':'); const k = e.slice(0, i), v = e.slice(i + 1); return `--${k}:${p[v] ?? v}$!;`; }).join('');
@@ -327,23 +330,30 @@
       `.dock-search-wrap{$h30px$!;$p0 10px$!;$d$r10px$!;$b${p.sf}$!;$s${p.is}$!}`,
       `.dock-rail{$b${p.sh}$!;$d$p12px 6px 10px$!}.rail-btn{$w36px$!;$h36px$!;$r11px$!;$m0 auto$!;$c${p.i2}$!}.rail-btn:hover{$b${p.hv}$!;$c${p.i1}$!}`,
       `.rail-btn.is-active,${LT} .rail-btn.is-active{$b${p.sa}$!;$c${p.i1}$!;$s${p.is}$!}`,
-      `.dock-main{$b${p.cv}$!;scrollbar-width:thin$!;scrollbar-color:${p.rt} $t$!}.dock-main::-webkit-scrollbar{$w5px$!;$h5px$!}.dock-main::-webkit-scrollbar-track{$b$t$!}.dock-main::-webkit-scrollbar-thumb{$b${p.rt}$!;$r999px$!}.dock-main::-webkit-scrollbar-thumb:hover{$b${p.i3}$!}`,
+      `.dock-main{$b${p.cv}$!;scrollbar-width:thin$!;scrollbar-color:${p.rt} $t$!}.dock-main::-webkit-scrollbar{$w5px$!;$h5px$!}.dock-main::-webkit-scrollbar-track{$b$t$!}.dock-main::-webkit-scrollbar-thumb{$b${p.rt}$!;$q}.dock-main::-webkit-scrollbar-thumb:hover{$b${p.i3}$!}`,
       'button:focus:not(:focus-visible),summary:focus:not(:focus-visible){outline:0$!}',
       `:is(.dock-group,.prism-group,.dock-card,.prism-card,.dock-profile-card,.dock-profile-item,.dock-mod-card,.dock-guide-card,.dock-shortcut-row,.dock-modal,.dock-modal-card,.dock-toast,.dock-search-card,.dock-modified-row,.dock-bridge-migrated,.dock-bridge-ready,.dock-bridge-fallback,.dock-tab-ai .dock-subblock,${F}>.prism-fold-body){$b${p.sf}$!;$d$r16px$!;$s${p.is}$!}`,
       '.dock-tab-ai .dock-card,.dock-tab-system :is([data-dock-section="modules-standalone"],[data-dock-section="modules-beta"],[data-dock-section="dlc-extras"]){$b$t$!;$d$n}',
       `${F},.dock-group+${F}{$dmargin-top:8px$!}${F}>.prism-fold-body{$m8px 16px 6px$!}`,
       `${F}>.prism-fold-summary{$m0 16px$!;$p11px 14px$!;$r12px$!;$b${p.sf}$!;$s${p.is}$!;$c${p.i2}$!}${F}>.prism-fold-summary:hover{$b${p.hv}$!;$c${p.i1}$!}`,
-      `.dock-subtabs{$d$p8px 16px 4px$!;gap:4px$!}.dock-subtab-btn{$r999px$!;$p6px 10px$!;$c${p.i2}$!}.dock-subtab-btn.is-active,${LT} .dock-subtab-btn.is-active{$b${p.pk}$!;$c${p.i1}$!;$s${p.e1}$!}`,
-      `:is(.seg-group,.prism-seg,.dock-segment,.dock-zoom-bar){$b${p.wl}$!;$d$r999px$!;$p3px$!;$n}:is(.seg-btn,.prism-seg-btn,.dock-seg-btn,.dock-zoom-btn){$d$r999px$!}`,
-      `:is(.seg-btn.is-active,.prism-seg-btn.is-active,.prism-seg-btn[data-active="1"],.prism-seg-btn[aria-pressed="true"],.dock-seg-btn.is-active,.dock-zoom-val,.swiss-flip-thumb){$b${p.pk}$!;$d$r999px$!;$s${p.e1}$!;$c${p.i1}$!}`,
+      `.dock-subtabs{$d$p8px 16px 4px$!;gap:4px$!}.dock-subtab-btn{$q$p6px 10px$!;$c${p.i2}$!}.dock-subtab-btn.is-active,${LT} .dock-subtab-btn.is-active{$b${p.pk}$!;$c${p.i1}$!;$s${p.e1}$!}`,
+      `:is(.seg-group,.prism-seg,.dock-segment,.dock-zoom-bar){$b${p.wl}$!;$d$q$p3px$!;$n}:is(.seg-btn,.prism-seg-btn,.dock-seg-btn,.dock-zoom-btn){$d$q}`,
+      `:is(.seg-btn.is-active,.prism-seg-btn.is-active,.prism-seg-btn[data-active="1"],.prism-seg-btn[aria-pressed="true"],.dock-seg-btn.is-active,.dock-zoom-val,.swiss-flip-thumb){$b${p.pk}$!;$d$q$s${p.e1}$!;$c${p.i1}$!}`,
       `:is(.prism-select,.prism-input,.dock-input,.dock-textarea){background-color:${p.wl}$!;$d$r10px$!;$n$c${p.i1}$!}`,
-      `:is(.btn-subtle,.dock-btn,.prism-btn-ghost,.dock-dlc-node,.micro-badge,.dock-badge,.dock-badge-subtle,.dock-badge-key){$b${p.wl}$!;$d$r999px$!;$n$c${p.i1}$!}`,
-      `:is(.btn-primary,.dock-btn-primary,.prism-btn-accent){$b${p.i1}$!;$c${p.sf}$!;$d$r999px$!;$n}:is(.prism-switch,.dock-switch){$d$n$r999px$!}`,
+      `:is(.btn-subtle,.dock-btn,.prism-btn-ghost,.dock-dlc-node,.micro-badge,.dock-badge,.dock-badge-subtle,.dock-badge-key){$b${p.wl}$!;$d$q$n$c${p.i1}$!}`,
+      `:is(.btn-primary,.dock-btn-primary,.prism-btn-accent){$b${p.i1}$!;$c${p.sf}$!;$d$q$n}:is(.prism-switch,.dock-switch){$d$n$q}`,
       `:is(.swiss-specimen,.swiss-type-plate,.wp-current-strip.swiss-viewfinder){$b${p.wl}$!;$d$r16px$!;$n}.swiss-spec-ide{$b${p.sf}$!;$d$r10px$!;$s${p.e1}$!}`,
       '.swiss-spec-side,.swiss-spec-comp,.swiss-spec-user,.swiss-status-bar,.dock-footer-note,.dock-footer-quiet,.prism-quiet-strip,.dock-mod-dlc-tree{$d}',
       `.wp-strip-meta.swiss-vf-hud,${LT} .wp-strip-meta.swiss-vf-hud,:host([data-theme="light"][data-dark-tone="host"]) .wp-strip-meta.swiss-vf-hud{left:8px$!;right:8px$!;bottom:8px$!;$d$r10px$!;$b${p.sf}$!;$f$s${p.e1}$!}`,
       `.rail-tooltip{$b${p.sf}$!;$d$r10px$!;$s${p.e2}$!;$c${p.i1}$!}.dock-modal-backdrop{$b${p.sc}$!;$f}`,
     ]);
+  }
+
+  const cssCache = { light: null, dark: null };
+  function getCssBundle(isLight) {
+    const k = isLight ? 'light' : 'dark';
+    if (!cssCache[k]) cssCache[k] = { pulse: buildPulseCss(isLight), pe: buildPeCss(isLight), dock: buildDockCss(isLight) };
+    return cssCache[k];
   }
 
   function setAttr(el, k, v) {
@@ -366,7 +376,7 @@
     }) || null;
   }
 
-  function syncPulseBarState(host, sr) {
+  function syncBar(host, sr) {
     if (!sr) return;
     const bar = sr.querySelector?.('.bar');
     if (typeof bar?.querySelectorAll === 'function') {
@@ -385,8 +395,8 @@
     }
   }
 
-  function syncDualSheetAttrs(host, sr) {
-    syncPulseBarState(host, sr);
+  function syncDual(host, sr) {
+    syncBar(host, sr);
     const card = sr?.getElementById?.('context-card') || sr?.querySelector?.('#context-card');
     if (!card) return;
     setAttr(card, HAS_BOT, isVis(card.querySelector?.('.pvl-blk[data-pvl-blk="quota"]')) ? '1' : '');
@@ -395,7 +405,7 @@
     for (const n of cands) setAttr(n, TOP_LAST, n === last ? '1' : '');
   }
 
-  function clearDualSheetAttrs(host, sr) {
+  function clearDual(host, sr) {
     run(() => {
       host?.removeAttribute?.(CTX_LVL);
       sr?.querySelector?.('.bar')?.removeAttribute?.(BAR_MGD);
@@ -414,12 +424,14 @@
   }
 
   function createPrismCompatController(doc) {
-    compatDestroyed = false;
-    const styles = new Set(), pulseObs = new Map(), roots = new Map(), peRecs = new Map();
+    dead = false;
+    const styles = new Set(), pObs = new Map(), pTimers = new Map(), roots = new Map(), peRecs = new Map();
     let lastPol = '', suspended = false, pulseN = 0, peN = 0, dockN = 0;
 
+    const clrT = (h) => { const t = pTimers.get(h); if (t) { run(() => root.clearTimeout?.(t)); pTimers.delete(h); } };
+
     function prune() {
-      for (const [h, o] of Array.from(pulseObs.entries())) if (!h || h.isConnected === false) { run(() => o.disconnect()); pulseObs.delete(h); }
+      for (const [h, o] of Array.from(pObs.entries())) if (!h || h.isConnected === false) { run(() => o.disconnect()); pObs.delete(h); clrT(h); }
       for (const [h, sr] of Array.from(roots.entries())) if (!h || h.isConnected === false || h.shadowRoot !== sr) roots.delete(h);
       for (const [h, r] of Array.from(peRecs.entries())) if (!h || h.isConnected === false) { run(() => r.star?.remove?.()); peRecs.delete(h); }
       for (const s of Array.from(styles)) if (!s || s.isConnected === false) styles.delete(s);
@@ -430,7 +442,7 @@
       let s = box.getElementById?.(id) || box.querySelector?.(`#${id}`);
       if (!s) { s = doc.createElement('style'); s.id = id; s.setAttribute(OWNED, '1'); box.appendChild(s); }
       else if (box.lastChild !== s) box.appendChild(s);
-      if (s.textContent !== css) s.textContent = css;
+      if (s.__agCssRef !== css) { if (s.textContent !== css) s.textContent = css; s.__agCssRef = css; }
       styles.add(s);
     }
 
@@ -446,13 +458,19 @@
     }
 
     function watchPulse(host, sr) {
-      if (!sr || pulseObs.has(host) || typeof root.MutationObserver !== 'function') return;
+      if (!sr || pObs.has(host) || typeof root.MutationObserver !== 'function') return;
       let busy = false;
-      const obs = new root.MutationObserver(() => { if (compatDestroyed || busy) return; busy = true; try { syncDualSheetAttrs(host, sr); } finally { busy = false; } });
+      const flush = () => { pTimers.delete(host); if (dead || busy || host.isConnected === false) return; busy = true; try { syncDual(host, sr); } finally { busy = false; } };
+      const obs = new root.MutationObserver(() => {
+        if (dead || busy) return;
+        if (typeof root.setTimeout !== 'function') { flush(); return; }
+        clrT(host);
+        const t = root.setTimeout(flush, 80); run(() => t?.unref?.()); pTimers.set(host, t);
+      });
       run(() => {
         obs.observe(sr, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'data-pvl', 'data-ag-pulse-vial-mode', 'data-warn'] });
         if (host) obs.observe(host, { attributes: true, attributeFilter: ['data-pv-crit'] });
-        pulseObs.set(host, obs);
+        pObs.set(host, obs);
       });
     }
 
@@ -463,43 +481,44 @@
     }
 
     function sync(polarity, nextSusp) {
-      if (compatDestroyed || typeof doc?.querySelectorAll !== 'function') return;
+      if (dead || typeof doc?.querySelectorAll !== 'function') return;
       if (typeof nextSusp === 'boolean') suspended = nextSusp;
       prune();
       const isLight = polarity === 'light';
       lastPol = isLight ? 'light' : 'dark';
+      const css = getCssBundle(isLight);
 
-      const pCss = buildPulseCeramicCss(isLight);
       pulseN = 0;
       for (const h of doc.querySelectorAll('#ag-prism-pulse-bar, [data-ag-prism-pulse-bar], [data-ag-pulse-bar="true"]')) {
         const sr = h?.shadowRoot;
         if (!sr || h.isConnected === false) continue;
-        upsert(sr, PULSE_ID, pCss); syncDualSheetAttrs(h, sr); watchPulse(h, sr); roots.set(h, sr); pulseN += 1;
+        upsert(sr, PULSE_ID, css.pulse); syncDual(h, sr); watchPulse(h, sr); roots.set(h, sr); pulseN += 1;
       }
 
-      const peCss = buildPromptEnhancerCeramicCss(isLight), pePaused = computePePaused(doc, suspended);
+      const pePaused = computePePaused(doc, suspended);
       peN = 0;
       for (const h of doc.querySelectorAll('[data-testid="prism-prompt-enhancer-suite"]')) {
         const tg = h?.shadowRoot || h;
         if (!tg || h?.isConnected === false) continue;
-        setAttr(h, PE_PAUSE, pePaused ? '1' : ''); upsert(tg, PE_ID, peCss); upgradePeIcon(h, tg); peN += 1;
+        setAttr(h, PE_PAUSE, pePaused ? '1' : ''); upsert(tg, PE_ID, css.pe); upgradePeIcon(h, tg); peN += 1;
       }
 
-      const dCss = buildDockCeramicCss(isLight);
       dockN = 0;
       for (const h of doc.querySelectorAll('[data-testid="ag-prism-dock-host"]')) {
         const sr = h?.shadowRoot;
         if (!sr || h.isConnected === false) continue;
-        upsert(sr, DOCK_ID, dCss); dockN += 1;
+        upsert(sr, DOCK_ID, css.dock); dockN += 1;
       }
       prune();
     }
 
     function destroy() {
-      compatDestroyed = true; usageInFlight = false;
-      for (const o of pulseObs.values()) run(() => o.disconnect());
-      pulseObs.clear();
-      for (const [h, sr] of roots.entries()) clearDualSheetAttrs(h, sr);
+      dead = true; usageBusy = false;
+      for (const t of pTimers.values()) run(() => root.clearTimeout?.(t));
+      pTimers.clear();
+      for (const o of pObs.values()) run(() => o.disconnect());
+      pObs.clear();
+      for (const [h, sr] of roots.entries()) clearDual(h, sr);
       roots.clear();
       for (const [h, r] of peRecs.entries()) {
         run(() => h?.removeAttribute?.(PE_PAUSE));
@@ -516,8 +535,9 @@
       sync, setSuspended, destroy,
       getDebugState: () => ({
         polarity: lastPol, suspended, pulseHostsStyled: pulseN, promptEnhancerStyled: peN,
-        dockHostsStyled: dockN, injectedStyleCount: styles.size, pulseObservers: pulseObs.size,
+        dockHostsStyled: dockN, injectedStyleCount: styles.size, pulseObservers: pObs.size,
         touchedRoots: roots.size, peIconsUpgraded: peRecs.size,
+        cachedPolarities: (cssCache.light ? 1 : 0) + (cssCache.dark ? 1 : 0),
       }),
     };
   }

@@ -1137,8 +1137,21 @@ function hasActiveFiberSubagents(secEl) {
 const activeOvRun = new Set();
 const isOvVis = (el) => !!(el && el.isConnected !== false && !el.hidden && ga(el, 'aria-hidden') !== 'true' && ga(el, 'data-state') !== 'closed' && !ha(el, 'data-ending-style') && el.style?.display !== 'none' && el.style?.visibility !== 'hidden' && !/(?:^|\s)(?:hidden|invisible|opacity-0|pointer-events-none)(?:\s|$)/.test(el.className || ''));
 const AMB_SEL = '[data-testid="subagent-node"],[data-testid="running-row"],[data-testid="background-task-row"],[data-testid="step-plan"],[data-testid="overview-panel"],[data-ag-cs-overview-shell="1"]';
+const isBorealisTheme = () => ga(doc?.documentElement, 'data-ag-theme-id') === 'borealis';
 function syncSubagentRunningAmbient(force = false, scanScopes = null) {
   if (isDead() || !doc?.querySelectorAll) return;
+  if (isBorealisTheme()) {
+    ambientThrottleTimer = clrT(ambientThrottleTimer);
+    if (activeOvRun.size || qs(doc, '[data-ag-sub-running],[data-ag-sp-running],[data-ag-sub-sec-running],[data-ag-overview-running]')) {
+      mut(() => {
+        for (const a of ['data-ag-sub-running', 'data-ag-sp-running', 'data-ag-sub-sec-running', 'data-ag-overview-running']) {
+          qa(doc, `[${a}]`).forEach((el) => clrA(el, a));
+        }
+        activeOvRun.clear();
+      });
+    }
+    return;
+  }
   const now = getNow(), wMs = getDomBus()?.isStreaming?.() ? 250 : 120;
   if (!force && now - lastAmbientSyncAt < wMs) {
     if (!ambientThrottleTimer) {
@@ -1524,7 +1537,11 @@ if (isFull || flags.t || flags.r || flags.l) syncSidecarThemeBridge(false);
 if (isFull || flags.c || flags.l || flags.b || flags.r || flags.t || langChanged) {
   syncCodeBlocks(scanScopes, activeConv); syncNavRails(); syncAutoScrollFloorGuard();
 }
-if (isFull || flags.o || flags.c || flags.l || flags.b || flags.r || flags.t || langChanged) syncSubagentRunningAmbient(!!(isFull || flags.o), flags?.o ? null : scanScopes);
+if (isBorealisTheme()) {
+  if (activeOvRun.size || qs(doc, '[data-ag-sub-running],[data-ag-sp-running],[data-ag-sub-sec-running],[data-ag-overview-running]')) syncSubagentRunningAmbient(true);
+} else if (isFull || flags.o || flags.c || flags.l || flags.b || flags.r || flags.t || langChanged) {
+  syncSubagentRunningAmbient(!!(isFull || flags.o), flags?.o ? null : scanScopes);
+}
 if (isFull || flags.s || flags.r || flags.t || langChanged) syncSidebarOverflowTools();
 if (isFull || flags.o || flags.c || flags.b || flags.r) syncPermissionsMenuState();
 if (isFull || flags.g || flags.o || flags.r) syncSettingsDialogChrome(doc, mut, setA);

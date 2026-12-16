@@ -349,15 +349,24 @@
 
   function createWingPianoController(doc, titleEl, hooks) {
     const wingChars = [], activeKeyRipples = [];
-    let wingPtrX = null, wingPtrY = null, typingCursor = 0, sweepStartMs = -99999, sweepAmp = 0, sweepDurSec = 0.95, rafId = 0, prevMs = 0, destroyed = false;
+    let wingPtrX = null, wingPtrY = null, typingCursor = 0, sweepStartMs = -99999, sweepAmp = 0, sweepDurSec = 0.95, rafId = 0, prevMs = 0, destroyed = false, coordsDirty = true;
     for (let i = 0; i < WING_CHAR_DEFS.length; i += 1) {
       const def = WING_CHAR_DEFS[i];
       if (def.gapBefore) { const g = doc.createElement('span'); g.className = 'ag-br-word-gap'; g.setAttribute('data-ag-prism-theme-pack-owned', '1'); g.setAttribute('aria-hidden', 'true'); titleEl.appendChild(g); }
       const ch = doc.createElement('span'); ch.className = i === WING_CHAR_DEFS.length - 1 ? 'ag-br-wing-char is-tail' : 'ag-br-wing-char';
       ch.setAttribute('data-ag-prism-theme-pack-owned', '1'); ch.textContent = def.ch; titleEl.appendChild(ch);
-      wingChars.push({ el: ch, idx: i, act: 0, slntSign: -1, introOpacity: 1, introLiftY: 0 });
+      wingChars.push({ el: ch, idx: i, act: 0, slntSign: -1, introOpacity: 1, introLiftY: 0, cx: 0, cy: 0, hasRect: false, settled: false });
     }
     const stop = () => { if (rafId) { root.cancelAnimationFrame?.(rafId); rafId = 0; } prevMs = 0; };
+    function measureCoords() {
+      coordsDirty = false;
+      for (const item of wingChars) {
+        if (typeof item.el.getBoundingClientRect !== 'function') { item.hasRect = false; continue; }
+        const r = item.el.getBoundingClientRect();
+        if (r && r.width > 0 && r.height > 0) { item.cx = r.left + r.width * 0.5; item.cy = r.top + r.height * 0.5 + item.act * 6.0 - item.introLiftY; item.hasRect = true; }
+        else item.hasRect = false;
+      }
+    }
     function step(nowMs, snap) {
       if (destroyed || !wingChars.length) return false;
       const dt = prevMs ? Math.max(0.001, Math.min(0.05, (nowMs - prevMs) / 1000)) : 0.016; prevMs = nowMs;
@@ -365,15 +374,13 @@
       const sigma = (Number(root.innerWidth) || 1280) <= 820 ? 58 : 86, twoSigma2 = 2 * sigma * sigma;
       for (let i = activeKeyRipples.length - 1; i >= 0; i -= 1) if ((nowMs - activeKeyRipples[i].startMs) / 1000 > activeKeyRipples[i].durSec) activeKeyRipples.splice(i, 1);
       const swEl = (nowMs - sweepStartMs) / 1000, swOn = !reduced && swEl >= 0 && swEl < sweepDurSec, swFront = (swEl / sweepDurSec) * 9.6 - 0.8;
+      if (!snap && !reduced && wingPtrX !== null && wingPtrY !== null && coordsDirty) measureCoords();
       let stillActive = activeKeyRipples.length > 0 || swOn || (wingPtrX !== null && !reduced);
       for (const item of wingChars) {
         let target = 0, slntSign = -1;
-        if (!snap && !reduced && wingPtrX !== null && wingPtrY !== null && typeof item.el.getBoundingClientRect === 'function') {
-          const r = item.el.getBoundingClientRect();
-          if (r.width > 0 && r.height > 0) {
-            const dx = wingPtrX - (r.left + r.width * 0.5), dy = (wingPtrY - (r.top + r.height * 0.5)) * 1.15, g = Math.exp(-(dx * dx + dy * dy) / twoSigma2);
-            if (g > target) { target = g; slntSign = dx >= 0 ? -1 : -0.82; }
-          }
+        if (!snap && !reduced && wingPtrX !== null && wingPtrY !== null && item.hasRect) {
+          const dx = wingPtrX - item.cx, dy = (wingPtrY - item.cy) * 1.15, g = Math.exp(-(dx * dx + dy * dy) / twoSigma2);
+          if (g > target) { target = g; slntSign = dx >= 0 ? -1 : -0.82; }
         }
         if (!snap && !reduced) {
           for (const rp of activeKeyRipples) {
@@ -386,8 +393,11 @@
         }
         item.act += (target - item.act) * (snap ? 1 : Math.min(1, dt * (target > item.act ? 16 : 7.5)));
         item.slntSign += (slntSign - item.slntSign) * Math.min(1, dt * 10);
-        if (item.act > 0.004) stillActive = true;
-        const a = Math.max(0, Math.min(1, item.act)), dye = Math.pow(a, 0.85);
+        const atRest = item.act <= 0.004 && target === 0 && item.introOpacity >= 0.999 && Math.abs(item.introLiftY) < 0.01;
+        if (!atRest) stillActive = true;
+        if (atRest && item.settled && !snap) continue;
+        item.settled = atRest;
+        const a = atRest ? 0 : Math.max(0, Math.min(1, item.act)), dye = Math.pow(a, 0.85);
         item.el.style.fontVariationSettings = `"wght" ${(620 + a * 52).toFixed(1)}, "ROND" ${(20 + a * 76).toFixed(1)}, "slnt" ${(a * 6 * item.slntSign).toFixed(2)}, "wdth" 99, "GRAD" ${(a * 128).toFixed(1)}, "opsz" 144`;
         item.el.style.transform = `translate3d(0,${(-a * 6.0 + item.introLiftY).toFixed(2)}px,0)`;
         item.el.style.color = `rgba(${Math.round(rr + (dr - rr) * dye)},${Math.round(rg + (dg - rg) * dye)},${Math.round(rb + (db - rb) * dye)},${(ra + (1 - ra) * dye).toFixed(3)})`;
@@ -404,17 +414,18 @@
     }
     return {
       getCount: () => wingChars.length,
+      invalidateLayout() { coordsDirty = true; },
       setPointer(x, y) { wingPtrX = x; wingPtrY = y; if (x !== null) ensureLoop(); },
       setIntroAt(elapsedMs, easeFn) {
         if (destroyed) return;
         const ease = typeof easeFn === 'function' ? easeFn : (u) => 1 - Math.pow(1 - u, 3);
-        for (const item of wingChars) { const eCh = ease(Math.max(0, Math.min(1, (elapsedMs - (280 + item.idx * 22)) / 220))); item.introOpacity = eCh; item.introLiftY = 24 * (1 - eCh); }
+        for (const item of wingChars) { const eCh = ease(Math.max(0, Math.min(1, (elapsedMs - (280 + item.idx * 22)) / 220))); item.introOpacity = eCh; item.introLiftY = 24 * (1 - eCh); item.settled = false; }
         step(root.performance?.now?.() ?? Date.now(), false);
       },
-      clearIntro() { for (const item of wingChars) { item.introOpacity = 1; item.introLiftY = 0; item.el.style.opacity = ''; } step(root.performance?.now?.() ?? Date.now(), true); },
+      clearIntro() { coordsDirty = true; for (const item of wingChars) { item.introOpacity = 1; item.introLiftY = 0; item.settled = false; item.el.style.opacity = ''; } step(root.performance?.now?.() ?? Date.now(), true); },
       triggerKey(amp = 1.0) { if (destroyed || hooks.isSuspended() || hooks.isReduced()) return; activeKeyRipples.push({ centerIdx: typingCursor, startMs: root.performance?.now?.() ?? Date.now(), amp, durSec: 0.62 }); typingCursor = (typingCursor + 1) % wingChars.length; while (activeKeyRipples.length > 6) activeKeyRipples.shift(); ensureLoop(); },
       triggerSweep(amp = 0.85, durSec = 0.95) { if (destroyed || hooks.isSuspended() || hooks.isReduced()) return; sweepStartMs = root.performance?.now?.() ?? Date.now(); sweepAmp = Math.max(sweepAmp, amp); sweepDurSec = durSec; ensureLoop(); },
-      snapRest() { stop(); step(root.performance?.now?.() ?? Date.now(), true); },
+      snapRest() { stop(); coordsDirty = true; for (const item of wingChars) item.settled = false; step(root.performance?.now?.() ?? Date.now(), true); },
       stop,
       destroy() { destroyed = true; stop(); activeKeyRipples.length = 0; wingChars.length = 0; },
     };

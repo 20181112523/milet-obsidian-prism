@@ -138,6 +138,10 @@
     '[data-testid="conversation-view"] [data-testid="background-task-row"]',
     '[data-testid="conversation-view"] button[aria-expanded]',
     '[data-testid="conversation-view"] div[aria-expanded]',
+    '[data-testid="conversation-view"] [data-testid="tool-group-collapsible"] + div button',
+    '[data-testid="conversation-view"] [data-testid="tool-group-collapsible"] + div div[role="button"]',
+    '[data-testid="conversation-view"] [data-testid="worked-for-collapsible"] + div button',
+    '[data-testid="conversation-view"] [data-testid="worked-for-collapsible"] + div div[role="button"]',
   ].join(', ');
 
   function insertTextIntoComposer(doc, prompt, scope) {
@@ -378,8 +382,9 @@
       const px = Math.round(size * dpr);
       if (cv.width !== px) cv.width = px;
       if (cv.height !== px) cv.height = px;
-      cv.style.width = `${size}px`;
-      cv.style.height = `${size}px`;
+      const cssPx = `${size}px`;
+      if (cv.style.width !== cssPx) cv.style.width = cssPx;
+      if (cv.style.height !== cssPx) cv.style.height = cssPx;
       return dpr;
     }
 
@@ -416,13 +421,14 @@
       const auxSpinners = Array.from(doc.querySelectorAll?.('[data-side-panel-body] [data-testid="status-loading-spinner"], [data-testid="aux-pane-split"] [data-testid="status-loading-spinner"]') || []);
       const matched = [];
       const seen = new Set();
-      const skipTid = (n) => {
+      const skipRow = (n) => {
         const tid = String(n?.getAttribute?.('data-testid') || '').toLowerCase();
-        return tid === 'subagent-stop' || tid === 'subagent-group-collapsible';
+        if (tid === 'subagent-stop' || tid === 'subagent-group-collapsible') return true;
+        return Boolean(sg?.isExpandMoreButton?.(extractCleanLabel(n)));
       };
       for (let i = 0; i < directNodes.length; i += 1) {
         const n = directNodes[i];
-        if (!n || seen.has(n) || skipTid(n) || n.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
+        if (!n || seen.has(n) || skipRow(n) || n.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
         seen.add(n);
         matched.push(n);
       }
@@ -431,7 +437,7 @@
         const sp = auxSpinners[i];
         if (!sp || sp.closest?.('[data-testid="conversation-view"], [data-testid="background-task-row"], [data-testid="step-plan"]')) continue;
         const row = sp.closest?.('[data-testid="subagent-node"], [data-testid*="subagent"], button, [role="button"], [role="listitem"], li, a') || sp.parentElement;
-        if (!row || seen.has(row) || skipTid(row) || row.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
+        if (!row || seen.has(row) || skipRow(row) || row.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
         const txt = extractCleanLabel(row);
         if (txt.length >= 2 && txt.length <= 160 && (AUX_SUBAGENT_TXT_RE.test(txt) || row.getAttribute?.('data-testid')?.includes?.('subagent'))) {
           seen.add(row);
@@ -441,7 +447,7 @@
       const convMatches = [];
       for (let i = 0; i < convCands.length; i += 1) {
         const n = convCands[i];
-        if (!n || seen.has(n) || skipTid(n) || n.closest?.(`[${OWNED_ATTR}="1"]`) || n.closest?.('[data-testid="overview-panel"], [data-side-panel-body]')) continue;
+        if (!n || seen.has(n) || skipRow(n) || n.closest?.(`[${OWNED_ATTR}="1"]`) || n.closest?.('[data-testid="overview-panel"], [data-side-panel-body]')) continue;
         if (sg ? sg.isSubagentLaunchRow(n) : n.getAttribute?.('data-testid') === 'subagent-node') convMatches.push(n);
       }
       /* Keep innermost matching row so an outer container never steals glyph from its child row */
@@ -479,10 +485,11 @@
           : '';
         const running = isSubagentRunning(node);
         const size = kind === 'subagent' ? 18 : 20;
-        node.setAttribute('data-ag-br-member-kind', kind);
-        if (role) node.setAttribute('data-ag-br-subagent-role', role);
-        else node.removeAttribute('data-ag-br-subagent-role');
-        node.setAttribute(GLYPH_CLAIM_ATTR, '1');
+        const wantMode = running || typeof sg?.createStaticSubagentSvg !== 'function' ? 'canvas' : 'svg';
+        if (node.getAttribute?.('data-ag-br-member-kind') !== kind) node.setAttribute('data-ag-br-member-kind', kind);
+        if (role) { if (node.getAttribute?.('data-ag-br-subagent-role') !== role) node.setAttribute('data-ag-br-subagent-role', role); }
+        else if (node.hasAttribute?.('data-ag-br-subagent-role')) node.removeAttribute('data-ag-br-subagent-role');
+        if (node.getAttribute?.(GLYPH_CLAIM_ATTR) !== '1') node.setAttribute(GLYPH_CLAIM_ATTR, '1');
         hideNodeNativeVisuals(node);
 
         let rec = glyphs.get(node);
@@ -490,18 +497,38 @@
           const wrapAttrs = { [OWNED_ATTR]: '1', 'data-testid': 'borealis-swarm-glyph', 'data-member-kind': kind, 'aria-hidden': 'true' };
           if (role) wrapAttrs['data-subagent-role'] = role;
           const wrap = mkEl(doc, 'span', 'ag-br-swarm-glyph-slot ag-br-swarm-glyph', null, wrapAttrs);
-          const canvas = mkEl(doc, 'canvas', 'ag-br-swarm-glyph-cv');
-          wrap.appendChild(canvas);
           if (node.firstChild) node.insertBefore(wrap, node.firstChild);
           else node.appendChild(wrap);
-          rec = { wrap, canvas, ctx: typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null, kind, role, running, size };
+          rec = { wrap, mode: '', canvas: null, ctx: null, svg: null, svgKey: '', kind, role, running, size };
           glyphs.set(node, rec);
         } else {
           rec.kind = kind; rec.role = role; rec.running = running; rec.size = size;
-          rec.wrap.setAttribute('data-member-kind', kind);
-          if (role) rec.wrap.setAttribute('data-subagent-role', role);
-          else rec.wrap.removeAttribute('data-subagent-role');
+          if (rec.wrap.getAttribute?.('data-member-kind') !== kind) rec.wrap.setAttribute('data-member-kind', kind);
+          if (role) { if (rec.wrap.getAttribute?.('data-subagent-role') !== role) rec.wrap.setAttribute('data-subagent-role', role); }
+          else if (rec.wrap.hasAttribute?.('data-subagent-role')) rec.wrap.removeAttribute('data-subagent-role');
           if (rec.wrap.parentNode === node && node.firstChild !== rec.wrap) node.insertBefore(rec.wrap, node.firstChild);
+        }
+
+        /* V3-01 P0-3: Completed/dormant rows use pure static SVG (0 Canvas, 0 rAF); Canvas only when running */
+        if (wantMode === 'svg') {
+          const nextKey = `${kind}:${role}:${size}:${polarity}`;
+          if (rec.mode !== 'svg' || rec.svgKey !== nextKey) {
+            if (rec.canvas) { try { rec.canvas.remove(); } catch {} rec.canvas = null; rec.ctx = null; }
+            if (rec.svg) { try { rec.svg.remove(); } catch {} rec.svg = null; }
+            const pal = sg.PALETTE[polarity] || sg.PALETTE.dark;
+            const svg = sg.createStaticSubagentSvg(doc, kind, role || 'self', size, pal);
+            rec.wrap.appendChild(svg);
+            rec.svg = svg;
+            rec.svgKey = nextKey;
+            rec.mode = 'svg';
+          }
+        } else if (rec.mode !== 'canvas') {
+          if (rec.svg) { try { rec.svg.remove(); } catch {} rec.svg = null; rec.svgKey = ''; }
+          const canvas = mkEl(doc, 'canvas', 'ag-br-swarm-glyph-cv');
+          rec.wrap.appendChild(canvas);
+          rec.canvas = canvas;
+          rec.ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
+          rec.mode = 'canvas';
         }
       }
 
@@ -519,7 +546,8 @@
           const lbl = String(pill.textContent || '');
           const m = lbl.match(/(\d+)/);
           const active = pill.getAttribute('data-standby') === 'true' ? 0 : (m ? Number(m[1]) : 1);
-          t1Entry = { canvas: cv, ctx: typeof cv.getContext === 'function' ? cv.getContext('2d') : null, active };
+          const prevKey = t1Entry && t1Entry.canvas === cv ? t1Entry.staticKey : '';
+          t1Entry = { canvas: cv, ctx: typeof cv.getContext === 'function' ? cv.getContext('2d') : null, active, staticKey: active > 0 ? '' : prevKey };
         }
       } else {
         t1Entry = null;
@@ -533,7 +561,7 @@
       const reduced = Boolean(suspended || isSuspendedFn());
       const tSec = nowMs * 0.001;
       for (const rec of glyphs.values()) {
-        if (!rec.ctx) continue;
+        if (rec.mode !== 'canvas' || !rec.ctx) continue;
         const dpr = sizeCanvas(rec.canvas, rec.size);
         rec.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         rec.ctx.clearRect(0, 0, rec.size, rec.size);
@@ -541,10 +569,13 @@
         else sg.drawSwarmMember(rec.ctx, rec.size, rec.kind, rec.running, tSec, pal, reduced);
       }
       if (t1Entry?.ctx && t1Entry.canvas?.isConnected !== false) {
+        const stKey = t1Entry.active <= 0 ? `${polarity}:0` : '';
+        if (stKey && t1Entry.staticKey === stKey) return;
         const dpr = sizeCanvas(t1Entry.canvas, 13);
         t1Entry.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         t1Entry.ctx.clearRect(0, 0, 13, 13);
         sg.drawT1Matrix(t1Entry.ctx, t1Entry.active, tSec, pal, reduced);
+        t1Entry.staticKey = stKey;
       }
     }
 
@@ -576,11 +607,11 @@
     doc?.addEventListener?.('visibilitychange', onVis);
 
     return {
-      sync(nextPol, nextSusp) {
+      sync(nextPol, nextSusp, opts) {
         if (destroyed) return;
         polarity = nextPol === 'light' ? 'light' : 'dark';
         if (typeof nextSusp === 'boolean') suspended = nextSusp;
-        syncMastheadDom();
+        if (!opts || !opts.glyphsOnly) syncMastheadDom();
         syncOverviewSwarmGlyphs();
         if (suspended || isSuspendedFn()) { stopRaf(); paintGlyphs(0); }
         else ensureRaf();
@@ -590,14 +621,23 @@
         if (suspended) stopRaf();
         else ensureRaf();
       },
-      getDebugState: () => ({
-        mounted: views.size > 0,
-        viewCount: views.size,
-        clockMode,
-        starterVisible: Array.from(views.values()).some((v) => v.starterDock && !v.starterDock.hidden),
-        glyphCount: glyphs.size,
-        rafActive: Boolean(rafId),
-      }),
+      getDebugState: () => {
+        let canvasGlyphCount = 0, svgGlyphCount = 0;
+        for (const rec of glyphs.values()) {
+          if (rec.mode === 'canvas') canvasGlyphCount += 1;
+          else if (rec.mode === 'svg') svgGlyphCount += 1;
+        }
+        return {
+          mounted: views.size > 0,
+          viewCount: views.size,
+          clockMode,
+          starterVisible: Array.from(views.values()).some((v) => v.starterDock && !v.starterDock.hidden),
+          glyphCount: glyphs.size,
+          canvasGlyphCount,
+          svgGlyphCount,
+          rafActive: Boolean(rafId),
+        };
+      },
       destroy() {
         destroyed = true;
         clearClockTimer();

@@ -17,7 +17,14 @@
   const ATTACH_MS = 320;
   const ENTER_MS = 320;
   const FLIP_MS = 220;
+  const MO_DEBOUNCE_MS = 60;
   const FLIP_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+  function sameChips(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
+    return true;
+  }
 
   function classifyChipKind(chip) {
     if (!chip) return 'code';
@@ -167,6 +174,7 @@
       if (!entry) return;
       const nowChips = queryChips(box);
       const prevChips = entry.chips;
+      if (sameChips(prevChips, nowChips)) return;
       const prevRects = entry.rects;
 
       const prevSet = new Set(prevChips);
@@ -212,13 +220,22 @@
       if (!box || boxes.has(box)) return;
       const chips = queryChips(box);
       tagChipShapes(chips, null, false);
-      const entry = { chips, rects: snapshotRects(chips), observer: null };
+      const entry = { chips, rects: chips.length > 0 ? snapshotRects(chips) : new Map(), observer: null, moTimer: 0 };
       if (typeof root.MutationObserver === 'function') {
         const obs = new root.MutationObserver((mutations) => {
           if (destroyed) return;
           for (let i = 0; i < mutations.length; i += 1) {
             if (!isIgnoredMutation(mutations[i])) {
-              reconcileBox(box, true);
+              if (typeof root.setTimeout === 'function') {
+                if (!entry.moTimer) {
+                  entry.moTimer = root.setTimeout(() => {
+                    entry.moTimer = 0;
+                    if (!destroyed && boxes.has(box)) reconcileBox(box, true);
+                  }, MO_DEBOUNCE_MS);
+                }
+              } else {
+                reconcileBox(box, true);
+              }
               return;
             }
           }
@@ -234,6 +251,7 @@
     function detachBox(box) {
       const entry = boxes.get(box);
       if (!entry) return;
+      if (entry.moTimer) { root.clearTimeout?.(entry.moTimer); entry.moTimer = 0; }
       try { entry.observer?.disconnect?.(); } catch {}
       if (entry.chips) {
         for (let i = 0; i < entry.chips.length; i += 1) {
@@ -258,9 +276,12 @@
         if (!boxes.has(box)) attachBox(box);
         else {
           const entry = boxes.get(box);
-          entry.chips = queryChips(box);
-          tagChipShapes(entry.chips, null, false);
-          entry.rects = snapshotRects(entry.chips);
+          const nowChips = queryChips(box);
+          if (!sameChips(entry.chips, nowChips)) {
+            entry.chips = nowChips;
+            tagChipShapes(nowChips, null, false);
+            entry.rects = nowChips.length > 0 ? snapshotRects(nowChips) : new Map();
+          }
         }
       }
       for (const box of Array.from(boxes.keys())) {
@@ -278,8 +299,10 @@
       if (!boxes.has(box)) attachBox(box);
       const entry = boxes.get(box);
       if (!entry) return;
-      entry.chips = queryChips(box);
-      entry.rects = snapshotRects(entry.chips);
+      const nowChips = queryChips(box);
+      entry.chips = nowChips;
+      if (nowChips.length > 0) entry.rects = snapshotRects(nowChips);
+      else entry.rects?.clear?.();
     };
 
     /* 2-Stage Leading Backspace Arm -> Delete with High-Contrast Inversion */

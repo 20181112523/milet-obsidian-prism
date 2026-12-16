@@ -358,6 +358,7 @@ void main(){
         cur: { ...TARGETS.idle }, isHome: Boolean(box.closest?.('.agy-home')), nativeBtn: null, hiddenVoiceEls: [],
         hovered: false, pressed: false, reachX: 0, reachY: 0, targetReachX: 0, targetReachY: 0,
         transKind: null, transStartAt: -9999, transClickRipple: false, pendingApprovalEl: null, settleTimer: 0,
+        paintedIdleKey: '',
       };
 
       const onEnter = () => { inst.hovered = true; slot.setAttribute('data-hovered', 'true'); ensureLoop(); };
@@ -450,6 +451,7 @@ void main(){
       if (reason) inst.settleReason = reason;
       const prev = inst.state;
       if (prev === next) return;
+      inst.paintedIdleKey = '';
       const now = nowMs();
       const tk = transKindFor(prev, next);
       if (tk) {
@@ -481,16 +483,11 @@ void main(){
       }
       inst.slot.setAttribute('data-orb-state', next);
       const titles = {
-        idle: 'Type a message to send',
-        ready: 'Send message (Enter)',
-        voice: 'Stop voice recording and send',
-        running: 'Stop generation',
-        steer: 'Steer / queue follow-up (Enter)',
-        waiting: 'Pending approval card',
+        idle: 'Type a message to send', ready: 'Send message (Enter)', voice: 'Stop voice recording and send',
+        running: 'Stop generation', steer: 'Steer / queue follow-up (Enter)', waiting: 'Pending approval card',
         settling: inst.settleReason === 'abort' ? 'Stopped' : 'Completed',
       };
-      inst.btn.title = titles[next] || 'Send';
-      inst.btn.setAttribute('aria-label', inst.btn.title);
+      inst.btn.title = titles[next] || 'Send'; inst.btn.setAttribute('aria-label', inst.btn.title);
     }
 
     function detectInstState(inst) {
@@ -585,13 +582,23 @@ void main(){
       const effSquashY = Math.max(0.7, tr.squashY);
 
       const isWide = inst.state === 'steer' || effAspectX > 1.04;
-      inst.slot.setAttribute('data-orb-wide', isWide ? '1' : '0');
+      const wideVal = isWide ? '1' : '0';
+      if (inst.slot.getAttribute?.('data-orb-wide') !== wideVal) inst.slot.setAttribute('data-orb-wide', wideVal);
       const cssW = isWide ? 62 : 44;
       const cssH = 40;
       const preset = ctx.getPreset();
       const pol = inst.isHome && preset === 'deep_night' ? 'dark' : ctx.getPolarity();
       const homeMap = DORMANT_HOME[pol] || DORMANT_HOME.dark;
       const dormPair = inst.isHome ? (homeMap[preset] || homeMap.terracotta) : (DORMANT_WS[pol] || DORMANT_WS.dark);
+      const rAlpha = reduced || dtMs <= 0 ? 1 : 1 - Math.exp(-dtMs / 110);
+      inst.reachX += (inst.targetReachX - inst.reachX) * rAlpha; inst.reachY += (inst.targetReachY - inst.reachY) * rAlpha;
+      const dpr = Math.min(Number(root.devicePixelRatio) || 1, 2);
+      const isStaticIdle = inst.state === 'idle' && !tr.active && !(pAge >= 0 && pAge < 360)
+        && Math.abs(cur.dormant - 1) <= 0.005 && Math.abs(cur.aspectX - 1) <= 0.005
+        && Math.abs(inst.reachX) <= 0.002 && Math.abs(inst.reachY) <= 0.002
+        && Math.abs(inst.targetReachX) <= 0.002 && Math.abs(inst.targetReachY) <= 0.002;
+      const idleKey = isStaticIdle ? `${pol}:${preset}:${inst.isHome ? 1 : 0}:${wideVal}:${dpr}` : '';
+      if (idleKey && inst.paintedIdleKey === idleKey) return;
 
       const sr = getSharedGl(doc);
       if (!sr || !inst.ctx2d) {
@@ -605,12 +612,12 @@ void main(){
           inst.ctx2d.beginPath();
           inst.ctx2d.ellipse(cssW / 2, cssH / 2, 14.5 * cur.aspectX * effScale, 14.5 * effScale, 0, 0, TAU);
           inst.ctx2d.fill();
+          inst.paintedIdleKey = idleKey;
           drawCount += 1;
         }
         return;
       }
 
-      const dpr = Math.min(Number(root.devicePixelRatio) || 1, 2);
       const w = Math.max(2, Math.round(cssW * dpr));
       const h = Math.max(2, Math.round(cssH * dpr));
       const gl = sr.gl;
@@ -627,8 +634,6 @@ void main(){
       gl.uniform1f(U.uChroma, cur.chroma); gl.uniform1f(U.uShift, cur.shift);
       gl.uniform1f(U.uInner, cur.inner); gl.uniform1f(U.uRim, cur.rim);
       gl.uniform1f(U.uSpec, cur.spec); gl.uniform1f(U.uAberr, cur.aberr);
-      const rAlpha = reduced || dtMs <= 0 ? 1 : 1 - Math.exp(-dtMs / 110);
-      inst.reachX += (inst.targetReachX - inst.reachX) * rAlpha; inst.reachY += (inst.targetReachY - inst.reachY) * rAlpha;
       gl.uniform1f(U.uSquashY, effSquashY);
       gl.uniform2f(U.uReach, reduced ? 0 : (inst.reachX + tr.reachX), reduced ? 0 : (inst.reachY + tr.reachY));
       const ripActive = !reduced && (tr.rippleAlpha > 0.001 || (pAge >= 0 && pAge < 360));
@@ -637,6 +642,7 @@ void main(){
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (inst.canvas.width !== w || inst.canvas.height !== h) { inst.canvas.width = w; inst.canvas.height = h; }
       inst.ctx2d.clearRect(0, 0, w, h); inst.ctx2d.drawImage(sr.canvas, 0, sr.canvas.height - h, w, h, 0, 0, w, h);
+      inst.paintedIdleKey = idleKey;
       drawCount += 1;
     }
 
@@ -666,7 +672,6 @@ void main(){
       if (destroyed || ctx.isSuspended()) return;
       const dt = lastMs ? Math.min(100, Math.max(0, nowMs - lastMs)) : 16;
       lastMs = nowMs;
-      for (const inst of instances.values()) detectInstState(inst);
       renderOnce(nowMs, dt);
       if (needsAnimation() && typeof root.requestAnimationFrame === 'function') {
         rafId = root.requestAnimationFrame(tick);
@@ -679,12 +684,7 @@ void main(){
       rafId = root.requestAnimationFrame(tick);
     }
 
-    function pause() {
-      if (rafId) {
-        root.cancelAnimationFrame?.(rafId);
-        rafId = 0;
-      }
-    }
+    function pause() { if (rafId) { root.cancelAnimationFrame?.(rafId); rafId = 0; } }
 
     const onInput = () => syncDom();
     const onVoiceKey = (ev) => {
@@ -730,17 +730,13 @@ void main(){
         return { count: instances.size, states, drawCount, rafActive: rafId !== 0, glError: glErr };
       },
       destroy() {
-        destroyed = true;
-        pause();
+        destroyed = true; pause();
         for (const tid of timers) root.clearTimeout?.(tid);
         timers.clear();
-        doc?.removeEventListener?.('input', onInput, true);
-        doc?.removeEventListener?.('keyup', onInput, true);
-        doc?.removeEventListener?.('ag-borealis-draft-change', onInput, true);
-        doc?.removeEventListener?.('keydown', onVoiceKey, true);
+        doc?.removeEventListener?.('input', onInput, true); doc?.removeEventListener?.('keyup', onInput, true);
+        doc?.removeEventListener?.('ag-borealis-draft-change', onInput, true); doc?.removeEventListener?.('keydown', onVoiceKey, true);
         for (const inst of instances.values()) inst.cleanup();
-        instances.clear();
-        destroySharedGl();
+        instances.clear(); destroySharedGl();
       },
     };
   }

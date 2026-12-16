@@ -9,11 +9,8 @@
   const SCALE_KEY = 'borealis:v4:reading-scale', LAST_LIGHT_KEY = 'ag_br_last_light_preset_v1';
   const TRIGGER_SEL = '[data-testid="settings-button"],[data-testid="open-settings-button"]';
   const SETTINGS_DLG_SEL = '[data-ag-cs-settings-dlg="1"],div[role="dialog"][aria-label*="Settings" i],div[role="dialog"][aria-label*="设置"]';
-  const FIBER_ANCHOR_SEL = '[data-testid="conversation-view"],[data-testid="agent-input-box"],[data-testid="conversation-list-sidebar"],[data-testid="new-conversation-button"],[data-testid="home-greeting"],[data-testid="settings-button"]';
   const ACCOUNT_NAV_SEL = '[data-testid="settings-nav-item-Account"],[data-testid="settings-nav-item-account"],[data-testid*="settings-nav"][data-testid*="account" i]';
   const ACCOUNT_LABEL_RE = /\baccount\b|账户|帳戶|账号|帳號|アカウント|계정|cuenta|compte|konto|hesap|tài khoản|conta/i;
-  const HIDE_PRIVACY_RE = /hide\s+name\s+and\s+email|隐藏姓名|隱藏姓名|隐藏名称|隱藏名稱/i;
-  const AVATAR_COLORS = ['#4285F4', '#0F9D58', '#DB4437', '#F4B400', '#AB47BC', '#00ACC1'];
   const SCALES = [90, 100, 110, 120], LIGHT_PRESETS = new Set(['terracotta', 'porcelain', 'lilac_mint']);
 
   const QS_CSS = `html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_){
@@ -26,25 +23,28 @@ visibility:hidden;pointer-events:none;font-family:var(--ag-borealis-sans)!import
 *{box-sizing:border-box}
 &[data-open="true"]{visibility:visible;pointer-events:auto;transition:visibility 0ms linear 0ms}
 :is(.ag-br-qs-sheet-top,.ag-br-qs-sheet-mid,.ag-br-qs-sheet-bot){background:var(--q0)!important;border:0!important;outline:0!important;box-shadow:var(--ag-borealis-shadow-e2)!important;transform-origin:14% 100%;opacity:0;transition:opacity 110ms var(--ez),transform 120ms var(--ez),background 150ms var(--ez)}
-.ag-br-qs-sheet-top{width:100%;border-radius:20px 20px 6px 6px!important;padding:11px 12px!important;display:flex;align-items:center;gap:10px;text-align:left;color:var(--q6)!important;flex:0 0 auto;transform:translate3d(0,10px,0) scale(0.95);&:hover{background:var(--q4)!important}&:active{transform:scale(0.985);transition-duration:75ms}}
+.ag-br-qs-sheet-top{width:100%;border-radius:20px 20px 6px 6px!important;padding:11px 12px!important;display:flex;align-items:center;gap:10px;text-align:left;color:var(--q6)!important;flex:0 0 auto;cursor:pointer;transform:translate3d(0,10px,0) scale(0.95);&:hover{background:var(--q4)!important}&:active{transform:scale(0.985);transition-duration:75ms}}
 .ag-br-qs-sheet-mid{border-radius:6px!important;padding:12px!important;display:flex;flex-direction:column;gap:11px;flex:0 1 auto;min-height:0;overflow-y:auto;transform:translate3d(0,11px,0) scale(0.95)}
 .ag-br-qs-sheet-bot{border-radius:6px 6px 20px 20px!important;padding:4px!important;display:flex;align-items:stretch;flex:0 0 auto;transform:translate3d(0,12px,0) scale(0.95)}
 &[data-open="true"] :is(.ag-br-qs-sheet-top,.ag-br-qs-sheet-mid,.ag-br-qs-sheet-bot){opacity:1;transform:translate3d(0,0,0) scale(1)}
 &[data-open="true"] .ag-br-qs-sheet-top{transition:opacity 100ms var(--ez),transform 380ms var(--sp),background 150ms var(--ez)}
 &[data-open="true"] .ag-br-qs-sheet-mid{transition:opacity 100ms var(--ez) 18ms,transform 380ms var(--sp) 28ms}
 &[data-open="true"] .ag-br-qs-sheet-bot{transition:opacity 100ms var(--ez) 38ms,transform 380ms var(--sp) 56ms}
-:is(.ag-br-qs-sheet-top,.ag-br-qs-stop,.ag-br-qs-tile,.qs-fu){appearance:none;cursor:pointer;font-family:inherit}
-:is(.ag-br-qs-stop,.ag-br-qs-slider,.ag-br-qs-tile,.qs-fu,.qs-kb){border:0!important;outline:0!important;box-shadow:none!important}
-:is(.ag-br-qs-sheet-top,.ag-br-qs-stop,.ag-br-qs-tile,.qs-fu):focus-visible{box-shadow:inset 0 0 0 1.5px var(--ag-borealis-accent)!important}
-:is(.qs-av,.qs-avc,.qs-aa,.qs-ic,.qs-ch){display:inline-flex;align-items:center;justify-content:center}
+:is(.qs-av-btn,.qs-av-rst,.ag-br-qs-stop,.ag-br-qs-tile,.qs-fu){appearance:none;cursor:pointer;font-family:inherit}
+:is(.qs-av-btn,.qs-av-rst,.ag-br-qs-stop,.ag-br-qs-slider,.ag-br-qs-tile,.qs-fu,.qs-kb){border:0!important;outline:0!important;box-shadow:none!important}
+:is(.ag-br-qs-sheet-top,.qs-av-btn,.qs-av-rst,.ag-br-qs-stop,.ag-br-qs-tile,.qs-fu):focus-visible{box-shadow:inset 0 0 0 1.5px var(--ag-borealis-accent)!important}
+:is(.qs-av,.qs-avc,.qs-av-cam,.qs-aa,.qs-ic,.qs-ch){display:inline-flex;align-items:center;justify-content:center}
 :is(.qs-an,.qs-as,.qs-tt,.qs-su){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-:is(.qs-av,.qs-av-img,.qs-avc,.qs-bd,.ag-br-qs-slider,.qs-th,.qs-dt){border-radius:999px}
-:is(.qs-av,.qs-bd,.qs-sts,.qs-aa,.qs-ic){flex:none}
-.qs-av{position:relative;width:34px;height:34px;padding:2px;background:var(--q4);overflow:hidden}
+:is(.qs-av,.qs-av-img,.qs-avc,.qs-av-rst,.qs-bd,.ag-br-qs-slider,.qs-th,.qs-dt){border-radius:999px}
+:is(.qs-av,.qs-bd,.qs-av-rst,.qs-sts,.qs-aa,.qs-ic){flex:none}
+.qs-av{position:relative;width:36px;height:36px;padding:2px;background:var(--q4)!important;overflow:hidden;transition:transform 220ms var(--sp);&:hover{transform:scale(1.06)}&:hover .qs-av-cam{opacity:1}}
 .qs-av-img{width:100%;height:100%;object-fit:cover;display:none}
 .qs-av[data-has-img="1"] .qs-av-img{display:block}
 .qs-av[data-has-img="1"] .qs-avc{display:none}
-.qs-avc{width:100%;height:100%;background:var(--qs-av-bg,var(--qs-on));color:var(--qs-av-fg,var(--qs-oi));font-size:11.5px;font-weight:640;letter-spacing:0.02em}
+.qs-avc{width:100%;height:100%;background:var(--qs-av-bg,var(--qs-on));color:var(--qs-av-fg,var(--qs-oi));font-size:13px;font-weight:640;letter-spacing:0.01em}
+.qs-av-cam{position:absolute;inset:2px;border-radius:999px;background:rgba(16,17,22,0.56);color:#fff;opacity:0;pointer-events:none;transition:opacity 140ms var(--ez)}
+.qs-av[data-priv="1"]{pointer-events:none;& .qs-av-cam{display:none}}
+.qs-av-rst{display:none;padding:3px 6px;background:var(--q4)!important;color:var(--q7)!important;font-size:10.5px;font-weight:500;line-height:1;transition:var(--tc);&[data-show="1"]{display:inline-flex;align-items:center}&:hover{background:var(--q5)!important;color:var(--q6)!important}}
 :is(.qs-ai,.qs-tx){flex:1;min-width:0;display:flex;flex-direction:column;gap:1.5px}
 .qs-an{font-size:13px;font-weight:600;line-height:1.25;color:var(--q6)}
 .qs-as{font-size:11px;line-height:1.25;color:var(--q7)}
@@ -114,36 +114,6 @@ visibility:hidden;pointer-events:none;font-family:var(--ag-borealis-sans)!import
     const l = String(ga(doc?.documentElement, 'data-ag-cs-lang') || doc?.documentElement?.lang || '').toLowerCase();
     return l.startsWith('zh') || /[\u4e00-\u9fff]/.test(String(qs(doc, '[data-testid="new-conversation-button"]')?.textContent || ''));
   };
-  const safeAvatarUrl = (raw) => (/^(?:https?:\/\/|data:image\/)/i.test(String(raw || '').trim()) ? String(raw).trim() : '');
-  const pickAvatarColor = (seed) => {
-    let h = 0;
-    for (let i = 0, s = String(seed || ''); i < s.length; i += 1) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
-    return AVATAR_COLORS[Math.abs(h) % AVATAR_COLORS.length];
-  };
-  const pickInitials = (name, email) => {
-    const raw = String(name || '').trim();
-    if (raw) {
-      if (/[\u4e00-\u9fff]/.test(raw)) return raw.slice(0, 1);
-      const parts = raw.split(/\s+/).filter(Boolean);
-      if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-      return raw.replace(/[^a-zA-Z0-9]/g, '').slice(0, 2).toUpperCase() || raw.slice(0, 1).toUpperCase();
-    }
-    const em = String(email || '').trim();
-    return em ? em.slice(0, 1).toUpperCase() : 'AG';
-  };
-  const storeFromFiber = (f) => {
-    const p = f?.memoizedProps;
-    if (typeof p?.store?.getState === 'function') return p.store;
-    if (typeof p?.value?.store?.getState === 'function') return p.value.store;
-    for (let dep = f?.dependencies?.firstContext; dep; dep = dep.next) {
-      const s = dep.memoizedValue?.store;
-      if (typeof s?.getState === 'function') return s;
-    }
-    return null;
-  };
-  const fiberKey = (el) => {
-    try { return Object.keys(el).find((s) => s.startsWith('__reactFiber$') || s.startsWith('__reactContainer$')) || ''; } catch { return ''; }
-  };
 
   function createTileIcon(doc, key) {
     const wrap = mk(doc, 'span', 'qs-ic', null, { 'aria-hidden': 'true' });
@@ -185,6 +155,12 @@ visibility:hidden;pointer-events:none;font-family:var(--ag-borealis-sans)!import
     mkSvg(doc, 'path', { d: 'M16.85 8.45C15.9 7.95 14.15 7.95 13.05 8.48C12.05 8.95 11.85 10.2 12.55 10.98C13.25 11.75 15.2 11.72 16.85 10.35' })
   );
 
+  const createCamSvg = (doc) => app(
+    baseSvg(doc, 13, '0 0 24 24', 1.9),
+    mkSvg(doc, 'path', { d: 'M4 8.5C4 7.4 4.9 6.5 6 6.5H8.2L9.6 4.8H14.4L15.8 6.5H18C19.1 6.5 20 7.4 20 8.5V17.5C20 18.6 19.1 19.5 18 19.5H6C4.9 19.5 4 18.6 4 17.5V8.5Z' }),
+    mkSvg(doc, 'circle', { cx: 12, cy: 13, r: 3.2 })
+  );
+
   const createGearSvg = (doc) => {
     const kit = root.__agPrismBorealisKitEngine;
     if (typeof kit?.iconSettings === 'function') { try { const s = kit.iconSettings(15); if (s) return s; } catch {} }
@@ -197,10 +173,9 @@ visibility:hidden;pointer-events:none;font-family:var(--ag-borealis-sans)!import
   function createQuickSettingsController(doc, opts) {
     let destroyed = false, isOpen = false, dragging = false, activePtr = null;
     let passNativeClick = false, polarity = opts?.getPolarity?.() || 'dark';
-    let readingScale = readSavedScale(), telOvr = null, telOvrUntil = 0;
-    let cachedStore = null, cachedDomAvatar = '', cachedPrivacy = null;
+    let readingScale = readSavedScale(), telOvr = null, telOvrUntil = 0, unsubAvatar = null;
     let styleEl = null, popEl = null, anchorEl = null;
-    let accAv = null, accImg = null, accCore = null, accName = null, accSub = null, accBadgeTxt = null;
+    let accAv = null, accImg = null, accCore = null, accName = null, accSub = null, accBadgeTxt = null, accRstBtn = null;
     let sliderEl = null, sliderLvl = null, fullLabel = null, sliderLabelText = null;
     const stopBtns = new Map(), tileRefs = new Map(), listeners = [], navTimers = new Set();
 
@@ -212,63 +187,34 @@ visibility:hidden;pointer-events:none;font-family:var(--ag-borealis-sans)!import
     const addL = (t, ev, fn, cap) => { if (t?.addEventListener) { t.addEventListener(ev, fn, cap); listeners.push([t, ev, fn, cap]); } };
     const clearNavTimers = () => { for (const id of navTimers) try { root.clearTimeout?.(id); } catch {} navTimers.clear(); };
 
-    function probeReduxStore() {
-      if (typeof cachedStore?.getState === 'function') return cachedStore;
-      for (const el of qsa(doc, FIBER_ANCHOR_SEL)) {
-        const k = el ? fiberKey(el) : '';
-        for (let f = k ? el[k] : null, d = 0; f && d < 80; f = f.return, d += 1) {
-          const st = storeFromFiber(f);
-          if (st) return (cachedStore = st);
-        }
-      }
-      const rootEl = doc?.getElementById?.('root') || doc?.body?.firstElementChild || null;
-      const rk = rootEl ? fiberKey(rootEl) : '', start = rk ? rootEl[rk] : null;
-      if (start && typeof start === 'object') {
-        const q = [start];
-        for (let i = 0; i < q.length && i < 2400; i += 1) {
-          const cur = q[i];
-          if (!cur || typeof cur !== 'object') continue;
-          const st = storeFromFiber(cur);
-          if (st) return (cachedStore = st);
-          if (cur.child) q.push(cur.child);
-          if (cur.sibling) q.push(cur.sibling);
-        }
-      }
-      return null;
-    }
-
-    function probeLiveDomAccount() {
-      for (const img of qsa(doc, '[data-testid="settings-sidebar"] img,[data-ag-cs-settings-nav="1"] img,[data-testid="settings-main-scroller"] img,[data-testid*="account"] img,[data-testid*="avatar"] img')) {
-        const src = safeAvatarUrl(ga(img, 'src') || img?.src);
-        if (src) { cachedDomAvatar = src; break; }
-      }
-      const dlg = qs(doc, `${SETTINGS_DLG_SEL},[data-testid="settings-main-scroller"]`);
-      if (!dlg) return;
-      for (const sw of qsa(dlg, '[role="switch"],input[type="checkbox"],[role="checkbox"]')) {
-        const box = cl(sw, 'div,label,section,li') || sw.parentElement;
-        if (HIDE_PRIVACY_RE.test(`${ga(sw, 'aria-label') || ''} ${String(box?.textContent || '').slice(0, 120)}`)) {
-          cachedPrivacy = ga(sw, 'aria-checked') === 'true' || ga(sw, 'data-state') === 'checked' || Boolean(sw.checked);
-          break;
-        }
-      }
-    }
-
+    // V3-09 (A4): Reuse singleton mods.userProfile (0 duplicate Fiber BFS, unified tone/initial1 + local avatar upload)
     function readProfileInfo(zh) {
-      probeLiveDomAccount();
-      let st = null;
-      try { st = probeReduxStore()?.getState?.() || null; } catch {}
-      const us = st?.userStatus || st?.account || st?.auth?.user || null;
-      let name = String(us?.name || us?.displayName || us?.user?.name || '').trim();
-      const email = String(us?.email || us?.userEmail || us?.user?.email || '').trim();
-      const avatarUrl = safeAvatarUrl(us?.avatarUrl || us?.photoUrl || us?.picture || us?.profilePicture || us?.imageUrl || us?.user?.avatarUrl || us?.user?.photoUrl || cachedDomAvatar);
-      const hidden = cachedPrivacy !== null ? cachedPrivacy : [st?.settings, st?.preferences, st?.userPreferences, st?.appSettings, st?.ui, us].some((o) => Boolean(o?.hideNameAndEmail));
-      if (!name && !hidden) {
-        try { const m = String(qs(doc, '[data-testid="home-greeting"]:not(.ag-prism-hero-h1)')?.textContent || '').trim().match(/[，,]\s*([^\s？?!！。]{1,32})[？?!！。]?$/); if (m?.[1]) name = m[1]; } catch {}
-      }
-      if (hidden) return { name: zh ? '已隐藏账户' : 'Hidden account', sub: zh ? '已开启隐私隐藏' : 'Name & email hidden', avatarUrl: '', initials: 'AG', bg: '' };
-      const hasReal = Boolean(name || email), preset = ga(doc?.documentElement, 'data-ag-borealis-preset') || 'terracotta';
+      const upApi = mods.userProfile;
+      const preset = ga(doc?.documentElement, 'data-ag-borealis-preset') || 'terracotta';
       const pm = zh ? { terracotta: '暖陶画室', porcelain: '薄荷画室', lilac_mint: '丁香画室', deep_night: '深海夜' } : { terracotta: 'Terracotta', porcelain: 'Mint Studio', lilac_mint: 'Lilac Studio', deep_night: 'Deep Night' };
-      return { name: name || (email ? email.split('@')[0] : 'Antigravity'), sub: email || (pm[preset] ? `Borealis · ${pm[preset]}` : 'Borealis'), avatarUrl, initials: pickInitials(name, email), bg: hasReal ? pickAvatarColor(email || name) : '' };
+      const fallbackSub = pm[preset] ? `Borealis · ${pm[preset]}` : 'Borealis';
+
+      if (typeof upApi?.getProfile === 'function') {
+        const up = upApi.getProfile(doc) || {};
+        let stHidden = false;
+        try { const st = upApi.getCachedStore?.(doc)?.getState?.(); stHidden = Boolean(st?.settings?.hideNameAndEmail || st?.preferences?.hideNameAndEmail); } catch {}
+        const hidden = Boolean(up.privacyHidden || stHidden);
+        if (hidden) return { name: zh ? '已隐藏账户' : 'Hidden account', sub: zh ? '已开启隐私隐藏' : 'Name & email hidden', avatarUrl: '', initial: 'U', bg: '', hasCustom: false, hidden: true };
+        const hasReal = Boolean(up.name || up.email);
+        return {
+          name: up.name || (up.email ? up.email.split('@')[0] : 'Antigravity'),
+          sub: up.email || fallbackSub,
+          avatarUrl: up.effectiveAvatarUrl || '',
+          initial: up.initial1 || up.initials || 'A',
+          bg: hasReal ? (up.tone || '') : '',
+          hasCustom: Boolean(up.customAvatarUrl),
+          hidden: false,
+        };
+      }
+      // Graceful fallback when userProfile helper is not loaded in isolated tests
+      let name = '';
+      try { const m = String(qs(doc, '[data-testid="home-greeting"]:not(.ag-prism-hero-h1)')?.textContent || '').trim().match(/[，,]\s*([^\s？?!！。]{1,32})[？?!！。]?$/); if (m?.[1]) name = m[1]; } catch {}
+      return { name: name || 'Antigravity', sub: fallbackSub, avatarUrl: '', initial: (name || 'A').slice(0, 1).toUpperCase(), bg: '', hasCustom: false, hidden: false };
     }
 
     const applyScaleToRoot = (sc) => {
@@ -376,15 +322,23 @@ visibility:hidden;pointer-events:none;font-family:var(--ag-borealis-sans)!import
 
       popEl = el('section', 'ag-br-qs-popover', null, { id: POPOVER_ID, [OWNED]: '1', 'data-testid': 'borealis-quick-settings', role: 'dialog', 'data-open': 'false', 'aria-hidden': 'true' });
 
-      const top = el('button', 'ag-br-qs-sheet-top', null, { type: 'button', 'data-testid': 'borealis-qs-account-card' });
-      accAv = el('span', 'qs-av', null, hid);
+      // Top Sheet: Click avatar to upload local photo; click card/name/Account to jump to Settings Account tab
+      const top = el('div', 'ag-br-qs-sheet-top', null, { role: 'button', tabindex: '0', 'data-testid': 'borealis-qs-account-card' });
+      accAv = el('button', 'qs-av qs-av-btn', null, { type: 'button', 'data-testid': 'borealis-qs-avatar-upload', title: zh ? '点击更换本地头像' : 'Change avatar', 'aria-label': zh ? '更换本地头像' : 'Change avatar' });
       accImg = el('img', 'qs-av-img', null, { alt: '', referrerpolicy: 'no-referrer' });
       accImg.addEventListener?.('error', () => ra(accAv, 'data-has-img'));
-      accCore = el('span', 'qs-avc', 'AG');
+      accCore = el('span', 'qs-avc', 'A');
+      const avCam = app(el('span', 'qs-av-cam', null, hid), createCamSvg(doc));
+      app(accAv, accImg, accCore, avCam);
+      on(accAv, 'click', (ev) => { ev.stopPropagation?.(); mods.userProfile?.pickCustomAvatar?.(doc); });
+
       accName = el('span', 'qs-an', 'Antigravity'); accSub = el('span', 'qs-as', '');
+      accRstBtn = el('button', 'qs-av-rst', zh ? '还原' : 'Reset', { type: 'button', 'data-testid': 'borealis-qs-avatar-reset', 'data-show': '0', title: zh ? '恢复默认头像' : 'Reset avatar' });
+      on(accRstBtn, 'click', (ev) => { ev.stopPropagation?.(); mods.userProfile?.clearCustomAvatar?.(doc); });
       accBadgeTxt = el('span', '', zh ? '账户' : 'Account');
-      app(top, app(accAv, accImg, accCore), app(el('span', 'qs-ai'), accName, accSub), app(el('span', 'qs-bd'), accBadgeTxt, chev(11, 2)));
+      app(top, accAv, app(el('span', 'qs-ai'), accName, accSub), accRstBtn, app(el('span', 'qs-bd'), accBadgeTxt, chev(11, 2)));
       on(top, 'click', () => triggerNativeSettings(anchorEl, 'Account'));
+      on(top, 'keydown', (ev) => { if (ev.target === top && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault?.(); triggerNativeSettings(anchorEl, 'Account'); } });
 
       const mid = el('div', 'ag-br-qs-sheet-mid');
       sliderLabelText = el('span', '', zh ? '阅读缩放' : 'Reading scale');
@@ -449,16 +403,19 @@ visibility:hidden;pointer-events:none;font-family:var(--ag-borealis-sans)!import
       if (!popEl || destroyed) return;
       const zh = isZh(doc), prof = readProfileInfo(zh);
       if (accCore) {
-        accCore.textContent = prof.initials;
+        accCore.textContent = prof.initial;
         try {
           if (prof.bg) { accCore.style?.setProperty?.('--qs-av-bg', prof.bg); accCore.style?.setProperty?.('--qs-av-fg', '#ffffff'); }
           else { accCore.style?.removeProperty?.('--qs-av-bg'); accCore.style?.removeProperty?.('--qs-av-fg'); }
         } catch {}
       }
       if (accAv && accImg) {
+        sa(accAv, 'data-priv', prof.hidden ? '1' : '0');
+        sa(accAv, 'title', zh ? '点击更换本地头像' : 'Change avatar');
         if (prof.avatarUrl) { if (ga(accImg, 'src') !== prof.avatarUrl) sa(accImg, 'src', prof.avatarUrl); sa(accAv, 'data-has-img', '1'); }
         else { ra(accAv, 'data-has-img'); ra(accImg, 'src'); }
       }
+      if (accRstBtn) { sa(accRstBtn, 'data-show', prof.hasCustom ? '1' : '0'); accRstBtn.hidden = !prof.hasCustom; accRstBtn.textContent = zh ? '还原' : 'Reset'; }
       if (accName) accName.textContent = prof.name;
       if (accSub) accSub.textContent = prof.sub;
       if (accBadgeTxt) accBadgeTxt.textContent = zh ? '账户' : 'Account';
@@ -513,6 +470,9 @@ visibility:hidden;pointer-events:none;font-family:var(--ag-borealis-sans)!import
     const toggle = (trigger) => { if (isOpen) close(); else open(trigger); };
 
     function setupListeners() {
+      if (!unsubAvatar && typeof mods.userProfile?.onAvatarChange === 'function') {
+        unsubAvatar = mods.userProfile.onAvatarChange(() => { if (!destroyed && popEl) renderState(); });
+      }
       if (listeners.length > 0 || !doc?.addEventListener) return;
       addL(doc, 'click', (ev) => {
         if (destroyed || passNativeClick) return;
@@ -529,21 +489,23 @@ visibility:hidden;pointer-events:none;font-family:var(--ag-borealis-sans)!import
       }, true);
       addL(root, 'resize', () => { if (isOpen) reposition(); }, false);
       addL(root, 'ag-borealis-sidebar-toggle', () => { if (isOpen) reposition(); }, false);
+      addL(root, 'ag-br-avatar-change', () => { if (!destroyed && popEl) renderState(); }, false);
     }
 
     function sync(nextPolarity) {
       if (destroyed) return;
       polarity = nextPolarity === 'light' ? 'light' : (nextPolarity === 'dark' ? 'dark' : (opts?.getPolarity?.() || polarity));
-      applyScaleToRoot(readingScale); setupListeners(); ensureStyle(); probeLiveDomAccount();
+      applyScaleToRoot(readingScale); setupListeners(); ensureStyle();
       if (popEl) { renderState(); if (isOpen) reposition(); }
     }
 
     function destroy() {
       if (destroyed) return;
       destroyed = true; close(); clearNavTimers();
+      try { unsubAvatar?.(); } catch {} unsubAvatar = null;
       for (const [t, ev, fn, cap] of listeners) try { t.removeEventListener?.(ev, fn, cap); } catch {}
       listeners.length = 0; rm(popEl); rm(styleEl);
-      popEl = styleEl = anchorEl = cachedStore = accAv = accImg = accCore = accName = accSub = accBadgeTxt = sliderEl = sliderLvl = fullLabel = sliderLabelText = null;
+      popEl = styleEl = anchorEl = accAv = accImg = accCore = accName = accSub = accBadgeTxt = accRstBtn = sliderEl = sliderLvl = fullLabel = sliderLabelText = null;
       stopBtns.clear(); tileRefs.clear();
       try { doc?.documentElement?.style?.removeProperty?.('--v4-reading-scale'); } catch {}
       ra(doc?.documentElement, SCALE_ATTR);

@@ -50,17 +50,23 @@
     return 'self';
   }
 
-  const LAUNCH_START_RE = /^(?:started|launched|invoked|spawning|running\s+subagent)\b|^(?:\u5df2\u542f\u52a8|\u542f\u52a8\u4e86|\u8c03\u7528\u5b50\u4ee3\u7406|\u8fd0\u884c\u5b50\u4ee3\u7406)/i;
+  const EXPAND_MORE_RE = /^(?:show\s+\d+\s+more|see\s+all|view\s+all|load\s+more|\+\s*\d+\s+more|\u67e5\u770b\u5168\u90e8|\u5c55\u5f00\u66f4\u591a|\u663e\u793a\u66f4\u591a|\u663e\u793a\u5176\u4f59)/i;
+  const LAUNCH_START_RE = /^(?:started|launched|invoked|spawning|delegated|running\s+subagent|subagent)\b|^(?:\u5df2\u542f\u52a8|\u542f\u52a8\u4e86|\u542f\u52a8\s*\d*\s*\u4e2a?\u5b50|\u8c03\u7528\u5b50|\u8fd0\u884c\u5b50|\u6d3e\u53d1\u5b50)/i;
   const LAUNCH_NON_SUB_RE = /^started\s+(?:terminal|command|shell|server|build|dev\s+server|background\s+command)\b/i;
-  const SUBAGENT_SUMMARY_RE = /\b\d+\s+subagents?\s+running\b|\d+\s*\u4e2a\u5b50(?:\u4ee3\u7406|\u667a\u80fd\u4f53)/i;
+  const SUBAGENT_SUMMARY_RE = /^\s*\d+\s+subagents?\s+running\b|^\s*\d+\s*\u4e2a\u5b50(?:\u4ee3\u7406|\u667a\u80fd\u4f53)/i;
+
+  function isExpandMoreButton(txt) {
+    return EXPAND_MORE_RE.test(String(txt || '').replace(/\s+/g, ' ').trim());
+  }
 
   function isSubagentLaunchRow(el) {
     if (!el || el.nodeType === 3) return false;
+    const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (isExpandMoreButton(txt)) return false;
     const tid = String(el.getAttribute?.('data-testid') || '').toLowerCase();
     if (tid === 'subagent-node' || tid === 'subagent-row' || tid === 'subagent-call-row') return true;
     if (tid === 'worked-for-collapsible' || tid === 'thinking-collapsible-trigger' || tid === 'step-plan-item') return false;
     if (tid.includes('subagent')) return true;
-    const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
     if (txt.length < 4 || txt.length > 180 || SUBAGENT_SUMMARY_RE.test(txt)) return false;
     if (LAUNCH_START_RE.test(txt) && !LAUNCH_NON_SUB_RE.test(txt)) return true;
     return /\bsubagent\b|\u5b50\u4ee3\u7406|\u5b50\u667a\u80fd\u4f53/i.test(txt) && Boolean(el.querySelector?.('[data-testid="status-loading-spinner"]'));
@@ -330,11 +336,111 @@
     ctx.lineWidth = 1.45; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = pal.sage; ctx.stroke(); ctx.restore();
   }
 
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  let staticMaskSeq = 0;
+
+  function buildStarSvgPath(r) {
+    const a = (r * 0.195).toFixed(3), R = r.toFixed(3);
+    return `M0 ${-R}C0 ${-a} ${a} 0 ${R} 0C${a} 0 0 ${a} 0 ${R}C0 ${a} ${-a} 0 ${-R} 0C${-a} 0 0 ${-a} 0 ${-R}Z`;
+  }
+  const STAR_COORD_D = buildStarSvgPath(4.45);
+  const STAR_IMG_D = buildStarSvgPath(1.95);
+  const HEX20_SVG_D = (() => {
+    let d = '';
+    const cr = HEX_20.cr.toFixed(2);
+    for (let k = 0; k < 6; k += 1) {
+      const c = HEX_20.centers[k], va = HEX_20.vAngs[k];
+      const a0 = va - Math.PI / 6, a1 = va + Math.PI / 6;
+      const x0 = (c.x + HEX_20.cr * Math.cos(a0)).toFixed(2), y0 = (c.y + HEX_20.cr * Math.sin(a0)).toFixed(2);
+      const x1 = (c.x + HEX_20.cr * Math.cos(a1)).toFixed(2), y1 = (c.y + HEX_20.cr * Math.sin(a1)).toFixed(2);
+      d += `${k === 0 ? 'M' : 'L'}${x0} ${y0}A${cr} ${cr} 0 0 1 ${x1} ${y1}`;
+    }
+    return `${d}Z`;
+  })();
+
+  function mkSvg(doc, tag, attrs) {
+    const el = doc.createElementNS(SVG_NS, tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+    }
+    return el;
+  }
+
+  /* V3-01 P0-3: Zero-Canvas pure static SVG builder for completed/dormant subagent & swarm rows */
+  function createStaticSubagentSvg(doc, kind, role, size, pal) {
+    const p = pal || PALETTE.dark;
+    const isSub = kind === 'subagent';
+    const vb = isSub ? '0 0 18 18' : '0 0 20 20';
+    const svg = mkSvg(doc, 'svg', {
+      class: 'ag-br-swarm-glyph-svg', width: size, height: size, viewBox: vb, fill: 'none',
+      'aria-hidden': 'true', 'data-ag-prism-theme-pack-owned': '1',
+    });
+    if (isSub) {
+      staticMaskSeq += 1;
+      const maskId = `ag-br-sgm-${staticMaskSeq}`;
+      const defs = mkSvg(doc, 'defs');
+      const mask = mkSvg(doc, 'mask', { id: maskId });
+      mask.appendChild(mkSvg(doc, 'rect', { width: '18', height: '18', fill: '#ffffff' }));
+      mask.appendChild(mkSvg(doc, 'circle', { cx: '13.65', cy: '13.65', r: '3.3', fill: '#000000' }));
+      defs.appendChild(mask);
+      svg.appendChild(defs);
+
+      const g = mkSvg(doc, 'g', {
+        mask: `url(#${maskId})`, transform: 'translate(9 9)',
+        stroke: p.dormantInk, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+      });
+      if (role === 'research') {
+        g.appendChild(mkSvg(doc, 'circle', { cx: '-0.65', cy: '-0.65', r: '2.55', 'stroke-width': '1.25' }));
+        g.appendChild(mkSvg(doc, 'path', { d: 'M1.18 1.18L2.9 2.9', 'stroke-width': '1.25' }));
+      } else if (role === 'browser') {
+        g.appendChild(mkSvg(doc, 'circle', { cx: '0', cy: '0', r: '3.85', 'stroke-width': '1.22' }));
+        g.appendChild(mkSvg(doc, 'path', { d: 'M-3.85 0H3.85', 'stroke-width': '1.05' }));
+        g.appendChild(mkSvg(doc, 'ellipse', { cx: '0', cy: '0', rx: '1.85', ry: '3.85', 'stroke-width': '1.05' }));
+      } else if (role === 'coder') {
+        g.appendChild(mkSvg(doc, 'path', { d: 'M-1.65 -2.05L-3.65 0L-1.65 2.05M1.65 -2.05L3.65 0L1.65 2.05', 'stroke-width': '1.25' }));
+        g.appendChild(mkSvg(doc, 'path', { d: 'M0.85 -2.6L-0.85 2.6', 'stroke-width': '1.2' }));
+      } else if (role === 'review') {
+        g.appendChild(mkSvg(doc, 'path', { d: 'M0 -3.7L3.25 -2.42V0.25C3.25 2.22 1.85 3.35 0 4.02C-1.85 3.35 -3.25 2.22 -3.25 0.25V-2.42Z', 'stroke-width': '1.22' }));
+        g.appendChild(mkSvg(doc, 'path', { d: 'M-1.45 0.3L-0.32 1.43L1.68 -0.87', 'stroke-width': '1.24' }));
+      } else if (role === 'image') {
+        g.appendChild(mkSvg(doc, 'path', { d: 'M0.25 -3.55H-2.3A1.25 1.25 0 0 0 -3.55 -2.3V2.3A1.25 1.25 0 0 0 -2.3 3.55H2.3A1.25 1.25 0 0 0 3.55 2.3V-0.25', 'stroke-width': '1.22' }));
+        g.appendChild(mkSvg(doc, 'path', { transform: 'translate(2.15 -2.15)', d: STAR_IMG_D, fill: p.dormantInk, stroke: 'none' }));
+      } else {
+        g.appendChild(mkSvg(doc, 'circle', { cx: '0', cy: '0', r: '3.45', 'stroke-width': '1.22' }));
+        g.appendChild(mkSvg(doc, 'circle', { cx: '0', cy: '0', r: '1.45', fill: p.dormantInk, stroke: 'none' }));
+      }
+      svg.appendChild(g);
+      svg.appendChild(mkSvg(doc, 'path', {
+        d: 'M11.65 13.75L13.15 15.25L15.95 12.05',
+        stroke: p.sage, 'stroke-width': '1.45', 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+      }));
+      return svg;
+    }
+
+    svg.appendChild(mkSvg(doc, 'path', { d: HEX20_SVG_D, stroke: p.hexDormant, 'stroke-width': '1', 'stroke-linejoin': 'round' }));
+    if (kind === 'coordinator') {
+      svg.appendChild(mkSvg(doc, 'path', { transform: 'translate(10 10)', d: STAR_COORD_D, fill: p.dormantInk }));
+    } else {
+      const bg = mkSvg(doc, 'g', { transform: 'translate(10 10) scale(1.08) rotate(-45)', fill: p.dormantInk });
+      bg.appendChild(mkSvg(doc, 'path', {
+        transform: 'translate(1.2 -1.45) rotate(-7)', opacity: '0.72',
+        d: 'M0.25 0.05C0.45 -1.15 -1.25 -2.55 -2.85 -2.05C-3.95 -1.7 -3.55 -0.35 -1.95 0.12C-0.95 0.4 0.08 0.35 0.25 0.05Z',
+      }));
+      bg.appendChild(mkSvg(doc, 'path', { d: 'M1.35 -1.72C2.75 -1.82 4.1 -1.08 4.1 0C4.1 1.08 2.75 1.82 1.35 1.72Z' }));
+      bg.appendChild(mkSvg(doc, 'path', { d: 'M-0.82 -1.66Q-0.22 -1.86 0.36 -1.78V1.78Q-0.22 1.86 -0.82 1.66Z' }));
+      bg.appendChild(mkSvg(doc, 'path', { d: 'M-1.82 -1.46C-2.78 -1.18 -3.72 -0.46 -4.12 -0.1Q-4.24 0 -4.12 0.1C-3.72 0.46 -2.78 1.18 -1.82 1.46Z' }));
+      svg.appendChild(bg);
+    }
+    return svg;
+  }
+
   mods.swarmGlyphs = {
     PALETTE,
     resolveSubagentRole,
     classifyMemberKind,
+    isExpandMoreButton,
     isSubagentLaunchRow,
+    createStaticSubagentSvg,
     drawT1Matrix,
     drawSwarmMember,
     drawSubagentGlyph,

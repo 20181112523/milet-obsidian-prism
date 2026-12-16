@@ -775,3 +775,151 @@ test('Round 11 Ch30 manifests register icon-kit, swarm-glyphs, and account-hero 
   assert.equal(calls.iconKitDestroy, 1);
   assert.equal(calls.heroDestroy, 1);
 });
+
+test('Round 13 Phase A: userProfile contract, borealis-client Dirty-Zone Router, Ch1/enhancer source-gates, and Ch17 waiting passthrough', async () => {
+  const { BOREALIS_FILES } = require('../src/channels/builders-ch30.cjs');
+  const { THEME_PACK_SPECS } = require('../src/channels/channel-specs-theme-pack.cjs');
+  const { cacheSourcePaths } = require('../workbench/theme-pack-routes.cjs');
+  const routeFiles = cacheSourcePaths(ROOT).map((p) => path.relative(ROOT, p).replace(/\\/g, '/'));
+  for (const list of [BOREALIS_FILES, THEME_PACK_SPECS[0].files, routeFiles]) {
+    const idxProfile = list.indexOf('vendor/borealis/borealis-user-profile.js');
+    assert.ok(idxProfile >= 0);
+    assert.ok(idxProfile < list.indexOf('vendor/borealis/borealis-icons-status.js'));
+    assert.ok(idxProfile < list.indexOf('vendor/borealis/borealis-quick-settings.js'));
+    assert.ok(idxProfile < list.indexOf('vendor/borealis/borealis-account-hero.js'));
+  }
+
+  // 1) userProfile singleton store cache, custom avatar storage + privacy gate
+  const profileSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-user-profile.js'), 'utf8');
+  assert.ok(Buffer.byteLength(profileSrc, 'utf8') <= 10240);
+  const storeMap = new Map();
+  let getStateCalls = 0;
+  const fakeStore = {
+    getState: () => {
+      getStateCalls += 1;
+      return {
+        userStatus: {
+          name: 'Lorina Nakasone',
+          email: 'lorinanakasone@gmail.com',
+          hideNameAndEmail: false,
+          userTier: { name: 'Google AI Ultra' },
+        },
+      };
+    },
+  };
+  const fiberRoot = { __reactFiber$test: { memoizedProps: { store: fakeStore }, return: null } };
+  const dispatched = [];
+  const doc = {
+    querySelectorAll: (sel) => (sel === '.agy-home' ? [fiberRoot] : []),
+    querySelector: () => null,
+    dispatchEvent: (ev) => dispatched.push(ev),
+  };
+  const win = {
+    document: doc,
+    localStorage: { getItem: (k) => storeMap.get(k) ?? null, setItem: (k, v) => storeMap.set(k, String(v)), removeItem: (k) => storeMap.delete(k) },
+    CustomEvent: class { constructor(t, init) { this.type = t; this.detail = init?.detail; } },
+    dispatchEvent: (ev) => dispatched.push(ev),
+  };
+  const pCtx = vm.createContext({ window: win, globalThis: win, document: doc, CustomEvent: win.CustomEvent, Promise, JSON, Map, Set, Object, String, Boolean, Number, Array, RegExp });
+  pCtx.globalThis = win;
+  vm.runInContext(profileSrc, pCtx);
+  const up = win.__agPrismBorealisModules.userProfile;
+  assert.ok(up);
+  const p1 = up.getProfile(doc);
+  assert.equal(p1.name, 'Lorina Nakasone');
+  assert.equal(p1.initials, 'LN');
+  assert.equal(p1.initial1, 'L');
+  assert.equal(p1.plans[0], 'Google AI Ultra');
+  assert.equal(p1.privacyHidden, false);
+  // Store stays cached across calls even when DOM query returns empty
+  doc.querySelectorAll = () => [];
+  const fakeDataUrl = 'data:image/webp;base64,' + 'A'.repeat(32);
+  storeMap.set(up.STORAGE_KEY, fakeDataUrl);
+  const eventsSeen = [];
+  const unsub = up.onAvatarChange((u) => eventsSeen.push(u));
+  const p2 = up.getProfile(doc);
+  assert.equal(p2.effectiveAvatarUrl, fakeDataUrl);
+  assert.ok(getStateCalls >= 2);
+  up.clearCustomAvatar(doc);
+  assert.equal(up.getCustomAvatar(), '');
+  assert.deepEqual(eventsSeen, ['']);
+  unsub();
+
+  // 2) borealis-client Dirty-Zone Router: body MO drops 'style', conversation mutation skips sidebar/home/settings/actionOrb
+  const clientSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-client.js'), 'utf8');
+  const obsCalls = [];
+  let moCb = null;
+  class FakeMO {
+    constructor(cb) { moCb = cb; }
+    observe(target, opts) { obsCalls.push({ target, opts }); }
+    disconnect() {}
+  }
+  const cCalls = { home: 0, sb: 0, hero: 0, orb: 0, conv: 0, ik: [] };
+  const cHtmlAttrs = new Map();
+  const cDoc = {
+    hidden: false,
+    documentElement: {
+      setAttribute: (k, v) => cHtmlAttrs.set(k, String(v)),
+      getAttribute: (k) => (cHtmlAttrs.has(k) ? cHtmlAttrs.get(k) : null),
+      removeAttribute: (k) => cHtmlAttrs.delete(k),
+      hasAttribute: (k) => cHtmlAttrs.has(k),
+    },
+    body: { classList: { contains: () => false } },
+    head: { appendChild() {} },
+    getElementById: () => null,
+    createElement: (tag) => ({ tagName: tag.toUpperCase(), style: {}, setAttribute() {}, remove() {} }),
+  };
+  const cWin = {
+    document: cDoc,
+    MutationObserver: FakeMO,
+    queueMicrotask: (fn) => Promise.resolve().then(fn),
+    setTimeout,
+    clearTimeout,
+    __agPrismBorealisCss: 'html{color:inherit}',
+    __agPrismBorealisModules: {
+      createIconKitController: () => ({ sync: (_p, sc) => { cCalls.ik.push(sc || null); }, setSuspended() {}, destroy() {} }),
+      createIconsStatusController: () => ({ sync: () => { cCalls.sb += 1; }, setSuspended() {}, destroy() {} }),
+      createAccountHeroController: () => ({ sync: () => { cCalls.hero += 1; }, setSuspended() {}, destroy() {} }),
+      createActionOrbController: () => ({ syncDom: () => { cCalls.orb += 1; }, pause() {}, resume() {}, destroy() {} }),
+      createConversationFxController: () => ({ sync: () => { cCalls.conv += 1; }, setSuspended() {}, destroy() {} }),
+      homeStage: { createHomeStageController: () => ({ setPolarity() {}, setPreset() {}, setReducedMotion() {}, setSuspended() {}, syncVisibility: () => { cCalls.home += 1; }, destroy() {} }) },
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  const cCtx = vm.createContext({ window: cWin, globalThis: cWin, document: cDoc, MutationObserver: FakeMO, queueMicrotask: cWin.queueMicrotask, setTimeout, clearTimeout, Promise, JSON, Map, Set, Object, String, Boolean, Number, Math, Array });
+  cCtx.globalThis = cWin;
+  vm.runInContext(clientSrc, cCtx);
+  cWin.__agPrismBorealis.syncConfig({ themeId: 'borealis', borealisHomePreset: 'terracotta', themeOverride: 'light' });
+  const bodyObs = obsCalls.find((o) => o.target === cDoc.body);
+  assert.ok(bodyObs && bodyObs.opts.attributeFilter.includes('style') === false, 'doc.body MO must NOT watch style');
+  const before = { ...cCalls, ikLen: cCalls.ik.length };
+  const convNode = { nodeType: 1, closest: (s) => (s.includes('conversation-view') ? convNode : null) };
+  moCb([{ type: 'childList', target: convNode, addedNodes: [] }]);
+  await new Promise((r) => setTimeout(r, 120));
+  assert.ok(cCalls.conv > before.conv, 'conversationFx must sync on Z_CONV');
+  assert.equal(cCalls.home, before.home, 'homeStage must NOT sync on Z_CONV');
+  assert.equal(cCalls.sb, before.sb, 'iconsStatus must NOT sync on Z_CONV');
+  assert.equal(cCalls.hero, before.hero, 'accountHero must NOT sync on Z_CONV');
+  assert.equal(cCalls.orb, before.orb, 'actionOrb must NOT sync on Z_CONV');
+
+  // Overview childList triggers fast microtask iconKit sync with subtree scope BEFORE 80ms timer
+  const ovNode = { nodeType: 1, isConnected: true, closest: (s) => (s.includes('overview-panel') ? ovNode : null) };
+  const childEl = { nodeType: 1, closest: (s) => (s.includes('overview-panel') ? ovNode : null), matches: () => false };
+  moCb([{ type: 'childList', target: ovNode, addedNodes: [childEl] }]);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(cCalls.ik.at(-1), ovNode, 'Overview childList must trigger fast-path iconKit.sync with exact subtree scope');
+  cWin.__agPrismBorealis.destroy();
+
+  // 3) V3-02 source-gates + V3-03 Ch17 waiting passthrough markers exist
+  const uiSrc = fs.readFileSync(path.join(ROOT, 'ui-runtime.js'), 'utf8');
+  assert.ok(uiSrc.includes('!isExtTheme() ? hostIcons.sync?.(roots) : undefined'));
+  assert.ok(uiSrc.includes('!skipSparks && !isExtTheme()'));
+  const hweSrc = fs.readFileSync(path.join(ROOT, 'host-workbench-enhancer.js'), 'utf8');
+  assert.ok(hweSrc.includes('isBorealisTheme()'));
+  const partHostSrc = fs.readFileSync(path.join(ROOT, 'vendor/project-partitions/partitions-host.js'), 'utf8');
+  const partUiSrc = fs.readFileSync(path.join(ROOT, 'vendor/project-partitions/partitions-ui.js'), 'utf8');
+  assert.ok(partHostSrc.includes('resolveWaitingState'));
+  assert.ok(partUiSrc.includes("'data-ag-pp-waiting'"));
+});

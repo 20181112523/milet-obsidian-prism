@@ -247,11 +247,17 @@
                 c.pinned ? el(doc, 'span', 'ag-prism-part-pin', null, null, [makeIcon(doc, 'pin', 11)]) : null,
                 timeStr ? el(doc, 'span', 'ag-prism-part-conv-time', timeStr) : null,
               ]);
-          const cBtn = el(doc, 'button', 'ag-prism-part-conv-row agy-sidebar-row', null, { 'data-cascade-id': c.cascadeId, 'data-selected': sel, 'data-ag-cs-row-running': c.running ? '1' : null }, [
+          const cBtn = el(doc, 'button', 'ag-prism-part-conv-row agy-sidebar-row', null, {
+            'data-cascade-id': c.cascadeId, 'data-selected': sel, 'data-ag-cs-row-running': c.running ? '1' : null,
+            'data-ag-pp-waiting': c.waiting ? '1' : null, 'data-status': c.waitingKind || null,
+          }, [
             el(doc, 'span', 'ag-prism-part-conv-title truncate', c.title, { title: c.title }),
             meta,
           ]);
-          const cWrap = el(doc, 'div', 'ag-pp-cw', null, { 'data-cascade-id': c.cascadeId, 'data-selected': sel, 'data-pinned': c.pinned ? 'true' : 'false', 'data-unread': c.unread ? '1' : null }, [cBtn]);
+          const cWrap = el(doc, 'div', 'ag-pp-cw', null, {
+            'data-cascade-id': c.cascadeId, 'data-selected': sel, 'data-pinned': c.pinned ? 'true' : 'false',
+            'data-unread': c.unread ? '1' : null, 'data-ag-pp-waiting': c.waiting ? '1' : null,
+          }, [cBtn]);
           ap(cWrap, el(doc, 'div', 'ag-prism-part-conv-actions', null, null, [
             makeIconBtn(doc, 'archive', 13, labels.archiveConv, () => onConvArchive?.(c)),
             makeIconBtn(doc, 'moreVert', 13, labels.moreOptions, (anchorBtn) => onConvContextMenu?.(c, proj, cWrap, anchorBtn)),

@@ -828,7 +828,7 @@ syncAbsorbedModules(forceAbsorbed);
 tA(html, 'data-ag-prism-thought-view', tvOn, tv);
 syncCaretListeners(scOn);
 const extTh = isExtTheme();
-if (extTh !== lastExtTheme) { lastExtTheme = extTh; safe(() => { rippleCtl.sync?.(); convAuraCtl.sync?.(); if (extTh) scCtl.flushAllStreamArtifacts?.(true); invRim(); }); }
+if (extTh !== lastExtTheme) { lastExtTheme = extTh; safe(() => { rippleCtl.sync?.(); convAuraCtl.sync?.(); if (extTh) { scCtl.flushAllStreamArtifacts?.(true); restoreAllHostAnimatedIcons(); } else dirtyFlags.f = true; invRim(); }); }
 if (tel !== lastAppliedTelemetry) { const p = lastAppliedTelemetry; lastAppliedTelemetry = tel; if (p) ensurePulseBridge(tel !== 'off'); }
 const rfO = () => { rippleCtl.refreshTheme?.(); convAuraCtl.sync?.(); convAuraCtl.refreshTheme?.(); invRim(); };
 const mKey = `${mLv}|${+igRm}|${pm}`;
@@ -1253,14 +1253,14 @@ syncCrab(primaryCard, activeInfoForCrab, primaryModelInfo, mascotShouldPeek ? 'p
 syncConvAuraSemantics(activeInfoForCrab, cp.ad);
 if (hs.pendingModelShiftNotify) { hs.pendingModelShiftNotify = false; notifyMascot('model-shift'); }
 syncMP(primaryModelInfo);
-if (!skipSparks) scCtl.syncThinkingSparks?.(primaryModelInfo, paneModelMap);
+if (!skipSparks && !isExtTheme()) scCtl.syncThinkingSparks?.(primaryModelInfo, paneModelMap);
 measured && 'cl' in measured ? smoothCaretCtl.applyMutations?.(measured.cl, false) : smoothCaretCtl.sync?.(false, false, false);
 }
 
 
 
 const restoreAllHostAnimatedIcons = () => hostIcons.restoreAll?.();
-const syncHostAnimatedIcons = (roots = null) => hostIcons.sync?.(roots);
+const syncHostAnimatedIcons = (roots = null) => (!isExtTheme() ? hostIcons.sync?.(roots) : undefined);
 const HOST_BTN_QUERY = 'button,[role="button"],a' + _ts('new-conversation-button');
 const isHostButtonCandidate = (el) => {
   if (!isElementLike(el)) return false;
@@ -1914,7 +1914,7 @@ const runSync = (forceFull = false) => {
       if (effectiveFull || c || o) { hadModelPanelOpen = !!mp; syncModelMenuRootAttrs(mp); }
       if (f || c) syncComposers(measured, deferHeavyConvWork);
       else {
-        if (!deferHeavyConvWork && tk) sc.syncThinkingSparks?.(latestPrimaryModelInfo, latestPaneModelMap);
+        if (!deferHeavyConvWork && !isExtTheme() && tk) sc.syncThinkingSparks?.(latestPrimaryModelInfo, latestPaneModelMap);
         if (flags.mp) modelGlyphCtl.syncModelSelectorPanel(latestPrimaryModelInfo);
         else if (mc) syncMP(latestPrimaryModelInfo);
         if (actualRouteJump && fc) notifyActivePaneModules(actPane, fc, true);
@@ -1941,7 +1941,7 @@ return cv;
         sc.scheduleDeferredConvEntry?.(() => {
           const cv = verifyConv(); if (!cv) return false;
           const cp = qs(cv, `${TK_SUB_SEL}, ${S_RP}`) ? measureCrabClearanceAll() : null;
-          runGuardedMut(() => { if (cp) syncComposers({ cp }, false); stampBgCmdWrap(cv); syncBleedTables(); sc.syncThinkingSparks?.(latestPrimaryModelInfo, latestPaneModelMap); syncDs(); sc.syncHeroCCaustics?.(); });
+          runGuardedMut(() => { if (cp) syncComposers({ cp }, false); stampBgCmdWrap(cv); syncBleedTables(); if (!isExtTheme()) sc.syncThinkingSparks?.(latestPrimaryModelInfo, latestPaneModelMap); syncDs(); sc.syncHeroCCaustics?.(); });
           scheduleHostEnhancerSync(false, { f: true }); qCaret(false, false, false);
           return true;
         }, 140, () => {

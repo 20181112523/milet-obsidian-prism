@@ -199,6 +199,7 @@
     let textObs = null;
     let textObsRoot = null;
     let textSyncTimer = 0;
+    let prevOrbSig = '';
 
     function disconnectTextObs() {
       if (textSyncTimer) { root.clearTimeout?.(textSyncTimer); textSyncTimer = 0; }
@@ -230,12 +231,8 @@
     }
 
     function pruneDisconnected() {
-      for (const el of Array.from(markedFooters)) {
-        if (!el || el.isConnected === false) markedFooters.delete(el);
-      }
-      for (const svg of Array.from(hiddenSvgs)) {
-        if (!svg || svg.isConnected === false) hiddenSvgs.delete(svg);
-      }
+      for (const el of Array.from(markedFooters)) if (!el || el.isConnected === false) markedFooters.delete(el);
+      for (const svg of Array.from(hiddenSvgs)) if (!svg || svg.isConnected === false) hiddenSvgs.delete(svg);
     }
 
     function hideEmptyIconWrapper(el, container) {
@@ -291,10 +288,72 @@
 
     function hasActiveTheater() {
       for (const rec of theaters.values()) {
+        if (!rec.theater) continue;
         const ph = rec.theater.getPhase?.();
         if (ph === 'thinking' || ph === 'settling') return true;
       }
       return false;
+    }
+
+    function makePrefixWrap(phase) {
+      const wrap = doc.createElement('span');
+      wrap.className = 'ag-br-think-prefix-wrap';
+      wrap.setAttribute(OWNED_ATTR, '1');
+      wrap.setAttribute('data-testid', 'borealis-thinking-core');
+      wrap.setAttribute('data-phase', phase);
+      wrap.setAttribute('aria-hidden', 'true');
+      return wrap;
+    }
+
+    function mountStaticDonePrefix(hostEl) {
+      const prefixWrap = makePrefixWrap('done');
+      const doneLayer = doc.createElement('span');
+      doneLayer.className = 'v4-done-mark-layer';
+      const star = buildDoneStarFlowerSvg(doc);
+      tagKitSvgs(star); doneLayer.appendChild(star); prefixWrap.appendChild(doneLayer);
+      hideLeadingNativeSvg(hostEl);
+      if (hostEl.firstChild) hostEl.insertBefore(prefixWrap, hostEl.firstChild);
+      else hostEl.appendChild(prefixWrap);
+      return { theater: null, prefixWrap, wavyRail: null, wasLive: false, lightweight: true };
+    }
+
+    function downgradeToStaticDone(hostEl, rec) {
+      try { rec.theater?.destroy?.(); } catch {}
+      try { rec.prefixWrap?.remove?.(); rec.wavyRail?.remove?.(); } catch {}
+      const next = mountStaticDonePrefix(hostEl);
+      theaters.set(hostEl, next);
+      return next;
+    }
+
+    function mountLiveTheater(hostEl, fluidEng) {
+      if (!fluidEng || typeof fluidEng.createThinkingTheater !== 'function') return null;
+      let theater;
+      try {
+        theater = fluidEng.createThinkingTheater({
+          theme: polarity, initialPhase: 'thinking', showReplayButton: false, expandable: false,
+          demoLocked: true, thinkingDurationMs: 12000, getDoneLabel: () => ({ primary: '' }),
+        });
+      } catch { return null; }
+      const prefixSlot = theater.headRow?.querySelector?.('.v4-thinking-prefix');
+      if (!prefixSlot) { try { theater.destroy?.(); } catch {} return null; }
+      const doneLayer = prefixSlot.querySelector?.('.v4-done-mark-layer');
+      if (doneLayer) {
+        const star = buildDoneStarFlowerSvg(doc);
+        if (typeof doneLayer.replaceChildren === 'function') doneLayer.replaceChildren(star);
+        else { while (doneLayer.firstChild) doneLayer.removeChild(doneLayer.firstChild); doneLayer.appendChild(star); }
+      }
+      const prefixWrap = makePrefixWrap('thinking');
+      tagKitSvgs(prefixSlot); prefixWrap.appendChild(prefixSlot);
+      const wavyRail = theater.wavyRail || null;
+      if (wavyRail) {
+        wavyRail.setAttribute(OWNED_ATTR, '1'); wavyRail.setAttribute('data-testid', 'borealis-thinking-wavy');
+        wavyRail.setAttribute('data-active', 'true'); tagKitSvgs(wavyRail);
+      }
+      hideLeadingNativeSvg(hostEl);
+      if (hostEl.firstChild) hostEl.insertBefore(prefixWrap, hostEl.firstChild);
+      else hostEl.appendChild(prefixWrap);
+      if (wavyRail) hostEl.appendChild(wavyRail);
+      return { theater, prefixWrap, wavyRail, wasLive: true, lightweight: false };
     }
 
     function ensureSharedRaf() {
@@ -306,14 +365,19 @@
         const dt = lastTickMs ? Math.max(1, Math.min(50, ts - lastTickMs)) : 16;
         lastTickMs = ts;
         let stillRunning = false;
-        for (const rec of theaters.values()) {
+        for (const [hostEl, rec] of Array.from(theaters.entries())) {
+          if (!rec.theater) continue;
           const ph = rec.theater.getPhase?.();
           if (ph === 'thinking' || ph === 'settling') {
             try { rec.theater.tick(ts, dt, false); } catch {}
             const nextPh = rec.theater.getPhase?.() || 'done';
-            rec.prefixWrap.setAttribute('data-phase', nextPh);
-            if (rec.wavyRail) rec.wavyRail.setAttribute('data-active', nextPh === 'done' ? 'false' : 'true');
-            if (nextPh === 'thinking' || nextPh === 'settling') stillRunning = true;
+            if (nextPh === 'done') {
+              downgradeToStaticDone(hostEl, rec);
+            } else {
+              rec.prefixWrap.setAttribute('data-phase', nextPh);
+              if (rec.wavyRail) rec.wavyRail.setAttribute('data-active', 'true');
+              stillRunning = true;
+            }
           }
         }
         if (stillRunning) rafId = root.requestAnimationFrame(step);
@@ -325,17 +389,13 @@
     function unmountTheater(hostEl) {
       const rec = theaters.get(hostEl);
       if (!rec) return;
-      try { hostEl.removeAttribute?.('data-ag-br-thinking-live'); } catch {}
-      try { rec.theater?.destroy?.(); } catch {}
-      try { rec.prefixWrap?.remove?.(); } catch {}
-      try { rec.wavyRail?.remove?.(); } catch {}
+      try { hostEl.removeAttribute?.('data-ag-br-thinking-live'); rec.theater?.destroy?.(); rec.prefixWrap?.remove?.(); rec.wavyRail?.remove?.(); } catch {}
       theaters.delete(hostEl);
     }
 
     function syncThinkingTheaters() {
+      if (!doc?.querySelectorAll) return;
       const fluidEng = root.__agPrismBorealisFluidEngine;
-      if (!fluidEng || typeof fluidEng.createThinkingTheater !== 'function' || !doc?.querySelectorAll) return;
-
       const streaming = Boolean(doc.querySelector(STREAM_ANY_SEL));
       const rawNodes = Array.from(doc.querySelectorAll(THINK_SEL));
       const targets = [];
@@ -350,7 +410,7 @@
         if (!alive.has(hostEl) || hostEl.isConnected === false) unmountTheater(hostEl);
       }
 
-      /* T-13 (A3): Strictly <= 1 live wavy rail per conversation-view; expanded outer never steals wave */
+      /* T-13 (A3): Strictly <= 1 live wavy rail per conversation-view; V3-01 P1: done rows use lightweight static SVG */
       const byConv = new Map();
       for (let i = 0; i < targets.length; i += 1) {
         const cv = targets[i].closest?.('[data-testid="conversation-view"]') || doc.body;
@@ -377,72 +437,29 @@
       for (let i = 0; i < targets.length; i += 1) {
         const hostEl = targets[i];
         const isLive = liveSet.has(hostEl);
-        if (isLive) hostEl.setAttribute('data-ag-br-thinking-live', '1');
-        else hostEl.removeAttribute('data-ag-br-thinking-live');
+        if (isLive) { if (hostEl.getAttribute?.('data-ag-br-thinking-live') !== '1') hostEl.setAttribute('data-ag-br-thinking-live', '1'); }
+        else if (hostEl.hasAttribute?.('data-ag-br-thinking-live')) hostEl.removeAttribute('data-ag-br-thinking-live');
 
         let rec = theaters.get(hostEl);
         if (!rec) {
-          let theater;
-          try {
-            theater = fluidEng.createThinkingTheater({
-              theme: polarity,
-              initialPhase: isLive ? 'thinking' : 'done',
-              showReplayButton: false,
-              expandable: false,
-              demoLocked: isLive,
-              thinkingDurationMs: 12000,
-              getDoneLabel: () => ({ primary: '' }),
-            });
-          } catch {
-            continue;
+          if (isLive) {
+            const liveRec = mountLiveTheater(hostEl, fluidEng);
+            theaters.set(hostEl, liveRec || mountStaticDonePrefix(hostEl));
+          } else {
+            theaters.set(hostEl, mountStaticDonePrefix(hostEl));
           }
-          const prefixSlot = theater.headRow?.querySelector?.('.v4-thinking-prefix');
-          if (!prefixSlot) {
-            try { theater.destroy?.(); } catch {}
-            continue;
+        } else if (rec.lightweight) {
+          if (isLive) {
+            const liveRec = mountLiveTheater(hostEl, fluidEng);
+            if (liveRec) { try { rec.prefixWrap?.remove?.(); } catch {} theaters.set(hostEl, liveRec); continue; }
           }
-          const doneLayer = prefixSlot.querySelector?.('.v4-done-mark-layer');
-          if (doneLayer) {
-            const starFlower = buildDoneStarFlowerSvg(doc);
-            if (typeof doneLayer.replaceChildren === 'function') doneLayer.replaceChildren(starFlower);
-            else {
-              while (doneLayer.firstChild) doneLayer.removeChild(doneLayer.firstChild);
-              doneLayer.appendChild(starFlower);
-            }
-          }
-          const prefixWrap = doc.createElement('span');
-          prefixWrap.className = 'ag-br-think-prefix-wrap';
-          prefixWrap.setAttribute(OWNED_ATTR, '1');
-          prefixWrap.setAttribute('data-testid', 'borealis-thinking-core');
-          prefixWrap.setAttribute('data-phase', isLive ? 'thinking' : 'done');
-          prefixWrap.setAttribute('aria-hidden', 'true');
-          tagKitSvgs(prefixSlot);
-          prefixWrap.appendChild(prefixSlot);
-
-          const wavyRail = theater.wavyRail;
-          if (wavyRail) {
-            wavyRail.setAttribute(OWNED_ATTR, '1');
-            wavyRail.setAttribute('data-testid', 'borealis-thinking-wavy');
-            wavyRail.setAttribute('data-active', isLive ? 'true' : 'false');
-            tagKitSvgs(wavyRail);
-          }
-
           hideLeadingNativeSvg(hostEl);
-          if (hostEl.firstChild) hostEl.insertBefore(prefixWrap, hostEl.firstChild);
-          else hostEl.appendChild(prefixWrap);
-
-          /* T-13: Mount wavyRail INSIDE hostEl so hostEl.nextElementSibling (thought body) is 100% untouched */
-          if (wavyRail) hostEl.appendChild(wavyRail);
-
-          rec = { theater, prefixWrap, wavyRail, wasLive: isLive };
-          theaters.set(hostEl, rec);
+          if (rec.prefixWrap.parentNode === hostEl && hostEl.firstChild !== rec.prefixWrap) hostEl.insertBefore(rec.prefixWrap, hostEl.firstChild);
         } else {
           hideLeadingNativeSvg(hostEl);
-          if (rec.prefixWrap.parentNode === hostEl && hostEl.firstChild !== rec.prefixWrap) {
-            hostEl.insertBefore(rec.prefixWrap, hostEl.firstChild);
-          }
+          if (rec.prefixWrap.parentNode === hostEl && hostEl.firstChild !== rec.prefixWrap) hostEl.insertBefore(rec.prefixWrap, hostEl.firstChild);
           if (rec.wavyRail && rec.wavyRail.parentNode !== hostEl) hostEl.appendChild(rec.wavyRail);
-          const curPh = rec.theater.getPhase?.() || 'done';
+          const curPh = rec.theater?.getPhase?.() || 'done';
           if (isLive && !rec.wasLive) {
             try { rec.theater.replay?.(12000); rec.theater.setDemoLocked?.(true); } catch {}
           } else if (isLive && curPh === 'thinking') {
@@ -451,26 +468,34 @@
             try { rec.theater.setDemoLocked?.(false); rec.theater.finishNow?.(); } catch {}
           }
           rec.wasLive = isLive;
-          const nowPh = rec.theater.getPhase?.() || 'done';
-          rec.prefixWrap.setAttribute('data-phase', nowPh);
-          if (rec.wavyRail) rec.wavyRail.setAttribute('data-active', nowPh === 'done' ? 'false' : 'true');
+          const nowPh = rec.theater?.getPhase?.() || 'done';
+          if (!isLive && nowPh === 'done') {
+            downgradeToStaticDone(hostEl, rec);
+          } else {
+            rec.prefixWrap.setAttribute('data-phase', nowPh);
+            if (rec.wavyRail) rec.wavyRail.setAttribute('data-active', nowPh === 'done' ? 'false' : 'true');
+          }
         }
       }
 
       if (hasActiveTheater()) { ensureSharedRaf(); ensureTextObs(); }
       else { stopRaf(); disconnectTextObs(); }
+
+      const orbSig = `${hasActiveTheater() ? 1 : 0}:${doc.querySelector?.('[data-testid="interaction-takeover-card"], [data-testid="side-question-panel"], [data-testid="ask-question-option"], [data-testid="changed-files-card"] button[data-diff-action="accept"]') ? 1 : 0}`;
+      if (prevOrbSig && orbSig !== prevOrbSig && typeof root.CustomEvent === 'function') {
+        try { doc.dispatchEvent?.(new root.CustomEvent('ag-borealis-draft-change', { bubbles: true })); } catch {}
+      }
+      prevOrbSig = orbSig;
     }
 
     function unmountToolIcon(row) {
       const rec = toolIcons.get(row);
       if (!rec) return;
       try {
-        row.removeAttribute?.(TOOL_CAP_ATTR);
-        row.removeAttribute?.('data-ag-br-step-state');
-        row.removeAttribute?.('data-ag-br-step-pos');
-        row.style?.removeProperty?.('--ag-br-trace-idx');
+        row.removeAttribute?.(TOOL_CAP_ATTR); row.removeAttribute?.('data-ag-br-step-state');
+        row.removeAttribute?.('data-ag-br-step-pos'); row.style?.removeProperty?.('--ag-br-trace-idx');
+        rec.wrap?.remove?.();
       } catch {}
-      try { rec.wrap?.remove?.(); } catch {}
       toolIcons.delete(row);
     }
 
@@ -508,7 +533,7 @@
       const byGroup = new Map();
       for (let i = 0; i < rows.length; i += 1) {
         const row = rows[i];
-        row.setAttribute(TOOL_CAP_ATTR, '1');
+        if (row.getAttribute?.(TOOL_CAP_ATTR) !== '1') row.setAttribute(TOOL_CAP_ATTR, '1');
         const grpKey = row.parentNode?.parentNode || row.parentNode || doc.body;
         if (!byGroup.has(grpKey)) byGroup.set(grpKey, []);
         byGroup.get(grpKey).push(row);
@@ -536,13 +561,14 @@
         toolIcons.set(row, { wrap, kind });
       }
 
-      /* B-P1-19: Multi-step timeline spine state (active/pending/done) + 35ms/row stagger */
+      /* B-P1-19: Multi-step timeline spine state (active/pending/done) + idempotent 35ms/row stagger */
       for (const list of byGroup.values()) {
         if (list.length < 2) {
           const single = list[0];
           if (single) {
-            single.removeAttribute('data-ag-br-step-pos');
-            single.setAttribute('data-ag-br-step-state', isToolRowActive(single, streaming) ? 'active' : 'done');
+            if (single.hasAttribute?.('data-ag-br-step-pos')) single.removeAttribute('data-ag-br-step-pos');
+            const st = isToolRowActive(single, streaming) ? 'active' : 'done';
+            if (single.getAttribute?.('data-ag-br-step-state') !== st) single.setAttribute('data-ag-br-step-state', st);
           }
           continue;
         }
@@ -554,9 +580,10 @@
           const r = list[i];
           const pos = i === 0 ? 'first' : (i === list.length - 1 ? 'last' : 'mid');
           const st = activeIdx < 0 ? 'done' : (i === activeIdx ? 'active' : (i < activeIdx ? 'done' : 'pending'));
-          r.setAttribute('data-ag-br-step-pos', pos);
-          r.setAttribute('data-ag-br-step-state', st);
-          r.style?.setProperty?.('--ag-br-trace-idx', String(Math.min(i, 12)));
+          if (r.getAttribute?.('data-ag-br-step-pos') !== pos) r.setAttribute('data-ag-br-step-pos', pos);
+          if (r.getAttribute?.('data-ag-br-step-state') !== st) r.setAttribute('data-ag-br-step-state', st);
+          const nextIdx = String(Math.min(i, 12));
+          if (r.style?.getPropertyValue?.('--ag-br-trace-idx') !== nextIdx) r.style?.setProperty?.('--ag-br-trace-idx', nextIdx);
         }
       }
     }
@@ -651,32 +678,20 @@
         const badge = doc.createElement(isFiles ? 'button' : 'div');
         if (isFiles) badge.type = 'button';
         badge.className = 'ag-br-completion-badge';
-        badge.setAttribute(OWNED_ATTR, '1');
-        badge.setAttribute('data-testid', 'borealis-completion-badge');
-        badge.setAttribute('data-variant', info.variant);
-        const stamp = doc.createElement('span');
-        stamp.className = 'ag-br-comp-stamp';
-        stamp.setAttribute('aria-hidden', 'true');
-        stamp.appendChild(buildCompletionStampSvg(info.variant));
-        badge.appendChild(stamp);
-
-        const meta = doc.createElement('span');
-        meta.className = 'ag-br-comp-meta';
+        badge.setAttribute(OWNED_ATTR, '1'); badge.setAttribute('data-testid', 'borealis-completion-badge'); badge.setAttribute('data-variant', info.variant);
+        const stamp = doc.createElement('span'); stamp.className = 'ag-br-comp-stamp'; stamp.setAttribute('aria-hidden', 'true');
+        stamp.appendChild(buildCompletionStampSvg(info.variant)); badge.appendChild(stamp);
+        const meta = doc.createElement('span'); meta.className = 'ag-br-comp-meta';
         if (isFiles) {
           meta.textContent = info.elapsed ? `${info.elapsed} \u00b7 ${info.fileCount} \u6587\u4ef6` : `${info.fileCount} \u6587\u4ef6\u53d8\u66f4`;
           badge.appendChild(meta);
           if (info.added > 0 || info.removed > 0) {
-            const diffWrap = doc.createElement('span');
-            diffWrap.className = 'ag-br-comp-diff';
+            const diffWrap = doc.createElement('span'); diffWrap.className = 'ag-br-comp-diff';
             const addEl = doc.createElement('span'); addEl.className = 'is-add'; addEl.textContent = `+${info.added}`;
             const delEl = doc.createElement('span'); delEl.className = 'is-del'; delEl.textContent = `-${info.removed}`;
-            diffWrap.appendChild(addEl); diffWrap.appendChild(delEl);
-            badge.appendChild(diffWrap);
+            diffWrap.appendChild(addEl); diffWrap.appendChild(delEl); badge.appendChild(diffWrap);
           }
-          const chev = doc.createElement('span');
-          chev.className = 'ag-br-comp-chev';
-          chev.setAttribute('aria-hidden', 'true');
-          chev.textContent = '\u203a';
+          const chev = doc.createElement('span'); chev.className = 'ag-br-comp-chev'; chev.setAttribute('aria-hidden', 'true'); chev.textContent = '\u203a';
           badge.appendChild(chev);
           badge.addEventListener('click', (ev) => {
             ev.preventDefault(); ev.stopPropagation();
@@ -688,39 +703,28 @@
           meta.textContent = parts.length > 0 ? parts.join(' \u00b7 ') : '\u5df2\u5b8c\u6210';
           badge.appendChild(meta);
         }
-
         if (!isSuspendedFn()) {
           badge.classList.add('is-entering');
           const tid = root.setTimeout?.(() => { timers.delete(tid); badge.classList.remove('is-entering'); }, 260);
           if (tid) timers.add(tid);
         }
-        if (sib.firstChild) sib.insertBefore(badge, sib.firstChild);
-        else sib.appendChild(badge);
+        if (sib.firstChild) sib.insertBefore(badge, sib.firstChild); else sib.appendChild(badge);
         completionBadges.set(sib, badge);
       }
     }
 
     function syncFloatingToolbar() {
       if (!doc?.querySelectorAll) return;
-      for (const el of Array.from(selLabels)) {
-        if (!el || el.isConnected === false) selLabels.delete(el);
-      }
+      for (const el of Array.from(selLabels)) if (!el || el.isConnected === false) selLabels.delete(el);
       const btns = doc.querySelectorAll('[data-testid="selection-toolbar"] button, .agy-selection-toolbar button');
       for (let i = 0; i < btns.length; i += 1) {
         const b = btns[i];
         if (!b || b.querySelector?.('.ag-br-sel-label-wrap')) continue;
         const lbl = String(b.getAttribute?.('aria-label') || b.getAttribute?.('title') || '').trim();
         if (!lbl || lbl.length > 16 || String(b.textContent || '').trim().length > 0) continue;
-        const wrap = doc.createElement('span');
-        wrap.className = 'ag-br-sel-label-wrap';
-        wrap.setAttribute(OWNED_ATTR, '1');
-        wrap.setAttribute('aria-hidden', 'true');
-        const inner = doc.createElement('span');
-        inner.className = 'ag-br-sel-label';
-        inner.textContent = lbl;
-        wrap.appendChild(inner);
-        b.appendChild(wrap);
-        selLabels.add(wrap);
+        const wrap = doc.createElement('span'); wrap.className = 'ag-br-sel-label-wrap'; wrap.setAttribute(OWNED_ATTR, '1'); wrap.setAttribute('aria-hidden', 'true');
+        const inner = doc.createElement('span'); inner.className = 'ag-br-sel-label'; inner.textContent = lbl;
+        wrap.appendChild(inner); b.appendChild(wrap); selLabels.add(wrap);
       }
     }
 
@@ -730,17 +734,8 @@
       const polChanged = norm !== polarity;
       polarity = norm;
       if (typeof nextSuspended === 'boolean') suspended = nextSuspended;
-
-      if (polChanged) {
-        for (const rec of theaters.values()) {
-          try { rec.theater.setTheme?.(polarity); } catch {}
-        }
-      }
-      pruneDisconnected();
-      syncThinkingTheaters();
-      syncToolIcons(polChanged);
-      syncMessageFooters();
-      syncFloatingToolbar();
+      if (polChanged) for (const rec of theaters.values()) if (rec.theater) try { rec.theater.setTheme?.(polarity); } catch {}
+      pruneDisconnected(); syncThinkingTheaters(); syncToolIcons(polChanged); syncMessageFooters(); syncFloatingToolbar();
       if (suspended || isSuspendedFn()) stopRaf();
     }
 
@@ -748,8 +743,7 @@
       const next = Boolean(flag);
       if (next === suspended) return;
       suspended = next;
-      if (suspended) stopRaf();
-      else { syncThinkingTheaters(); syncMessageFooters(); ensureSharedRaf(); }
+      if (suspended) stopRaf(); else { syncThinkingTheaters(); syncMessageFooters(); ensureSharedRaf(); }
     }
 
     function destroy() {
@@ -766,9 +760,7 @@
       for (const el of markedFooters) { try { el?.removeAttribute?.(MSG_FOOTER_ATTR); } catch {} }
       markedFooters.clear();
       doc?.querySelectorAll?.('[data-ag-br-subagent-bar="1"]')?.forEach?.((n) => { try { n.removeAttribute('data-ag-br-subagent-bar'); } catch {} });
-      for (const svg of hiddenSvgs) {
-        try { svg?.removeAttribute?.(HIDDEN_ICON_ATTR); svg?.style?.removeProperty?.('display'); svg?.style?.removeProperty?.('visibility'); } catch {}
-      }
+      for (const svg of hiddenSvgs) { try { svg?.removeAttribute?.(HIDDEN_ICON_ATTR); svg?.style?.removeProperty?.('display'); svg?.style?.removeProperty?.('visibility'); } catch {} }
       hiddenSvgs.clear();
     }
 
@@ -776,13 +768,11 @@
       sync,
       setSuspended,
       destroy,
-      getDebugState: () => ({
-        polarity,
-        suspended,
-        thinkingTheaterCount: theaters.size,
-        toolIconCount: toolIcons.size,
-        rafActive: Boolean(rafId),
-      }),
+      getDebugState: () => {
+        let liveTheaterCount = 0;
+        for (const rec of theaters.values()) if (rec.theater) liveTheaterCount += 1;
+        return { polarity, suspended, thinkingTheaterCount: theaters.size, liveTheaterCount, toolIconCount: toolIcons.size, rafActive: Boolean(rafId) };
+      },
     };
   }
 

@@ -11,6 +11,7 @@
     deep_night: 'dark',
   });
   const LAST_LIGHT_KEY = 'ag_br_last_light_preset_v1';
+  const Z_HOME = 1, Z_SIDEBAR = 2, Z_CONV = 4, Z_COMPOSER = 8, Z_OVERVIEW = 16, Z_SETTINGS = 32, Z_POLARITY = 64, Z_ALL = 127;
   const state = {
     status: 'idle',
     destroyed: false,
@@ -25,6 +26,10 @@
     observers: new Set(),
     listeners: [],
     rescanTimer: 0,
+    pendingMask: 0,
+    fastMicroPending: false,
+    fastScopes: new Set(),
+    routeTelemetry: { fullScans: 0, zonedScans: 0, fastFlushes: 0 },
     fontFace: null,
     fontLoading: false,
     fontLoaded: false,
@@ -90,39 +95,117 @@
     state.conversationFx?.setSuspended?.(next);
   }
 
-  function runSubmoduleScan(doc) {
+  function runSubmoduleScan(doc, mask = Z_ALL, scopeEl = null) {
     if (state.destroyed || !doc) return;
     const html = doc.documentElement;
-    const nextPolarity = resolvePolarity(doc, state.config);
-    if (nextPolarity !== state.polarity) {
-      state.polarity = nextPolarity;
-      html?.setAttribute?.('data-ag-borealis-polarity', nextPolarity);
+    if (mask === Z_ALL) state.routeTelemetry.fullScans += 1;
+    else state.routeTelemetry.zonedScans += 1;
+
+    if (mask & Z_POLARITY) {
+      const nextPolarity = resolvePolarity(doc, state.config);
+      if (nextPolarity !== state.polarity) {
+        state.polarity = nextPolarity;
+        html?.setAttribute?.('data-ag-borealis-polarity', nextPolarity);
+      }
+      state.modelPicker?.refreshPolarity?.(state.polarity);
+      state.quickSettings?.sync?.(state.polarity);
+      applyPauseState(doc);
     }
-    state.prismCompat?.sync?.(state.polarity, state.suspended);
-    state.iconKit?.sync?.(state.polarity);
-    state.iconsStatus?.sync?.(state.polarity, state.suspended);
-    state.accountHero?.sync?.(state.polarity, state.suspended);
-    state.homeStage?.setPolarity?.(state.polarity);
-    state.homeStage?.syncVisibility?.();
-    state.actionOrb?.syncDom?.();
-    state.workspaceFx?.sync?.();
-    state.composerAttachments?.sync?.();
-    state.conversationFx?.sync?.(state.polarity, state.suspended);
-    state.quickSettings?.sync?.(state.polarity);
-    state.sessionMasthead?.sync?.(state.polarity, state.suspended);
-    state.modelPicker?.refreshPolarity?.(state.polarity);
-    applyPauseState(doc);
+    if (mask & (Z_POLARITY | Z_COMPOSER | Z_SETTINGS)) {
+      state.prismCompat?.sync?.(state.polarity, state.suspended);
+    }
+    if (mask & (Z_POLARITY | Z_HOME | Z_SIDEBAR)) {
+      state.homeStage?.setPolarity?.(state.polarity);
+      state.homeStage?.syncVisibility?.();
+    }
+    if (mask & (Z_POLARITY | Z_SIDEBAR | Z_OVERVIEW | Z_CONV | Z_COMPOSER | Z_SETTINGS)) {
+      const ikScope = mask === Z_ALL ? null : scopeEl;
+      state.iconKit?.sync?.(state.polarity, ikScope);
+    }
+    if (mask & (Z_POLARITY | Z_SIDEBAR | Z_OVERVIEW)) {
+      state.iconsStatus?.sync?.(state.polarity, state.suspended);
+    }
+    if (mask & (Z_POLARITY | Z_SETTINGS)) {
+      state.accountHero?.sync?.(state.polarity, state.suspended);
+    }
+    if (mask & (Z_POLARITY | Z_COMPOSER | Z_HOME)) {
+      state.actionOrb?.syncDom?.();
+    }
+    if (mask & (Z_POLARITY | Z_COMPOSER)) {
+      state.composerAttachments?.sync?.();
+    }
+    if (mask & (Z_POLARITY | Z_CONV)) {
+      state.workspaceFx?.sync?.();
+      state.conversationFx?.sync?.(state.polarity, state.suspended);
+    }
+    if (mask & (Z_POLARITY | Z_OVERVIEW | Z_CONV)) {
+      state.sessionMasthead?.sync?.(state.polarity, state.suspended);
+    }
+    if (mask === Z_ALL) applyPauseState(doc);
   }
 
-  function scheduleScan(doc) {
-    if (state.destroyed || state.rescanTimer) return;
+  function flushFastZone(doc) {
+    state.fastMicroPending = false;
+    if (state.destroyed || !doc) { state.fastScopes.clear(); return; }
+    state.routeTelemetry.fastFlushes += 1;
+    const scopes = Array.from(state.fastScopes);
+    state.fastScopes.clear();
+    let mask = 0;
+    for (let i = 0; i < scopes.length; i += 1) {
+      const sc = scopes[i];
+      if (!sc || sc.isConnected === false) continue;
+      state.iconKit?.sync?.(state.polarity, sc);
+      if (sc.closest?.('[data-testid="overview-panel"], [data-side-panel-body], [data-testid="aux-pane-split"]')) mask |= Z_OVERVIEW;
+      if (sc.closest?.('[data-testid="sidebar-split"] > div:first-child, [data-testid="conversation-list-sidebar"], .ag-prism-partitions-root')) mask |= Z_SIDEBAR;
+    }
+    if (mask & Z_OVERVIEW) state.sessionMasthead?.sync?.(state.polarity, state.suspended, { glyphsOnly: true });
+    if (mask & Z_SIDEBAR) state.iconsStatus?.sync?.(state.polarity, state.suspended);
+  }
+
+  function scheduleFastZone(doc, scopeEl) {
+    if (state.destroyed || !scopeEl) return;
+    state.fastScopes.add(scopeEl);
+    if (state.fastMicroPending) return;
+    state.fastMicroPending = true;
+    const run = () => flushFastZone(doc);
+    if (typeof root.queueMicrotask === 'function') root.queueMicrotask(run);
+    else if (typeof Promise === 'function') Promise.resolve().then(run);
+    else if (typeof root.requestAnimationFrame === 'function') {
+      const id = root.requestAnimationFrame(() => { state.rafIds.delete(id); run(); });
+      state.rafIds.add(id);
+    } else run();
+  }
+
+  function classifyNodeZone(el, doc) {
+    if (!el || el.nodeType !== 1) return 0;
+    if (el === doc?.documentElement) return Z_POLARITY | Z_HOME | Z_SETTINGS;
+    if (el === doc?.body) return Z_ALL;
+    const closest = typeof el.closest === 'function' ? el.closest.bind(el) : null;
+    if (!closest) return Z_ALL;
+    if (closest('[data-testid="settings-main-scroller"], [data-testid="settings-sidebar"], div[role="dialog"][data-ag-cs-settings-dlg="1"], [role="dialog"]')) return Z_SETTINGS;
+    if (closest('[data-testid="overview-panel"], [data-side-panel-body], [data-testid="aux-pane-split"]')) return Z_OVERVIEW;
+    if (closest('[data-testid="sidebar-split"] > div:first-child, [data-testid="conversation-list-sidebar"], [data-testid="title-menu-bar"], .ag-prism-partitions-root')) return Z_SIDEBAR;
+    if (closest('[data-testid="agent-input-box"], .surface-composer, [data-testid="model-selector-trigger"], [data-ag-prism-pulse-bar], #ag-prism-pulse-bar')) return Z_COMPOSER;
+    if (closest('.agy-home')) return Z_HOME | Z_COMPOSER;
+    if (closest('[data-testid="conversation-view"], [data-testid="autoscroll-viewport"]')) return Z_CONV;
+    return 0;
+  }
+
+  function scheduleScan(doc, mask = Z_ALL) {
+    if (state.destroyed) return;
+    state.pendingMask |= (mask || Z_ALL);
+    if (state.rescanTimer) return;
     if (typeof root.setTimeout !== 'function') {
-      runSubmoduleScan(doc);
+      const m = state.pendingMask || Z_ALL;
+      state.pendingMask = 0;
+      runSubmoduleScan(doc, m);
       return;
     }
     state.rescanTimer = root.setTimeout(() => {
       state.rescanTimer = 0;
-      runSubmoduleScan(doc);
+      const m = state.pendingMask || Z_ALL;
+      state.pendingMask = 0;
+      runSubmoduleScan(doc, m);
     }, 80);
   }
 
@@ -291,12 +374,37 @@
     }
     if (state.observers.size === 0 && typeof root.MutationObserver === 'function') {
       const obs = new root.MutationObserver((mutations) => {
+        let mask = 0;
         for (let i = 0; i < mutations.length; i += 1) {
-          const t = mutations[i].target;
-          if (t && t.closest && t.closest('[data-ag-prism-theme-pack-owned="1"]')) continue;
-          scheduleScan(doc);
-          return;
+          const m = mutations[i];
+          const t = m.target;
+          if (!t || t.nodeType !== 1) continue;
+          if (t.closest && t.closest('[data-ag-prism-theme-pack-owned="1"]')) continue;
+          if (t === doc.documentElement) {
+            if (m.attributeName === 'data-ag-cs-win-blur') { applyPauseState(doc); continue; }
+            mask |= (m.attributeName === 'data-ag-cs-theme' || m.attributeName === 'data-ag-cs-theme-override' || m.attributeName === 'data-agy-theme')
+              ? Z_ALL : (Z_POLARITY | Z_HOME);
+            continue;
+          }
+          let z = classifyNodeZone(t, doc);
+          if (!z && m.type === 'childList' && m.addedNodes?.length) {
+            for (let j = 0; j < m.addedNodes.length && j < 4; j += 1) {
+              const an = m.addedNodes[j];
+              if (!an || an.nodeType !== 1) continue;
+              if (an.matches?.('.agy-home, [data-testid="conversation-view"], [role="dialog"]')) { z = Z_ALL; break; }
+              z |= classifyNodeZone(an, doc);
+            }
+          }
+          if (!z) {
+            if (m.attributeName === 'disabled') z = Z_COMPOSER;
+            else continue;
+          }
+          if (m.type === 'childList' && m.addedNodes?.length && (z & (Z_OVERVIEW | Z_SIDEBAR))) {
+            scheduleFastZone(doc, t);
+          }
+          mask |= z;
         }
+        if (mask) scheduleScan(doc, mask);
       });
       try {
         obs.observe(doc.documentElement, {
@@ -307,7 +415,7 @@
           childList: true,
           subtree: true,
           attributes: true,
-          attributeFilter: ['class', 'style', 'data-agy-theme', 'data-has-browser-hole', 'disabled', 'data-selected', 'data-ag-cs-row-running', 'data-ag-sub-running'],
+          attributeFilter: ['class', 'data-agy-theme', 'data-has-browser-hole', 'disabled', 'data-selected', 'data-ag-cs-row-running', 'data-ag-sub-running', 'data-state', 'aria-expanded', 'hidden'],
         });
         state.observers.add(obs);
       } catch {}
@@ -409,6 +517,7 @@
       pendingFrames: state.rafIds.size,
       activeObservers: state.observers.size,
       activeListeners: state.listeners.length,
+      routeTelemetry: { ...state.routeTelemetry },
       assets: assetStats,
       actionOrb: actionOrbStats,
       modelPicker: pickerStats,
@@ -434,6 +543,9 @@
       root.clearTimeout?.(state.rescanTimer);
       state.rescanTimer = 0;
     }
+    state.pendingMask = 0;
+    state.fastMicroPending = false;
+    state.fastScopes.clear();
     for (const id of state.rafIds) root.cancelAnimationFrame?.(id);
     state.rafIds.clear();
     for (const observer of state.observers) observer.disconnect?.();
