@@ -8,18 +8,23 @@
   const SPRING_DEFAULT = 'cubic-bezier(0.22, 1.04, 0.36, 1)';
   const EFFECTS_FAST = 'cubic-bezier(0.31, 0.94, 0.34, 1)';
 
+  function svgEl(doc, tag, attrs) {
+    const el = doc.createElementNS(SVG_NS, tag);
+    for (const k in attrs) el.setAttribute(k, String(attrs[k]));
+    return el;
+  }
+
+  function mkEl(doc, tag, cls, attrs, text) {
+    const el = doc.createElement(tag);
+    if (cls) el.className = cls;
+    if (attrs) for (const k in attrs) el.setAttribute(k, String(attrs[k]));
+    if (text != null) el.textContent = text;
+    return el;
+  }
+
   function buildSwarmWaveSvg(doc) {
-    const svg = doc.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('class', 'ag-br-swarm-wave-svg');
-    svg.setAttribute('viewBox', '0 0 44 9');
-    svg.setAttribute('fill', 'none');
-    svg.setAttribute('aria-hidden', 'true');
-    const path = doc.createElementNS(SVG_NS, 'path');
-    path.setAttribute('d', 'M0 4.5 Q2.75 1.2 5.5 4.5 T11 4.5 T16.5 4.5 T22 4.5 T27.5 4.5 T33 4.5 T38.5 4.5 T44 4.5');
-    path.setAttribute('stroke', 'currentColor');
-    path.setAttribute('stroke-width', '1.45');
-    path.setAttribute('stroke-linecap', 'round');
-    svg.appendChild(path);
+    const svg = svgEl(doc, 'svg', { class: 'ag-br-swarm-wave-svg', viewBox: '0 0 44 9', fill: 'none', 'aria-hidden': 'true' });
+    svg.appendChild(svgEl(doc, 'path', { d: 'M0 4.5 Q2.75 1.1 5.5 4.5 T11 4.5 T16.5 4.5 T22 4.5 T27.5 4.5 T33 4.5 T38.5 4.5 T44 4.5', stroke: 'currentColor', 'stroke-width': '1.6', 'stroke-linecap': 'round' }));
     return svg;
   }
 
@@ -28,29 +33,14 @@
     const isSuspended = typeof hooks.isSuspended === 'function' ? hooks.isSuspended : () => false;
     const onHomeReturn = typeof hooks.onHomeReturn === 'function' ? hooks.onHomeReturn : null;
     const timers = new Set();
-    let destroyed = false;
-    let lastViewKey = '';
-    let lastViewWasHome = false;
-    let lastHomeSendAt = 0;
-    let lastReturnBloomAt = 0;
-    let transitionCount = 0;
-    let lastTransitionMode = 'none';
-    let swarmPill = null;
-    let swarmLabelEl = null;
-    let dragDepth = 0;
-    let activeVeil = null;
-    let toastEl = null;
-    let toastHideTimer = 0;
-    let toastMorphTimer = 0;
+    let destroyed = false, lastViewKey = '', lastViewWasHome = false, lastHomeSendAt = 0, lastReturnBloomAt = 0;
+    let transitionCount = 0, lastTransitionMode = 'none', swarmPill = null, swarmLabelEl = null;
+    let dragDepth = 0, activeVeil = null, toastEl = null, toastHideTimer = 0, toastMorphTimer = 0;
 
     function buildDropIconSvg() {
-      const svg = doc.createElementNS(SVG_NS, 'svg');
-      svg.setAttribute('width', '15'); svg.setAttribute('height', '15'); svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('fill', 'none'); svg.setAttribute('aria-hidden', 'true');
-      const p1 = doc.createElementNS(SVG_NS, 'path');
-      p1.setAttribute('d', 'M8 10.5V3M8 3L5.2 5.8M8 3L10.8 5.8'); p1.setAttribute('stroke', 'currentColor'); p1.setAttribute('stroke-width', '1.45'); p1.setAttribute('stroke-linecap', 'round'); p1.setAttribute('stroke-linejoin', 'round');
-      const p2 = doc.createElementNS(SVG_NS, 'path');
-      p2.setAttribute('d', 'M3 10.5V12a1.2 1.2 0 0 0 1.2 1.2h7.6A1.2 1.2 0 0 0 13 12v-1.5'); p2.setAttribute('stroke', 'currentColor'); p2.setAttribute('stroke-width', '1.45'); p2.setAttribute('stroke-linecap', 'round');
-      svg.appendChild(p1); svg.appendChild(p2);
+      const svg = svgEl(doc, 'svg', { width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' });
+      svg.appendChild(svgEl(doc, 'path', { d: 'M8 10.5V3M8 3L5.2 5.8M8 3L10.8 5.8', stroke: 'currentColor', 'stroke-width': 1.45, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+      svg.appendChild(svgEl(doc, 'path', { d: 'M3 10.5V12a1.2 1.2 0 0 0 1.2 1.2h7.6A1.2 1.2 0 0 0 13 12v-1.5', stroke: 'currentColor', 'stroke-width': 1.45, 'stroke-linecap': 'round' }));
       return svg;
     }
 
@@ -58,24 +48,13 @@
       if (destroyed || !doc?.querySelectorAll) return;
       doc.querySelectorAll('[data-testid="agent-input-box"] .surface-composer').forEach((sc) => {
         if (!sc.querySelector('.ag-br-composer-ripple')) {
-          const rip = doc.createElement('span');
-          rip.className = 'ag-br-composer-ripple';
-          rip.setAttribute(OWNED_ATTR, '1');
-          rip.setAttribute('aria-hidden', 'true');
-          sc.insertBefore(rip, sc.firstChild);
+          sc.insertBefore(mkEl(doc, 'span', 'ag-br-composer-ripple', { [OWNED_ATTR]: '1', 'aria-hidden': 'true' }), sc.firstChild);
         }
         if (!sc.querySelector('.ag-br-drop-overlay')) {
-          const ov = doc.createElement('div');
-          ov.className = 'ag-br-drop-overlay';
-          ov.setAttribute(OWNED_ATTR, '1');
-          ov.setAttribute('data-testid', 'borealis-drop-hint');
-          ov.setAttribute('aria-hidden', 'true');
-          const pill = doc.createElement('span');
-          pill.className = 'ag-br-drop-pill';
+          const ov = mkEl(doc, 'div', 'ag-br-drop-overlay', { [OWNED_ATTR]: '1', 'data-testid': 'borealis-drop-hint', 'aria-hidden': 'true' });
+          const pill = mkEl(doc, 'span', 'ag-br-drop-pill');
           pill.appendChild(buildDropIconSvg());
-          const txt = doc.createElement('span');
-          txt.textContent = '\u677e\u624b\u6302\u8f7d\u4e3a\u4e0a\u4e0b\u6587\u82af\u7247';
-          pill.appendChild(txt);
+          pill.appendChild(mkEl(doc, 'span', '', null, '\u677e\u624b\u6302\u8f7d\u4e3a\u4e0a\u4e0b\u6587\u82af\u7247'));
           ov.appendChild(pill);
           sc.appendChild(ov);
         }
@@ -85,18 +64,10 @@
     function spawnDepartureVeil(kind, durationMs) {
       if (destroyed || isSuspended() || !doc?.body) return;
       try { activeVeil?.remove?.(); } catch {}
-      const veil = doc.createElement('div');
-      veil.className = 'ag-br-trans-veil';
-      veil.setAttribute(OWNED_ATTR, '1');
-      veil.setAttribute('data-kind', kind);
-      veil.setAttribute('aria-hidden', 'true');
+      const veil = mkEl(doc, 'div', 'ag-br-trans-veil', { [OWNED_ATTR]: '1', 'data-kind': kind, 'aria-hidden': 'true' });
       doc.body.appendChild(veil);
       activeVeil = veil;
-      const tid = setTimeout(() => {
-        timers.delete(tid);
-        if (activeVeil === veil) activeVeil = null;
-        try { veil.remove(); } catch {}
-      }, durationMs);
+      const tid = setTimeout(() => { timers.delete(tid); if (activeVeil === veil) activeVeil = null; try { veil.remove(); } catch {} }, durationMs);
       timers.add(tid);
     }
 
@@ -107,18 +78,11 @@
       if (!msg) return;
       if (toastHideTimer) { clearTimeout(toastHideTimer); timers.delete(toastHideTimer); toastHideTimer = 0; }
       if (toastMorphTimer) { clearTimeout(toastMorphTimer); timers.delete(toastMorphTimer); toastMorphTimer = 0; }
-
       const alreadyShown = Boolean(toastEl && toastEl.isConnected);
       if (!toastEl) {
-        toastEl = doc.createElement('div');
-        toastEl.className = 'ag-br-toast';
-        toastEl.setAttribute(OWNED_ATTR, '1');
-        toastEl.setAttribute('data-testid', 'borealis-toast');
-        toastEl.setAttribute('role', 'status');
-        toastEl.setAttribute('aria-live', 'polite');
-        const dot = doc.createElement('span'); dot.className = 'ag-br-toast-stamp'; dot.setAttribute('aria-hidden', 'true');
-        const txt = doc.createElement('span'); txt.className = 'ag-br-toast-msg';
-        toastEl.appendChild(dot); toastEl.appendChild(txt);
+        toastEl = mkEl(doc, 'div', 'ag-br-toast', { [OWNED_ATTR]: '1', 'data-testid': 'borealis-toast', role: 'status', 'aria-live': 'polite' });
+        toastEl.appendChild(mkEl(doc, 'span', 'ag-br-toast-stamp', { 'aria-hidden': 'true' }));
+        toastEl.appendChild(mkEl(doc, 'span', 'ag-br-toast-msg'));
         doc.body.appendChild(toastEl);
       }
       toastEl.setAttribute('data-tone', tone);
@@ -126,28 +90,19 @@
       if (txtEl) txtEl.textContent = msg;
       toastEl.setAttribute('data-phase', alreadyShown ? 'morphing' : 'entering');
       if (!isSuspended()) {
-        toastMorphTimer = setTimeout(() => {
-          timers.delete(toastMorphTimer); toastMorphTimer = 0;
-          if (toastEl && !destroyed) toastEl.setAttribute('data-phase', 'shown');
-        }, alreadyShown ? 180 : 220);
+        toastMorphTimer = setTimeout(() => { timers.delete(toastMorphTimer); toastMorphTimer = 0; if (toastEl && !destroyed) toastEl.setAttribute('data-phase', 'shown'); }, alreadyShown ? 180 : 220);
         timers.add(toastMorphTimer);
-      } else {
-        toastEl.setAttribute('data-phase', 'shown');
-      }
-      const holdMs = Math.max(1200, Number(opts.durationMs) || 2400);
+      } else toastEl.setAttribute('data-phase', 'shown');
       toastHideTimer = setTimeout(() => {
         timers.delete(toastHideTimer); toastHideTimer = 0;
         if (!toastEl || destroyed) return;
         toastEl.setAttribute('data-phase', 'exiting');
         const outId = setTimeout(() => {
           timers.delete(outId);
-          if (toastEl && toastEl.getAttribute('data-phase') === 'exiting') {
-            try { toastEl.remove(); } catch {}
-            toastEl = null;
-          }
+          if (toastEl && toastEl.getAttribute('data-phase') === 'exiting') { try { toastEl.remove(); } catch {} toastEl = null; }
         }, isSuspended() ? 0 : 180);
         timers.add(outId);
-      }, holdMs);
+      }, Math.max(1200, Number(opts.durationMs) || 2400));
       timers.add(toastHideTimer);
     }
     mods.showBorealisToast = showBorealisToast;
@@ -175,7 +130,6 @@
       for (let i = 0; i < list.length; i += 1) {
         const sp = list[i];
         if (!sp || sp.isConnected === false || sp.hidden || sp.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
-        if (sp.getAttribute?.('aria-hidden') === 'true' && String(sp.tagName || '').toLowerCase() !== 'svg') continue;
         const selfHidden = Boolean(sp.matches?.(SELF_HIDE_SEL) || sp.closest?.(SELF_HIDE_SEL));
         if (sp.style?.display === 'none' && !selfHidden) continue;
         return true;
@@ -195,8 +149,12 @@
         if (isSubagentNodeRunning(node)) active += 1;
       }
       const total = seen.size;
+      const idleStatus = doc.querySelector('[data-testid="conversation-view"] [data-testid="idle-status-text"]');
+      const mIdle = idleStatus ? String(idleStatus.textContent || '').match(/(\d+)\s+subagents?\s+running|(\d+)\s*\u4e2a\u5b50(?:\u4ee3\u7406|\u667a\u80fd\u4f53)/i) : null;
+      const footerActive = mIdle ? Number(mIdle[1] || mIdle[2]) || 0 : 0;
+      if (footerActive > active) active = footerActive;
       const swarmTrigger = doc.querySelector('[data-testid="conversation-view"] button[aria-label*="Swarm" i], [data-testid="conversation-view"] a[href*="swarm"]');
-      const hasAny = total > 0 || Boolean(swarmTrigger);
+      const hasAny = total > 0 || active > 0 || Boolean(swarmTrigger);
       return { visible: hasAny, active, total };
     }
 
@@ -210,54 +168,29 @@
         return;
       }
       if (!swarmPill) {
-        const btn = doc.createElement('button');
-        btn.type = 'button';
-        btn.className = 'ag-br-swarm-pill';
-        btn.setAttribute(OWNED_ATTR, '1');
-        btn.setAttribute('data-testid', 'borealis-topbar-swarm-pill');
-        btn.setAttribute('aria-label', 'Swarm live status');
-        btn.title = 'Swarm live status';
-
-        const dot = doc.createElement('span');
-        dot.className = 'ag-br-swarm-dot';
-        dot.setAttribute('aria-hidden', 'true');
-
-        const label = doc.createElement('span');
-        label.className = 'ag-br-swarm-label';
-
-        const waveWrap = doc.createElement('span');
-        waveWrap.className = 'ag-br-swarm-wave-wrap';
-        waveWrap.setAttribute('aria-hidden', 'true');
+        const btn = mkEl(doc, 'button', 'ag-br-swarm-pill', { type: 'button', [OWNED_ATTR]: '1', 'data-testid': 'borealis-topbar-swarm-pill', 'aria-label': 'Swarm live status', title: 'Swarm live status' });
+        const dot = mkEl(doc, 'span', 'ag-br-swarm-dot', { 'aria-hidden': 'true' });
+        const label = mkEl(doc, 'span', 'ag-br-swarm-label');
+        const waveWrap = mkEl(doc, 'span', 'ag-br-swarm-wave-wrap', { 'aria-hidden': 'true' });
         waveWrap.appendChild(buildSwarmWaveSvg(doc));
-
-        btn.appendChild(dot);
-        btn.appendChild(label);
-        btn.appendChild(waveWrap);
+        btn.appendChild(dot); btn.appendChild(label); btn.appendChild(waveWrap);
         btn.addEventListener('click', (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
+          ev.preventDefault(); ev.stopPropagation();
           const directSwarm = doc.querySelector('[data-testid="conversation-view"] button[aria-label*="Swarm" i], [data-testid="conversation-view"] a[href*="swarm"]');
           if (directSwarm) { directSwarm.click(); return; }
           const focusSubagent = () => {
             if (destroyed) return false;
-            const target =
-              doc.querySelector('[data-testid="overview-panel"] [data-testid="subagent-node"][data-ag-sub-running="1"]') ||
-              doc.querySelector('[data-testid="overview-panel"] [data-testid="subagent-node"]') ||
-              doc.querySelector('[data-testid="subagent-node"]');
+            const target = doc.querySelector('[data-testid="overview-panel"] [data-testid="subagent-node"][data-ag-sub-running="1"]')
+              || doc.querySelector('[data-testid="overview-panel"] [data-testid="subagent-node"]')
+              || doc.querySelector('[data-testid="subagent-node"]');
             target?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
             return Boolean(target);
           };
-          const ovOpen = Boolean(doc.querySelector('[data-testid="overview-panel"]'));
-          if (ovOpen && focusSubagent()) return;
+          if (doc.querySelector('[data-testid="overview-panel"]') && focusSubagent()) return;
           const auxBtn = doc.querySelector('[data-testid="toggle-aux-sidebar"]');
-          if (auxBtn) {
-            auxBtn.click();
-            const tid = setTimeout(() => { timers.delete(tid); focusSubagent(); }, 120);
-            timers.add(tid);
-          }
+          if (auxBtn) { auxBtn.click(); const tid = setTimeout(() => { timers.delete(tid); focusSubagent(); }, 120); timers.add(tid); }
         });
-        swarmPill = btn;
-        swarmLabelEl = label;
+        swarmPill = btn; swarmLabelEl = label;
       }
       const isStandby = stats.active === 0;
       const stVal = isStandby ? 'true' : 'false';
@@ -360,62 +293,21 @@
       timers.add(tid);
     }
 
-    const onFocusIn = (ev) => {
-      const box = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-testid="agent-input-box"]') : null;
-      if (box) box.setAttribute('data-ag-borealis-focused', '1');
-    };
-
-    const onFocusOut = (ev) => {
-      const box = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-testid="agent-input-box"]') : null;
-      if (!box) return;
-      const rel = ev.relatedTarget;
-      if (rel && box.contains(rel)) return;
-      box.removeAttribute('data-ag-borealis-focused');
-    };
-
+    const boxOf = (ev) => (ev?.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-testid="agent-input-box"]') : null);
+    const onFocusIn = (ev) => { const box = boxOf(ev); if (box) box.setAttribute('data-ag-borealis-focused', '1'); };
+    const onFocusOut = (ev) => { const box = boxOf(ev); if (!box || (ev.relatedTarget && box.contains(ev.relatedTarget))) return; box.removeAttribute('data-ag-borealis-focused'); };
     function hasFileDrag(ev) {
-      const dt = ev?.dataTransfer;
-      if (!dt) return false;
-      const types = dt.types;
+      const types = ev?.dataTransfer?.types;
       if (!types) return false;
       if (typeof types.includes === 'function') return types.includes('Files');
       for (let i = 0; i < types.length; i += 1) if (types[i] === 'Files') return true;
       return false;
     }
-
-    function clearDragState() {
-      dragDepth = 0;
-      doc?.querySelectorAll?.('[data-ag-br-drag-over]').forEach((n) => n.removeAttribute('data-ag-br-drag-over'));
-    }
-
-    const onDragEnter = (ev) => {
-      if (!hasFileDrag(ev)) return;
-      const box = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-testid="agent-input-box"]') : null;
-      if (!box) return;
-      ensureRipples();
-      dragDepth += 1;
-      box.setAttribute('data-ag-br-drag-over', '1');
-    };
-
-    const onDragOver = (ev) => {
-      if (!hasFileDrag(ev)) return;
-      const box = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-testid="agent-input-box"]') : null;
-      if (box && box.getAttribute('data-ag-br-drag-over') !== '1') {
-        ensureRipples();
-        box.setAttribute('data-ag-br-drag-over', '1');
-      }
-    };
-
-    const onDragLeave = (ev) => {
-      if (dragDepth === 0) return;
-      const box = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-testid="agent-input-box"]') : null;
-      if (!box) return;
-      dragDepth = Math.max(0, dragDepth - 1);
-      if (dragDepth === 0) box.removeAttribute('data-ag-br-drag-over');
-    };
-
-    const onDrop = () => clearDragState();
-    const onDragEnd = () => clearDragState();
+    const clearDragState = () => { dragDepth = 0; doc?.querySelectorAll?.('[data-ag-br-drag-over]').forEach((n) => n.removeAttribute('data-ag-br-drag-over')); };
+    const onDragEnter = (ev) => { if (!hasFileDrag(ev)) return; const box = boxOf(ev); if (!box) return; ensureRipples(); dragDepth += 1; box.setAttribute('data-ag-br-drag-over', '1'); };
+    const onDragOver = (ev) => { if (!hasFileDrag(ev)) return; const box = boxOf(ev); if (box && box.getAttribute('data-ag-br-drag-over') !== '1') { ensureRipples(); box.setAttribute('data-ag-br-drag-over', '1'); } };
+    const onDragLeave = (ev) => { if (dragDepth === 0) return; const box = boxOf(ev); if (!box) return; dragDepth = Math.max(0, dragDepth - 1); if (dragDepth === 0) box.removeAttribute('data-ag-br-drag-over'); };
+    const onDrop = clearDragState, onDragEnd = clearDragState;
     const onHomeSendEv = (ev) => {
       if (destroyed) return;
       const at = Number(ev?.detail?.at) || Date.now();

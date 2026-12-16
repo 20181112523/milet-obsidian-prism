@@ -10,23 +10,29 @@ const ROW_ACTIVE = A('row-active-status'), ROW_TIME = A('row-time'), MERCURY_REA
 const WS_HILITE = A('ws-highlight'), SETTINGS_OPEN = A('settings-open'), SETTINGS_AV = A('settings-avatar');
 const RAIL_TIP = A('rail-tip'), RAIL_TIER = A('rail-tier'), COLLAPSED_ATTR = BR('sidebar-collapsed');
 const CS_COL = CS('sidebar-collapsed'), CS_RES = CS('resizing'), CS_BLUR = CS('win-blur'), CS_MOT = CS('motion'), CS_IGRM = CS('ignore-rm');
-const BR_HOME = BR('home-active'), BR_MOT = BR('motion');
-const VIS = 'data-visible', DST = 'data-state', AEXP = 'aria-expanded', AHID = 'aria-hidden', TID = 'data-testid';
+const BR_HOME = BR('home-active'), BR_MOT = BR('motion'), AG_ST = 'data-agent-state', DSEL = 'data-selected', SUB_RUN = 'data-ag-sub-running', ROW_RUN = CS('row-running');
+const VIS = 'data-visible', DST = 'data-state', AEXP = 'aria-expanded', AHID = 'aria-hidden', TID = 'data-testid', DINST = 'data-instant';
+const SLOT_CLS = 'ag-br-status-slot', SLOT_S = '.' + SLOT_CLS, PP = 'ag-prism-part-', RL = 'ag-br-rail-', SS = 'data-sidebar-section-';
 
-const ROW_SB = T('conversation-row-sidebar'), ROW_PP = '.ag-prism-part-conv-row', PROJ_HDR = T('project-header');
+const ROW_SB = T('conversation-row-sidebar'), ROW_PP = `.${PP}conv-row`, PROJ_HDR = T('project-header');
 const TOGGLE_SEL = `${T('sidebar-toggle')},${T('toggle-sidebar-button')}`, SET_SEL = `${T('settings-button')},${T('open-settings-button')}`;
 const LIST_SEL = T('conversation-list-sidebar');
-const ACTIVE_ROW_SEL = `${ROW_SB}[data-selected="true"],.agy-sidebar-row[data-selected="true"],${ROW_PP}[data-selected="true"],${ROW_PP}.is-active`;
-const SP_LOAD = T('status-loading-spinner'), SP_TASK = T('status-task-running'), NATIVE_SP_SEL = `${SP_LOAD},${SP_TASK}`;
-const OV_SP_SEL = `${T('overview-panel')} ${SP_LOAD},${T('overview-panel')} ${SP_TASK},[data-side-panel-body] ${SP_LOAD},[data-side-panel-body] ${SP_TASK}`;
-const NATIVE_DOT_SEL = '.ag-pp-ud,.ag-prism-sb-amber,[data-agent-state-dot],[data-testid*="unread" i],[data-testid*="status-dot" i]';
+const ACTIVE_ROW_SEL = `${ROW_SB}[${DSEL}="true"],.agy-sidebar-row[${DSEL}="true"],${ROW_PP}[${DSEL}="true"],${ROW_PP}.is-active`;
+const xSel = (a, b) => a.flatMap((p) => b.map((c) => `${p} ${c}`)).join(',');
+const SP_LOAD = T('status-loading-spinner'), SP_TASK = T('status-task-running'), SP_TRUN = T('task-running-spinner');
+const NATIVE_SP_SEL = `${SP_LOAD},${SP_TASK},${SP_TRUN}`, OV_BG_ROW = T('background-task-row');
+const OV_ROOTS = [T('overview-panel'), '[data-side-panel-body]'], HC_ROOTS = ['[data-hover-card-popup]', '[data-radix-popper-content-wrapper]'];
+const OV_SP_SEL = xSel(OV_ROOTS, [SP_LOAD, SP_TASK, SP_TRUN, `${OV_BG_ROW} .animate-spin`]);
+const OV_BG_RUN_SEL = xSel(OV_ROOTS, [`${OV_BG_ROW}[${SUB_RUN}="1"]`]);
+const HC_SEL = HC_ROOTS.join(','), HC_SP_SEL = xSel(HC_ROOTS, [SP_LOAD, SP_TASK, SP_TRUN, `[${AG_ST}-dot]`, '.animate-spin']);
+const NATIVE_DOT_SEL = `.ag-pp-ud,.ag-prism-sb-amber,[${AG_ST}-dot],[${TID}*="unread" i],[${TID}*="status-dot" i]`;
 const WAIT_APPR_RE = /approval|approve|confirm|permission|action.?required|input.?needed|\bwaiting\b|\bpending\b|等待|审批|批准|确认|待处理|拦截/i;
 const WAIT_QUES_RE = /question|reply|\bask\b|提问|回复|追问/i;
-const RAIL_TIP_SEL = `.ag-br-rail-mono-btn,${T('new-conversation-button')},${T('automations-button')},${T('plugins-button')},${SET_SEL},.ag-cs-sb-more-btn`;
+const RAIL_TIP_SEL = `.${RL}mono-btn,${T('new-conversation-button')},${T('automations-button')},${T('plugins-button')},${SET_SEL},.ag-cs-sb-more-btn`;
 const SETTINGS_DLG_SEL = '#ag-br-qs-popover[data-open="true"],[data-ag-cs-settings-dlg="1"],div[role="dialog"][aria-label*="Settings" i],div[role="dialog"][aria-label*="设置"]';
-const CLICK_SYNC_SEL = `${TOGGLE_SEL},${ROW_SB},${ROW_PP},${PROJ_HDR},.ag-prism-part-proj-btn,${SET_SEL}`;
+const CLICK_SYNC_SEL = `${TOGGLE_SEL},${ROW_SB},${ROW_PP},${PROJ_HDR},.${PP}proj-btn,${SET_SEL}`;
 const AUX_OPEN_SEL = `${T('toggle-aux-sidebar')},${T('toggle-overview-panel')},${T('side-question-toolbar-button')},${T('overview-panel-row-review-detail')},${T('changed-files-card-review')},${T('borealis-completion-badge')}`;
-const WS_ID_ATTRS = ['data-project-id', 'data-sidebar-section-drop-id', 'data-sidebar-section-id', 'data-workspace-id', 'data-path'];
+const WS_ID_ATTRS = ['data-project-id', `${SS}drop-id`, `${SS}id`, 'data-workspace-id', 'data-path'];
 const TIME_RE = /^(?:刚刚|now|\d+\s*(?:s|m|h|d|w|mo|y|秒|分|分钟|小时|天|周|个月|年))$/i, RM_RE = /^(?:standard|ultra)$/;
 const TIER_RANK = { none: 0, unread: 1, waiting: 2, running: 3, error: 4 };
 const ST_LBL = { thinking: ['正在思考', 'Thinking'], task: ['后台任务运行中', 'Running task'], approval: ['等待你的批准', 'Waiting for approval'], question: ['等待你的回复', 'Waiting for reply'], error: ['执行异常 · 点击查看', 'Needs attention'], 'done-unread': ['已完成 · 未读', 'Completed · Unread'], settling: ['正在收尾', 'Finishing up'] };
@@ -38,7 +44,7 @@ const qs = (n, s) => { try { return n?.querySelector?.(s) || null; } catch { ret
 const cl = (n, s) => { try { return n?.closest?.(s) || null; } catch { return null; } }, rm = (n) => { try { n?.remove?.(); } catch {} }, ok = (fn) => { try { return fn(); } catch { return null; } };
 const off = (o) => ok(() => o?.disconnect?.()), dead = (n) => !n || n.isConnected === false;
 const app = (p, ...cs) => { for (const c of cs) if (c) p?.appendChild?.(c); return p; };
-const isSel = (el) => ga(el, 'data-selected') === 'true' || ga(el, 'data-active') === '1' || Boolean(el?.classList?.contains?.('is-active'));
+const isSel = (el) => ga(el, DSEL) === 'true' || ga(el, 'data-active') === '1' || Boolean(el?.classList?.contains?.('is-active'));
 const toTier = (st) => (st === 'error' ? 'error' : (st === 'thinking' || st === 'task' || st === 'settling') ? 'running' : (st === 'approval' || st === 'question') ? 'waiting' : st === 'done-unread' ? 'unread' : 'none');
 const isZh = (doc) => String(doc?.documentElement?.lang || '').toLowerCase().startsWith('zh') || /[\u4e00-\u9fff]/.test(String(qs(doc, T('new-conversation-button'))?.textContent || ''));
 const fmtLbl = (st, ms, zh) => { const p = ST_LBL[st]; return !p ? '' : (st === 'thinking' || st === 'task' ? `${p[zh ? 0 : 1]} · ${Math.max(0.1, ms / 1000).toFixed(1)}s` : p[zh ? 0 : 1]); };
@@ -47,7 +53,7 @@ const mkSvg = (doc, tag, attrs) => { const n = typeof doc.createElementNS === 'f
 const tagKit = (n) => { if (!n) return; if (String(n.tagName || '').toLowerCase() === 'svg') sa(n, KIT_SVG, '1'); for (const s of qsa(n, 'svg')) sa(s, KIT_SVG, '1'); };
 const isEdit = (el) => Boolean(el && (/^(?:INPUT|TEXTAREA|SELECT)$/i.test(String(el.tagName || '')) || ga(el, 'contenteditable') === 'true' || cl(el, '[contenteditable="true"],[data-lexical-editor="true"]')));
 const cleanId = (v) => { const s = String(v || '').trim(); return !s || s === 'main-section-header' || s === 'standalone' ? '' : s; };
-const wsName = (h) => String((qs(h, `${T('project-header-label')},.ag-prism-part-proj-name`) || h)?.textContent || '').trim().replace(/\s+/g, ' ');
+const wsName = (h) => String((qs(h, `${T('project-header-label')},.${PP}proj-name`) || h)?.textContent || '').trim().replace(/\s+/g, ' ');
 const isReducedDoc = (h, d, s, f) => {
  if (d || s || f() || ga(h, BR_MOT) === 'off' || ga(h, CS_MOT) === 'off' || ga(h, CS_BLUR) === '1') return true;
  if (ga(h, CS_IGRM) === '1' || ga(h, BR_MOT) === 'full' || RM_RE.test(String(ga(h, CS_MOT) || ''))) return false;
@@ -58,13 +64,12 @@ function wsId(h) { for (let c = h, d = 0; d < 7 && c; d += 1, c = c.parentElemen
 function detectWaiting(row) {
  let kind = ''; const nodes = [];
  if (ga(row, 'data-ag-pp-question') === '1' || ga(row, 'data-status') === 'question') kind = 'question';
- if (ga(row, 'data-ag-pp-waiting') === '1' || ga(row, 'data-ag-pp-approval') === '1' || ga(row, 'data-status') === 'approval' || ga(row, 'data-agent-state') === 'waiting') kind = 'approval';
- for (const el of qsa(row, 'svg,[data-testid],[aria-label],[title],[data-agent-state],[data-status],.ag-prism-sb-amber')) {
-  if (!el || cl(el, `.ag-br-status-slot,.agy-row-actions,.ag-br-kit-icon,${OWN_S}`)) continue;
-  const cls = String(ga(el, 'class') || el.className || ''), sig = `${ga(el, TID) || ''} ${ga(el, 'aria-label') || ''} ${ga(el, 'title') || ''} ${ga(el, 'data-agent-state') || ''} ${ga(el, 'data-status') || ''}`;
-  let hit = '';
-  if (/lucide-(?:circle-help|help-circle|message-circle-question)\b/i.test(cls) || WAIT_QUES_RE.test(sig)) hit = 'question';
-  else if (el.classList?.contains?.('ag-prism-sb-amber') || /lucide-(?:shield-alert|shield-question|hand|bell-ring|alert-circle)\b/i.test(cls) || WAIT_APPR_RE.test(sig)) hit = 'approval';
+ if (ga(row, 'data-ag-pp-waiting') === '1' || ga(row, 'data-ag-pp-approval') === '1' || ga(row, 'data-status') === 'approval' || ga(row, AG_ST) === 'waiting') kind = 'approval';
+ for (const el of qsa(row, `svg,[${TID}],[aria-label],[title],[${AG_ST}],[data-status],.ag-prism-sb-amber`)) {
+  if (!el || cl(el, `${SLOT_S},.agy-row-actions,.ag-br-kit-icon,${OWN_S}`)) continue;
+  const cls = String(ga(el, 'class') || el.className || ''), sig = `${ga(el, TID) || ''} ${ga(el, 'aria-label') || ''} ${ga(el, 'title') || ''} ${ga(el, AG_ST) || ''} ${ga(el, 'data-status') || ''}`;
+  const hit = /lucide-(?:circle-help|help-circle|message-circle-question)\b/i.test(cls) || WAIT_QUES_RE.test(sig) ? 'question'
+   : (el.classList?.contains?.('ag-prism-sb-amber') || /lucide-(?:shield-alert|shield-question|hand|bell-ring|alert-circle)\b/i.test(cls) || WAIT_APPR_RE.test(sig) ? 'approval' : '');
   if (!hit) continue;
   if (hit === 'approval' || !kind) kind = hit;
   const p = el.parentElement;
@@ -73,18 +78,17 @@ function detectWaiting(row) {
  return { kind, nodes };
 }
 
-function inferState(row, sp, prev, flags, waitInfo) {
- if (ga(row, 'data-ag-cs-row-error') === '1' || qs(row, '[data-agent-state="error"],[data-status="error"]')) return 'error';
- if (flags?.amber || waitInfo?.kind === 'approval') return 'approval';
- if (waitInfo?.kind === 'question') return 'question';
- if (ga(row, 'data-ag-cs-row-running') === '1' || Boolean(sp)) {
-  return ga(sp, TID) === 'status-task-running' || ga(row, 'data-ag-sub-running') === '1' || qs(row, `[data-ag-sub-running="1"],${T('background-task-row')},${SP_TASK}`) ? 'task' : 'thinking';
+function inferState(row, sp, prev, flags, w) {
+ if (ga(row, CS('row-error')) === '1' || qs(row, `[${AG_ST}="error"],[data-status="error"]`)) return 'error';
+ if (flags?.amber || w?.kind === 'approval') return 'approval';
+ if (w?.kind === 'question') return 'question';
+ if (ga(row, ROW_RUN) === '1' || Boolean(sp)) {
+  return ga(sp, TID) === 'status-task-running' || ga(row, SUB_RUN) === '1' || qs(row, `[${SUB_RUN}="1"],${OV_BG_ROW},${SP_TASK}`) ? 'task' : 'thinking';
  }
  if (prev === 'thinking' || prev === 'task') return 'begin-settle';
  if (prev === 'settling') return 'keep-settling';
  const sel = isSel(row);
- if (flags?.unread && !sel) return 'done-unread';
- return prev === 'done-unread' && !sel ? 'done-unread' : 'idle';
+ return flags?.unread && !sel ? 'done-unread' : (prev === 'done-unread' && !sel ? 'done-unread' : 'idle');
 }
 
 function createIconsStatusController(doc, opts) {
@@ -92,9 +96,9 @@ function createIconsStatusController(doc, opts) {
  let destroyed = false, polarity = 'dark', suspended = false, isCollapsed = false, railInited = false;
  let stEng = null, nextWeakId = 1, railSig = '', pillKey = '', partCss = '', unsubAv = null;
  let railBox = null, mPill = null, mList = null, lastRow = null;
- let mRaf = 0, expTmr = 0, locTmr = 0, tipTmr = 0, wsHiTmr = 0, auxTmr = 0;
+ let mRaf = 0, expTmr = 0, locTmr = 0, tipTmr = 0, wsHiTmr = 0, auxTmr = 0, hcTmr = 0, hcTmr2 = 0;
  let tipEl = null, tipText = null, tipAnchor = null, tipMode = '', tipSaved = null, wsHiEl = null;
- let obsToggle = null, htmlObs = null, toggleObs = null, listRo = null, listObs = null, obsList = null;
+ let obsToggle = null, htmlObs = null, toggleObs = null, listRo = null, listObs = null, obsList = null, bodyObs = null;
  let wantExp = true, manColAt = 0, auxUntil = 0, auxCool = 0, gClick = false;
 
  const mCarets = new Map(), mAvatars = new Map(), slots = new Map(), partIds = new Set();
@@ -104,7 +108,7 @@ function createIconsStatusController(doc, opts) {
  const getKit = () => root.__agPrismBorealisKitEngine || null, de = () => doc?.documentElement;
  const isHome = () => ga(de(), BR_HOME) === '1', isReduced = () => isReducedDoc(de(), destroyed, suspended, isSuspFn);
  const mkObs = (el, o, fn) => (typeof root.MutationObserver === 'function' && el ? ok(() => { const x = new root.MutationObserver(fn); x.observe(el, o); return x; }) : null);
- const hideEl = (el, attr, set) => { if (!el) return; if (ga(el, attr) !== '1') sa(el, attr, '1'); ok(() => el.style?.setProperty?.('display', 'none', 'important')); set.add(el); };
+ const hideSp = (el) => { if (!el) return; if (ga(el, REPLACED_SP) !== '1') sa(el, REPLACED_SP, '1'); ok(() => el.style?.setProperty?.('display', 'none', 'important')); repSpins.add(el); };
  const clrT = (t) => { if (t) root.clearTimeout?.(t); return 0; }, setT = (fn, ms) => (typeof root.setTimeout === 'function' ? root.setTimeout(fn, ms) : (fn(), 0));
 
  function pruneRefs() {
@@ -129,8 +133,7 @@ function createIconsStatusController(doc, opts) {
     const img = mk(doc, 'img', 'ag-br-settings-av-img', { alt: '', referrerpolicy: 'no-referrer' });
     img.addEventListener?.('error', () => ra(wrap, 'data-has-img'));
     const core = mk(doc, 'span', 'ag-br-settings-av-core');
-    const gSvg = app(mkSvg(doc, 'svg', { width: 8, height: 8, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.6, 'stroke-linecap': 'round', [KIT_SVG]: '1', [AHID]: 'true' }), mkSvg(doc, 'circle', { cx: 12, cy: 12, r: 3.6 }), mkSvg(doc, 'circle', { cx: 12, cy: 12, r: 8.6, 'stroke-dasharray': '3.4 3.4' }));
-    app(wrap, img, core, app(mk(doc, 'span', 'ag-br-settings-av-badge'), gSvg));
+    app(wrap, img, core);
     sa(btn, SETTINGS_AV, '1'); ra(btn, 'data-ag-br-icon-swapped');
     for (const k of qsa(btn, '.ag-br-kit-icon')) rm(k);
     if (btn.firstChild) btn.insertBefore(wrap, btn.firstChild); else btn.appendChild(wrap);
@@ -139,7 +142,7 @@ function createIconsStatusController(doc, opts) {
    const cLen = btn.children ? btn.children.length : -1;
    if (rec.n !== cLen) {
     for (const k of qsa(btn, '.ag-br-kit-icon')) rm(k);
-    for (const s of qsa(btn, 'svg')) if (ga(s, KIT_SVG) !== '1' && !cl(s, OWN_S)) hideEl(s, REPLACED_SP, repSpins);
+    for (const s of qsa(btn, 'svg')) if (ga(s, KIT_SVG) !== '1' && !cl(s, OWN_S)) hideSp(s);
     rec.n = btn.children ? btn.children.length : -1;
    }
    if (rec.core.textContent !== ch) rec.core.textContent = ch;
@@ -182,7 +185,7 @@ function createIconsStatusController(doc, opts) {
   if (st && st !== 'idle') {
    sa(row, ROW_ACTIVE, '1'); mRows.add(row);
    for (const el of qsa(row, 'span,time')) {
-    if (!el || ga(el, ROW_TIME) === '1' || el.children?.length > 0 || cl(el, '.ag-br-status-slot,.agy-row-actions,.agy-row-shortcut-badge')) continue;
+    if (!el || ga(el, ROW_TIME) === '1' || el.children?.length > 0 || cl(el, `${SLOT_S},.agy-row-actions,.agy-row-shortcut-badge`)) continue;
     const t = String(el.textContent || '').trim();
     if (t && t.length <= 10 && TIME_RE.test(t)) { sa(el, ROW_TIME, '1'); mTimes.add(el); }
    }
@@ -214,55 +217,70 @@ function createIconsStatusController(doc, opts) {
   return stEng;
  };
 
- const hideNative = (host, kept, waitNodes) => {
-  const ex = `.ag-br-status-slot,.agy-row-actions,${OWN_S}`;
-  for (const s of qsa(host, `${NATIVE_SP_SEL},.ag-prism-part-spinner,.ag-prism-sb-spin,${NATIVE_DOT_SEL}`)) if (s && s !== kept && !cl(s, ex)) hideEl(s, REPLACED_SP, repSpins);
-  for (const d of qsa(host, '.bg-emerald-500,.bg-green-500,.bg-amber-500')) if (d && d !== kept && !String(d.textContent || '').trim() && !cl(d, ex)) hideEl(d, REPLACED_SP, repSpins);
-  if (waitNodes) for (const n of waitNodes) if (n && n !== kept) hideEl(n, REPLACED_SP, repSpins);
+ const hideNative = (host, kept, wn) => {
+  const ex = `${SLOT_S},.agy-row-actions,${OWN_S}`;
+  for (const s of qsa(host, `${NATIVE_SP_SEL},.${PP}spinner,.ag-prism-sb-spin,${NATIVE_DOT_SEL}`)) if (s && s !== kept && !cl(s, ex)) hideSp(s);
+  for (const d of qsa(host, '.bg-emerald-500,.bg-green-500,.bg-amber-500')) if (d && d !== kept && !String(d.textContent || '').trim() && !cl(d, ex)) hideSp(d);
+  if (wn) for (const n of wn) if (n && n !== kept) hideSp(n);
  };
 
- function ensureSlot(tid, host, sp, eng, waitNodes) {
+ function ensureSlot(tid, host, sp, eng, wn) {
   let rec = slots.get(tid);
   if (!rec || !rec.slot || rec.host !== host) {
    if (rec?.slot) { if (tipAnchor === rec.slot) hideTooltip(); rm(rec.slot); }
-   const slot = mk(doc, 'span', 'ag-br-status-slot', { [TID]: 'borealis-status-badge', [DST]: 'idle', [AHID]: 'true' }, 1);
+   const slot = mk(doc, 'span', SLOT_CLS, { [TID]: 'borealis-status-badge', [DST]: 'idle', [AHID]: 'true' }, 1);
    rec = { host, slot, state: 'idle', startedAt: Date.now() };
    slots.set(tid, rec); slotTid.set(slot, tid); eng.registerThread(tid, slot, 'idle');
   }
-  const anc = sp?.parentNode ? sp : (waitNodes?.[0]?.parentNode ? waitNodes[0] : null);
-  if (anc) { hideEl(anc, REPLACED_SP, repSpins); hideNative(host, anc, waitNodes); if (rec.slot.parentNode !== anc.parentNode) anc.parentNode.insertBefore(rec.slot, anc); }
-  else { hideNative(host, null, waitNodes); const last = host.lastElementChild, target = qs(host, '.ag-prism-part-conv-meta') || (last && String(last.className || '').includes('shrink-0') ? last : host); if (rec.slot.parentNode !== target) target.appendChild(rec.slot); }
+  const anc = sp?.parentNode ? sp : (wn?.[0]?.parentNode ? wn[0] : null);
+  if (anc) { hideSp(anc); hideNative(host, anc, wn); if (rec.slot.parentNode !== anc.parentNode) anc.parentNode.insertBefore(rec.slot, anc); }
+  else { hideNative(host, null, wn); const last = host.lastElementChild, target = qs(host, `.${PP}conv-meta`) || (last && String(last.className || '').includes('shrink-0') ? last : host); if (rec.slot.parentNode !== target) target.appendChild(rec.slot); }
   return rec;
  }
 
  function applyStatus(tid, row, sp, eng, flags) {
-  const waitInfo = detectWaiting(row), prev = eng.getThreadState(tid), desired = inferState(row, sp, prev, flags, waitInfo);
+  const w = detectWaiting(row), prev = eng.getThreadState(tid), desired = inferState(row, sp, prev, flags, w);
   if (desired === 'idle') { if (slots.has(tid) || eng.entries?.has?.(tid)) unregThread(eng, tid, slots.get(tid)); return syncRowAttr(row, 'idle'); }
-  const rec = ensureSlot(tid, row, sp, eng, waitInfo.nodes);
-  let finalSt = prev;
-  if (desired === 'begin-settle') { eng.beginSettle(tid, prev === 'task' ? 'task' : 'thinking'); finalSt = 'settling'; }
-  else if (desired !== 'keep-settling' && desired !== prev) { eng.setThreadState(tid, desired); finalSt = desired; if (desired === 'thinking' || desired === 'task') rec.startedAt = Date.now(); }
-  rec.state = finalSt; syncRowAttr(row, finalSt);
+  const rec = ensureSlot(tid, row, sp, eng, w.nodes);
+  let fs = prev;
+  if (desired === 'begin-settle') { eng.beginSettle(tid, prev === 'task' ? 'task' : 'thinking'); fs = 'settling'; }
+  else if (desired !== 'keep-settling' && desired !== prev) { eng.setThreadState(tid, desired); fs = desired; if (desired === 'thinking' || desired === 'task') rec.startedAt = Date.now(); }
+  rec.state = fs; syncRowAttr(row, fs);
  }
 
  function syncStatuses() {
   const eng = ensureEng();
   if (!eng || !doc?.querySelectorAll) return;
   const alive = new Set(), scan = (sel, pfx, spSel, fn) => { for (const r of qsa(doc, sel)) { const tid = rowTid(r, pfx); alive.add(tid); applyStatus(tid, r, qs(r, spSel), eng, fn ? fn(r) : null); } };
-  scan(ROW_SB, 'sb', NATIVE_SP_SEL, (r) => ({ unread: Boolean(qs(r, '[data-testid*="unread" i],.bg-emerald-500,.bg-green-500')) }));
-  scan(ROW_PP, 'pp', '.ag-prism-part-spinner', (r) => ({ unread: Boolean(qs(r, '.ag-pp-ud')) }));
+  scan(ROW_SB, 'sb', NATIVE_SP_SEL, (r) => ({ unread: Boolean(qs(r, `[${TID}*="unread" i],.bg-emerald-500,.bg-green-500`)) }));
+  scan(ROW_PP, 'pp', `.${PP}spinner`, (r) => ({ unread: Boolean(qs(r, '.ag-pp-ud')) }));
   scan('.ag-prism-sb-row', 'st', '.ag-prism-sb-spin', (r) => ({ amber: Boolean(qs(r, '.ag-prism-sb-amber')) }));
 
-  const hasSwarm = (h) => ga(h, 'data-ag-br-swarm-glyph') === '1' || Boolean(ga(h, 'data-ag-br-member-kind')) || Boolean(qs(h, '.ag-br-swarm-glyph,.ag-br-swarm-glyph-slot,[data-testid="borealis-swarm-glyph"],[data-ag-br-swarm-glyph]')) || (ga(h, TID) === 'subagent-node' && (typeof mods.createSessionMastheadController === 'function' || typeof mods.createSwarmGlyphsController === 'function'));
+  const setSt = (tid, host, sp, kind, wn) => { alive.add(tid); const r = ensureSlot(tid, host, sp, eng, wn); if (eng.getThreadState(tid) !== kind) { eng.setThreadState(tid, kind); r.startedAt = Date.now(); } r.state = kind; };
+  const hasSwarm = (h) => ga(h, A('swarm-glyph')) === '1' || Boolean(ga(h, A('member-kind'))) || Boolean(qs(h, `.ag-br-swarm-glyph,.ag-br-swarm-glyph-slot,${T('borealis-swarm-glyph')},[${A('swarm-glyph')}]`)) || (ga(h, TID) === 'subagent-node' && (typeof mods.createSessionMastheadController === 'function' || typeof mods.createSwarmGlyphsController === 'function'));
+  const isTaskSp = (sp, h) => { const t = ga(sp, TID); return t === 'status-task-running' || t === 'task-running-spinner' || ga(h, TID) === 'background-task-row'; };
   for (const sp of qsa(doc, OV_SP_SEL)) {
-   if (!sp || cl(sp, ROW_SB)) continue;
-   const host = cl(sp, `${T('subagent-node')},${T('running-row')},${T('background-task-row')}`) || sp.parentElement;
+   if (!sp || cl(sp, `${ROW_SB},${SLOT_S},${OWN_S},.agy-hover-actions`)) continue;
+   const host = cl(sp, `${T('subagent-node')},${T('running-row')},${OV_BG_ROW}`) || sp.parentElement;
    if (!host) continue;
-   if (hasSwarm(host)) { hideEl(sp, REPLACED_SP, repSpins); continue; }
-   const tid = rowTid(host, 'ov'); alive.add(tid);
-   const rec = ensureSlot(tid, host, sp, eng, null), kind = ga(host, TID) === 'background-task-row' || ga(sp, TID) === 'status-task-running' ? 'task' : 'thinking';
-   if (eng.getThreadState(tid) !== kind) { eng.setThreadState(tid, kind); rec.startedAt = Date.now(); }
-   rec.state = kind;
+   if (hasSwarm(host)) { hideSp(sp); continue; }
+   setSt(rowTid(host, 'ov'), host, sp, isTaskSp(sp, host) ? 'task' : 'thinking', null);
+  }
+  for (const row of qsa(doc, OV_BG_RUN_SEL)) {
+   if (!row || cl(row, ROW_SB)) continue;
+   const tid = rowTid(row, 'ov');
+   if (alive.has(tid)) continue;
+   let sp = qs(row, `${NATIVE_SP_SEL},.animate-spin`);
+   if (!sp) for (const sv of qsa(row, 'svg')) if (ga(sv, KIT_SVG) !== '1' && !cl(sv, `${SLOT_S},${OWN_S},.agy-hover-actions,button`)) { sp = sv; break; }
+   if (sp) setSt(tid, row, sp, 'task', null);
+  }
+  for (const sp of qsa(doc, HC_SP_SEL)) {
+   if (!sp || cl(sp, `${SLOT_S},${OWN_S}`)) continue;
+   if (sp.hasAttribute?.(`${AG_ST}-dot`) && cl(sp.parentElement, NATIVE_SP_SEL)) { hideSp(sp); continue; }
+   const host = cl(sp, `${ROW_SB},${T('subagent-node')},${T('running-row')},${OV_BG_ROW}`) || sp.parentElement;
+   if (!host) continue;
+   const stA = ga(sp, AG_ST) || ga(host, AG_ST) || '', w = detectWaiting(host);
+   setSt(rowTid(sp, 'hc'), host, sp, stA === 'error' ? 'error' : (w.kind || (stA === 'waiting' ? 'approval' : (isTaskSp(sp, host) ? 'task' : 'thinking'))), w.nodes);
   }
   for (const [tid, rec] of Array.from(slots.entries())) if (!alive.has(tid) || dead(rec.host) || dead(rec.slot)) unregThread(eng, tid, rec);
   if (eng.entries?.entries) for (const [tid, e] of Array.from(eng.entries.entries())) if (!slots.has(tid) || dead(e?.slotEl)) unregThread(eng, tid, slots.get(tid) || null);
@@ -275,7 +293,7 @@ function createIconsStatusController(doc, opts) {
  function resolveRailTip(el) {
   if (!el) return null;
   const zh = isZh(doc), idx = zh ? 0 : 1;
-  if (el.classList?.contains?.('ag-br-rail-mono-btn')) {
+  if (el.classList?.contains?.(`${RL}mono-btn`)) {
    const name = String(ga(el, RAIL_TIP) || ga(el, 'aria-label') || '').trim(); if (!name) return null;
    const tier = ga(el, RAIL_TIER) || 'none';
    return { text: name + (TIER_LBL[tier] ? ` · ${TIER_LBL[tier][idx]}` : ''), state: tier === 'none' ? 'rail' : tier };
@@ -288,7 +306,7 @@ function createIconsStatusController(doc, opts) {
 
  function updateTooltip() {
   if (!tipEl || dead(tipAnchor)) return hideTooltip();
-  if (tipMode === 'rail') { const info = resolveRailTip(tipAnchor); if (!info) return hideTooltip(); sa(tipEl, DST, info.state); if (tipText) tipText.textContent = info.text; return; }
+  if (tipMode === 'rail') { const i = resolveRailTip(tipAnchor); if (!i) return hideTooltip(); sa(tipEl, DST, i.state); if (tipText) tipText.textContent = i.text; return; }
   const tid = slotTid.get(tipAnchor), rec = tid ? slots.get(tid) : null, st = rec?.state || ga(tipAnchor, DST) || 'idle', lbl = st && st !== 'idle' ? fmtLbl(st, Date.now() - (rec?.startedAt || Date.now()), isZh(doc)) : '';
   if (!lbl) return hideTooltip();
   sa(tipEl, DST, st); if (tipText) tipText.textContent = lbl;
@@ -315,7 +333,7 @@ function createIconsStatusController(doc, opts) {
   if (list === obsList) return;
   detachList(); obsList = list; if (!list) return;
   if (typeof root.ResizeObserver === 'function') listRo = ok(() => { const x = new root.ResizeObserver(() => { if (!destroyed) syncPill(true); }); x.observe(list); return x; });
-  listObs = mkObs(list, { subtree: true, attributes: true, attributeFilter: ['data-selected', 'data-active', 'class'] }, (muts) => { for (const m of muts) if (!cl(m.target, OWN_S)) { schedSync(48); return; } });
+  listObs = mkObs(list, { subtree: true, attributes: true, attributeFilter: [DSEL, 'data-active', 'class'] }, (muts) => { for (const m of muts) if (!cl(m.target, OWN_S)) { schedSync(48); return; } });
   ok(() => list.addEventListener?.('scroll', onListScroll, { passive: true }));
  }
 
@@ -328,18 +346,19 @@ function createIconsStatusController(doc, opts) {
   if (mList !== list) { if (mList) ra(mList, MERCURY_READY); if (mPill && mPill.parentNode !== list) { rm(mPill); mPill = null; } mList = list; pillKey = ''; }
   if (!mPill || mPill.parentNode !== list) { mPill = mk(doc, 'div', 'ag-br-side-pill-indicator', { [AHID]: 'true', [VIS]: '0' }, 1); if (list.firstChild) list.insertBefore(mPill, list.firstChild); else list.appendChild(mPill); }
   const row = isCollapsed || isHome() ? null : qs(list, ACTIVE_ROW_SEL);
-  if (!row?.getBoundingClientRect) { sa(mPill, VIS, '0'); ra(list, MERCURY_READY); lastRow = null; pillKey = ''; return; }
+  const hideP = (clr) => { sa(mPill, VIS, '0'); ra(list, MERCURY_READY); if (clr) lastRow = null; pillKey = ''; };
+  if (!row?.getBoundingClientRect) return hideP(1);
   const lr = list.getBoundingClientRect(), rr = row.getBoundingClientRect();
-  if (rr.width < 8 || rr.height < 8 || lr.width < 20) { sa(mPill, VIS, '0'); ra(list, MERCURY_READY); pillKey = ''; return; }
+  if (rr.width < 8 || rr.height < 8 || lr.width < 20) return hideP(0);
   const px = Math.round(rr.left - lr.left + (list.scrollLeft || 0)), py = Math.round(rr.top - lr.top + (list.scrollTop || 0)), pw = Math.round(rr.width), ph = Math.round(rr.height);
   const pk = `${pw}:${ph}:${px}:${py}:${row === lastRow ? 1 : 0}`;
   if (!force && pk === pillKey && ga(mPill, VIS) === '1') return;
   pillKey = pk;
   const snap = Boolean(force || !lastRow || lastRow === row || isReduced());
-  if (snap) sa(mPill, 'data-instant', '1'); else ra(mPill, 'data-instant');
+  if (snap) sa(mPill, DINST, '1'); else ra(mPill, DINST);
   mPill.style.width = `${pw}px`; mPill.style.height = `${ph}px`; mPill.style.transform = `translate3d(${px}px,${py}px,0)`;
   sa(mPill, VIS, '1'); sa(list, MERCURY_READY, '1'); lastRow = row;
-  if (snap && typeof root.requestAnimationFrame === 'function') { if (mRaf) root.cancelAnimationFrame?.(mRaf); mRaf = root.requestAnimationFrame(() => { mRaf = 0; if (!destroyed && mPill) ra(mPill, 'data-instant'); }); }
+  if (snap && typeof root.requestAnimationFrame === 'function') { if (mRaf) root.cancelAnimationFrame?.(mRaf); mRaf = root.requestAnimationFrame(() => { mRaf = 0; if (!destroyed && mPill) ra(mPill, DINST); }); }
  }
 
  function refreshPartIds() {
@@ -352,19 +371,19 @@ function createIconsStatusController(doc, opts) {
 
  function isHdrHid(hdr, list) {
   if (dead(hdr)) return true;
-  const isPart = Boolean(hdr.classList?.contains?.('ag-prism-part-proj-btn'));
-  const cGrid = isPart ? (cl(hdr, '.ag-prism-part-grid[data-collapsed="1"]') || (cl(hdr, '.ag-prism-part-section[data-collapsed="true"]') ? cl(hdr, '.ag-prism-part-grid') : null)) : null;
-  for (let inG = Boolean(cGrid), cur = hdr; cur && cur !== list && cur !== doc && cur !== de(); cur = cur.parentElement || cur.parentNode) {
+  const isP = Boolean(hdr.classList?.contains?.(`${PP}proj-btn`));
+  const cG = isP ? (cl(hdr, `.${PP}grid[data-collapsed="1"]`) || (cl(hdr, `.${PP}section[data-collapsed="true"]`) ? cl(hdr, `.${PP}grid`) : null)) : null;
+  for (let inG = Boolean(cG), cur = hdr; cur && cur !== list && cur !== doc && cur !== de(); cur = cur.parentElement || cur.parentNode) {
    if (cur.hidden === true || ga(cur, AHID) === 'true' || ga(cur, 'data-ch17-hidden') === '1' || ga(cur, 'data-ag-pp-hidden') === '1') return true;
-   if (!isPart && partIds.size) { const sid = ga(cur, 'data-sidebar-section-drop-id') || ga(cur, 'data-sidebar-section-id'); if (sid && partIds.has(sid)) return true; }
+   if (!isP && partIds.size) { const sid = ga(cur, `${SS}drop-id`) || ga(cur, `${SS}id`); if (sid && partIds.has(sid)) return true; }
    const st = cur.style;
    if (st?.display === 'none' || (!inG && (st?.visibility === 'hidden' || st?.pointerEvents === 'none'))) return true;
-   if (cur === cGrid) inG = false;
+   if (cur === cG) inG = false;
   }
   return false;
  }
 
- const listWsHdrs = (list) => { if (!list?.querySelectorAll) return []; refreshPartIds(); return Array.from(qsa(list, '.ag-prism-part-proj-btn')).concat(Array.from(qsa(list, PROJ_HDR))).filter((h) => !isHdrHid(h, list)); };
+ const listWsHdrs = (list) => { if (!list?.querySelectorAll) return []; refreshPartIds(); return Array.from(qsa(list, `.${PP}proj-btn`)).concat(Array.from(qsa(list, PROJ_HDR))).filter((h) => !isHdrHid(h, list)); };
 
  function collectWs(list) {
   const out = [], seenI = new Set(), seenN = new Set();
@@ -373,11 +392,11 @@ function createIconsStatusController(doc, opts) {
    const name = wsName(hdr), id = wsId(hdr), norm = name.toLowerCase();
    if (!name || (id ? seenI.has(id) : seenN.has(norm))) continue;
    if (id) seenI.add(id); seenN.add(norm);
-   const grp = cl(hdr, '.ag-prism-part-project') || cl(hdr, '[data-sidebar-section-drop-id],[data-sidebar-section-id]') || cl(hdr, T('project-header-container'))?.parentElement || hdr.parentElement?.parentElement;
+   const grp = cl(hdr, `.${PP}project`) || cl(hdr, `[${SS}drop-id],[${SS}id]`) || cl(hdr, T('project-header-container'))?.parentElement || hdr.parentElement?.parentElement;
    let active = false, tier = 'none';
    for (const row of qsa(grp, `${ROW_SB},${ROW_PP}`)) {
     if (isSel(row)) active = true;
-    const t = toTier(ga(qs(row, '.ag-br-status-slot'), DST) || (ga(row, 'data-ag-cs-row-running') === '1' ? 'thinking' : 'idle'));
+    const t = toTier(ga(qs(row, SLOT_S), DST) || (ga(row, ROW_RUN) === '1' ? 'thinking' : 'idle'));
     if (TIER_RANK[t] > TIER_RANK[tier]) tier = t;
    }
    out.push({ id, name, norm, active, tier });
@@ -390,28 +409,26 @@ function createIconsStatusController(doc, opts) {
   const html = de(), tb = qs(doc, TOGGLE_SEL);
   if (ga(html, CS_COL) === '1') ra(html, CS_COL);
   if (ga(tb, AEXP) === 'false') { gClick = true; ok(() => tb.click()); gClick = false; }
-  schedSync(20);
-  expTmr = clrT(expTmr);
+  schedSync(20); expTmr = clrT(expTmr);
   expTmr = setT(() => {
    expTmr = 0; if (destroyed) return;
    const hdrs = listWsHdrs(qs(doc, LIST_SEL)), live = (id && hdrs.find((h) => wsId(h) === id)) || hdrs.find((h) => wsName(h).toLowerCase() === norm) || null;
    if (dead(live)) return;
-   const sec = cl(live, '.ag-prism-part-section[data-collapsed="true"]');
-   if (sec) ok(() => qs(sec, '.ag-prism-part-sec-toggle')?.click?.());
+   const sec = cl(live, `.${PP}section[data-collapsed="true"]`);
+   if (sec) ok(() => qs(sec, `.${PP}sec-toggle`)?.click?.());
    if (ga(live, AEXP) === 'false') ok(() => live.click());
    ok(() => live.scrollIntoView?.({ block: 'nearest', behavior: isReduced() ? 'auto' : 'smooth' }));
    if (wsHiEl && wsHiEl !== live) ra(wsHiEl, WS_HILITE);
-   wsHiEl = live; sa(live, WS_HILITE, '1');
-   wsHiTmr = clrT(wsHiTmr);
+   wsHiEl = live; sa(live, WS_HILITE, '1'); wsHiTmr = clrT(wsHiTmr);
    if (typeof root.setTimeout === 'function') wsHiTmr = setT(() => { wsHiTmr = 0; if (wsHiEl) ra(wsHiEl, WS_HILITE); wsHiEl = null; }, 700);
   }, 95);
  }
 
  function restoreSidebar() {
   if (destroyed || (root.innerWidth || 0) < 1080 || Date.now() - manColAt <= 800) return;
-  const html = de(), tb = qs(doc, TOGGLE_SEL), stillCol = ga(html, CS_COL) === '1' || ga(tb, AEXP) === 'false';
+  const html = de(), tb = qs(doc, TOGGLE_SEL), sc = ga(html, CS_COL) === '1' || ga(tb, AEXP) === 'false';
   if (ga(html, CS_COL) === '1') ra(html, CS_COL);
-  if (stillCol && tb && ga(tb, AEXP) !== 'true') { gClick = true; ok(() => tb.click()); gClick = false; }
+  if (sc && tb && ga(tb, AEXP) !== 'true') { gClick = true; ok(() => tb.click()); gClick = false; }
   schedSync(16);
  }
 
@@ -431,33 +448,39 @@ function createIconsStatusController(doc, opts) {
    ok(() => { if (typeof root.CustomEvent === 'function') root.dispatchEvent?.(new root.CustomEvent('ag-borealis-sidebar-toggle', { detail: { expanded: !next, collapsed: next } })); root.__agPrismBorealis?.onSidebarToggle?.({ expanded: !next, collapsed: next }); });
   }
   const list = qs(doc, LIST_SEL); if (!list) return;
-  if (!railBox || railBox.parentNode !== list) { rm(railBox); railBox = mk(doc, 'div', 'ag-br-rail-monograms', { role: 'list' }, 1); list.appendChild(railBox); railSig = ''; }
+  if (!railBox || railBox.parentNode !== list) { rm(railBox); railBox = mk(doc, 'div', `${RL}monograms`, { role: 'list' }, 1); list.appendChild(railBox); railSig = ''; }
   if (!next) return;
   const wsList = collectWs(list), sig = wsList.map((w) => `${w.id || w.norm}:${w.name}:${w.active ? 1 : 0}:${w.tier}`).join('|');
   if (sig === railSig) return;
   railSig = sig;
   while (railBox.firstChild) railBox.removeChild(railBox.firstChild);
   if (!wsList.length) return;
-  railBox.appendChild(mk(doc, 'div', 'ag-br-rail-divider', { [AHID]: 'true' }));
+  railBox.appendChild(mk(doc, 'div', `${RL}divider`, { [AHID]: 'true' }));
   const kit = getKit();
   for (const ws of wsList) {
-   const btn = mk(doc, 'button', 'ag-br-rail-mono-btn', { role: 'listitem', [RAIL_TIP]: ws.name, [RAIL_TIER]: ws.tier, 'aria-label': ws.name });
+   const btn = mk(doc, 'button', `${RL}mono-btn`, { role: 'listitem', [RAIL_TIP]: ws.name, [RAIL_TIER]: ws.tier, 'aria-label': ws.name });
    btn.type = 'button'; if (ws.id) sa(btn, 'data-project-id', ws.id); if (ws.active) sa(btn, 'data-active', '1');
    const folder = ok(() => kit?.iconWorkspaceFolder?.(16));
    if (folder) { tagKit(folder); btn.appendChild(folder); } else btn.textContent = ws.name.slice(0, 1).toUpperCase();
-   if (ws.tier !== 'none') btn.appendChild(mk(doc, 'span', 'ag-br-rail-status-dot', { 'data-tier': ws.tier, [AHID]: 'true' }));
+   if (ws.tier !== 'none') btn.appendChild(mk(doc, 'span', `${RL}status-dot`, { 'data-tier': ws.tier, [AHID]: 'true' }));
    btn.addEventListener('click', () => { hideTooltip(); expandFocusWs(ws.id, ws.norm); });
    railBox.appendChild(btn);
   }
  }
 
  const schedSync = (ms) => { if (!destroyed && !locTmr) locTmr = setT(() => { locTmr = 0; if (!destroyed) { syncRail(); syncPill(false); syncCaretSt(); } }, ms || 16); };
+ const hasHcSlot = () => { for (const k of slots.keys()) if (k.startsWith('hc:')) return true; return false; };
+ const schedHc = (ms) => { if (!destroyed && !hcTmr) hcTmr = setT(() => { hcTmr = 0; if (!destroyed) syncStatuses(); }, ms || 16); };
 
  function setupWatchers() {
   if (listeners.length === 0 && doc?.addEventListener) {
    const addL = (t, ev, fn, cap) => { if (t?.addEventListener) { t.addEventListener(ev, fn, cap); listeners.push([t, ev, fn, cap]); } };
    const flipMan = () => { if (!isCollapsed) { wantExp = false; manColAt = Date.now(); auxUntil = 0; } else { wantExp = true; manColAt = 0; } };
-   addL(doc, 'pointerover', (e) => { const s = cl(e.target, '.ag-br-status-slot'); if (s) { if (s !== tipAnchor) showTooltip(s, 'status'); return; } if (isCollapsed) { const rb = cl(e.target, RAIL_TIP_SEL); if (rb && rb !== tipAnchor) showTooltip(rb, 'rail'); } }, true);
+   addL(doc, 'pointerover', (e) => {
+    const s = cl(e.target, SLOT_S); if (s) { if (s !== tipAnchor) showTooltip(s, 'status'); return; }
+    if (isCollapsed) { const rb = cl(e.target, RAIL_TIP_SEL); if (rb && rb !== tipAnchor) showTooltip(rb, 'rail'); }
+    else if (cl(e.target, `${ROW_SB},${ROW_PP}`)) { hcTmr2 = clrT(hcTmr2); hcTmr2 = setT(() => { hcTmr2 = 0; if (!destroyed && qs(doc, HC_SEL)) syncStatuses(); }, 340); }
+   }, true);
    addL(doc, 'pointerout', (e) => { if (tipAnchor && (!e.relatedTarget || !tipAnchor.contains?.(e.relatedTarget)) && (e.target === tipAnchor || tipAnchor.contains?.(e.target))) hideTooltip(); }, true);
    addL(doc, 'pointerdown', () => { if (tipAnchor) hideTooltip(); }, true);
    addL(doc, 'click', (e) => {
@@ -483,6 +506,7 @@ function createIconsStatusController(doc, opts) {
   });
   const tb = qs(doc, TOGGLE_SEL);
   if (tb !== obsToggle) { off(toggleObs); toggleObs = null; obsToggle = tb; if (tb) toggleObs = mkObs(tb, { attributes: true, attributeFilter: [AEXP] }, () => schedSync(0)); }
+  if (!bodyObs && doc?.body) bodyObs = mkObs(doc.body, { childList: true }, () => { if (!destroyed && (qs(doc, HC_SEL) || hasHcSlot())) schedHc(16); });
  }
 
  function sync(nextPolarity, nextSuspended) {
@@ -498,11 +522,11 @@ function createIconsStatusController(doc, opts) {
  function destroy() {
   if (destroyed) return;
   destroyed = true; hideTooltip();
-  for (const t of [locTmr, expTmr, wsHiTmr, auxTmr]) if (t) root.clearTimeout?.(t);
-  locTmr = expTmr = wsHiTmr = auxTmr = 0;
+  for (const t of [locTmr, expTmr, wsHiTmr, auxTmr, hcTmr, hcTmr2]) if (t) root.clearTimeout?.(t);
+  locTmr = expTmr = wsHiTmr = auxTmr = hcTmr = hcTmr2 = 0;
   if (mRaf) { root.cancelAnimationFrame?.(mRaf); mRaf = 0; }
   if (wsHiEl) { ra(wsHiEl, WS_HILITE); wsHiEl = null; }
-  off(htmlObs); off(toggleObs); htmlObs = toggleObs = obsToggle = null; detachList();
+  off(htmlObs); off(toggleObs); off(bodyObs); htmlObs = toggleObs = obsToggle = bodyObs = null; detachList();
   for (const [t, ev, fn, cap] of listeners) ok(() => t.removeEventListener?.(ev, fn, cap));
   listeners.length = 0; ok(() => unsubAv?.()); unsubAv = null; ok(() => stEng?.destroy?.()); stEng = null;
   ra(de(), COLLAPSED_ATTR); ra(mList, MERCURY_READY);

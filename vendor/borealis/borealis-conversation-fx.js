@@ -10,68 +10,54 @@
   const TOOL_CAP_ATTR = 'data-ag-br-tool-capsule';
   const MSG_FOOTER_ATTR = 'data-ag-br-msg-footer';
 
-  function svgNode(doc, tag, attrs) {
-    const el = doc.createElementNS(SVG_NS, tag);
-    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  function mkEl(doc, tag, cls, attrs, text) {
+    const el = doc.createElement(tag);
+    if (cls) el.className = cls;
+    if (attrs) for (const k in attrs) el.setAttribute(k, String(attrs[k]));
+    if (text != null) el.textContent = text;
     return el;
   }
 
-  /* Calm 15px 4323 Star-Flower outline for completed thinking/worked rows (replaces gear silhouette) */
+  function svgNode(doc, tag, attrs) {
+    const el = doc.createElementNS(SVG_NS, tag);
+    for (const k in attrs) el.setAttribute(k, String(attrs[k]));
+    return el;
+  }
+
   function buildDoneStarFlowerSvg(doc) {
-    const svg = svgNode(doc, 'svg', {
-      class: 'v4-done-flower-svg', viewBox: '0 0 16 16', width: '15', height: '15',
-      fill: 'none', stroke: 'currentColor', 'stroke-width': '1.25',
-      'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
-    });
-    svg.appendChild(svgNode(doc, 'path', {
-      d: 'M8 1.8 C8.75 5.25 10.75 7.25 14.2 8 C10.75 8.75 8.75 10.75 8 14.2 C7.25 10.75 5.25 8.75 1.8 8 C5.25 7.25 7.25 5.25 8 1.8 Z',
-    }));
-    svg.appendChild(svgNode(doc, 'path', {
-      d: 'M4.2 4.2 L5.55 5.55 M11.8 4.2 L10.45 5.55 M4.2 11.8 L5.55 10.45 M11.8 11.8 L10.45 10.45',
-      opacity: '0.48', 'stroke-width': '1.1',
-    }));
+    const svg = svgNode(doc, 'svg', { class: 'v4-done-flower-svg', viewBox: '0 0 16 16', width: 15, height: 15, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.25, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+    svg.appendChild(svgNode(doc, 'path', { d: 'M8 1.8 C8.75 5.25 10.75 7.25 14.2 8 C10.75 8.75 8.75 10.75 8 14.2 C7.25 10.75 5.25 8.75 1.8 8 C5.25 7.25 7.25 5.25 8 1.8 Z' }));
+    svg.appendChild(svgNode(doc, 'path', { d: 'M4.2 4.2 L5.55 5.55 M11.8 4.2 L10.45 5.55 M4.2 11.8 L5.55 10.45 M11.8 11.8 L10.45 10.45', opacity: 0.48, 'stroke-width': 1.1 }));
     return svg;
   }
 
-  /* Refined 14px minimalist fine-stroke outline tool row icons (zero heavy filled black circles/blocks) */
   function buildFineToolIconSvg(doc, kind) {
-    const svg = svgNode(doc, 'svg', {
-      class: 'v4-tool-icon-svg', viewBox: '0 0 16 16', width: '14', height: '14',
-      fill: 'none', stroke: 'currentColor', 'stroke-width': '1.35',
-      'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
-    });
+    const svg = svgNode(doc, 'svg', { class: 'v4-tool-icon-svg', viewBox: '0 0 16 16', width: 14, height: 14, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.35, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
     const specs = {
-      'terminal-run': [['rect', { x: '2', y: '2.8', width: '12', height: '10.4', rx: '2.4' }], ['path', { d: 'M5 6.4 L7 8.1 L5 9.8 M8.4 9.8 H11' }]],
-      'web-research': [['circle', { cx: '7.2', cy: '7.2', r: '4.2' }], ['path', { d: 'M10.4 10.4 L13.4 13.4' }]],
+      'terminal-run': [['rect', { x: 2, y: 2.8, width: 12, height: 10.4, rx: 2.4 }], ['path', { d: 'M5 6.4 L7 8.1 L5 9.8 M8.4 9.8 H11' }]],
+      'web-research': [['circle', { cx: 7.2, cy: 7.2, r: 4.2 }], ['path', { d: 'M10.4 10.4 L13.4 13.4' }]],
       'code-edit': [['path', { d: 'M4.2 2.4 H9.2 L12.2 5.4 V13.6 H4.2 Z' }], ['path', { d: 'M9 2.5 V5.5 H12 M6.2 8.4 H10 M6.2 10.8 H8.8' }]],
-      'approval-confirmed': [['circle', { cx: '8', cy: '8', r: '5.5' }], ['path', { d: 'M5.6 8.1 L7.3 9.8 L10.6 6.3' }]],
-      generic: [['rect', { x: '2.6', y: '3.2', width: '10.8', height: '9.6', rx: '2.4' }], ['path', { d: 'M5.4 6.6 H10.6 M5.4 9.4 H8.6' }]],
+      'approval-confirmed': [['circle', { cx: 8, cy: 8, r: 5.5 }], ['path', { d: 'M5.6 8.1 L7.3 9.8 L10.6 6.3' }]],
+      generic: [['rect', { x: 2.6, y: 3.2, width: 10.8, height: 9.6, rx: 2.4 }], ['path', { d: 'M5.4 6.6 H10.6 M5.4 9.4 H8.6' }]],
     };
     const items = specs[kind] || specs.generic;
     for (let i = 0; i < items.length; i += 1) svg.appendChild(svgNode(doc, items[i][0], items[i][1]));
     return svg;
   }
 
-  const THINK_SEL = [
-    '[data-testid="conversation-view"] [data-testid="worked-for-collapsible"]',
-    '[data-testid="conversation-view"] [data-testid="thinking-collapsible-trigger"]',
-  ].join(', ');
-
-  /* Real Antigravity 2.41.1 + offline replica tool call / command / task rows (T-17: step-plan-item excluded) */
+  const CV = '[data-testid="conversation-view"] ';
+  const THINK_SEL = ['[data-testid="worked-for-collapsible"]', '[data-testid="thinking-collapsible-trigger"]'].map((s) => CV + s).join(', ');
   const TOOL_SEL = [
-    '[data-testid="conversation-view"] [data-testid="tool-call-row"]',
-    '[data-testid="conversation-view"] [data-testid="tool-group-collapsible"]',
-    '[data-testid="conversation-view"] [data-testid="running-row"]',
-    '[data-testid="conversation-view"] [data-testid="background-task-row"]',
-    '[data-testid="conversation-view"] [data-testid="tool-group-collapsible"] + div > div[aria-expanded]',
-    '[data-testid="conversation-view"] [data-testid="tool-group-collapsible"] + div button[aria-expanded]:not([data-testid])',
-    '[data-testid="conversation-view"] [data-testid="worked-for-collapsible"] + div button[aria-expanded]:not([data-testid])',
-  ].join(', ');
+    '[data-testid="tool-call-row"]', '[data-testid="tool-group-collapsible"]', '[data-testid="running-row"]',
+    '[data-testid="background-task-row"]', '[data-testid="tool-group-collapsible"] + div > div[aria-expanded]',
+    '[data-testid="tool-group-collapsible"] + div button[aria-expanded]:not([data-testid])',
+    '[data-testid="worked-for-collapsible"] + div button[aria-expanded]:not([data-testid])',
+  ].map((s) => CV + s).join(', ');
 
   const DONE_THINK_TEXT_RE = /^(?:worked|thought)\s+for\s+\d|^(?:\u5df2\u601d\u8003|\u5df2\u5de5\u4f5c|\u5df2\u63a2\u7d22|\u5df2\u68c0\u67e5|\u5df2\u8bfb\u53d6)\s*\d*/i;
   const LIVE_THINK_TEXT_RE = /\b(?:thinking|working|exploring|searching|analyzing|planning|running)\b|\u6b63\u5728\u601d\u8003|\u601d\u8003\u4e2d|\u6b63\u5728\u63a2\u7d22|\u8fd0\u884c\u4e2d/i;
   const CHEVRON_CLASS_RE = /chevron|caret|arrow-down|arrow-right/i;
-  const SUBAGENT_BAR_RE = /\b\d+\s+subagents?\s+running\b|\d+\s*\u4e2a\u5b50(?:\u4ee3\u7406|\u667a\u80fd\u4f53)/i;
+  const SUBAGENT_BAR_RE = /\b\d+\s+subagents?\s+running\b|\d+\s*\u4e2a\u5b50(?:\u4ee3\u7406|\u667a\u80fd\u4f53)|\u6b63\u5728\u7b49\u5f85|\bwaiting\s+for\b/i;
   const STREAM_ANY_SEL = '[data-testid="input-cancel-button"], [data-testid="stop-button"], [data-ag-cs-thought-streaming="1"], [data-op-thought-state="streaming"]';
 
   function tagKitSvgs(node) {
@@ -279,25 +265,13 @@
       return false;
     }
 
-    function makePrefixWrap(phase) {
-      const wrap = doc.createElement('span');
-      wrap.className = 'ag-br-think-prefix-wrap';
-      wrap.setAttribute(OWNED_ATTR, '1');
-      wrap.setAttribute('data-testid', 'borealis-thinking-core');
-      wrap.setAttribute('data-phase', phase);
-      wrap.setAttribute('aria-hidden', 'true');
-      return wrap;
-    }
+    const makePrefixWrap = (phase) => mkEl(doc, 'span', 'ag-br-think-prefix-wrap', { [OWNED_ATTR]: '1', 'data-testid': 'borealis-thinking-core', 'data-phase': phase, 'aria-hidden': 'true' });
 
     function mountStaticDonePrefix(hostEl) {
-      const prefixWrap = makePrefixWrap('done');
-      const doneLayer = doc.createElement('span');
-      doneLayer.className = 'v4-done-mark-layer';
-      const star = buildDoneStarFlowerSvg(doc);
+      const prefixWrap = makePrefixWrap('done'), doneLayer = mkEl(doc, 'span', 'v4-done-mark-layer'), star = buildDoneStarFlowerSvg(doc);
       tagKitSvgs(star); doneLayer.appendChild(star); prefixWrap.appendChild(doneLayer);
       hideLeadingNativeSvg(hostEl);
-      if (hostEl.firstChild) hostEl.insertBefore(prefixWrap, hostEl.firstChild);
-      else hostEl.appendChild(prefixWrap);
+      if (hostEl.firstChild) hostEl.insertBefore(prefixWrap, hostEl.firstChild); else hostEl.appendChild(prefixWrap);
       return { theater: null, prefixWrap, wavyRail: null, wasLive: false, lightweight: true };
     }
 
@@ -461,7 +435,6 @@
       for (let i = 0; i < list.length; i += 1) {
         const sp = list[i];
         if (!sp || sp.isConnected === false || sp.hidden || sp.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
-        if (sp.getAttribute?.('aria-hidden') === 'true' && String(sp.tagName || '').toLowerCase() !== 'svg') continue;
         const selfHidden = Boolean(sp.matches?.(SELF_HIDE_SEL) || sp.closest?.(SELF_HIDE_SEL));
         if (sp.style?.display === 'none' && !selfHidden) continue;
         return true;
@@ -504,8 +477,7 @@
         }
         const kind = classifyToolKind(row), iconEl = buildFineToolIconSvg(doc, kind);
         tagKitSvgs(iconEl); hideLeadingNativeSvg(row);
-        const wrap = doc.createElement('span');
-        wrap.className = 'ag-br-tool-icon'; wrap.setAttribute(OWNED_ATTR, '1'); wrap.setAttribute('data-tool-kind', kind); wrap.setAttribute('aria-hidden', 'true');
+        const wrap = mkEl(doc, 'span', 'ag-br-tool-icon', { [OWNED_ATTR]: '1', 'data-tool-kind': kind, 'aria-hidden': 'true' });
         wrap.appendChild(iconEl);
         if (row.firstChild) row.insertBefore(wrap, row.firstChild); else row.appendChild(wrap);
         toolIcons.set(row, { wrap, kind });
@@ -572,23 +544,32 @@
 
     function findResponseFooter(resp) {
       let cur = resp?.nextElementSibling;
-      for (let hops = 0; hops < 2 && cur; hops += 1) {
+      for (let hops = 0; hops < 3 && cur; hops += 1) {
         if (cur.matches?.('[data-testid="user-input-step"], [data-testid="agent-input-box"]')) return null;
+        const innerTb = cur.matches?.('[data-testid="cascade-system-message-toolbar"]') ? cur : cur.querySelector?.('[data-testid="cascade-system-message-toolbar"]');
+        if (innerTb) return innerTb;
         const txt = String(cur.textContent || '').trim();
-        if (SUBAGENT_BAR_RE.test(txt) && !cur.matches?.('[data-testid="cascade-system-message-toolbar"]')) {
+        if (SUBAGENT_BAR_RE.test(txt)) {
           cur.setAttribute('data-ag-br-subagent-bar', '1');
           cur = cur.nextElementSibling;
           continue;
         }
         const btns = cur.querySelectorAll?.('button:not([data-ag-prism-theme-pack-owned="1"])');
-        if (btns && btns.length >= 1 && btns.length <= 7) {
-          if (cur.getAttribute?.(MSG_FOOTER_ATTR) === '1' || cur.matches?.('[data-testid="cascade-system-message-toolbar"]') || txt.length < 64) {
-            return cur;
-          }
-        }
+        if (btns && btns.length >= 1 && btns.length <= 7 && (cur.getAttribute?.(MSG_FOOTER_ATTR) === '1' || txt.length < 64)) return cur;
         cur = cur.nextElementSibling;
       }
       return null;
+    }
+
+    function tagToolbarStatusKids(tb) {
+      const kids = tb?.children || [];
+      for (let k = 0; k < kids.length; k += 1) {
+        const ch = kids[k];
+        if (ch.getAttribute?.(OWNED_ATTR) === '1') continue;
+        if (ch.getAttribute?.('data-testid') === 'idle-status-text' || SUBAGENT_BAR_RE.test(String(ch.textContent || ''))) {
+          if (ch.getAttribute?.('data-ag-br-subagent-bar') !== '1') ch.setAttribute('data-ag-br-subagent-bar', '1');
+        }
+      }
     }
 
     function syncMessageFooters() {
@@ -598,34 +579,34 @@
       for (const [sib, badge] of Array.from(completionBadges.entries())) {
         if (!sib || sib.isConnected === false) { try { badge?.remove?.(); } catch {} completionBadges.delete(sib); }
       }
+      const toolbars = doc.querySelectorAll('[data-testid="conversation-view"] [data-testid="cascade-system-message-toolbar"]');
+      for (let t = 0; t < toolbars.length; t += 1) {
+        const tb = toolbars[t];
+        if (tb.getAttribute?.(MSG_FOOTER_ATTR) !== '1') { tb.setAttribute(MSG_FOOTER_ATTR, '1'); markedFooters.add(tb); }
+        tagToolbarStatusKids(tb);
+      }
       for (let i = 0; i < responses.length; i += 1) {
         const resp = responses[i], sib = findResponseFooter(resp);
         if (!sib) continue;
         if (sib.getAttribute?.(MSG_FOOTER_ATTR) !== '1') { sib.setAttribute(MSG_FOOTER_ATTR, '1'); markedFooters.add(sib); }
-        const kids = sib.children || [];
-        for (let k = 0; k < kids.length; k += 1) {
-          if (kids[k].getAttribute?.(OWNED_ATTR) !== '1' && SUBAGENT_BAR_RE.test(String(kids[k].textContent || ''))) kids[k].setAttribute('data-ag-br-subagent-bar', '1');
-        }
+        tagToolbarStatusKids(sib);
         if ((streaming && i === responses.length - 1) || completionBadges.has(sib)) continue;
         const info = extractTurnCompletionInfo(resp), isFiles = info.variant === 'files';
-        const badge = doc.createElement(isFiles ? 'button' : 'div');
+        const badge = mkEl(doc, isFiles ? 'button' : 'div', 'ag-br-completion-badge', { [OWNED_ATTR]: '1', 'data-testid': 'borealis-completion-badge', 'data-variant': info.variant });
         if (isFiles) badge.type = 'button';
-        badge.className = 'ag-br-completion-badge';
-        badge.setAttribute(OWNED_ATTR, '1'); badge.setAttribute('data-testid', 'borealis-completion-badge'); badge.setAttribute('data-variant', info.variant);
-        const stamp = doc.createElement('span'); stamp.className = 'ag-br-comp-stamp'; stamp.setAttribute('aria-hidden', 'true');
+        const stamp = mkEl(doc, 'span', 'ag-br-comp-stamp', { 'aria-hidden': 'true' });
         stamp.appendChild(buildCompletionStampSvg(info.variant)); badge.appendChild(stamp);
-        const meta = doc.createElement('span'); meta.className = 'ag-br-comp-meta';
+        const meta = mkEl(doc, 'span', 'ag-br-comp-meta');
         if (isFiles) {
           meta.textContent = info.elapsed ? `${info.elapsed} \u00b7 ${info.fileCount} \u6587\u4ef6` : `${info.fileCount} \u6587\u4ef6\u53d8\u66f4`;
           badge.appendChild(meta);
           if (info.added > 0 || info.removed > 0) {
-            const dw = doc.createElement('span'); dw.className = 'ag-br-comp-diff';
-            const a = doc.createElement('span'); a.className = 'is-add'; a.textContent = `+${info.added}`;
-            const d = doc.createElement('span'); d.className = 'is-del'; d.textContent = `-${info.removed}`;
-            dw.appendChild(a); dw.appendChild(d); badge.appendChild(dw);
+            const dw = mkEl(doc, 'span', 'ag-br-comp-diff');
+            dw.appendChild(mkEl(doc, 'span', 'is-add', null, `+${info.added}`));
+            dw.appendChild(mkEl(doc, 'span', 'is-del', null, `-${info.removed}`));
+            badge.appendChild(dw);
           }
-          const chev = doc.createElement('span'); chev.className = 'ag-br-comp-chev'; chev.setAttribute('aria-hidden', 'true'); chev.textContent = '\u203a';
-          badge.appendChild(chev);
+          badge.appendChild(mkEl(doc, 'span', 'ag-br-comp-chev', { 'aria-hidden': 'true' }, '\u203a'));
           badge.addEventListener('click', (ev) => {
             ev.preventDefault(); ev.stopPropagation();
             if (info.card && info.card.isConnected !== false) info.card.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
@@ -648,6 +629,13 @@
 
     function syncFloatingToolbar() {
       if (!doc?.querySelectorAll) return;
+      const inlineImgs = doc.querySelectorAll(`${CV}.inline-pill img, ${CV}button[title="Swarm"] img`);
+      for (let i = 0; i < inlineImgs.length; i += 1) {
+        const im = inlineImgs[i];
+        if (im.getAttribute?.('loading') === 'lazy' || im.getAttribute?.('decoding') === 'async') {
+          try { im.loading = 'eager'; im.decoding = 'sync'; im.removeAttribute?.('loading'); im.decode?.().catch?.(() => {}); } catch {}
+        }
+      }
       for (const el of Array.from(selLabels)) if (!el || el.isConnected === false) selLabels.delete(el);
       const btns = doc.querySelectorAll('[data-testid="selection-toolbar"] button, .agy-selection-toolbar button');
       for (let i = 0; i < btns.length; i += 1) {

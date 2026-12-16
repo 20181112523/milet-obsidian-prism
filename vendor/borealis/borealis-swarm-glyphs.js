@@ -60,7 +60,6 @@
   function isNativeSpinnerAlive(sp) {
     if (!sp || sp.isConnected === false || sp.hidden) return false;
     if (sp.closest?.('[data-ag-prism-theme-pack-owned="1"]')) return false;
-    if (sp.getAttribute?.('aria-hidden') === 'true' && String(sp.tagName || '').toLowerCase() !== 'svg') return false;
     const selfHidden = Boolean(sp.matches?.(SELF_HIDE_SEL) || sp.closest?.(SELF_HIDE_SEL));
     return sp.style?.display !== 'none' || selfHidden;
   }

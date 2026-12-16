@@ -11,6 +11,7 @@ const LEAD_SWAPPED = 'data-ag-br-icon-lead';
 const BRAND_SWAPPED = 'data-ag-br-brand-swapped';
 const NAV_BTN = 'data-ag-br-nav-btn';
 const KIT_SVG = 'data-ag-br-kit-svg';
+const ICON_WRAP = 'data-ag-br-icon-wrap';
 
 const T = (s) => `[data-testid="${s}"]`;
 const BRAND_SEL = `${T('app-logo-menu-trigger')},${T('app-icon-new-conversation-button')}`;
@@ -198,58 +199,31 @@ function readBtnSignal(el) {
  return parts.filter(Boolean).join(' ').toLowerCase();
 }
 
-function classifyActionBtn(btn) {
- const sig = readBtnSignal(btn);
- if (/copied|已复制|lucide-check\b/.test(sig)) return [0, 'check'];
- if (/copy|复制|lucide-copy|lucide-clipboard/.test(sig)) return [1, 'copy'];
- if (/fork|branch|分支|lucide-git-branch|lucide-git-fork/.test(sig)) return [0, 'git-branch'];
- if (/thumbs?-?up|good|upvote|\blike\b|好评|点赞|赞/.test(sig)) return [0, 'thumb-up'];
- if (/thumbs?-?down|bad|downvote|dislike|差评|点踩|踩/.test(sig)) return [0, 'thumb-down'];
- if (/retry|regenerate|重试|重新生成|lucide-refresh|lucide-rotate/.test(sig)) return [0, 'refresh'];
- if (/revert|undo|回退|撤回|lucide-undo|lucide-history/.test(sig)) return [1, 'history'];
- if (/\bpin\b|unpin|置顶|lucide-pin/.test(sig)) return [0, 'pin'];
- if (/rename|edit|重命名|编辑|lucide-pencil|lucide-pen/.test(sig)) return [0, 'pencil'];
- if (/delete|remove|trash|删除|移除|lucide-trash/.test(sig)) return [0, 'trash'];
- if (/more|menu|更多|lucide-ellipsis|lucide-more/.test(sig)) return [0, 'more-h'];
- return null;
-}
-
-function classifyOverviewRow(row) {
- const sig = readBtnSignal(row);
- if (/review|diff|change|审查|变更/.test(sig)) return 'diff';
- if (/file|explorer|文件/.test(sig)) return 'folder';
- if (/term|shell|终端/.test(sig)) return 'terminal';
- if (/browser|web|浏览器/.test(sig)) return 'globe';
- if (/question|ask|旁路提问|提问/.test(sig)) return 'ask-bubble';
- if (/plugin|mcp|插件/.test(sig)) return 'plugins';
- if (/artifact|产物|工件/.test(sig)) return 'layers';
- if (/goal|task|目标/.test(sig)) return 'target';
- return '';
-}
-
-function classifySettingsNav(item) {
- const sig = readBtnSignal(item);
- if (/account|profile|账户|帳戶|账号|帳號/.test(sig)) return 'user';
- if (/appearance|theme|外观|外觀|主题/.test(sig)) return 'palette';
- if (/general|常规|常規|通用/.test(sig)) return 'sliders';
- if (/application|\bapp\b|应用|應用/.test(sig)) return 'app-grid';
- if (/shortcut|keybind|hotkey|快捷键|快捷鍵/.test(sig)) return 'keyboard';
- if (/notif|通知/.test(sig)) return 'bell';
- if (/model|模型/.test(sig)) return 'cpu';
- if (/env|environment|runtime|环境|環境/.test(sig)) return 'env-box';
- if (/browser|浏览器|瀏覽器/.test(sig)) return 'globe';
- if (/project|workspace|项目|項目|工作区/.test(sig)) return 'workspace-box';
- if (/conversation|chat|session|会话|會話|对话/.test(sig)) return 'message-square';
- if (/feedback|反馈|反饋|bug|report/.test(sig)) return 'feedback';
- if (/editor|编辑器|編輯器/.test(sig)) return 'code';
- if (/privacy|security|perm|隐私|安全|权限/.test(sig)) return 'shield';
- if (/plugin|mcp|ext|插件/.test(sig)) return 'plugins';
- if (/agent|swarm|代理/.test(sig)) return 'sparkle';
- if (/voice|audio|语音|語音/.test(sig)) return 'mic';
- if (/billing|plan|usage|quota|配额|账单|订阅/.test(sig)) return 'bolt';
- if (/help|about|support|帮助|关于/.test(sig)) return 'help-circle';
- return '';
-}
+const matchTab = (el, tab) => { const s = readBtnSignal(el); for (const r of tab) if (r[0].test(s)) return r[1]; return null; };
+const ACT_TAB = [
+ [/copied|已复制|lucide-check\b/, [0, 'check']], [/copy|复制|lucide-copy|lucide-clipboard/, [1, 'copy']],
+ [/fork|branch|分支|lucide-git-branch|lucide-git-fork/, [0, 'git-branch']], [/thumbs?-?up|good|upvote|\blike\b|好评|点赞|赞/, [0, 'thumb-up']],
+ [/thumbs?-?down|bad|downvote|dislike|差评|点踩|踩/, [0, 'thumb-down']], [/retry|regenerate|重试|重新生成|lucide-refresh|lucide-rotate/, [0, 'refresh']],
+ [/revert|undo|回退|撤回|lucide-undo|lucide-history/, [1, 'history']], [/\bpin\b|unpin|置顶|lucide-pin/, [0, 'pin']],
+ [/rename|edit|重命名|编辑|lucide-pencil|lucide-pen/, [0, 'pencil']], [/delete|remove|trash|删除|移除|lucide-trash/, [0, 'trash']],
+ [/more|menu|更多|lucide-ellipsis|lucide-more/, [0, 'more-h']],
+];
+const OV_TAB = [
+ [/review|diff|change|审查|变更/, 'diff'], [/file|explorer|文件/, 'folder'], [/term|shell|终端/, 'terminal'], [/browser|web|浏览器/, 'globe'],
+ [/question|ask|旁路提问|提问/, 'ask-bubble'], [/plugin|mcp|插件/, 'plugins'], [/artifact|产物|工件/, 'layers'], [/goal|task|目标/, 'target'],
+];
+const NAV_TAB = [
+ [/account|profile|账户|帳戶|账号|帳號/, 'user'], [/appearance|theme|外观|外觀|主题/, 'palette'], [/general|常规|常規|通用/, 'sliders'],
+ [/application|\bapp\b|应用|應用/, 'app-grid'], [/shortcut|keybind|hotkey|快捷键|快捷鍵/, 'keyboard'], [/notif|通知/, 'bell'],
+ [/model|模型/, 'cpu'], [/env|environment|runtime|环境|環境/, 'env-box'], [/browser|浏览器|瀏覽器/, 'globe'],
+ [/project|workspace|项目|項目|工作区/, 'workspace-box'], [/conversation|chat|session|会话|會話|对话/, 'message-square'],
+ [/feedback|反馈|反饋|bug|report/, 'feedback'], [/editor|编辑器|編輯器/, 'code'], [/privacy|security|perm|隐私|安全|权限/, 'shield'],
+ [/plugin|mcp|ext|插件/, 'plugins'], [/agent|swarm|代理/, 'sparkle'], [/voice|audio|语音|語音/, 'mic'],
+ [/billing|plan|usage|quota|配额|账单|订阅/, 'bolt'], [/help|about|support|帮助|关于/, 'help-circle'],
+];
+const classifyActionBtn = (b) => matchTab(b, ACT_TAB);
+const classifyOverviewRow = (r) => matchTab(r, OV_TAB) || '';
+const classifySettingsNav = (i) => matchTab(i, NAV_TAB) || '';
 
 function createIconKitController(doc) {
  let destroyed = false, polarity = 'dark', brandSeq = 1;
@@ -259,6 +233,7 @@ function createIconKitController(doc) {
  const getKit = () => root.__agPrismBorealisKitEngine || null;
  const canMicro = () => typeof root.DOMParser === 'function' && typeof doc?.importNode === 'function';
  const isExcludedHost = (host) => !host || Boolean(host.hidden) || Boolean(cl(host, EXCLUDED_HOST_SEL));
+ const markWrap = (host, wrap) => { for (let p = wrap?.parentElement; p && p !== host; p = p.parentElement) sa(p, ICON_WRAP, '1'); };
 
  function hideSvg(svg) {
   if (!svg) return;
@@ -307,6 +282,7 @@ function createIconKitController(doc) {
   if (cur.mode === 0 || cur.mode === 1) ra(host, SWAPPED);
   else if (cur.mode === 2 || cur.mode === 3) ra(host, LEAD_SWAPPED);
   mIcons.delete(host);
+  for (const w of qsa(host, `[${ICON_WRAP}="1"]`)) ra(w, ICON_WRAP);
   for (const s of qsa(host, `[${HIDDEN_SVG}="1"]`)) {
    ra(s, HIDDEN_SVG);
    try { s.style?.removeProperty?.('display'); s.style?.removeProperty?.('visibility'); } catch {}
@@ -330,11 +306,13 @@ function createIconKitController(doc) {
   const cLen = host.children ? host.children.length : -1;
   if (cur && cur.wrap.parentNode && cur.specKey === specKey) {
    if (key === 'folder-arrow') syncProjectIconState(host);
+   if (cur.wrap.parentElement && cur.wrap.parentElement !== host && ga(cur.wrap.parentElement, ICON_WRAP) !== '1') markWrap(host, cur.wrap);
    // O(1) short-circuit when DOM children are unchanged
    if (cLen >= 0 && cur.childCount === cLen) return;
    if (mode === 0 || mode === 1) sa(host, SWAPPED, '1');
    keepVisible(cur.wrap);
    hideOrigSvgs(host, mode === 2 || mode === 3);
+   markWrap(host, cur.wrap);
    cur.childCount = host.children ? host.children.length : -1;
    return;
   }
@@ -357,6 +335,7 @@ function createIconKitController(doc) {
   if (anchor) anchor.parentNode.insertBefore(wrap, anchor);
   else if (host.firstChild) host.insertBefore(wrap, host.firstChild);
   else host.appendChild(wrap);
+  markWrap(host, wrap);
   mIcons.set(host, { wrap, specKey, mode, childCount: host.children ? host.children.length : -1 });
  }
 

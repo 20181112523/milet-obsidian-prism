@@ -216,7 +216,6 @@ fragColor=vec4(outC*aB*(1.-rip)+vec3(.38,.68,1.)*rip,aB*(1.-rip)+rip);
   function isSpinnerRunning(sp) {
     if (typeof mods.swarmGlyphs?.isNativeSpinnerAlive === 'function') return mods.swarmGlyphs.isNativeSpinnerAlive(sp);
     if (!sp || sp.isConnected === false || sp.hidden || sp.closest?.('[data-ag-prism-theme-pack-owned="1"]')) return false;
-    if (sp.getAttribute?.('aria-hidden') === 'true' && String(sp.tagName || '').toLowerCase() !== 'svg') return false;
     const selfHidden = Boolean(sp.matches?.(SELF_HIDE_SEL) || sp.closest?.(SELF_HIDE_SEL));
     return sp.style?.display !== 'none' || selfHidden;
   }

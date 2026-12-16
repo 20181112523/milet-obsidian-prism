@@ -125,7 +125,6 @@
     for (let i = 0; i < list.length; i += 1) {
       const sp = list[i];
       if (!sp || sp.isConnected === false || sp.hidden || sp.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
-      if (sp.getAttribute?.('aria-hidden') === 'true' && String(sp.tagName || '').toLowerCase() !== 'svg') continue;
       const selfHidden = Boolean(sp.matches?.(SELF_HIDE_SEL) || sp.closest?.(SELF_HIDE_SEL));
       if (sp.style?.display === 'none' && !selfHidden) continue;
       return true;
@@ -147,19 +146,14 @@
     return Boolean(container && String(container.textContent || '').trim() && svg === container.lastElementChild);
   }
 
+  const CV = '[data-testid="conversation-view"] ';
   const CONV_SUBAGENT_CAND_SEL = [
-    '[data-testid="conversation-view"] [data-testid="subagent-node"]',
-    '[data-testid="conversation-view"] [data-testid*="subagent"]',
-    '[data-testid="conversation-view"] [data-testid="tool-call-row"]',
-    '[data-testid="conversation-view"] [data-testid="running-row"]',
-    '[data-testid="conversation-view"] [data-testid="background-task-row"]',
-    '[data-testid="conversation-view"] button[aria-expanded]',
-    '[data-testid="conversation-view"] div[aria-expanded]',
-    '[data-testid="conversation-view"] [data-testid="tool-group-collapsible"] + div button',
-    '[data-testid="conversation-view"] [data-testid="tool-group-collapsible"] + div div[role="button"]',
-    '[data-testid="conversation-view"] [data-testid="worked-for-collapsible"] + div button',
-    '[data-testid="conversation-view"] [data-testid="worked-for-collapsible"] + div div[role="button"]',
-  ].join(', ');
+    '[data-testid="subagent-node"]', '[data-testid*="subagent"]', '[data-testid="tool-call-row"]',
+    '[data-testid="running-row"]', '[data-testid="background-task-row"]', 'button[aria-expanded]',
+    'div[aria-expanded]', '[data-testid="tool-group-collapsible"] + div button',
+    '[data-testid="tool-group-collapsible"] + div div[role="button"]',
+    '[data-testid="worked-for-collapsible"] + div button', '[data-testid="worked-for-collapsible"] + div div[role="button"]',
+  ].map((s) => CV + s).join(', ');
 
   function insertTextIntoComposer(doc, prompt, scope) {
     const box = scope?.querySelector?.('[data-testid="agent-input-box"]') || doc.querySelector?.('[data-testid="agent-input-box"]');
