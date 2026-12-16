@@ -139,9 +139,19 @@ export function buildSidebarCleanupExpression(force = false) {
     })()`;
 }
 
+export const EXTERNAL_THEME_DISABLED_CHANNELS = new Set([
+  'periodicPicker',
+  'mascot',
+  'mascotBond',
+  'homeStudio',
+  'effortSlider',
+  'nativeSkin',
+]);
+
 export function isSpecEnabledForConfig(cdpMod, spec, cfg) {
   if (!spec) return false;
   if ((spec.id === 'wallpaper' || spec.id === 'visualAccents') && cfg?.themeId === 'borealis') return false;
+  if (cfg?.themeId && cfg.themeId !== 'classic' && EXTERNAL_THEME_DISABLED_CHANNELS.has(spec.id)) return false;
   try {
     const cdpShouldName = spec.fields?.cdpShouldFn;
     if (cdpShouldName && typeof cdpMod?.[cdpShouldName] === 'function') {

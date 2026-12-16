@@ -12,6 +12,8 @@
   });
   const LAST_LIGHT_KEY = 'ag_br_last_light_preset_v1';
   const Z_HOME = 1, Z_SIDEBAR = 2, Z_CONV = 4, Z_COMPOSER = 8, Z_OVERVIEW = 16, Z_SETTINGS = 32, Z_POLARITY = 64, Z_ALL = 127;
+  const SUB_KEYS = ['actionOrb', 'modelPicker', 'workspaceFx', 'composerAttachments', 'conversationFx', 'homeStage', 'iconsStatus', 'iconKit', 'accountHero', 'prismCompat', 'quickSettings', 'sessionMasthead'];
+  const SUSPEND_KEYS = ['homeStage', 'prismCompat', 'iconKit', 'iconsStatus', 'accountHero', 'conversationFx'];
   const state = {
     status: 'idle',
     destroyed: false,
@@ -87,12 +89,7 @@
     state.suspended = next;
     if (next) state.actionOrb?.pause?.();
     else state.actionOrb?.resume?.();
-    state.homeStage?.setSuspended?.(next);
-    state.prismCompat?.setSuspended?.(next);
-    state.iconKit?.setSuspended?.(next);
-    state.iconsStatus?.setSuspended?.(next);
-    state.accountHero?.setSuspended?.(next);
-    state.conversationFx?.setSuspended?.(next);
+    for (let i = 0; i < SUSPEND_KEYS.length; i += 1) state[SUSPEND_KEYS[i]]?.setSuspended?.(next);
   }
 
   function runSubmoduleScan(doc, mask = Z_ALL, scopeEl = null) {
@@ -428,27 +425,18 @@
         if (state.destroyed || Date.now() < state.suppressSwitchUntil) return;
         const rawTheme = ev?.detail?.theme;
         const nextPol = rawTheme === 'light' || rawTheme === 'dark' ? rawTheme : resolvePolarity(doc, state.config);
-        if (nextPol === 'dark' && state.preset !== 'deep_night') {
-          rememberLightPreset(state.preset);
-          state.preset = 'deep_night';
-          state.polarity = 'dark';
-          doc.documentElement?.setAttribute?.('data-ag-borealis-preset', 'deep_night');
-          doc.documentElement?.setAttribute?.('data-ag-borealis-polarity', 'dark');
-          state.homeStage?.setPolarity?.('dark');
-          state.homeStage?.setPreset?.('deep_night');
-          state.actionOrb?.syncDom?.();
-          persistSettingBatch({ borealisHomePreset: 'deep_night' });
-        } else if (nextPol === 'light' && state.preset === 'deep_night') {
-          const targetLight = readSavedLightPreset();
-          state.preset = targetLight;
-          state.polarity = 'light';
-          doc.documentElement?.setAttribute?.('data-ag-borealis-preset', targetLight);
-          doc.documentElement?.setAttribute?.('data-ag-borealis-polarity', 'light');
-          state.homeStage?.setPolarity?.('light');
-          state.homeStage?.setPreset?.(targetLight);
-          state.actionOrb?.syncDom?.();
-          persistSettingBatch({ borealisHomePreset: targetLight });
-        }
+        let nextPreset = '';
+        if (nextPol === 'dark' && state.preset !== 'deep_night') { rememberLightPreset(state.preset); nextPreset = 'deep_night'; }
+        else if (nextPol === 'light' && state.preset === 'deep_night') nextPreset = readSavedLightPreset();
+        if (!nextPreset) return;
+        state.preset = nextPreset;
+        state.polarity = nextPol;
+        doc.documentElement?.setAttribute?.('data-ag-borealis-preset', nextPreset);
+        doc.documentElement?.setAttribute?.('data-ag-borealis-polarity', nextPol);
+        state.homeStage?.setPolarity?.(nextPol);
+        state.homeStage?.setPreset?.(nextPreset);
+        state.actionOrb?.syncDom?.();
+        persistSettingBatch({ borealisHomePreset: nextPreset });
       };
       const addL = (target, name, fn) => {
         if (!target || typeof target.addEventListener !== 'function') return;
@@ -467,7 +455,7 @@
     const preset = PRESETS.has(config.borealisHomePreset) ? config.borealisHomePreset : state.preset || 'terracotta';
     rememberLightPreset(preset);
     state.preset = preset;
-    state.motionOff = config.motionLevel === 'off' || config.performanceMode === true;
+    state.motionOff = config.motionLevel === 'off' || config.performanceMode === true || config.performanceMode === 'performance';
     state.config = { ...config, borealisHomePreset: preset };
 
     const doc = root.document;
@@ -555,36 +543,17 @@
     }
     state.listeners.length = 0;
 
-    try { state.actionOrb?.destroy?.(); } catch {}
-    try { state.modelPicker?.destroy?.(); } catch {}
-    try { state.workspaceFx?.destroy?.(); } catch {}
-    try { state.composerAttachments?.destroy?.(); } catch {}
-    try { state.conversationFx?.destroy?.(); } catch {}
-    try { state.homeStage?.destroy?.(); } catch {}
-    try { state.iconsStatus?.destroy?.(); } catch {}
-    try { state.iconKit?.destroy?.(); } catch {}
-    try { state.accountHero?.destroy?.(); } catch {}
-    try { state.prismCompat?.destroy?.(); } catch {}
-    try { state.quickSettings?.destroy?.(); } catch {}
-    try { state.sessionMasthead?.destroy?.(); } catch {}
+    for (let i = 0; i < SUB_KEYS.length; i += 1) {
+      const k = SUB_KEYS[i];
+      try { state[k]?.destroy?.(); } catch {}
+      state[k] = null;
+    }
     if (state.fontFace && root.document?.fonts?.delete) {
       try { root.document.fonts.delete(state.fontFace); } catch {}
     }
     state.fontFace = null;
     state.fontLoaded = false;
     state.fontLoading = false;
-    state.actionOrb = null;
-    state.modelPicker = null;
-    state.workspaceFx = null;
-    state.composerAttachments = null;
-    state.conversationFx = null;
-    state.homeStage = null;
-    state.iconsStatus = null;
-    state.iconKit = null;
-    state.accountHero = null;
-    state.prismCompat = null;
-    state.quickSettings = null;
-    state.sessionMasthead = null;
 
     root.__agPrismBorealisAssetBridge?.revokeAll?.();
     const doc = root.document;

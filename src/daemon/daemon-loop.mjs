@@ -545,7 +545,12 @@ export class DaemonLoop {
         }
       }
 
-      if (!ch.injectExpr) this._rebuildBundle({ ch1Only: reg.sessions.size === 0 });
+      if (!ch.injectExpr) {
+        this._rebuildBundle({ ch1Only: reg.sessions.size === 0 });
+        const tickCfg = this._getCdp?.()?.readConfig?.() || {};
+        const tpSpec = ch?.getRegisteredChannel?.('themePack');
+        if (tpSpec && ch?.isChannelEnabled?.(tpSpec, tickCfg)) ch.ensureChannelExpr?.(tpSpec, tickCfg);
+      }
 
       await Promise.allSettled(
         eligible.map((target) => (
@@ -608,6 +613,8 @@ export class DaemonLoop {
     }
     this._rebuildBundle({ ch1Only: true });
     const bootCfg = this._getCdp?.()?.readConfig?.() || {};
+    const tpSpec = ch?.getRegisteredChannel?.('themePack');
+    if (tpSpec && ch?.isChannelEnabled?.(tpSpec, bootCfg)) ch.ensureChannelExpr?.(tpSpec, bootCfg);
     this._lastWallpaperFeatureEnabled = bootCfg?.features?.wallpaper !== false;
     if (!this._lastWallpaperFeatureEnabled) {
       if (ch?.services) ch.services._wallpaperStopped = true;

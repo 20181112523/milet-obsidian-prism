@@ -923,3 +923,148 @@ test('Round 13 Phase A: userProfile contract, borealis-client Dirty-Zone Router,
   assert.ok(partHostSrc.includes('resolveWaitingState'));
   assert.ok(partUiSrc.includes("'data-ag-pp-waiting'"));
 });
+
+test('Wave 1.1 Clean Boot: Ch1 skips 201KB style.css on external theme with 0-reload classic restore, Tier 1.5 themePack ordering, and Snow/Crab/TitleBar guards', async () => {
+  const { createSettingsMiniDom } = await import('./helpers/mini-dom.mjs');
+
+  // 1) Ch1 document_start attribute stamp + Classic style.css bypass + 0-reload roundtrip
+  const { doc, makeEl } = createSettingsMiniDom();
+  const html = doc.documentElement;
+  const body = doc.body;
+  body.className = 'theme-dark';
+  body.appendChild(makeEl('div', doc)).setAttribute('data-testid', 'conversation-view');
+  const hostSheet = { tag: 'host' };
+  doc.hidden = false;
+  doc.readyState = 'complete';
+  doc.adoptedStyleSheets = [hostSheet];
+  doc.addEventListener = () => {};
+  doc.removeEventListener = () => {};
+  class FakeCssSheet {
+    constructor() { this.text = ''; this.replaceCalls = 0; }
+    replaceSync(t) { this.text = t; this.replaceCalls += 1; }
+  }
+  const origRaf = () => 1;
+  const sandbox = {
+    document: doc,
+    CSSStyleSheet: FakeCssSheet,
+    navigator: { language: 'en-US' },
+    location: { pathname: '/', href: 'vscode-file://vscode-app/index.html' },
+    addEventListener() {},
+    removeEventListener() {},
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
+    matchMedia: () => ({ matches: false }),
+    MutationObserver: class { observe() {} disconnect() {} },
+    ResizeObserver: class { observe() {} disconnect() {} },
+    requestAnimationFrame: origRaf,
+    cancelAnimationFrame() {},
+    setTimeout: () => 1,
+    clearTimeout() {},
+    setInterval: () => 1,
+    clearInterval() {},
+    performance: { now: () => 1000 },
+    Math, Date, JSON, Map, Set, Array, Object, String, Number, Boolean, Promise, Uint8Array, Float32Array, Intl, Symbol,
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+
+  const borealisCfg = { ...cdp.DEFAULT_CONFIG, themeId: 'borealis', borealisHomePreset: 'terracotta', themeOverride: 'light', holidaySnow: 'on', mascot: 'crab' };
+  const res = vm.runInNewContext(cdp.buildInjectExpression(borealisCfg, { noDiskCache: true }), sandbox);
+  assert.equal(res.status, 'ok');
+  assert.equal(html.getAttribute('data-ag-theme-id'), 'borealis');
+  assert.equal(html.getAttribute('data-ag-borealis-preset'), 'terracotta');
+  assert.equal(html.getAttribute('data-ag-borealis-polarity'), 'light');
+  assert.equal(sandbox.window.__agPrismCssMgr.mode, 'bypass');
+  assert.equal(sandbox.window.__agPrismCssMgr.activeBytes, 0);
+  assert.deepEqual(Array.from(doc.adoptedStyleSheets), [hostSheet], 'Borealis cold boot must mount 0 Classic CSS sheets');
+  assert.equal(doc.getElementById('ag-prism-css'), null, 'Borealis cold boot must create 0 #ag-prism-css style nodes');
+  assert.equal(sandbox.window.requestAnimationFrame, origRaf, 'SnowEnhancer must not hook window.requestAnimationFrame under Borealis');
+  assert.equal(html.getAttribute('data-ag-cs-has-crab'), null, 'Crab mascot must not mount under Borealis');
+
+  // Switch to classic -> 0-reload Classic style.css mount
+  const classicCfg = { ...cdp.DEFAULT_CONFIG, themeId: 'classic' };
+  const refClassic = vm.runInNewContext(cdp.buildConfigRefreshExpression(classicCfg), sandbox);
+  assert.equal(refClassic.refreshed, true);
+  assert.equal(sandbox.window.__agPrismCssMgr.mode, 'adopted');
+  assert.ok(sandbox.window.__agPrismCssMgr.activeBytes > 100000);
+  assert.equal(doc.adoptedStyleSheets.length, 2);
+
+  // Switch back to borealis -> Classic sheet evicted
+  const refBor = vm.runInNewContext(cdp.buildConfigRefreshExpression(borealisCfg), sandbox);
+  assert.equal(refBor.refreshed, true);
+  assert.equal(sandbox.window.__agPrismCssMgr.mode, 'bypass');
+  assert.equal(sandbox.window.__agPrismCssMgr.activeBytes, 0);
+  assert.deepEqual(Array.from(doc.adoptedStyleSheets), [hostSheet]);
+  sandbox.window.__agPrism.destroy();
+
+  // 2) EXTERNAL_THEME_DISABLED_CHANNELS disables Ch8/10/10.5/12/14/29 on borealis & external themes, preserves on classic
+  const { EXTERNAL_THEME_DISABLED_CHANNELS, isSpecEnabledForConfig } = await import('../src/daemon/channel-coordinator.mjs');
+  for (const chId of ['periodicPicker', 'mascot', 'mascotBond', 'homeStudio', 'effortSlider', 'nativeSkin']) {
+    assert.ok(EXTERNAL_THEME_DISABLED_CHANNELS.has(chId));
+    assert.equal(isSpecEnabledForConfig(cdp, { id: chId, defaultShouldEnable: () => true }, { themeId: 'borealis' }), false);
+    assert.equal(isSpecEnabledForConfig(cdp, { id: chId, defaultShouldEnable: () => true }, { themeId: 'nord-custom' }), false);
+    assert.equal(isSpecEnabledForConfig(cdp, { id: chId, defaultShouldEnable: () => true }, { themeId: 'classic' }), true);
+  }
+
+  // 3) Tier 1.5 injects themePack immediately after Ch1 BEFORE bgServices/t2, and DaemonLoop precompiles themePack on cold start
+  const { applyAllChannelsToEntry } = await import('../src/daemon/channel-sync-engine.mjs');
+  const order = [];
+  const tpSpec = {
+    id: 'themePack',
+    injectMode: 'main-page-persistent',
+    order: 300,
+    tier: 'addon',
+    tracksSkippedNonHost: true,
+    fields: { scriptField: 'themePackScriptId', scriptSigField: 'themePackScriptSig', sigField: 'themePackSig', mountedField: 'themePackMounted', skippedField: 'themePackSkipped', bindingAddedField: 'themePackBindingAdded', cdpShouldFn: 'shouldEnableThemePack' },
+  };
+  const t2Spec = { id: 'hostI18n', injectMode: 'main-page-persistent', tier: 'i18n', order: 40, fields: { scriptField: 'hostI18nScriptId', scriptSigField: 'lastHostI18nSig', mountedField: 'hostI18nMounted' } };
+  const fakeEntry = {
+    sidebarDocument: 1,
+    session: {
+      closed: false,
+      evaluate: async (expr) => {
+        if (expr === 'CH1_EXPR') { order.push('ch1'); return { status: 'ok' }; }
+        if (expr === 'TP_EXPR') { order.push('themePack'); return { result: { value: { ok: true, reused: false } } }; }
+        if (expr === 'HI_EXPR') { order.push('hostI18n'); return { result: { value: { ok: true } } }; }
+        return { result: { value: { ok: true } } };
+      },
+      send: async (method) => {
+        if (method === 'Page.addScriptToEvaluateOnNewDocument') return { identifier: 'id-1' };
+        return {};
+      },
+    },
+  };
+  const fakeOrch = {
+    _configSeq: 1,
+    codeHash: 'h1',
+    injectExpr: 'CH1_EXPR',
+    services: {},
+    sessionRegistry: {
+      runExclusive: (_e, fn) => fn(),
+      markSidebarHostVerified() {},
+    },
+    getCdp: () => ({ readConfig: () => ({ ...cdp.DEFAULT_CONFIG, themeId: 'borealis' }), shouldEnableThemePack: () => true, THEME_ASSET_BINDING: '__agPrismThemeAssetCall' }),
+    getRegisteredChannel: (id) => (id === 'themePack' ? tpSpec : id === 'hostI18n' ? t2Spec : { id, injectMode: 'main-page-persistent', tier: 'core', order: 20, fields: {} }),
+    isChannelEnabled: (s) => s?.id === 'themePack' || s?.id === 'omni' || s?.id === 'hostI18n',
+    hasChannelFile: () => true,
+    getChannelExpr: () => '',
+    setChannelExpr() {},
+    buildChannelExpr: () => '',
+    ensureChannelExpr: (s) => (s?.id === 'themePack' ? 'TP_EXPR' : s?.id === 'hostI18n' ? 'HI_EXPR' : ''),
+    getChannelExprHash: () => 'tp-hash',
+    getChannelCfgSig: () => 'tp-sig',
+    ensureOmniServer: async () => { await new Promise((r) => setTimeout(r, 40)); order.push('omniServerResolved'); return null; },
+    ensureSidebarService: async () => null,
+    swarmManager: {},
+  };
+  await applyAllChannelsToEntry(fakeOrch, fakeEntry);
+  assert.ok(order.indexOf('ch1') === 0 && order.indexOf('themePack') === 1 && order.indexOf('omniServerResolved') > 1 && order.indexOf('hostI18n') > 1, `Expected Ch1 -> themePack (Tier 1.5) before bgServices & Tier 2, got ${JSON.stringify(order)}`);
+
+  const loopSrc = fs.readFileSync(path.join(ROOT, 'src/daemon/daemon-loop.mjs'), 'utf8');
+  assert.match(loopSrc, /getRegisteredChannel\?\.\('themePack'\)[\s\S]*ensureChannelExpr\?\.\(tpSpec/);
+
+  // 4) ui-runtime guards syncCrab / syncTitleBarOv / syncSnowEnh with isExtTheme()
+  const uiSrc = fs.readFileSync(path.join(ROOT, 'ui-runtime.js'), 'utf8');
+  assert.ok(uiSrc.includes('if (!isMascotEnabled() || isExtTheme()) return unmountCrab()'));
+  assert.ok(uiSrc.includes('teardown: td || isExtTheme()'));
+  assert.ok(uiSrc.includes('if (isExtTheme()) return cur && (dstr(cur), delete W.__agPrismSnowEnhancer)'));
+});

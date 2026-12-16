@@ -164,21 +164,13 @@
   }
 
   function resolveThinkingLiveState(hostEl, idx, total, streaming) {
-    if (hostEl.getAttribute?.('data-op-thought-state') === 'streaming') return true;
-    if (hostEl.getAttribute?.('data-ag-cs-spark-streaming') === '1') return true;
-    if (hostEl.getAttribute?.('data-ag-cs-thought-streaming') === '1') return true;
-    if (hostEl.getAttribute?.('data-streaming') === 'true') return true;
-
+    if (hostEl.getAttribute?.('data-op-thought-state') === 'streaming' || hostEl.getAttribute?.('data-ag-cs-spark-streaming') === '1'
+      || hostEl.getAttribute?.('data-ag-cs-thought-streaming') === '1' || hostEl.getAttribute?.('data-streaming') === 'true') return true;
     const txt = String(hostEl.textContent || '').replace(/\s+/g, ' ').trim();
-    const looksDone = DONE_THINK_TEXT_RE.test(txt);
-    const looksLive = LIVE_THINK_TEXT_RE.test(txt);
-
-    if (!streaming) return false;
-    if (idx !== total - 1) return false;
+    const looksDone = DONE_THINK_TEXT_RE.test(txt), looksLive = LIVE_THINK_TEXT_RE.test(txt);
+    if (!streaming || idx !== total - 1) return false;
     if (looksLive && !looksDone) return true;
-    if (looksDone && hasFollowingAssistantProse(hostEl)) return false;
-    if (looksDone) return false;
-    return !hasFollowingAssistantProse(hostEl);
+    return looksDone ? false : !hasFollowingAssistantProse(hostEl);
   }
 
   function createConversationFxController(doc, opts = {}) {
@@ -246,26 +238,19 @@
 
     function hideLeadingNativeSvg(container) {
       if (!container || typeof container.querySelectorAll !== 'function') return;
-      /* T-12 & Defect 6: Hide native spinners & Prism thinking-spark wrappers so zero empty gap remains */
-      const natSlots = container.querySelectorAll('[data-testid="status-loading-spinner"], .ag-cs-thinking-spark');
+      const natSlots = container.querySelectorAll('[data-testid="status-loading-spinner"], [data-testid="status-task-running"], [data-testid="task-running-spinner"], .ag-cs-thinking-spark');
       for (let i = 0; i < natSlots.length; i += 1) {
         const el = natSlots[i];
-        if (el.closest && el.closest(`[${OWNED_ATTR}="1"]`)) continue;
+        if (el.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
         if (el.getAttribute(HIDDEN_ICON_ATTR) !== '1') el.setAttribute(HIDDEN_ICON_ATTR, '1');
-        hiddenSvgs.add(el);
-        hideEmptyIconWrapper(el, container);
+        hiddenSvgs.add(el); hideEmptyIconWrapper(el, container);
       }
-      const all = container.querySelectorAll('svg');
-      const nativeSvgs = [];
+      const all = container.querySelectorAll('svg'), nativeSvgs = [];
       for (let i = 0; i < all.length; i += 1) {
-        const s = all[i];
-        if (s.getAttribute(KIT_SVG_ATTR) === '1' || s.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
-        nativeSvgs.push(s);
+        if (all[i].getAttribute(KIT_SVG_ATTR) !== '1' && !all[i].closest?.(`[${OWNED_ATTR}="1"]`)) nativeSvgs.push(all[i]);
       }
-      if (nativeSvgs.length === 0) return;
-
-      const last = nativeSvgs[nativeSvgs.length - 1];
-      const keepLast = isLikelyChevronSvg(last, container);
+      if (!nativeSvgs.length) return;
+      const keepLast = isLikelyChevronSvg(nativeSvgs[nativeSvgs.length - 1], container);
       if (nativeSvgs.length === 1 && keepLast) return;
       const limit = keepLast ? nativeSvgs.length - 1 : nativeSvgs.length;
       for (let i = 0; i < limit; i += 1) {
@@ -273,8 +258,7 @@
         if (isLikelyChevronSvg(svg, container)) continue;
         if (svg.getAttribute(HIDDEN_ICON_ATTR) !== '1') svg.setAttribute(HIDDEN_ICON_ATTR, '1');
         try { svg.style?.setProperty?.('display', 'none', 'important'); svg.style?.setProperty?.('visibility', 'hidden', 'important'); } catch {}
-        hiddenSvgs.add(svg);
-        hideEmptyIconWrapper(svg, container);
+        hiddenSvgs.add(svg); hideEmptyIconWrapper(svg, container);
       }
     }
 
@@ -395,22 +379,12 @@
 
     function syncThinkingTheaters() {
       if (!doc?.querySelectorAll) return;
-      const fluidEng = root.__agPrismBorealisFluidEngine;
-      const streaming = Boolean(doc.querySelector(STREAM_ANY_SEL));
-      const rawNodes = Array.from(doc.querySelectorAll(THINK_SEL));
-      const targets = [];
-      for (let i = 0; i < rawNodes.length; i += 1) {
-        const el = rawNodes[i];
-        if (!el || el.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
-        targets.push(el);
-      }
-
+      const fluidEng = root.__agPrismBorealisFluidEngine, streaming = Boolean(doc.querySelector(STREAM_ANY_SEL));
+      const rawNodes = Array.from(doc.querySelectorAll(THINK_SEL)), targets = [];
+      for (let i = 0; i < rawNodes.length; i += 1) if (rawNodes[i] && !rawNodes[i].closest?.(`[${OWNED_ATTR}="1"]`)) targets.push(rawNodes[i]);
       const alive = new Set(targets);
-      for (const hostEl of Array.from(theaters.keys())) {
-        if (!alive.has(hostEl) || hostEl.isConnected === false) unmountTheater(hostEl);
-      }
+      for (const hostEl of Array.from(theaters.keys())) if (!alive.has(hostEl) || hostEl.isConnected === false) unmountTheater(hostEl);
 
-      /* T-13 (A3): Strictly <= 1 live wavy rail per conversation-view; V3-01 P1: done rows use lightweight static SVG */
       const byConv = new Map();
       for (let i = 0; i < targets.length; i += 1) {
         const cv = targets[i].closest?.('[data-testid="conversation-view"]') || doc.body;
@@ -421,33 +395,22 @@
       for (const convList of byConv.values()) {
         const eligible = [];
         for (let i = 0; i < convList.length; i += 1) {
-          const el = convList[i];
-          const isWorked = el.getAttribute?.('data-testid') === 'worked-for-collapsible';
-          if (isWorked && hasVisibleInnerTriggers(el)) continue;
-          if (!isWorked && isInsideCollapsedWorked(el)) continue;
+          const el = convList[i], isWorked = el.getAttribute?.('data-testid') === 'worked-for-collapsible';
+          if ((isWorked && hasVisibleInnerTriggers(el)) || (!isWorked && isInsideCollapsedWorked(el))) continue;
           eligible.push(el);
         }
         let chosen = null;
-        for (let i = 0; i < eligible.length; i += 1) {
-          if (resolveThinkingLiveState(eligible[i], i, eligible.length, streaming)) chosen = eligible[i];
-        }
+        for (let i = 0; i < eligible.length; i += 1) if (resolveThinkingLiveState(eligible[i], i, eligible.length, streaming)) chosen = eligible[i];
         if (chosen) liveSet.add(chosen);
       }
 
       for (let i = 0; i < targets.length; i += 1) {
-        const hostEl = targets[i];
-        const isLive = liveSet.has(hostEl);
+        const hostEl = targets[i], isLive = liveSet.has(hostEl);
         if (isLive) { if (hostEl.getAttribute?.('data-ag-br-thinking-live') !== '1') hostEl.setAttribute('data-ag-br-thinking-live', '1'); }
         else if (hostEl.hasAttribute?.('data-ag-br-thinking-live')) hostEl.removeAttribute('data-ag-br-thinking-live');
-
         let rec = theaters.get(hostEl);
         if (!rec) {
-          if (isLive) {
-            const liveRec = mountLiveTheater(hostEl, fluidEng);
-            theaters.set(hostEl, liveRec || mountStaticDonePrefix(hostEl));
-          } else {
-            theaters.set(hostEl, mountStaticDonePrefix(hostEl));
-          }
+          theaters.set(hostEl, (isLive && mountLiveTheater(hostEl, fluidEng)) || mountStaticDonePrefix(hostEl));
         } else if (rec.lightweight) {
           if (isLive) {
             const liveRec = mountLiveTheater(hostEl, fluidEng);
@@ -460,27 +423,16 @@
           if (rec.prefixWrap.parentNode === hostEl && hostEl.firstChild !== rec.prefixWrap) hostEl.insertBefore(rec.prefixWrap, hostEl.firstChild);
           if (rec.wavyRail && rec.wavyRail.parentNode !== hostEl) hostEl.appendChild(rec.wavyRail);
           const curPh = rec.theater?.getPhase?.() || 'done';
-          if (isLive && !rec.wasLive) {
-            try { rec.theater.replay?.(12000); rec.theater.setDemoLocked?.(true); } catch {}
-          } else if (isLive && curPh === 'thinking') {
-            try { rec.theater.setDemoLocked?.(true); } catch {}
-          } else if (!isLive && (rec.wasLive || curPh === 'thinking')) {
-            try { rec.theater.setDemoLocked?.(false); rec.theater.finishNow?.(); } catch {}
-          }
+          if (isLive && !rec.wasLive) { try { rec.theater.replay?.(12000); rec.theater.setDemoLocked?.(true); } catch {} }
+          else if (isLive && curPh === 'thinking') { try { rec.theater.setDemoLocked?.(true); } catch {} }
+          else if (!isLive && (rec.wasLive || curPh === 'thinking')) { try { rec.theater.setDemoLocked?.(false); rec.theater.finishNow?.(); } catch {} }
           rec.wasLive = isLive;
           const nowPh = rec.theater?.getPhase?.() || 'done';
-          if (!isLive && nowPh === 'done') {
-            downgradeToStaticDone(hostEl, rec);
-          } else {
-            rec.prefixWrap.setAttribute('data-phase', nowPh);
-            if (rec.wavyRail) rec.wavyRail.setAttribute('data-active', nowPh === 'done' ? 'false' : 'true');
-          }
+          if (!isLive && nowPh === 'done') downgradeToStaticDone(hostEl, rec);
+          else { rec.prefixWrap.setAttribute('data-phase', nowPh); if (rec.wavyRail) rec.wavyRail.setAttribute('data-active', nowPh === 'done' ? 'false' : 'true'); }
         }
       }
-
-      if (hasActiveTheater()) { ensureSharedRaf(); ensureTextObs(); }
-      else { stopRaf(); disconnectTextObs(); }
-
+      if (hasActiveTheater()) { ensureSharedRaf(); ensureTextObs(); } else { stopRaf(); disconnectTextObs(); }
       const orbSig = `${hasActiveTheater() ? 1 : 0}:${doc.querySelector?.('[data-testid="interaction-takeover-card"], [data-testid="side-question-panel"], [data-testid="ask-question-option"], [data-testid="changed-files-card"] button[data-diff-action="accept"]') ? 1 : 0}`;
       if (prevOrbSig && orbSig !== prevOrbSig && typeof root.CustomEvent === 'function') {
         try { doc.dispatchEvent?.(new root.CustomEvent('ag-borealis-draft-change', { bubbles: true })); } catch {}
@@ -499,37 +451,44 @@
       toolIcons.delete(row);
     }
 
+    const FALLBACK_SPIN_SEL = '[data-testid="status-loading-spinner"], [data-testid="status-task-running"], [data-testid="task-running-spinner"], .animate-spin';
+    const SELF_HIDE_SEL = '[data-ag-br-status-replaced="1"], [data-ag-br-swarm-hidden-native="1"], [data-ag-br-orig-icon-hidden="1"]';
+
+    function hasLiveToolSpinner(row) {
+      if (typeof mods.swarmGlyphs?.hasLiveNativeSpinner === 'function') return mods.swarmGlyphs.hasLiveNativeSpinner(row);
+      const list = row.querySelectorAll?.(FALLBACK_SPIN_SEL);
+      if (!list) return false;
+      for (let i = 0; i < list.length; i += 1) {
+        const sp = list[i];
+        if (!sp || sp.isConnected === false || sp.hidden || sp.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
+        if (sp.getAttribute?.('aria-hidden') === 'true' && String(sp.tagName || '').toLowerCase() !== 'svg') continue;
+        const selfHidden = Boolean(sp.matches?.(SELF_HIDE_SEL) || sp.closest?.(SELF_HIDE_SEL));
+        if (sp.style?.display === 'none' && !selfHidden) continue;
+        return true;
+      }
+      return false;
+    }
+
     function isToolRowActive(row, isLastInStreaming) {
       if (row.getAttribute?.('aria-busy') === 'true' || row.getAttribute?.('data-running') === 'true') return true;
-      const sp = row.querySelector?.('[data-testid="status-loading-spinner"], .animate-spin');
-      if (sp && sp.isConnected !== false && !sp.hidden && sp.style?.display !== 'none') return true;
+      if (hasLiveToolSpinner(row)) return true;
       const txt = String(row.textContent || '');
-      if (/\b(?:running|searching|reading|editing|executing)\b|\u6b63\u5728|\u6267\u884c\u4e2d|\u641c\u7d22\u4e2d/i.test(txt) && isLastInStreaming) return true;
-      return false;
+      return /\b(?:running|searching|reading|editing|executing)\b|\u6b63\u5728|\u6267\u884c\u4e2d|\u641c\u7d22\u4e2d/i.test(txt) && isLastInStreaming;
     }
 
     function syncToolIcons(forceRebuild) {
       if (!doc?.querySelectorAll) return;
-      const streaming = Boolean(doc.querySelector?.(STREAM_ANY_SEL));
-
-      const rawRows = Array.from(doc.querySelectorAll(TOOL_SEL));
-      const rows = [];
-      const seen = new Set();
+      const streaming = Boolean(doc.querySelector?.(STREAM_ANY_SEL)), rawRows = Array.from(doc.querySelectorAll(TOOL_SEL));
+      const rows = [], seen = new Set();
       for (let i = 0; i < rawRows.length; i += 1) {
         const r = rawRows[i];
-        if (!r || seen.has(r) || r.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
-        if (r.closest?.('[data-testid="overview-panel"], [data-testid="step-plan"]')) continue;
+        if (!r || seen.has(r) || r.closest?.(`[${OWNED_ATTR}="1"], [data-testid="overview-panel"], [data-testid="step-plan"]`)) continue;
         if (r.matches?.('[data-testid="worked-for-collapsible"], [data-testid="thinking-collapsible-trigger"], [data-testid="step-plan-item"], [data-testid="subagent-node"]')) continue;
         if (r.getAttribute?.('data-ag-br-swarm-glyph') === '1' || mods.swarmGlyphs?.isSubagentLaunchRow?.(r)) continue;
-        seen.add(r);
-        rows.push(r);
+        seen.add(r); rows.push(r);
       }
-
       const alive = new Set(rows);
-      for (const row of Array.from(toolIcons.keys())) {
-        if (!alive.has(row) || row.isConnected === false || forceRebuild) unmountToolIcon(row);
-      }
-
+      for (const row of Array.from(toolIcons.keys())) if (!alive.has(row) || row.isConnected === false || forceRebuild) unmountToolIcon(row);
       const byGroup = new Map();
       for (let i = 0; i < rows.length; i += 1) {
         const row = rows[i];
@@ -537,31 +496,20 @@
         const grpKey = row.parentNode?.parentNode || row.parentNode || doc.body;
         if (!byGroup.has(grpKey)) byGroup.set(grpKey, []);
         byGroup.get(grpKey).push(row);
-
         if (toolIcons.has(row)) {
           hideLeadingNativeSvg(row);
           const rec = toolIcons.get(row);
-          if (rec?.wrap && rec.wrap.parentNode === row && row.firstChild !== rec.wrap) {
-            row.insertBefore(rec.wrap, row.firstChild);
-          }
+          if (rec?.wrap && rec.wrap.parentNode === row && row.firstChild !== rec.wrap) row.insertBefore(rec.wrap, row.firstChild);
           continue;
         }
-        const kind = classifyToolKind(row);
-        const iconEl = buildFineToolIconSvg(doc, kind);
-        tagKitSvgs(iconEl);
-        hideLeadingNativeSvg(row);
+        const kind = classifyToolKind(row), iconEl = buildFineToolIconSvg(doc, kind);
+        tagKitSvgs(iconEl); hideLeadingNativeSvg(row);
         const wrap = doc.createElement('span');
-        wrap.className = 'ag-br-tool-icon';
-        wrap.setAttribute(OWNED_ATTR, '1');
-        wrap.setAttribute('data-tool-kind', kind);
-        wrap.setAttribute('aria-hidden', 'true');
+        wrap.className = 'ag-br-tool-icon'; wrap.setAttribute(OWNED_ATTR, '1'); wrap.setAttribute('data-tool-kind', kind); wrap.setAttribute('aria-hidden', 'true');
         wrap.appendChild(iconEl);
-        if (row.firstChild) row.insertBefore(wrap, row.firstChild);
-        else row.appendChild(wrap);
+        if (row.firstChild) row.insertBefore(wrap, row.firstChild); else row.appendChild(wrap);
         toolIcons.set(row, { wrap, kind });
       }
-
-      /* B-P1-19: Multi-step timeline spine state (active/pending/done) + idempotent 35ms/row stagger */
       for (const list of byGroup.values()) {
         if (list.length < 2) {
           const single = list[0];
@@ -573,12 +521,9 @@
           continue;
         }
         let activeIdx = -1;
+        for (let i = 0; i < list.length; i += 1) if (isToolRowActive(list[i], streaming && i === list.length - 1)) activeIdx = i;
         for (let i = 0; i < list.length; i += 1) {
-          if (isToolRowActive(list[i], streaming && i === list.length - 1)) activeIdx = i;
-        }
-        for (let i = 0; i < list.length; i += 1) {
-          const r = list[i];
-          const pos = i === 0 ? 'first' : (i === list.length - 1 ? 'last' : 'mid');
+          const r = list[i], pos = i === 0 ? 'first' : (i === list.length - 1 ? 'last' : 'mid');
           const st = activeIdx < 0 ? 'done' : (i === activeIdx ? 'active' : (i < activeIdx ? 'done' : 'pending'));
           if (r.getAttribute?.('data-ag-br-step-pos') !== pos) r.setAttribute('data-ag-br-step-pos', pos);
           if (r.getAttribute?.('data-ag-br-step-state') !== st) r.setAttribute('data-ag-br-step-state', st);
@@ -651,30 +596,18 @@
       const streaming = Boolean(doc.querySelector?.(STREAM_ANY_SEL));
       const responses = Array.from(doc.querySelectorAll('[data-testid="conversation-view"] [data-testid="planner-response-text"], [data-testid="conversation-view"] [data-testid="agent-response"]'));
       for (const [sib, badge] of Array.from(completionBadges.entries())) {
-        if (!sib || sib.isConnected === false) {
-          try { badge?.remove?.(); } catch {}
-          completionBadges.delete(sib);
-        }
+        if (!sib || sib.isConnected === false) { try { badge?.remove?.(); } catch {} completionBadges.delete(sib); }
       }
       for (let i = 0; i < responses.length; i += 1) {
-        const resp = responses[i];
-        const sib = findResponseFooter(resp);
+        const resp = responses[i], sib = findResponseFooter(resp);
         if (!sib) continue;
-        if (sib.getAttribute?.(MSG_FOOTER_ATTR) !== '1') {
-          sib.setAttribute(MSG_FOOTER_ATTR, '1');
-          markedFooters.add(sib);
-        }
+        if (sib.getAttribute?.(MSG_FOOTER_ATTR) !== '1') { sib.setAttribute(MSG_FOOTER_ATTR, '1'); markedFooters.add(sib); }
         const kids = sib.children || [];
         for (let k = 0; k < kids.length; k += 1) {
-          const ch = kids[k];
-          if (ch.getAttribute?.(OWNED_ATTR) === '1') continue;
-          if (SUBAGENT_BAR_RE.test(String(ch.textContent || ''))) ch.setAttribute('data-ag-br-subagent-bar', '1');
+          if (kids[k].getAttribute?.(OWNED_ATTR) !== '1' && SUBAGENT_BAR_RE.test(String(kids[k].textContent || ''))) kids[k].setAttribute('data-ag-br-subagent-bar', '1');
         }
-        if (streaming && i === responses.length - 1) continue;
-        if (completionBadges.has(sib)) continue;
-
-        const info = extractTurnCompletionInfo(resp);
-        const isFiles = info.variant === 'files';
+        if ((streaming && i === responses.length - 1) || completionBadges.has(sib)) continue;
+        const info = extractTurnCompletionInfo(resp), isFiles = info.variant === 'files';
         const badge = doc.createElement(isFiles ? 'button' : 'div');
         if (isFiles) badge.type = 'button';
         badge.className = 'ag-br-completion-badge';
@@ -686,10 +619,10 @@
           meta.textContent = info.elapsed ? `${info.elapsed} \u00b7 ${info.fileCount} \u6587\u4ef6` : `${info.fileCount} \u6587\u4ef6\u53d8\u66f4`;
           badge.appendChild(meta);
           if (info.added > 0 || info.removed > 0) {
-            const diffWrap = doc.createElement('span'); diffWrap.className = 'ag-br-comp-diff';
-            const addEl = doc.createElement('span'); addEl.className = 'is-add'; addEl.textContent = `+${info.added}`;
-            const delEl = doc.createElement('span'); delEl.className = 'is-del'; delEl.textContent = `-${info.removed}`;
-            diffWrap.appendChild(addEl); diffWrap.appendChild(delEl); badge.appendChild(diffWrap);
+            const dw = doc.createElement('span'); dw.className = 'ag-br-comp-diff';
+            const a = doc.createElement('span'); a.className = 'is-add'; a.textContent = `+${info.added}`;
+            const d = doc.createElement('span'); d.className = 'is-del'; d.textContent = `-${info.removed}`;
+            dw.appendChild(a); dw.appendChild(d); badge.appendChild(dw);
           }
           const chev = doc.createElement('span'); chev.className = 'ag-br-comp-chev'; chev.setAttribute('aria-hidden', 'true'); chev.textContent = '\u203a';
           badge.appendChild(chev);

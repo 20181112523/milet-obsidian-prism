@@ -115,13 +115,30 @@
     return `${d.getMonth() + 1}\u6708${d.getDate()}\u65e5 \u5468${WEEKDAYS_ZH[d.getDay()]}`;
   }
 
+  const FALLBACK_SPIN_SEL = '[data-testid="status-loading-spinner"], [data-testid="status-task-running"], [data-testid="task-running-spinner"], .animate-spin';
+  const SELF_HIDE_SEL = '[data-ag-br-status-replaced="1"], [data-ag-br-swarm-hidden-native="1"], [data-ag-br-orig-icon-hidden="1"]';
+
+  function hasLiveSpinner(node) {
+    if (typeof mods.swarmGlyphs?.hasLiveNativeSpinner === 'function') return mods.swarmGlyphs.hasLiveNativeSpinner(node);
+    const list = node.querySelectorAll?.(FALLBACK_SPIN_SEL);
+    if (!list) return false;
+    for (let i = 0; i < list.length; i += 1) {
+      const sp = list[i];
+      if (!sp || sp.isConnected === false || sp.hidden || sp.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
+      if (sp.getAttribute?.('aria-hidden') === 'true' && String(sp.tagName || '').toLowerCase() !== 'svg') continue;
+      const selfHidden = Boolean(sp.matches?.(SELF_HIDE_SEL) || sp.closest?.(SELF_HIDE_SEL));
+      if (sp.style?.display === 'none' && !selfHidden) continue;
+      return true;
+    }
+    return false;
+  }
+
   function isSubagentRunning(node) {
     if (!node || node.isConnected === false) return false;
     if (node.getAttribute?.('data-ag-sub-running') === '1' || node.getAttribute?.('aria-busy') === 'true') return true;
     if (node.getAttribute?.('data-running') === 'true' || node.getAttribute?.('data-state') === 'running') return true;
-    if (node.querySelector?.('.ag-br-status-slot[data-state="thinking"], .ag-br-status-slot[data-state="task"], .ag-br-status-slot[data-state="tool"]')) return true;
-    const sp = node.querySelector?.('[data-testid="status-loading-spinner"], .animate-spin');
-    return Boolean(sp && sp.isConnected !== false && !sp.hidden && sp.style?.display !== 'none');
+    if (node.querySelector?.('.ag-br-status-slot[data-state="thinking"], .ag-br-status-slot[data-state="task"], .ag-br-status-slot[data-state="tool"], [data-ag-br-status="thinking"], [data-ag-br-status="task"], [data-ag-br-status="tool"]')) return true;
+    return hasLiveSpinner(node);
   }
 
   function isTrailingChevron(svg, container) {
@@ -184,19 +201,17 @@
     } catch {}
 
     function buildDialSvg() {
-      const svg = svgEl(doc, 'svg', { class: 'v4-masthead-dial-svg', width: '72', height: '72', viewBox: '0 0 100 100', 'aria-hidden': 'true' });
+      const svg = svgEl(doc, 'svg', { class: 'v4-masthead-dial-svg', width: 72, height: 72, viewBox: '0 0 100 100', 'aria-hidden': 'true' });
       const shellG = svgEl(doc, 'g', { class: 'v4-masthead-dial-shell' });
       shellG.appendChild(svgEl(doc, 'path', { class: 'v4-masthead-dial-shell-path', d: getInsetShapePath('Cookie12Sided', 0.025) }));
       const analogG = svgEl(doc, 'g', { class: 'v4-masthead-analog-layer' });
       const hourG = svgEl(doc, 'g', { class: 'v4-masthead-hand-hour', transform: 'rotate(0 50 50)' });
-      hourG.appendChild(svgEl(doc, 'rect', { class: 'v4-masthead-hand-hour-rect', x: '46.375', y: '25.625', width: '7.25', height: '28', rx: '3.625', ry: '3.625' }));
+      hourG.appendChild(svgEl(doc, 'rect', { class: 'v4-masthead-hand-hour-rect', x: 46.375, y: 25.625, width: 7.25, height: 28, rx: 3.625, ry: 3.625 }));
       const minG = svgEl(doc, 'g', { class: 'v4-masthead-hand-minute', transform: 'rotate(0 50 50)' });
-      minG.appendChild(svgEl(doc, 'rect', { class: 'v4-masthead-hand-minute-rect', x: '46.375', y: '18.625', width: '7.25', height: '35', rx: '3.625', ry: '3.625' }));
-      const dotHov = svgEl(doc, 'g', { class: 'v4-masthead-dot-hover' });
-      const dotPos = svgEl(doc, 'g', { class: 'v4-masthead-dot-pos', transform: 'rotate(180 50 50)' });
-      dotPos.appendChild(svgEl(doc, 'circle', { class: 'v4-masthead-dot', cx: '50', cy: '16.5', r: '4.25' }));
-      dotHov.appendChild(dotPos);
-      analogG.appendChild(hourG); analogG.appendChild(minG); analogG.appendChild(dotHov);
+      minG.appendChild(svgEl(doc, 'rect', { class: 'v4-masthead-hand-minute-rect', x: 46.375, y: 18.625, width: 7.25, height: 35, rx: 3.625, ry: 3.625 }));
+      const dotHov = svgEl(doc, 'g', { class: 'v4-masthead-dot-hover' }), dotPos = svgEl(doc, 'g', { class: 'v4-masthead-dot-pos', transform: 'rotate(180 50 50)' });
+      dotPos.appendChild(svgEl(doc, 'circle', { class: 'v4-masthead-dot', cx: 50, cy: 16.5, r: 4.25 }));
+      dotHov.appendChild(dotPos); analogG.appendChild(hourG); analogG.appendChild(minG); analogG.appendChild(dotHov);
       svg.appendChild(shellG); svg.appendChild(analogG);
       return { svg, hourG, minG, dotPos };
     }
@@ -204,30 +219,20 @@
     function createViewEntry(cv) {
       const el = mkEl(doc, 'header', 'v4-session-masthead', null, { [OWNED_ATTR]: '1', 'data-testid': 'borealis-session-masthead', 'aria-label': '\u4f1a\u8bdd\u5f00\u7bc7\u6249\u9875' });
       const dialBtn = mkEl(doc, 'button', 'v4-masthead-dial', null, { type: 'button', 'data-mode': clockMode, 'aria-pressed': String(clockMode === 'stacked'), title: '\u70b9\u51fb\u5207\u6362\u6a21\u62df\u8868\u76d8 / \u53e0\u5b57\u6570\u5b57\u949f' });
-      const dial = buildDialSvg();
-      const stacked = mkEl(doc, 'span', 'v4-masthead-stacked', null, { 'aria-hidden': 'true' });
-      const hhEl = mkEl(doc, 'span', 'v4-masthead-stacked-hh', '00');
-      const mmEl = mkEl(doc, 'span', 'v4-masthead-stacked-mm', '00');
-      stacked.appendChild(hhEl); stacked.appendChild(mmEl);
-      dialBtn.appendChild(dial.svg); dialBtn.appendChild(stacked);
+      const dial = buildDialSvg(), stacked = mkEl(doc, 'span', 'v4-masthead-stacked', null, { 'aria-hidden': 'true' });
+      const hhEl = mkEl(doc, 'span', 'v4-masthead-stacked-hh', '00'), mmEl = mkEl(doc, 'span', 'v4-masthead-stacked-mm', '00');
+      stacked.appendChild(hhEl); stacked.appendChild(mmEl); dialBtn.appendChild(dial.svg); dialBtn.appendChild(stacked);
       dialBtn.addEventListener('click', (ev) => {
         ev.preventDefault(); ev.stopPropagation();
         clockMode = clockMode === 'analog' ? 'stacked' : 'analog';
-        for (const rec of views.values()) {
-          rec.dialBtn.setAttribute('data-mode', clockMode);
-          rec.dialBtn.setAttribute('aria-pressed', String(clockMode === 'stacked'));
-        }
+        for (const rec of views.values()) { rec.dialBtn.setAttribute('data-mode', clockMode); rec.dialBtn.setAttribute('aria-pressed', String(clockMode === 'stacked')); }
         try { root.localStorage?.setItem?.(CLOCK_MODE_KEY, clockMode); } catch {}
       });
-
-      const info = mkEl(doc, 'div', 'v4-masthead-info');
-      const metaEl = mkEl(doc, 'div', 'v4-masthead-meta');
-      const titleEl = mkEl(doc, 'h1', 'v4-masthead-title');
-      const beans = mkEl(doc, 'div', 'v4-masthead-beans');
-
+      const info = mkEl(doc, 'div', 'v4-masthead-info'), metaEl = mkEl(doc, 'div', 'v4-masthead-meta');
+      const titleEl = mkEl(doc, 'h1', 'v4-masthead-title'), beans = mkEl(doc, 'div', 'v4-masthead-beans');
       const diffBtn = mkEl(doc, 'button', 'v4-masthead-bean is-diff', null, { type: 'button', 'data-has-diff': 'false' });
-      const pmSvg = svgEl(doc, 'svg', { class: 'v4-masthead-bean-icon', width: '12', height: '12', viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.45', 'stroke-linecap': 'round', 'aria-hidden': 'true' });
-      pmSvg.appendChild(svgEl(doc, 'path', { d: 'M8 2.8V9.2' })); pmSvg.appendChild(svgEl(doc, 'path', { d: 'M4.8 6H11.2' })); pmSvg.appendChild(svgEl(doc, 'path', { d: 'M4.8 12.4H11.2' }));
+      const pmSvg = svgEl(doc, 'svg', { class: 'v4-masthead-bean-icon', width: 12, height: 12, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.45, 'stroke-linecap': 'round', 'aria-hidden': 'true' });
+      pmSvg.appendChild(svgEl(doc, 'path', { d: 'M8 2.8V9.2M4.8 6H11.2M4.8 12.4H11.2' }));
       const diffTxt = mkEl(doc, 'span', 'v4-masthead-bean-text', '\u5de5\u4f5c\u533a\u51c0\u7a7a');
       diffBtn.appendChild(pmSvg); diffBtn.appendChild(diffTxt);
       diffBtn.addEventListener('click', (ev) => {
@@ -237,7 +242,6 @@
         if (card) { card.scrollIntoView?.({ behavior: 'smooth', block: 'center' }); return; }
         doc.querySelector?.('[data-testid="toggle-aux-sidebar"]')?.click?.();
       });
-
       const swarmBtn = mkEl(doc, 'button', 'v4-masthead-bean is-swarm', null, { type: 'button', 'data-active': 'false' });
       swarmBtn.appendChild(mkEl(doc, 'span', 'v4-masthead-bean-dot', null, { 'aria-hidden': 'true' }));
       const swarmTxt = mkEl(doc, 'span', 'v4-masthead-bean-text', 'Swarm \u5f85\u547d');
@@ -249,7 +253,6 @@
         if (pill) { pill.click(); return; }
         doc.querySelector?.('[data-testid="toggle-aux-sidebar"]')?.click?.();
       });
-
       beans.appendChild(diffBtn); beans.appendChild(swarmBtn);
       info.appendChild(metaEl); info.appendChild(titleEl); info.appendChild(beans);
       el.appendChild(dialBtn); el.appendChild(info);
@@ -257,16 +260,12 @@
       const starterDock = mkEl(doc, 'div', 'v4-starter-dock', null, { [OWNED_ATTR]: '1', 'data-testid': 'borealis-starter-dock', 'data-visible': 'false' });
       const sList = mkEl(doc, 'div', 'v4-starter-list', null, { role: 'group', 'aria-label': '\u7a7a\u4f1a\u8bdd\u5feb\u6377\u8d77\u6b65\u63d0\u793a' });
       for (let i = 0; i < STARTER_PILLS.length; i += 1) {
-        const sp = STARTER_PILLS[i];
-        const b = mkEl(doc, 'button', 'v4-starter-pill', null, { type: 'button', 'data-starter-id': sp.id, title: sp.prompt });
+        const sp = STARTER_PILLS[i], b = mkEl(doc, 'button', 'v4-starter-pill', null, { type: 'button', 'data-starter-id': sp.id, title: sp.prompt });
         const gw = mkEl(doc, 'span', 'v4-starter-glyph', null, { 'aria-hidden': 'true' });
-        const s = svgEl(doc, 'svg', { class: 'v4-starter-glyph-svg', width: '18', height: '18', viewBox: '0 0 100 100', 'aria-hidden': 'true' });
+        const s = svgEl(doc, 'svg', { class: 'v4-starter-glyph-svg', width: 18, height: 18, viewBox: '0 0 100 100', 'aria-hidden': 'true' });
         s.appendChild(svgEl(doc, 'path', { class: 'v4-starter-glyph-path', d: getInsetShapePath(sp.shape, 0.04) }));
         gw.appendChild(s); b.appendChild(gw); b.appendChild(mkEl(doc, 'span', 'v4-starter-label', sp.label));
-        b.addEventListener('click', (ev) => {
-          ev.preventDefault(); ev.stopPropagation();
-          insertTextIntoComposer(doc, sp.prompt, cv.closest?.('[data-tiling-pane], [data-pane-id]') || cv);
-        });
+        b.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); insertTextIntoComposer(doc, sp.prompt, cv.closest?.('[data-tiling-pane], [data-pane-id]') || cv); });
         sList.appendChild(b);
       }
       starterDock.appendChild(sList);
@@ -322,10 +321,17 @@
       const repo = (extractCleanLabel(prevCrumb) || extractCleanLabel(wsEl)).slice(0, 36);
 
       const diffBtns = scope.querySelectorAll?.('[data-testid="changed-files-card"] button[data-diff-action="accept"], [data-testid="changed-files-card"] [data-testid="changed-file-row"]');
-      const subSource = pane ? pane.querySelectorAll?.('[data-testid="subagent-node"]') : doc.querySelectorAll?.('[data-testid="subagent-node"]');
-      const subNodes = subSource && subSource.length ? subSource : (!isMultiPane ? (doc.querySelectorAll?.('[data-testid="subagent-node"]') || []) : []);
+      const subSel = '[data-testid="subagent-node"], [data-ag-br-swarm-glyph="1"]';
+      const subSource = pane ? pane.querySelectorAll?.(subSel) : doc.querySelectorAll?.(subSel);
+      const subNodes = subSource && subSource.length ? subSource : (!isMultiPane ? (doc.querySelectorAll?.(subSel) || []) : []);
       let activeSwarm = 0;
-      for (let i = 0; i < subNodes.length; i += 1) if (isSubagentRunning(subNodes[i])) activeSwarm += 1;
+      const subSeen = new Set();
+      for (let i = 0; i < subNodes.length; i += 1) {
+        const sn = subNodes[i];
+        if (!sn || subSeen.has(sn)) continue;
+        subSeen.add(sn);
+        if (isSubagentRunning(sn)) activeSwarm += 1;
+      }
       const hasMsgs = Boolean(cv.querySelector?.('[data-testid="user-input-step"], [data-testid="planner-response-text"], [data-testid="agent-response"]'));
       return { title, repo, pendingDiff: diffBtns ? diffBtns.length : 0, activeSwarm, isEmpty: !hasMsgs };
     }
@@ -339,40 +345,29 @@
     }
 
     function syncMastheadDom() {
-      const isHome = Boolean(doc.querySelector?.('.agy-home'));
-      const cvs = isHome ? [] : Array.from(doc.querySelectorAll?.('[data-testid="conversation-view"]') || []);
+      const cvs = doc.querySelector?.('.agy-home') ? [] : Array.from(doc.querySelectorAll?.('[data-testid="conversation-view"]') || []);
       const alive = new Set(cvs);
-      for (const cv of Array.from(views.keys())) {
-        if (!alive.has(cv) || cv.isConnected === false) unmountViewEntry(cv);
-      }
+      for (const cv of Array.from(views.keys())) if (!alive.has(cv) || cv.isConnected === false) unmountViewEntry(cv);
       if (cvs.length === 0) { clearClockTimer(); return; }
       const isMulti = cvs.length > 1;
       for (let i = 0; i < cvs.length; i += 1) {
-        const cv = cvs[i];
-        const vp = cv.querySelector?.('[data-testid="autoscroll-viewport"]');
+        const cv = cvs[i], vp = cv.querySelector?.('[data-testid="autoscroll-viewport"]');
         const inner = (vp && Array.from(vp.children || []).find((c) => c.tagName === 'DIV')) || vp;
         if (!inner) continue;
-        const mh = views.get(cv) || createViewEntry(cv);
-        const meta = readLiveSessionMeta(cv, isMulti);
+        const mh = views.get(cv) || createViewEntry(cv), meta = readLiveSessionMeta(cv, isMulti);
         mh.repoName = meta.repo;
         if (mh.titleEl.textContent !== meta.title) mh.titleEl.textContent = meta.title;
-        mh.diffBtn.setAttribute('data-has-diff', meta.pendingDiff > 0 ? 'true' : 'false');
+        setAttr(mh.diffBtn, 'data-has-diff', meta.pendingDiff > 0 ? 'true' : 'false');
         const dLbl = meta.pendingDiff > 0 ? `${meta.pendingDiff} \u5904\u5f85\u5ba1` : '\u5de5\u4f5c\u533a\u51c0\u7a7a';
         if (mh.diffTxt.textContent !== dLbl) mh.diffTxt.textContent = dLbl;
-        mh.swarmBtn.setAttribute('data-active', meta.activeSwarm > 0 ? 'true' : 'false');
+        setAttr(mh.swarmBtn, 'data-active', meta.activeSwarm > 0 ? 'true' : 'false');
         const sLbl = meta.activeSwarm > 0 ? `Swarm \u00b7 ${meta.activeSwarm} \u6d3b\u8dc3` : 'Swarm \u5f85\u547d';
         if (mh.swarmTxt.textContent !== sLbl) mh.swarmTxt.textContent = sLbl;
-        if (mh.el.parentNode !== inner) {
-          if (inner.firstChild) inner.insertBefore(mh.el, inner.firstChild);
-          else inner.appendChild(mh.el);
-        }
-        mh.starterDock.setAttribute('data-visible', meta.isEmpty ? 'true' : 'false');
+        if (mh.el.parentNode !== inner) { if (inner.firstChild) inner.insertBefore(mh.el, inner.firstChild); else inner.appendChild(mh.el); }
+        setAttr(mh.starterDock, 'data-visible', meta.isEmpty ? 'true' : 'false');
         mh.starterDock.hidden = !meta.isEmpty;
-        if (meta.isEmpty) {
-          if (mh.starterDock.parentNode !== inner) inner.appendChild(mh.starterDock);
-        } else if (mh.starterDock.parentNode) {
-          mh.starterDock.remove();
-        }
+        if (meta.isEmpty) { if (mh.starterDock.parentNode !== inner) inner.appendChild(mh.starterDock); }
+        else if (mh.starterDock.parentNode) mh.starterDock.remove();
       }
       updateClock();
     }
@@ -389,28 +384,14 @@
     }
 
     function hideNodeNativeVisuals(node) {
-      const hideTargets = node.querySelectorAll?.('.ag-br-status-slot, .ag-br-tool-icon, [data-testid="status-loading-spinner"]');
-      if (hideTargets) {
-        for (let i = 0; i < hideTargets.length; i += 1) {
-          const el = hideTargets[i];
-          if (el.closest?.('.ag-br-swarm-glyph-slot')) continue;
-          if (el.getAttribute(HIDDEN_ATTR) !== '1') {
-            el.setAttribute(HIDDEN_ATTR, '1');
-            hiddenNatives.add(el);
-          }
-        }
-      }
+      const mark = (el) => {
+        if (el.style?.display === 'none' && !el.matches?.(SELF_HIDE_SEL)) return;
+        if (el.getAttribute(HIDDEN_ATTR) !== '1') { el.setAttribute(HIDDEN_ATTR, '1'); hiddenNatives.add(el); }
+      };
+      const hideTargets = node.querySelectorAll?.('.ag-br-status-slot, .ag-br-tool-icon, [data-testid="status-loading-spinner"], [data-testid="status-task-running"], [data-testid="task-running-spinner"], .animate-spin');
+      if (hideTargets) for (let i = 0; i < hideTargets.length; i += 1) if (!hideTargets[i].closest?.('.ag-br-swarm-glyph-slot')) mark(hideTargets[i]);
       const svgs = node.querySelectorAll?.('svg:not([data-ag-prism-theme-pack-owned="1"])');
-      if (svgs) {
-        for (let i = 0; i < svgs.length; i += 1) {
-          const s = svgs[i];
-          if (s.closest?.(`[${OWNED_ATTR}="1"]`) || isTrailingChevron(s, node)) continue;
-          if (s.getAttribute(HIDDEN_ATTR) !== '1') {
-            s.setAttribute(HIDDEN_ATTR, '1');
-            hiddenNatives.add(s);
-          }
-        }
-      }
+      if (svgs) for (let i = 0; i < svgs.length; i += 1) if (!svgs[i].closest?.(`[${OWNED_ATTR}="1"]`) && !isTrailingChevron(svgs[i], node)) mark(svgs[i]);
     }
 
     const AUX_SUBAGENT_TXT_RE = /\b(swarm|worker|coordinator|orchestrator|subagent|explore|research|browser|coder|review|agent|eng-|ws-|home-|sidebar-|native-|craft)\b|\u5b50\u4ee3\u7406|\u5b50\u667a\u80fd\u4f53|\u5e2d\u4f4d/i;
@@ -418,7 +399,7 @@
     function collectSubagentGlyphTargets(sg) {
       const directNodes = Array.from(doc.querySelectorAll?.('[data-testid="subagent-node"], [data-side-panel-body] [data-testid*="subagent"], [data-testid="aux-pane-split"] [data-testid*="subagent"]') || []);
       const convCands = Array.from(doc.querySelectorAll?.(CONV_SUBAGENT_CAND_SEL) || []);
-      const auxSpinners = Array.from(doc.querySelectorAll?.('[data-side-panel-body] [data-testid="status-loading-spinner"], [data-testid="aux-pane-split"] [data-testid="status-loading-spinner"]') || []);
+      const auxSpinners = Array.from(doc.querySelectorAll?.('[data-side-panel-body] [data-testid="status-loading-spinner"], [data-side-panel-body] [data-testid="status-task-running"], [data-testid="aux-pane-split"] [data-testid="status-loading-spinner"], [data-testid="aux-pane-split"] [data-testid="status-task-running"]') || []);
       const matched = [];
       const seen = new Set();
       const skipRow = (n) => {
@@ -462,34 +443,29 @@
       return matched;
     }
 
+    function setAttr(el, k, v) {
+      if (v == null) { if (el.hasAttribute?.(k)) el.removeAttribute(k); }
+      else if (el.getAttribute?.(k) !== v) el.setAttribute(k, v);
+    }
+
     function syncOverviewSwarmGlyphs() {
       const sg = mods.swarmGlyphs;
       const nodes = collectSubagentGlyphTargets(sg);
       const alive = new Set(nodes);
       for (const [n, rec] of Array.from(glyphs.entries())) {
         if (!alive.has(n) || n.isConnected === false) {
-          try {
-            rec.wrap?.remove?.();
-            n?.removeAttribute?.(GLYPH_CLAIM_ATTR);
-            n?.removeAttribute?.('data-ag-br-member-kind');
-            n?.removeAttribute?.('data-ag-br-subagent-role');
-          } catch {}
+          try { rec.wrap?.remove?.(); n?.removeAttribute?.(GLYPH_CLAIM_ATTR); n?.removeAttribute?.('data-ag-br-member-kind'); n?.removeAttribute?.('data-ag-br-subagent-role'); } catch {}
           glyphs.delete(n);
         }
       }
+      let activeGlyphCount = 0;
       for (let i = 0; i < nodes.length; i += 1) {
-        const node = nodes[i];
-        const kind = sg ? sg.classifyMemberKind(node) : 'subagent';
-        const role = kind === 'subagent'
-          ? (sg ? sg.resolveSubagentRole(node.getAttribute?.('data-subagent-role') || `${extractCleanLabel(node)} ${node.getAttribute?.('aria-label') || ''}`) : 'self')
-          : '';
-        const running = isSubagentRunning(node);
-        const size = kind === 'subagent' ? 18 : 20;
+        const node = nodes[i], kind = sg ? sg.classifyMemberKind(node) : 'subagent';
+        const role = kind === 'subagent' ? (sg ? sg.resolveSubagentRole(node.getAttribute?.('data-subagent-role') || `${extractCleanLabel(node)} ${node.getAttribute?.('aria-label') || ''}`) : 'self') : '';
+        const running = isSubagentRunning(node), size = kind === 'subagent' ? 18 : 20;
+        if (running) activeGlyphCount += 1;
         const wantMode = running || typeof sg?.createStaticSubagentSvg !== 'function' ? 'canvas' : 'svg';
-        if (node.getAttribute?.('data-ag-br-member-kind') !== kind) node.setAttribute('data-ag-br-member-kind', kind);
-        if (role) { if (node.getAttribute?.('data-ag-br-subagent-role') !== role) node.setAttribute('data-ag-br-subagent-role', role); }
-        else if (node.hasAttribute?.('data-ag-br-subagent-role')) node.removeAttribute('data-ag-br-subagent-role');
-        if (node.getAttribute?.(GLYPH_CLAIM_ATTR) !== '1') node.setAttribute(GLYPH_CLAIM_ATTR, '1');
+        setAttr(node, 'data-ag-br-member-kind', kind); setAttr(node, 'data-ag-br-subagent-role', role || null); setAttr(node, GLYPH_CLAIM_ATTR, '1');
         hideNodeNativeVisuals(node);
 
         let rec = glyphs.get(node);
@@ -497,61 +473,46 @@
           const wrapAttrs = { [OWNED_ATTR]: '1', 'data-testid': 'borealis-swarm-glyph', 'data-member-kind': kind, 'aria-hidden': 'true' };
           if (role) wrapAttrs['data-subagent-role'] = role;
           const wrap = mkEl(doc, 'span', 'ag-br-swarm-glyph-slot ag-br-swarm-glyph', null, wrapAttrs);
-          if (node.firstChild) node.insertBefore(wrap, node.firstChild);
-          else node.appendChild(wrap);
+          if (node.firstChild) node.insertBefore(wrap, node.firstChild); else node.appendChild(wrap);
           rec = { wrap, mode: '', canvas: null, ctx: null, svg: null, svgKey: '', kind, role, running, size };
           glyphs.set(node, rec);
         } else {
           rec.kind = kind; rec.role = role; rec.running = running; rec.size = size;
-          if (rec.wrap.getAttribute?.('data-member-kind') !== kind) rec.wrap.setAttribute('data-member-kind', kind);
-          if (role) { if (rec.wrap.getAttribute?.('data-subagent-role') !== role) rec.wrap.setAttribute('data-subagent-role', role); }
-          else if (rec.wrap.hasAttribute?.('data-subagent-role')) rec.wrap.removeAttribute('data-subagent-role');
+          setAttr(rec.wrap, 'data-member-kind', kind); setAttr(rec.wrap, 'data-subagent-role', role || null);
           if (rec.wrap.parentNode === node && node.firstChild !== rec.wrap) node.insertBefore(rec.wrap, node.firstChild);
         }
-
-        /* V3-01 P0-3: Completed/dormant rows use pure static SVG (0 Canvas, 0 rAF); Canvas only when running */
         if (wantMode === 'svg') {
           const nextKey = `${kind}:${role}:${size}:${polarity}`;
           if (rec.mode !== 'svg' || rec.svgKey !== nextKey) {
             if (rec.canvas) { try { rec.canvas.remove(); } catch {} rec.canvas = null; rec.ctx = null; }
             if (rec.svg) { try { rec.svg.remove(); } catch {} rec.svg = null; }
-            const pal = sg.PALETTE[polarity] || sg.PALETTE.dark;
-            const svg = sg.createStaticSubagentSvg(doc, kind, role || 'self', size, pal);
-            rec.wrap.appendChild(svg);
-            rec.svg = svg;
-            rec.svgKey = nextKey;
-            rec.mode = 'svg';
+            const svg = sg.createStaticSubagentSvg(doc, kind, role || 'self', size, sg.PALETTE[polarity] || sg.PALETTE.dark);
+            rec.wrap.appendChild(svg); rec.svg = svg; rec.svgKey = nextKey; rec.mode = 'svg';
           }
         } else if (rec.mode !== 'canvas') {
           if (rec.svg) { try { rec.svg.remove(); } catch {} rec.svg = null; rec.svgKey = ''; }
           const canvas = mkEl(doc, 'canvas', 'ag-br-swarm-glyph-cv');
-          rec.wrap.appendChild(canvas);
-          rec.canvas = canvas;
-          rec.ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
-          rec.mode = 'canvas';
+          rec.wrap.appendChild(canvas); rec.canvas = canvas;
+          rec.ctx = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null; rec.mode = 'canvas';
         }
       }
 
-      /* Also empower topbar Swarm pill with 13x13px T1 2x2 liquid cobalt matrix */
-      const pill = doc.querySelector?.('[data-testid="borealis-topbar-swarm-pill"]');
+      let pill = doc.querySelector?.('[data-testid="borealis-topbar-swarm-pill"]');
+      if (activeGlyphCount > 0 && (!pill || pill.getAttribute('data-standby') === 'true')) {
+        try { mods.syncTopbarSwarmPill?.(); } catch {}
+        pill = doc.querySelector?.('[data-testid="borealis-topbar-swarm-pill"]');
+      }
       if (pill) {
         const dot = pill.querySelector?.('.ag-br-swarm-dot');
         if (dot) {
           let cv = dot.querySelector?.('canvas.ag-br-t1-cv');
-          if (!cv) {
-            cv = mkEl(doc, 'canvas', 'ag-br-t1-cv', null, { [OWNED_ATTR]: '1', 'aria-hidden': 'true' });
-            dot.appendChild(cv);
-            dot.setAttribute('data-t1', '1');
-          }
-          const lbl = String(pill.textContent || '');
-          const m = lbl.match(/(\d+)/);
+          if (!cv) { cv = mkEl(doc, 'canvas', 'ag-br-t1-cv', null, { [OWNED_ATTR]: '1', 'aria-hidden': 'true' }); dot.appendChild(cv); dot.setAttribute('data-t1', '1'); }
+          const m = String(pill.textContent || '').match(/(\d+)/);
           const active = pill.getAttribute('data-standby') === 'true' ? 0 : (m ? Number(m[1]) : 1);
           const prevKey = t1Entry && t1Entry.canvas === cv ? t1Entry.staticKey : '';
           t1Entry = { canvas: cv, ctx: typeof cv.getContext === 'function' ? cv.getContext('2d') : null, active, staticKey: active > 0 ? '' : prevKey };
         }
-      } else {
-        t1Entry = null;
-      }
+      } else { t1Entry = null; }
     }
 
     function paintGlyphs(nowMs) {
@@ -639,25 +600,16 @@
         };
       },
       destroy() {
-        destroyed = true;
-        clearClockTimer();
-        stopRaf();
+        destroyed = true; clearClockTimer(); stopRaf();
         doc?.removeEventListener?.('visibilitychange', onVis);
         for (const cv of Array.from(views.keys())) unmountViewEntry(cv);
         for (const [n, rec] of Array.from(glyphs.entries())) {
-          try {
-            rec.wrap?.remove?.();
-            n?.removeAttribute?.(GLYPH_CLAIM_ATTR);
-            n?.removeAttribute?.('data-ag-br-member-kind');
-            n?.removeAttribute?.('data-ag-br-subagent-role');
-          } catch {}
+          try { rec.wrap?.remove?.(); n?.removeAttribute?.(GLYPH_CLAIM_ATTR); n?.removeAttribute?.('data-ag-br-member-kind'); n?.removeAttribute?.('data-ag-br-subagent-role'); } catch {}
         }
         glyphs.clear();
-        if (t1Entry?.canvas) {
-          try { t1Entry.canvas.parentNode?.removeAttribute?.('data-t1'); t1Entry.canvas.remove(); } catch {}
-        }
+        if (t1Entry?.canvas) try { t1Entry.canvas.parentNode?.removeAttribute?.('data-t1'); t1Entry.canvas.remove(); } catch {}
         t1Entry = null;
-        for (const n of hiddenNatives) { try { n?.removeAttribute?.(HIDDEN_ATTR); } catch {} }
+        for (const n of hiddenNatives) try { n?.removeAttribute?.(HIDDEN_ATTR); } catch {}
         hiddenNatives.clear();
       },
     };

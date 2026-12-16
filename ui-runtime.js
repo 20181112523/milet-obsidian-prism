@@ -454,7 +454,7 @@ return true;
 return false;
 };
 const syncCrab = (activeCard, activeInfo, modelInfo, yieldMode = 'none', roofH = 0, lRes = 0, rRes = 0, preWinter = undefined) => {
-if (!isMascotEnabled()) return unmountCrab();
+if (!isMascotEnabled() || isExtTheme()) return unmountCrab();
 const html = de(), hop = getMascotHop();
 if (!activeCard) {
 safe(() => hop?.cancelForStage?.(msRoot));
@@ -753,7 +753,7 @@ if (isFn(W?.dispatchEvent)) safe(() => W.dispatchEvent(typeof CustomEvent === 'f
 };
 if (typeof queueMicrotask === 'function') queueMicrotask(flush); else Promise.resolve().then(flush);
 };
-const syncTitleBarOv = (td = false) => safe(() => wMod('__agPrismTitleBarOverlay')?.syncTitleBarOverlay?.({ win: W, doc: D, isDark: isDarkTheme(), palette: getEffPal(), lightPreset: getLightPreset(), teardown: td }));
+const syncTitleBarOv = (td = false) => safe(() => wMod('__agPrismTitleBarOverlay')?.syncTitleBarOverlay?.({ win: W, doc: D, isDark: isDarkTheme(), palette: getEffPal(), lightPreset: getLightPreset(), teardown: td || isExtTheme() }));
 let strictFocusCtl = null;
 const isStrictInputFocusOn = () => cfg.strictInputFocus !== 'off' && cfg.strictInputFocus !== false;
 const syncStrictInputFocus = (active = !destroyed) => safe(() => {
@@ -790,6 +790,7 @@ const syncBatteryPowerGuard = (active = !destroyed) => safe(() => {
 const syncSnowEnh = () => {
 const cur = wp('SnowEnhancer');
 if (destroyed) return cur && (dstr(cur), delete W.__agPrismSnowEnhancer);
+if (isExtTheme()) return cur && (dstr(cur), delete W.__agPrismSnowEnhancer);
 cur && cur.getStatus?.().status !== 'destroyed' ? cur.syncState?.() : (W.__agPrismSnowEnhancer = gMod('__agPrismSnowEnhancerFactory')?.mountHolidaySnowEnhancer?.({ root: W, doc: D, getDomBus: () => getDomBus(), onVisibilityChange: () => { if (!destroyed) { dirtyFlags.c = true; scheduleSync(); } } }));
 };
 const getThemeKey = () => `${getEffPal()}|${getLightPreset()}|${isDarkTheme() ? 'd' : 'l'}|${thOv()}|${getAccentTone()}|${cfg.ambientIntensity || '100'}|${cfg.darkAura}|${cfg.darkAuraStyle}|${getCornerStyle()}`;
@@ -828,7 +829,7 @@ syncAbsorbedModules(forceAbsorbed);
 tA(html, 'data-ag-prism-thought-view', tvOn, tv);
 syncCaretListeners(scOn);
 const extTh = isExtTheme();
-if (extTh !== lastExtTheme) { lastExtTheme = extTh; safe(() => { rippleCtl.sync?.(); convAuraCtl.sync?.(); if (extTh) { scCtl.flushAllStreamArtifacts?.(true); restoreAllHostAnimatedIcons(); } else dirtyFlags.f = true; invRim(); }); }
+if (extTh !== lastExtTheme) { lastExtTheme = extTh; safe(() => { rippleCtl.sync?.(); convAuraCtl.sync?.(); if (extTh) { scCtl.flushAllStreamArtifacts?.(true); restoreAllHostAnimatedIcons(); unmountCrab(); syncTitleBarOv(true); } else dirtyFlags.f = true; invRim(); }); }
 if (tel !== lastAppliedTelemetry) { const p = lastAppliedTelemetry; lastAppliedTelemetry = tel; if (p) ensurePulseBridge(tel !== 'off'); }
 const rfO = () => { rippleCtl.refreshTheme?.(); convAuraCtl.sync?.(); convAuraCtl.refreshTheme?.(); invRim(); };
 const mKey = `${mLv}|${+igRm}|${pm}`;

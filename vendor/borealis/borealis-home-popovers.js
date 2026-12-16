@@ -8,52 +8,31 @@
   const sa = (n, k, v) => n?.setAttribute?.(k, String(v));
   const ga = (n, k) => n?.getAttribute?.(k) || '';
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
-  const PERIOD_LABELS = { '7d': '近 7 天', '30d': '近 30 天', '26w': '近 26 周' };
-  const WEEKDAY_SHORT = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-  const WINDOW_5H_MS = 5 * 3600 * 1000;
-  const Q_CLAUDE_RE = /claude|anthropic|gpt|openai/i;
-  const Q_GEMINI_RE = /gemini|google|neon|carbon|hydrogen|argon|orchestrator|wtu/i;
-
-  function isoDateOffset(daysAgo, baseMs) {
-    const d = new Date((baseMs ?? Date.now()) - daysAgo * 86400000);
-    return { iso: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, label: `${d.getMonth() + 1}月${d.getDate()}日`, dowMon0: (d.getDay() + 6) % 7 };
-  }
-  function formatTok(n) {
-    const fn = mods.prismCompat?.formatCompactTokens;
-    if (typeof fn === 'function') return fn(n) || '0';
-    if (!Number.isFinite(n) || n <= 0) return '0';
-    return n >= 1e6 ? `${(n / 1e6).toFixed(2).replace(/\.?0+$/, '')}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n));
-  }
-  const poolStatusLabel = (pct) => (pct == null ? '等待同步' : pct >= 50 ? '充裕' : pct >= 20 ? '适中' : '偏紧');
+  const fin = Number.isFinite, pnow = () => root.performance?.now?.() ?? Date.now();
+  const PERIOD_LABELS = { '7d': '近 7 天', '30d': '近 30 天', '26w': '近 26 周' }, WEEKDAY_SHORT = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  const WINDOW_5H_MS = 18e6, Q_CLAUDE_RE = /claude|anthropic|gpt|openai/i, Q_GEMINI_RE = /gemini|google|neon|carbon|hydrogen|argon|orchestrator|wtu/i;
+  const isoDateOffset = (daysAgo, baseMs) => { const d = new Date((baseMs ?? Date.now()) - daysAgo * 864e5); return { iso: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, label: `${d.getMonth() + 1}月${d.getDate()}日`, dowMon0: (d.getDay() + 6) % 7 }; };
+  const formatTok = (n) => { const fn = mods.prismCompat?.formatCompactTokens; if (typeof fn === 'function') return fn(n) || '0'; return !fin(n) || n <= 0 ? '0' : n >= 1e6 ? `${(n / 1e6).toFixed(2).replace(/\.?0+$/, '')}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n)); };
+  const poolStatusLabel = (p) => (p == null ? '等待同步' : p >= 50 ? '充裕' : p >= 20 ? '适中' : '偏紧');
   const readPoolModelsFallback = (k) => (k === 'gemini' ? ['Gemini 4', 'Orchestrator'] : ['Claude / GPT']);
-  const parseResetMsRaw = (raw) => (typeof raw === 'number' && Number.isFinite(raw) ? (raw > 1e11 ? raw : raw * 1e3) : typeof raw === 'string' && raw.trim() ? (Number.isFinite(Date.parse(raw)) ? Date.parse(raw) : NaN) : NaN);
+  const parseResetMsRaw = (raw) => (typeof raw === 'number' && fin(raw) ? (raw > 1e11 ? raw : raw * 1e3) : typeof raw === 'string' && raw.trim() ? (fin(Date.parse(raw)) ? Date.parse(raw) : NaN) : NaN);
   function parseEtaMs(etaText) {
     const s = String(etaText || '').trim(); if (!s) return NaN;
     let total = 0, hit = false;
-    for (const [re, mul] of [[/(\d+)\s*d/i, 86400000], [/(\d+)\s*h/i, 3600000], [/(\d+)\s*m/i, 60000]]) {
-      const m = re.exec(s); if (m) { total += Number(m[1]) * mul; hit = true; }
-    }
+    for (const [re, mul] of [[/(\d+)\s*d/i, 864e5], [/(\d+)\s*h/i, 36e5], [/(\d+)\s*m/i, 6e4]]) { const m = re.exec(s); if (m) { total += Number(m[1]) * mul; hit = true; } }
     return hit ? total : NaN;
   }
   function findRawPoolReset5hMs(poolKey) {
-    let snap = null;
-    try { snap = root.__agPrismTelemetry?.getLatestSnapshot?.() || null; } catch {}
+    let snap = null; try { snap = root.__agPrismTelemetry?.getLatestSnapshot?.() || null; } catch {}
     if ((!snap || !Array.isArray(snap.groups)) && root.__agPrismMetricsLast?.values) {
       let bestAt = -1;
-      try {
-        for (const e of root.__agPrismMetricsLast.values()) {
-          const s = e && typeof e === 'object' ? (e.snap || e) : null;
-          if (!s || !Array.isArray(s.groups) || !s.groups.length) continue;
-          const at = Number(e.at || s.at || 0);
-          if (at >= bestAt) { bestAt = at; snap = s; }
-        }
-      } catch {}
+      try { for (const e of root.__agPrismMetricsLast.values()) { const s = e && typeof e === 'object' ? (e.snap || e) : null; if (!s || !Array.isArray(s.groups) || !s.groups.length) continue; const at = Number(e.at || s.at || 0); if (at >= bestAt) { bestAt = at; snap = s; } } } catch {}
     }
     if (!snap || !Array.isArray(snap.groups)) return NaN;
     for (const g of snap.groups) {
       if (!g || typeof g !== 'object') continue;
-      const text = [g.id, g.groupId, g.name, g.label, g.displayName, g.description, g.windows?.['5h']?.id, g.fiveHour?.id].filter(Boolean).join(' ');
-      if ((Q_CLAUDE_RE.test(text) ? 'partner' : Q_GEMINI_RE.test(text) ? 'gemini' : 'other') !== poolKey) continue;
+      const txt = [g.id, g.groupId, g.name, g.label, g.displayName, g.description, g.windows?.['5h']?.id, g.fiveHour?.id].filter(Boolean).join(' ');
+      if ((Q_CLAUDE_RE.test(txt) ? 'partner' : Q_GEMINI_RE.test(txt) ? 'gemini' : 'other') !== poolKey) continue;
       const b5 = g.windows?.['5h'] || g.fiveHour;
       return !b5 || b5.available === false || b5.disabled ? NaN : parseResetMsRaw(b5.resetAt ?? b5.resetTime);
     }
@@ -61,32 +40,25 @@
   }
   function resolve5hCountdownRatio(poolKey, q, h5Val) {
     if (!q || h5Val == null) return { ratio: 0, hasTime: false };
-    const direct = parseResetMsRaw(q.resetAt5h ?? q.resetMs5h ?? q.resetAt);
-    const rawReset = Number.isFinite(direct) ? direct : findRawPoolReset5hMs(poolKey);
-    const remMs = Number.isFinite(rawReset) ? Math.max(0, rawReset - Date.now()) : parseEtaMs(q.eta5h);
-    return Number.isFinite(remMs) ? { ratio: clamp(remMs / WINDOW_5H_MS, 0, 1), hasTime: true } : { ratio: 0, hasTime: false };
+    const direct = parseResetMsRaw(q.resetAt5h ?? q.resetMs5h ?? q.resetAt), rawReset = fin(direct) ? direct : findRawPoolReset5hMs(poolKey);
+    const remMs = fin(rawReset) ? Math.max(0, rawReset - Date.now()) : parseEtaMs(q.eta5h);
+    return fin(remMs) ? { ratio: clamp(remMs / WINDOW_5H_MS, 0, 1), hasTime: true } : { ratio: 0, hasTime: false };
   }
   function buildHeatmapSpecs(period, nowMs) {
     const today = isoDateOffset(0, nowMs), cells = [];
     if (period === '7d') {
-      for (let col = 0; col < 7; col += 1) {
-        const dAgo = 6 - col, info = isoDateOffset(dAgo, nowMs);
-        cells.push({ col, row: 0, daysAgo: dAgo, iso: info.iso, label: `${info.label} · ${WEEKDAY_SHORT[info.dowMon0]}`, future: false });
-      }
+      for (let col = 0; col < 7; col += 1) { const d = 6 - col, i = isoDateOffset(d, nowMs); cells.push({ col, row: 0, daysAgo: d, iso: i.iso, label: `${i.label} · ${WEEKDAY_SHORT[i.dowMon0]}`, future: false }); }
       return { cols: 7, rows: 1, cells };
     }
     if (period === '26w') {
       for (let row = 0; row < 7; row += 1) for (let col = 0; col < 26; col += 1) {
-        const dAgo = (25 - col) * 7 + (today.dowMon0 - row);
-        if (dAgo < 0) cells.push({ col, row, daysAgo: dAgo, iso: '', label: WEEKDAY_SHORT[row], future: true });
-        else { const info = isoDateOffset(dAgo, nowMs); cells.push({ col, row, daysAgo: dAgo, iso: info.iso, label: `${info.label} · ${WEEKDAY_SHORT[row]}`, future: false }); }
+        const d = (25 - col) * 7 + (today.dowMon0 - row);
+        if (d < 0) cells.push({ col, row, daysAgo: d, iso: '', label: WEEKDAY_SHORT[row], future: true });
+        else { const i = isoDateOffset(d, nowMs); cells.push({ col, row, daysAgo: d, iso: i.iso, label: `${i.label} · ${WEEKDAY_SHORT[row]}`, future: false }); }
       }
       return { cols: 26, rows: 7, cells };
     }
-    for (let row = 0; row < 3; row += 1) for (let col = 0; col < 10; col += 1) {
-      const dAgo = 29 - (col * 3 + row), info = isoDateOffset(dAgo, nowMs);
-      cells.push({ col, row, daysAgo: dAgo, iso: info.iso, label: info.label, future: false });
-    }
+    for (let row = 0; row < 3; row += 1) for (let col = 0; col < 10; col += 1) { const d = 29 - (col * 3 + row), i = isoDateOffset(d, nowMs); cells.push({ col, row, daysAgo: d, iso: i.iso, label: i.label, future: false }); }
     return { cols: 10, rows: 3, cells };
   }
 
@@ -419,15 +391,14 @@
       setIntroAt(elapsedMs, easeFn) {
         if (destroyed) return;
         const ease = typeof easeFn === 'function' ? easeFn : (u) => 1 - Math.pow(1 - u, 3);
-        for (const item of wingChars) { const eCh = ease(Math.max(0, Math.min(1, (elapsedMs - (280 + item.idx * 22)) / 220))); item.introOpacity = eCh; item.introLiftY = 24 * (1 - eCh); item.settled = false; }
-        step(root.performance?.now?.() ?? Date.now(), false);
+        for (const item of wingChars) { const eCh = ease(clamp((elapsedMs - (280 + item.idx * 22)) / 220, 0, 1)); item.introOpacity = eCh; item.introLiftY = 24 * (1 - eCh); item.settled = false; }
+        step(pnow(), false);
       },
-      clearIntro() { coordsDirty = true; for (const item of wingChars) { item.introOpacity = 1; item.introLiftY = 0; item.settled = false; item.el.style.opacity = ''; } step(root.performance?.now?.() ?? Date.now(), true); },
-      triggerKey(amp = 1.0) { if (destroyed || hooks.isSuspended() || hooks.isReduced()) return; activeKeyRipples.push({ centerIdx: typingCursor, startMs: root.performance?.now?.() ?? Date.now(), amp, durSec: 0.62 }); typingCursor = (typingCursor + 1) % wingChars.length; while (activeKeyRipples.length > 6) activeKeyRipples.shift(); ensureLoop(); },
-      triggerSweep(amp = 0.85, durSec = 0.95) { if (destroyed || hooks.isSuspended() || hooks.isReduced()) return; sweepStartMs = root.performance?.now?.() ?? Date.now(); sweepAmp = Math.max(sweepAmp, amp); sweepDurSec = durSec; ensureLoop(); },
-      snapRest() { stop(); coordsDirty = true; for (const item of wingChars) item.settled = false; step(root.performance?.now?.() ?? Date.now(), true); },
-      stop,
-      destroy() { destroyed = true; stop(); activeKeyRipples.length = 0; wingChars.length = 0; },
+      clearIntro() { coordsDirty = true; for (const item of wingChars) { item.introOpacity = 1; item.introLiftY = 0; item.settled = false; item.el.style.opacity = ''; } step(pnow(), true); },
+      triggerKey(amp = 1.0) { if (destroyed || hooks.isSuspended() || hooks.isReduced()) return; activeKeyRipples.push({ centerIdx: typingCursor, startMs: pnow(), amp, durSec: 0.62 }); typingCursor = (typingCursor + 1) % wingChars.length; while (activeKeyRipples.length > 6) activeKeyRipples.shift(); ensureLoop(); },
+      triggerSweep(amp = 0.85, durSec = 0.95) { if (destroyed || hooks.isSuspended() || hooks.isReduced()) return; sweepStartMs = pnow(); sweepAmp = Math.max(sweepAmp, amp); sweepDurSec = durSec; ensureLoop(); },
+      snapRest() { stop(); coordsDirty = true; for (const item of wingChars) item.settled = false; step(pnow(), true); },
+      stop, destroy() { destroyed = true; stop(); activeKeyRipples.length = 0; wingChars.length = 0; },
     };
   }
 
@@ -442,8 +413,9 @@
     function blocked(d) {
       if (!d?.body || d.hidden) return true;
       const h = d.documentElement;
-      return h?.getAttribute?.('data-ag-borealis-motion') === 'off' || h?.getAttribute?.('data-ag-cs-motion') === 'off'
-        || h?.getAttribute?.('data-has-browser-hole') === 'true' || Boolean(d.querySelector?.('[data-has-browser-hole="true"]'));
+      return ga(h, 'data-ag-borealis-motion') === 'off' || ga(h, 'data-ag-cs-motion') === 'off'
+        || ga(h, 'data-ag-cs-perf-mode') === 'performance' || ga(h, 'data-has-browser-hole') === 'true'
+        || Boolean(qs(d, '[data-has-browser-hole="true"]'));
     }
     function prep(d) {
       if (!d?.body) return null;

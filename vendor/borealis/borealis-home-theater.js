@@ -193,7 +193,7 @@
         let mv = st(tS, dt) | st(mS, dt) | st(bS, dt) | st(rS, dt);
         if (now - t0 >= 14) mv |= st(cS, dt); if (now - t0 >= 38) mv |= st(sS, dt);
         lB = mS.p - 0.5 * (tS.p + bS.p); if (lB > mEB) mEB = lB; if (lB < mCB) mCB = lB;
-        const sr = rect(stg), sbr = rect(sbEl), ht = Math.max(160, sbr?.height || ((sr?.height || 720) - 14)), d = mkP(tS.p, mS.p, bS.p, rS.p, ht);
+        const sr = rect(stg), sbr = rect(sbEl), ht = Math.max(160, sbr?.height || sr?.height || 720), d = mkP(tS.p, mS.p, bS.p, rS.p, ht);
         sa(svg, 'viewBox', `0 0 360 ${Math.round(ht)}`); sa(pe, 'd', d);
         if (sr && sbr) { svg.style.left = `${(sbr.left - sr.left).toFixed(1)}px`; svg.style.top = `${(sbr.top - sr.top).toFixed(1)}px`; svg.style.height = `${ht.toFixed(1)}px`; }
         sa(svg, 'data-active', exp); if (sbEl?.style) { try { sbEl.style.clipPath = exp ? '' : `path("${d}")`; } catch {} }
@@ -352,10 +352,12 @@
   const TOP_CHROME_SEL = `${T('title-menu-bar')},${T('pane-titlebar-toolbar')},.agy-titlebar,div.shrink-0[style*="height: 46px"],${T('sidebar-split')} > div:first-child`;
   const RAIL_HIDE_LBL = /^(?:后退|前进|返回|back|forward|search|搜索|查找|筛选)/i;
 
-  const CROWN_VARS = ['--ag-br-home-rail-w', '--ag-br-home-crown-x', '--ag-br-home-crown-y'];
-  const rmCrownVars = (el) => { for (const k of CROWN_VARS) el?.style?.removeProperty?.(k); };
-  const clearCrown = (el) => { if (el) { ra(el, 'data-ag-br-home-rail-top'); rmCrownVars(el); } };
   const setIf = (el, a, v = '1') => { if (el && ga(el, a) !== v) sa(el, a, v); };
+  function syncRailWidth(doc, ui, rw) {
+    const h = doc?.documentElement; if (!h || !ui) return;
+    const nw = rw >= 40 ? Math.round(rw) : 0;
+    if (ui.railW !== nw) { sp(h, '--ag-br-home-rail-w', `${nw}px`); ui.railW = nw; }
+  }
   function syncAttrSet(prev, nextSet, attr) {
     for (const n of prev || []) if (!nextSet.has(n)) ra(n, attr);
     for (const n of nextSet) setIf(n, attr);
@@ -363,14 +365,16 @@
   }
   function clearHomeAuxDom(ui) {
     if (!ui) return;
-    ra(ui.greetWrap, 'data-ag-br-home-greeting-wrap'); ra(ui.wsBar, 'data-ag-br-home-ws-bar'); clearCrown(ui.railTop);
+    ra(ui.greetWrap, 'data-ag-br-home-greeting-wrap'); ra(ui.wsBar, 'data-ag-br-home-ws-bar'); ra(ui.railTop, 'data-ag-br-home-rail-top');
+    const rs = ui.doc?.documentElement?.style; if (typeof rs?.removeProperty === 'function') rs.removeProperty('--ag-br-home-rail-w');
     for (const n of ui.shells || []) ra(n, 'data-ag-br-home-composer-shell');
     for (const n of ui.homeHidden || []) ra(n, 'data-ag-br-home-hide');
-    ui.shells = []; ui.homeHidden = []; ui.railTop = null; ui.crownW = null; ui.crownX = ui.crownY = 0;
+    ui.shells = []; ui.homeHidden = []; ui.railTop = null; ui.railW = null;
   }
 
   function tagHomeAuxDom(doc, homeEl, ui) {
     if (!homeEl || !ui) return;
+    ui.doc = doc;
     const nSh = new Set(), nHd = new Set(), ib = qs(homeEl, T('agent-input-box'));
     const card = qs(homeEl, '.surface-composer-card') || qs(ib, '.surface-composer-card'), anc = card || ib, gr = qs(homeEl, T('home-greeting'));
     if (gr && anc) {
@@ -436,22 +440,9 @@
     for (const bar of qsa(doc, TOP_CHROME_SEL)) for (const b of qsa(bar, 'button')) if (b !== brand && b !== toggle && !skip(b) && (b.matches?.(RAIL_HIDE_SEL) || RAIL_HIDE_LBL.test(`${ga(b, 'aria-label')} ${ga(b, 'title')}`.trim()))) addH(b);
     ui.homeHidden = syncAttrSet(ui.homeHidden, nHd, 'data-ag-br-home-hide');
 
-    if (ui.railTop && ui.railTop !== topRow) { clearCrown(ui.railTop); ui.crownW = null; ui.crownX = ui.crownY = 0; }
-    if (topRow) {
-      if (sr && rw >= 40) {
-        setIf(topRow, 'data-ag-br-home-rail-top');
-        const nw = Math.round(rw); if (ui.crownW !== nw) { sp(topRow, CROWN_VARS[0], `${nw}px`); ui.crownW = nw; }
-        const tr = rect(topRow);
-        if (tr && tr.width > 0 && tr.height > 0 && sr.top > 0) {
-          const nx = clamp(Math.round(sr.left - (tr.left - (ui.crownX || 0))), -24, 32), ny = clamp(Math.round(sr.top - (tr.bottom - (ui.crownY || 0))) + 1, -12, 16);
-          if (ui.crownX !== nx || !topRow.style?.getPropertyValue?.(CROWN_VARS[1])) { sp(topRow, CROWN_VARS[1], `${nx}px`); ui.crownX = nx; }
-          if (ui.crownY !== ny || !topRow.style?.getPropertyValue?.(CROWN_VARS[2])) { sp(topRow, CROWN_VARS[2], `${ny}px`); ui.crownY = ny; }
-        }
-      } else {
-        setIf(topRow, 'data-ag-br-home-rail-top', 'pill');
-        if (ui.crownW !== null || ui.crownX || ui.crownY) { rmCrownVars(topRow); ui.crownW = null; ui.crownX = ui.crownY = 0; }
-      }
-    }
+    if (ui.railTop && ui.railTop !== topRow) ra(ui.railTop, 'data-ag-br-home-rail-top');
+    syncRailWidth(doc, ui, rw);
+    if (topRow) { if (sr && rw >= 40) setIf(topRow, 'data-ag-br-home-rail-top'); else ra(topRow, 'data-ag-br-home-rail-top'); }
     ui.railTop = topRow;
   }
 
@@ -460,7 +451,7 @@
     resolveWhipTintRgb, readClockPrefs, writeClockShape, writeClockMode, readSavedSkin, writeSavedSkin,
     readCachedUsage, writeCachedUsage, findComposerEditor, readComposerText, hasComposerPayload,
     isCandidateMenuOpen, isValidHomeEnter, writeComposerDraft, attachMagnetic6px, fillRuler,
-    tagHomeAuxDom, clearHomeAuxDom,
+    syncRailWidth, tagHomeAuxDom, clearHomeAuxDom,
     createInspirationRowController, createHomeIntroController, createHomeRailJellyController,
     createOrbGazeController, createClockController, createVelvetAssetLoader, createIdleTheaterController,
   };

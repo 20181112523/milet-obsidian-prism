@@ -10,15 +10,17 @@
   const SETTLE_MS = 420;
   const nowMs = () => (typeof root.performance?.now === 'function' ? root.performance.now() : Date.now());
 
-  /* 7-State Fluid Targets aligned with .concept-site V6.14 Action Orb */
+  const mkT = (aspectX, scale, wobble, speed, chroma, inner, rim, spec, aberr, shift, dormant) => (
+    { aspectX, scale, wobble, speed, chroma, inner, rim, spec, aberr, shift, dormant }
+  );
   const TARGETS = {
-    idle: { aspectX: 1.0, scale: 0.94, wobble: 0.0, speed: 0.05, chroma: 0.3, inner: 0.0, rim: 0.0, spec: 0.0, aberr: 0.0, shift: 0.0, dormant: 1.0 },
-    ready: { aspectX: 1.0, scale: 1.04, wobble: 0.2, speed: 0.8, chroma: 1.24, inner: 0.44, rim: 1.26, spec: 0.4, aberr: 0.72, shift: 0.08, dormant: 0.0 },
-    voice: { aspectX: 1.0, scale: 1.04, wobble: 0.44, speed: 1.25, chroma: 1.26, inner: 0.46, rim: 1.24, spec: 0.38, aberr: 0.76, shift: 0.16, dormant: 0.0 },
-    running: { aspectX: 1.0, scale: 1.0, wobble: 0.72, speed: 1.45, chroma: 1.24, inner: 0.42, rim: 1.2, spec: 0.36, aberr: 0.78, shift: 0.22, dormant: 0.0 },
-    steer: { aspectX: 1.38, scale: 1.02, wobble: 0.54, speed: 1.85, chroma: 1.28, inner: 0.44, rim: 1.18, spec: 0.38, aberr: 0.85, shift: 0.34, dormant: 0.0 },
-    waiting: { aspectX: 1.0, scale: 0.96, wobble: 0.05, speed: 0.22, chroma: 0.64, inner: 0.16, rim: 0.38, spec: 0.1, aberr: 0.16, shift: 0.05, dormant: 0.34 },
-    settling: { aspectX: 1.0, scale: 0.92, wobble: 0.0, speed: 0.08, chroma: 0.35, inner: 0.02, rim: 0.05, spec: 0.0, aberr: 0.02, shift: 0.0, dormant: 0.96 },
+    idle: mkT(1, 0.94, 0, 0.05, 0.3, 0, 0, 0, 0, 0, 1),
+    ready: mkT(1, 1.04, 0.2, 0.8, 1.24, 0.44, 1.26, 0.4, 0.72, 0.08, 0),
+    voice: mkT(1, 1.04, 0.44, 1.25, 1.26, 0.46, 1.24, 0.38, 0.76, 0.16, 0),
+    running: mkT(1, 1, 0.72, 1.45, 1.24, 0.42, 1.2, 0.36, 0.78, 0.22, 0),
+    steer: mkT(1.38, 1.02, 0.54, 1.85, 1.28, 0.44, 1.18, 0.38, 0.85, 0.34, 0),
+    waiting: mkT(1, 0.96, 0.05, 0.22, 0.64, 0.16, 0.38, 0.1, 0.16, 0.05, 0.34),
+    settling: mkT(1, 0.92, 0, 0.08, 0.35, 0.02, 0.05, 0, 0.02, 0, 0.96),
   };
   const PALETTES = { light: ['#246BFD', '#FF3D7F', '#FFBD14', '#00DC9C'], dark: ['#3B8BFF', '#FF5495', '#FFD22E', '#19F0B2'] };
   const DORMANT_WS = { light: ['#DFE3EC', '#CED4E0'], dark: ['#3A3D47', '#4A4E5B'] };
@@ -27,84 +29,53 @@
     dark: { terracotta: ['#3E312D', '#4E3E38'], porcelain: ['#2A344B', '#374461'], lilac_mint: ['#332C4A', '#42395E'], deep_night: ['#2E3B61', '#3D4F80'] },
   };
 
-  const VS = `#version 300 es
-void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.-1.,0.,1.);}`;
-
+  const VS = '#version 300 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.-1.,0.,1.);}';
   const FS = `#version 300 es
 precision highp float;precision highp int;
-uniform vec2 uRes;uniform float uPhase;uniform vec3 uLab[4];uniform vec3 uDormantLab[2];
-uniform float uDormant,uScale,uAspectX,uWobble,uChroma,uShift,uInner,uRim,uSpec,uAberr,uGlow;
-uniform float uSquashY,uRippleR,uRippleAlpha;uniform vec2 uReach;
+uniform vec2 uRes,uReach;uniform vec3 uLab[4],uDormantLab[2];
+uniform float uPhase,uDormant,uScale,uAspectX,uWobble,uChroma,uShift,uInner,uRim,uSpec,uAberr,uGlow,uSquashY,uRippleR,uRippleAlpha;
 out vec4 fragColor;
-const float TAU=6.2831853;const float RAD=${RAD.toFixed(4)};const float RMAX=${RMAX.toFixed(5)};
-uint hU(uint x){x^=x>>16;x*=0x85EBCA6Bu;x^=x>>13;x*=0xC2B2AE35u;x^=x>>16;return x;}
+const float TAU=6.2831853,RAD=${RAD.toFixed(4)},RMAX=${RMAX.toFixed(5)};
+uint hU(uint x){x^=x>>16;x*=0x85EBCA6Bu;x^=x>>13;x*=0xC2B2AE35u;return x^(x>>16);}
 float r2(ivec2 p){return float(hU(uint(p.x+4096)*0x9E3779B9u^uint(p.y+4096))>>8)/16777216.;}
 float vn(vec2 p){ivec2 i=ivec2(floor(p));vec2 f=fract(p),u=f*f*(3.-2.*f);return mix(mix(r2(i),r2(i+ivec2(1,0)),u.x),mix(r2(i+ivec2(0,1)),r2(i+ivec2(1,1)),u.x),u.y);}
 float fbm(vec2 p){float s=0.,a=.5;for(int k=0;k<3;k++){s+=a*vn(p);p*=2.03;a*=.5;}return s/.875;}
 vec2 ff(vec2 p){float ang=TAU*vn(p+11.3)+uPhase,mag=.35+.65*vn(p+27.9);return vec2(cos(ang),sin(ang))*mag;}
-vec3 labRamp(float x){float xx=clamp(x,0.,1.)*3.;vec3 c=mix(uLab[0],uLab[1],clamp(xx,0.,1.));c=mix(c,uLab[2],clamp(xx-1.,0.,1.));return mix(c,uLab[3],clamp(xx-2.,0.,1.));}
-vec3 palLab(float t){float x=abs(fract(t)-.5)*2.;vec3 lab=labRamp(x);float ang=TAU*(t*2.+.123);lab.yz+=.17*uChroma*length(lab.yz)*vec2(sin(ang),cos(ang*1.37+1.1));float ch=length(lab.yz);if(ch>.34)lab.yz*=.34/ch;return lab;}
-vec3 ok2lin(vec3 c){float l_=c.x+.3963378*c.y+.2158038*c.z,m_=c.x-.1055613*c.y-.0638542*c.z,s_=c.x-.0894842*c.y-1.2914855*c.z;vec3 lms=vec3(l_*l_*l_,m_*m_*m_,s_*s_*s_);return mat3(4.0767417,-1.2684380,-.0041961,-3.3077116,2.6097574,-.7034186,.2309699,-.3413194,1.7076147)*lms;}
+vec3 labRamp(float x){float xx=clamp(x,0.,1.)*3.;return mix(mix(mix(uLab[0],uLab[1],clamp(xx,0.,1.)),uLab[2],clamp(xx-1.,0.,1.)),uLab[3],clamp(xx-2.,0.,1.));}
+vec3 palLab(float t){vec3 lab=labRamp(abs(fract(t)-.5)*2.);float ang=TAU*(t*2.+.123);lab.yz+=.17*uChroma*length(lab.yz)*vec2(sin(ang),cos(ang*1.37+1.1));float ch=length(lab.yz);if(ch>.34)lab.yz*=.34/ch;return lab;}
+vec3 ok2lin(vec3 c){float l_=c.x+.3963378*c.y+.2158038*c.z,m_=c.x-.1055613*c.y-.0638542*c.z,s_=c.x-.0894842*c.y-1.2914855*c.z;return mat3(4.0767417,-1.2684380,-.0041961,-3.3077116,2.6097574,-.7034186,.2309699,-.3413194,1.7076147)*vec3(l_*l_*l_,m_*m_*m_,s_*s_*s_);}
 vec3 lin2srgb(vec3 c){c=clamp(c,0.,1.);return mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));}
 void main(){
-  vec2 uv=(gl_FragCoord.xy*2.-uRes)/min(uRes.x,uRes.y);uv/=RAD;vec2 uvC=uv;
-  float sq=max(uSquashY,.2);uv.y/=sq;uv.x*=sqrt(sq);
-  float hs=max(0.,uAspectX-1.);vec2 q=vec2(uv.x-clamp(uv.x,-hs,hs),uv.y);float rb=length(q);
-  float th=atan(q.y,q.x+1e-6);float wob=.55*sin(3.*th+uPhase)+.35*sin(5.*th-2.*uPhase)+.2*sin(7.*th+3.*uPhase);
-  float r=rb*(1.-uWobble*.058*wob*smoothstep(0.,.48,rb))*uScale;
-  float rl=length(uReach);if(rl>1e-5){vec2 dir=uReach/rl;r*=1.-rl*pow(max(0.,dot(normalize(q+1e-5),dir)),2.2)*smoothstep(.15,.85,rb);}
-  vec2 pd=q/max(rb,1.);float z=sqrt(max(1.-dot(pd,pd),0.));vec3 n=vec3(pd,z);
-  vec2 p0=(pd-n.xy*.25)*.58;vec2 p1=p0+.62*ff(p0);vec2 p2=p1+.42*ff(p1*1.7+5.2);
-  float t=mix(.5,fbm(p2+3.7),1.95)+uShift;
-  vec3 dormCol=mix(uDormantLab[0],uDormantLab[1],clamp(.5+.5*sin(t*TAU*.8+pd.x*1.4-pd.y*1.1),0.,1.));
-  float awake=clamp(1.-uDormant,0.,1.);
-  vec3 bLab=mix(dormCol,palLab(t),awake);vec3 base;
-  if(uAberr>.001){float d=uAberr*.05*r*r;base=vec3(ok2lin(mix(dormCol,palLab(t-d),awake)).r,ok2lin(bLab).g,ok2lin(mix(dormCol,palLab(t+d),awake)).b);}else{base=ok2lin(bLab);}
-  base=max(base,0.);vec3 L=normalize(vec3(-.6,-1.,.65));
-  vec3 col=mix(base,vec3(clamp(dot(n,L),0.,1.)),.05*awake);
-  vec2 op=pd+L.xy*.45;col+=uInner*awake*exp(-dot(op,op)*2.2)*base;
-  vec3 H=normalize(L+vec3(0.,0.,1.));col+=(pow(1.-n.z,7.)*uRim+pow(max(dot(n,H),0.),24.3)*uSpec)*awake;
-  float w=max(.005,1.5*fwidth(r));float body=1.-smoothstep(1.-w,1.,r);
-  float edge=max(abs(uvC.x),abs(uvC.y))/RMAX;
-  float glow=uGlow*awake*exp(-max(r-1.,0.)*20.)*(1.-smoothstep(.45,1.,edge));
-  float aB=clamp(body+glow*(1.-body),0.,1.);
-  vec3 outC=clamp(mix(lin2srgb(base),lin2srgb(col),body),0.,1.);
-  float rr=length(uvC),rip=0.;vec3 ripC=vec3(.38,.68,1.);
-  if(uRippleAlpha>.0005){float rd=(rr-uRippleR)/max(.019,.75*fwidth(rr));rip=clamp(exp(-.5*rd*rd)*(1.-smoothstep(.955,.995,edge))*uRippleAlpha,0.,1.);}
-  fragColor=vec4(outC*aB*(1.-rip)+ripC*rip,aB*(1.-rip)+rip);
+vec2 uv=(gl_FragCoord.xy*2.-uRes)/min(uRes.x,uRes.y)/RAD,uvC=uv;
+float sq=max(uSquashY,.2);uv.y/=sq;uv.x*=sqrt(sq);
+float hs=max(0.,uAspectX-1.);vec2 q=vec2(uv.x-clamp(uv.x,-hs,hs),uv.y);float rb=length(q),th=atan(q.y,q.x+1e-6);
+float r=rb*(1.-uWobble*.058*(.55*sin(3.*th+uPhase)+.35*sin(5.*th-2.*uPhase)+.2*sin(7.*th+3.*uPhase))*smoothstep(0.,.48,rb))*uScale;
+float rl=length(uReach);if(rl>1e-5)r*=1.-rl*pow(max(0.,dot(normalize(q+1e-5),uReach/rl)),2.2)*smoothstep(.15,.85,rb);
+vec2 pd=q/max(rb,1.);vec3 n=vec3(pd,sqrt(max(1.-dot(pd,pd),0.)));
+vec2 p0=(pd-n.xy*.25)*.58,p1=p0+.62*ff(p0),p2=p1+.42*ff(p1*1.7+5.2);
+float t=mix(.5,fbm(p2+3.7),1.95)+uShift,awake=clamp(1.-uDormant,0.,1.);
+vec3 dormCol=mix(uDormantLab[0],uDormantLab[1],clamp(.5+.5*sin(t*TAU*.8+pd.x*1.4-pd.y*1.1),0.,1.)),bLab=mix(dormCol,palLab(t),awake),base;
+if(uAberr>.001){float d=uAberr*.05*r*r;base=vec3(ok2lin(mix(dormCol,palLab(t-d),awake)).r,ok2lin(bLab).g,ok2lin(mix(dormCol,palLab(t+d),awake)).b);}else base=ok2lin(bLab);
+base=max(base,0.);vec3 L=normalize(vec3(-.6,-1.,.65)),H=normalize(L+vec3(0.,0.,1.));
+vec2 op=pd+L.xy*.45;vec3 col=mix(base,vec3(clamp(dot(n,L),0.,1.)),.05*awake)+uInner*awake*exp(-dot(op,op)*2.2)*base+(pow(1.-n.z,7.)*uRim+pow(max(dot(n,H),0.),24.3)*uSpec)*awake;
+float w=max(.005,1.5*fwidth(r)),body=1.-smoothstep(1.-w,1.,r),edge=max(abs(uvC.x),abs(uvC.y))/RMAX;
+float aB=clamp(body+uGlow*awake*exp(-max(r-1.,0.)*20.)*(1.-smoothstep(.45,1.,edge))*(1.-body),0.,1.);
+vec3 outC=clamp(mix(lin2srgb(base),lin2srgb(col),body),0.,1.);
+float rr=length(uvC),rip=0.;if(uRippleAlpha>.0005){float rd=(rr-uRippleR)/max(.019,.75*fwidth(rr));rip=clamp(exp(-.5*rd*rd)*(1.-smoothstep(.955,.995,edge))*uRippleAlpha,0.,1.);}
+fragColor=vec4(outC*aB*(1.-rip)+vec3(.38,.68,1.)*rip,aB*(1.-rip)+rip);
 }`;
 
   function hexToOklab(hex) {
     const v = parseInt(String(hex || '#888888').slice(1), 16) || 0;
-    const ch = [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((c8) => {
-      const u = c8 / 255;
-      return u <= 0.04045 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4);
-    });
+    const ch = [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((c8) => (c8 / 255 <= 0.04045 ? c8 / 255 / 12.92 : Math.pow((c8 / 255 + 0.055) / 1.055, 2.4)));
     const l = Math.cbrt(0.4122214708 * ch[0] + 0.5363325363 * ch[1] + 0.0514459929 * ch[2]);
     const m = Math.cbrt(0.2119034982 * ch[0] + 0.6806995451 * ch[1] + 0.1073969566 * ch[2]);
     const s = Math.cbrt(0.0883024619 * ch[0] + 0.2817188376 * ch[1] + 0.6299787005 * ch[2]);
-    return [
-      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
-      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
-    ];
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
   }
-
-  function packPair(pair) {
-    const arr = new Float32Array(6);
-    pair.forEach((h, i) => {
-      const lab = hexToOklab(h);
-      arr[i * 3] = lab[0]; arr[i * 3 + 1] = lab[1]; arr[i * 3 + 2] = lab[2];
-    });
-    return arr;
-  }
-
-  function packQuad(list) {
-    const arr = new Float32Array(12);
-    list.forEach((h, i) => {
-      const lab = hexToOklab(h);
-      arr[i * 3] = lab[0]; arr[i * 3 + 1] = lab[1]; arr[i * 3 + 2] = lab[2];
-    });
+  function packHexes(list) {
+    const arr = new Float32Array(list.length * 3);
+    for (let i = 0; i < list.length; i += 1) { const lab = hexToOklab(list[i]); arr[i * 3] = lab[0]; arr[i * 3 + 1] = lab[1]; arr[i * 3 + 2] = lab[2]; }
     return arr;
   }
 
@@ -135,12 +106,10 @@ void main(){
       gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
       if (typeof gl.createVertexArray === 'function') gl.bindVertexArray(gl.createVertexArray());
       const U = {};
-      ['uRes', 'uPhase', 'uLab', 'uDormantLab', 'uDormant', 'uScale', 'uAspectX', 'uWobble', 'uChroma', 'uShift', 'uInner', 'uRim', 'uSpec', 'uAberr', 'uGlow', 'uSquashY', 'uReach', 'uRippleR', 'uRippleAlpha'].forEach((n) => {
-        U[n] = gl.getUniformLocation(prog, n);
-      });
+      'uRes,uPhase,uLab,uDormantLab,uDormant,uScale,uAspectX,uWobble,uChroma,uShift,uInner,uRim,uSpec,uAberr,uGlow,uSquashY,uReach,uRippleR,uRippleAlpha'.split(',').forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
       sharedGl = {
         canvas: c, gl, prog, U, lost: false,
-        labByTheme: { light: packQuad(PALETTES.light), dark: packQuad(PALETTES.dark) },
+        labByTheme: { light: packHexes(PALETTES.light), dark: packHexes(PALETTES.dark) },
       };
       return sharedGl;
     } catch {
@@ -241,6 +210,16 @@ void main(){
   const ATTACHMENT_SEL = '[data-testid="attached-context-pill"], [data-testid="input-attachment"], [data-testid="user-message-document-chip"], [data-testid="quote-scope-pill"], [data-ag-attachment-chip="1"]';
   const CANCEL_BTN_SEL = '[data-testid="input-cancel-button"], [data-testid="stop-button"], button[aria-label*="Stop generating" i], button[aria-label*="Stop generation" i]';
   const LIVE_STREAM_SEL = '[data-ag-br-thinking-live="1"], [data-ag-cs-thought-streaming="1"], [data-op-thought-state="streaming"], [data-ag-cs-spark-streaming="1"], [data-testid="running-row"], [data-testid="step-plan"][data-ag-sp-running="1"], [data-testid="step-plan-item"][data-status="in_progress"], [data-testid="tool-call-row"][aria-busy="true"]';
+  const NATIVE_SPIN_SEL = '[data-testid="status-loading-spinner"], [data-testid="status-task-running"], [data-testid="task-running-spinner"], .animate-spin';
+  const SELF_HIDE_SEL = '[data-ag-br-status-replaced="1"], [data-ag-br-swarm-hidden-native="1"], [data-ag-br-orig-icon-hidden="1"]';
+
+  function isSpinnerRunning(sp) {
+    if (typeof mods.swarmGlyphs?.isNativeSpinnerAlive === 'function') return mods.swarmGlyphs.isNativeSpinnerAlive(sp);
+    if (!sp || sp.isConnected === false || sp.hidden || sp.closest?.('[data-ag-prism-theme-pack-owned="1"]')) return false;
+    if (sp.getAttribute?.('aria-hidden') === 'true' && String(sp.tagName || '').toLowerCase() !== 'svg') return false;
+    const selfHidden = Boolean(sp.matches?.(SELF_HIDE_SEL) || sp.closest?.(SELF_HIDE_SEL));
+    return sp.style?.display !== 'none' || selfHidden;
+  }
 
   function isConversationStreaming(box, doc) {
     const cancel = box?.querySelector?.(CANCEL_BTN_SEL);
@@ -249,11 +228,11 @@ void main(){
     if (scope) {
       const liveEl = scope.querySelector?.(LIVE_STREAM_SEL);
       if (liveEl && !liveEl.closest?.('[data-testid="overview-panel"]')) return true;
-      const spinners = scope.querySelectorAll?.('[data-testid="status-loading-spinner"]');
+      const spinners = scope.querySelectorAll?.(NATIVE_SPIN_SEL);
       if (spinners) {
         for (let i = 0; i < spinners.length; i += 1) {
           const sp = spinners[i];
-          if (!sp.hidden && sp.style?.display !== 'none' && !sp.closest?.('[data-testid="overview-panel"]')) return true;
+          if (isSpinnerRunning(sp) && !sp.closest?.('[data-testid="overview-panel"]')) return true;
         }
       }
     }
@@ -333,32 +312,19 @@ void main(){
     function createSlot(box) {
       const slot = doc.createElement('div');
       slot.className = 'ag-br-orb-slot';
-      slot.setAttribute('data-ag-prism-theme-pack-owned', '1');
-      slot.setAttribute('data-ag-br-orb-slot', '1');
-      slot.setAttribute('data-orb-state', 'idle');
-      slot.setAttribute('data-hovered', 'false');
-      slot.setAttribute('data-pressed', 'false');
-
+      slot.setAttribute('data-ag-prism-theme-pack-owned', '1'); slot.setAttribute('data-ag-br-orb-slot', '1');
+      slot.setAttribute('data-orb-state', 'idle'); slot.setAttribute('data-hovered', 'false'); slot.setAttribute('data-pressed', 'false');
       const btn = doc.createElement('button');
-      btn.type = 'button';
-      btn.className = 'ag-br-orb-btn';
-      btn.setAttribute('data-testid', 'borealis-action-orb');
-      btn.setAttribute('aria-label', 'Send');
-      btn.title = 'Send (Enter)';
-
-      const canvas = doc.createElement('canvas');
-      canvas.className = 'ag-br-orb-canvas';
+      btn.type = 'button'; btn.className = 'ag-br-orb-btn'; btn.setAttribute('data-testid', 'borealis-action-orb'); btn.setAttribute('aria-label', 'Send'); btn.title = 'Send (Enter)';
+      const canvas = doc.createElement('canvas'); canvas.className = 'ag-br-orb-canvas';
       const ctx2d = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
-      btn.appendChild(canvas);
-      btn.appendChild(buildGlyphLayer(doc));
-      slot.appendChild(btn);
+      btn.appendChild(canvas); btn.appendChild(buildGlyphLayer(doc)); slot.appendChild(btn);
 
       const inst = {
         box, slot, btn, canvas, ctx2d, state: 'idle', settleReason: 'done', settledAt: 0, pulseAt: -9999, phase: 4.3,
         cur: { ...TARGETS.idle }, isHome: Boolean(box.closest?.('.agy-home')), nativeBtn: null, hiddenVoiceEls: [],
         hovered: false, pressed: false, reachX: 0, reachY: 0, targetReachX: 0, targetReachY: 0,
-        transKind: null, transStartAt: -9999, transClickRipple: false, pendingApprovalEl: null, settleTimer: 0,
-        paintedIdleKey: '',
+        transKind: null, transStartAt: -9999, transClickRipple: false, pendingApprovalEl: null, settleTimer: 0, paintedIdleKey: '',
       };
 
       const onEnter = () => { inst.hovered = true; slot.setAttribute('data-hovered', 'true'); ensureLoop(); };
@@ -366,65 +332,44 @@ void main(){
         if (inst.state === 'idle' || ctx.isReducedMotion()) { inst.targetReachX = 0; inst.targetReachY = 0; return; }
         const r = btn.getBoundingClientRect?.();
         if (!r || !r.width || !r.height) return;
-        const nx = Math.max(-1, Math.min(1, ((ev.clientX - r.left) / r.width) * 2 - 1));
-        const ny = Math.max(-1, Math.min(1, ((ev.clientY - r.top) / r.height) * 2 - 1));
-        inst.targetReachX = nx * 0.16;
-        inst.targetReachY = ny * 0.16;
+        inst.targetReachX = Math.max(-1, Math.min(1, ((ev.clientX - r.left) / r.width) * 2 - 1)) * 0.16;
+        inst.targetReachY = Math.max(-1, Math.min(1, ((ev.clientY - r.top) / r.height) * 2 - 1)) * 0.16;
         ensureLoop();
       };
-      const onLeave = () => {
-        inst.hovered = false; inst.pressed = false;
-        inst.targetReachX = 0; inst.targetReachY = 0;
-        slot.setAttribute('data-hovered', 'false'); slot.setAttribute('data-pressed', 'false');
-        ensureLoop();
-      };
+      const onLeave = () => { inst.hovered = false; inst.pressed = false; inst.targetReachX = 0; inst.targetReachY = 0; slot.setAttribute('data-hovered', 'false'); slot.setAttribute('data-pressed', 'false'); ensureLoop(); };
       const onDown = () => { if (inst.state === 'idle') return; inst.pressed = true; slot.setAttribute('data-pressed', 'true'); };
       const onUp = () => { inst.pressed = false; slot.setAttribute('data-pressed', 'false'); };
       const onClick = (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (inst.state === 'idle') {
-          const ed = box.querySelector?.('[contenteditable="true"], textarea');
-          ed?.focus?.();
-          return;
-        }
+        ev.preventDefault(); ev.stopPropagation();
+        if (inst.state === 'idle') { box.querySelector?.('[contenteditable="true"], textarea')?.focus?.(); return; }
         if (inst.state === 'waiting') {
-          const card = (inst.pendingApprovalEl && inst.pendingApprovalEl.isConnected !== false && !inst.pendingApprovalEl.hidden)
-            ? inst.pendingApprovalEl
-            : findPendingApprovalCard(box, doc);
+          const card = (inst.pendingApprovalEl && inst.pendingApprovalEl.isConnected !== false && !inst.pendingApprovalEl.hidden) ? inst.pendingApprovalEl : findPendingApprovalCard(box, doc);
           if (card) {
             card.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
-            const focusTarget = card.matches?.('button, [tabindex]') ? card : card.querySelector?.('button:not([disabled]), [tabindex]');
-            focusTarget?.focus?.();
+            (card.matches?.('button, [tabindex]') ? card : card.querySelector?.('button:not([disabled]), [tabindex]'))?.focus?.();
           }
           return;
         }
         inst.pulseAt = nowMs();
         if (inst.state === 'voice') {
           const pill = box.querySelector?.('[data-testid="voice-live-pill"]');
-          const stopVoiceBtn = pill?.querySelector?.('[data-action="stop"], button[aria-label*="stop" i], button[aria-label*="\u505c\u6b62"], button[aria-label*="\u5b8c\u6210"], button:last-of-type') || pill;
-          if (isBtnClickable(stopVoiceBtn)) { stopVoiceBtn.click(); ctx.triggerSendRipple?.(box); }
+          const stopBtn = pill?.querySelector?.('[data-action="stop"], button[aria-label*="stop" i], button[aria-label*="\u505c\u6b62"], button[aria-label*="\u5b8c\u6210"], button:last-of-type') || pill;
+          if (isBtnClickable(stopBtn)) { stopBtn.click(); ctx.triggerSendRipple?.(box); }
           return;
         }
         if (inst.state === 'running') {
           const cancelBtn = box.querySelector?.(CANCEL_BTN_SEL);
           if (!isBtnClickable(cancelBtn)) return;
-          inst.settleReason = 'abort';
-          cancelBtn.click();
-          setInstState(inst, 'settling', 'abort');
-          return;
+          inst.settleReason = 'abort'; cancelBtn.click(); setInstState(inst, 'settling', 'abort'); return;
         }
         if (inst.state === 'ready' || inst.state === 'steer') {
           const sendBtn = box.querySelector?.('[data-testid="send-button"]');
           if (sendBtn && !isBtnClickable(sendBtn)) return;
           ctx.triggerSendRipple?.(box);
-          if (sendBtn) {
-            sendBtn.click();
-          } else {
+          if (sendBtn) sendBtn.click();
+          else {
             const ed = box.querySelector?.('[contenteditable="true"], textarea');
-            if (ed && typeof KeyboardEvent === 'function') {
-              ed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-            }
+            if (ed && typeof KeyboardEvent === 'function') ed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
           }
           if (inst.state === 'steer') {
             const ed = box.querySelector?.('[contenteditable="true"], textarea');
@@ -441,8 +386,7 @@ void main(){
         for (let i = 0; i < evs.length; i += 1) btn.removeEventListener(evs[i][0], evs[i][1]);
         if (inst.nativeBtn) { inst.nativeBtn.removeAttribute(HIDE_ATTR); inst.nativeBtn.hidden = false; }
         for (let i = 0; i < inst.hiddenVoiceEls.length; i += 1) inst.hiddenVoiceEls[i]?.removeAttribute?.(HIDE_ATTR);
-        inst.hiddenVoiceEls = [];
-        slot.remove();
+        inst.hiddenVoiceEls = []; slot.remove();
       };
       return inst;
     }
@@ -520,26 +464,16 @@ void main(){
 
     function syncDom() {
       if (destroyed || !doc?.querySelectorAll) return;
-      const boxes = Array.from(doc.querySelectorAll('[data-testid="agent-input-box"]'));
-      const alive = new Set(boxes);
-      for (const [b, inst] of instances) {
-        if (!alive.has(b) || !b.isConnected) {
-          inst.cleanup();
-          instances.delete(b);
-        }
-      }
+      const boxes = Array.from(doc.querySelectorAll('[data-testid="agent-input-box"]')), alive = new Set(boxes);
+      for (const [b, inst] of instances) if (!alive.has(b) || !b.isConnected) { inst.cleanup(); instances.delete(b); }
       for (const box of boxes) {
         const nativeBtn = box.querySelector?.('[data-testid="input-cancel-button"], [data-testid="stop-button"], [data-testid="send-button"]');
-        const voicePill = box.querySelector?.('[data-testid="voice-live-pill"]');
-        const voiceStart = box.querySelector?.('[data-testid="voice-start-button"]');
+        const voicePill = box.querySelector?.('[data-testid="voice-live-pill"]'), voiceStart = box.querySelector?.('[data-testid="voice-start-button"]');
         const anchorEl = nativeBtn || voicePill || voiceStart;
         if (!anchorEl || !anchorEl.parentElement) continue;
         let inst = instances.get(box);
         if (!inst) { inst = createSlot(box); instances.set(box, inst); }
-        if (inst.nativeBtn && inst.nativeBtn !== nativeBtn) {
-          inst.nativeBtn.removeAttribute(HIDE_ATTR);
-          inst.nativeBtn.hidden = false;
-        }
+        if (inst.nativeBtn && inst.nativeBtn !== nativeBtn) { inst.nativeBtn.removeAttribute(HIDE_ATTR); inst.nativeBtn.hidden = false; }
         inst.nativeBtn = nativeBtn || null;
         if (nativeBtn) { nativeBtn.setAttribute(HIDE_ATTR, '1'); nativeBtn.hidden = true; }
         const hideIdleVoice = detectVoicePhase(box) === 'idle';
@@ -552,8 +486,7 @@ void main(){
         if (inst.slot.parentElement !== anchorEl.parentElement) anchorEl.parentElement.appendChild(inst.slot);
         detectInstState(inst);
       }
-      renderOnce(nowMs(), 0);
-      ensureLoop();
+      renderOnce(nowMs(), 0); ensureLoop();
     }
 
     function drawInst(inst, nowMs, dtMs, reduced) {
@@ -627,7 +560,7 @@ void main(){
       }
       const U = sr.U;
       gl.useProgram(sr.prog); gl.viewport(0, 0, w, h); gl.uniform2f(U.uRes, w, h);
-      gl.uniform3fv(U.uLab, sr.labByTheme[pol]); gl.uniform3fv(U.uDormantLab, packPair(dormPair));
+      gl.uniform3fv(U.uLab, sr.labByTheme[pol]); gl.uniform3fv(U.uDormantLab, packHexes(dormPair));
       gl.uniform1f(U.uGlow, pol === 'dark' ? 0.18 : 0.12); gl.uniform1f(U.uDormant, cur.dormant);
       gl.uniform1f(U.uScale, 1 / effScale); gl.uniform1f(U.uPhase, inst.phase);
       gl.uniform1f(U.uAspectX, effAspectX); gl.uniform1f(U.uWobble, reduced ? 0 : cur.wobble);
