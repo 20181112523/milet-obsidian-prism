@@ -163,7 +163,7 @@
       `& .ag-prism-wp-dim{position:absolute;inset:0;z-index:1;pointer-events:none;background:rgba(var(--ag-wp-glass-rgb,var(--ag-prism-wp-scrim-rgb,18,20,28)),var(--ag-wp-dim-alpha,var(--ag-prism-wp-dim,.12)));transition:opacity .35s ease-out,background-color .35s ease-out}` +
       '& .ag-prism-wp-grain{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;background-repeat:repeat;background-size:128px 128px;mix-blend-mode:normal;transition:opacity .3s}}',
     '#ag-prism-wallpaper-root canvas.ag-prism-wp-live-scene{filter:none;}',
-    `${WP_ON}{& #ag-prism-wallpaper-root{opacity:1;visibility:visible}&[data-ag-cs-motion="off"] #ag-prism-wallpaper-root{transition:none!important}}`,
+    `${WP_ON}:not([data-ag-theme-id="borealis"]){& #ag-prism-wallpaper-root{opacity:1;visibility:visible}&[data-ag-cs-motion="off"] #ag-prism-wallpaper-root{transition:none!important}}`,
     'html[data-ag-cs-motion="off"] #ag-prism-wallpaper-root .ag-prism-wp-stage{transition:none!important;transform:none!important}',
     `${WP_D1}[data-ag-prism-wp-grain="1"] #ag-prism-wallpaper-root .ag-prism-wp-grain{opacity:.75}`,
 

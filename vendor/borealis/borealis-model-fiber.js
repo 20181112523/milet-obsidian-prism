@@ -219,6 +219,7 @@
         outerPopover?.isDisabled || innerPopover?.isDisabled || selectorCtx?.isDisabled ||
         outerPopover?.locked || selectorCtx?.locked
       ),
+      groups: Array.isArray(selectorCtx?.groups) ? selectorCtx.groups : [],
       effortIndex: normalizeEffortIndex(selectorCtx?.effortIndex, modelOptions),
       modelOptions: Array.isArray(modelOptions) ? modelOptions : [],
       selectedModel: selectedModel || null,
@@ -274,6 +275,30 @@
     return { optionsByEffort, efforts: efforts.length > 1 ? efforts : [] };
   }
 
+  function isHiddenOrDeprecatedOpt(opt) {
+    if (!opt || typeof opt !== 'object') return true;
+    return Boolean(opt.hidden || opt.isHidden || opt.isDeprecated || opt.deprecated);
+  }
+
+  function collectVisibleHostOptions(ctx) {
+    const groups = Array.isArray(ctx?.groups) ? ctx.groups : [];
+    const grouped = [];
+    for (let i = 0; i < groups.length; i += 1) {
+      const opts = groups[i]?.options;
+      if (!Array.isArray(opts)) continue;
+      for (let j = 0; j < opts.length; j += 1) {
+        const o = opts[j];
+        if (o && typeof o === 'object' && o.label && !isHiddenOrDeprecatedOpt(o)) grouped.push(o);
+      }
+    }
+    if (grouped.length > 0) return { options: grouped, fromGroups: true };
+    const raw = Array.isArray(ctx?.modelOptions) ? ctx.modelOptions : [];
+    return {
+      options: raw.filter((o) => o && typeof o === 'object' && o.label && !isHiddenOrDeprecatedOpt(o)),
+      fromGroups: false,
+    };
+  }
+
   function buildPlannerFamilies(ctx) {
     const families = [];
     const seen = new Set();
@@ -282,7 +307,7 @@
 
     for (let i = 0; i < rawPlanners.length; i += 1) {
       const opt = rawPlanners[i];
-      if (!opt || typeof opt !== 'object' || !opt.label) continue;
+      if (!opt || typeof opt !== 'object' || !opt.label || isHiddenOrDeprecatedOpt(opt)) continue;
       const base = stripEffortSuffix(opt.label) || String(opt.label).trim();
       if (!grouped.has(base)) grouped.set(base, []);
       grouped.get(base).push(opt);
@@ -295,9 +320,12 @@
       if (seen.has(key)) return;
       seen.add(key);
       const { optionsByEffort, efforts } = extractEffortBucket(list);
+      const meta = classifyModelMeta(clean, false);
       families.push({
         id: `planner-${slugId(clean, String(families.length))}`,
         name: clean,
+        icon: meta.icon,
+        pool: meta.pool,
         efforts,
         optionsByEffort,
         defaultOption: list[0],
@@ -312,7 +340,7 @@
 
     if (isMapLike(ctx?.orchestratorPlannerIndex)) {
       ctx.orchestratorPlannerIndex.forEach((val, key) => {
-        const list = collectOptionsFromIndexEntry(val);
+        const list = collectOptionsFromIndexEntry(val).filter((o) => !isHiddenOrDeprecatedOpt(o));
         if (list.length === 0) return;
         pushPlanner(stripEffortSuffix(list[0].label) || String(key || '').trim(), list);
       });
@@ -325,33 +353,35 @@
     const models = [];
     const seenKeys = new Set();
     const plannerFamilies = buildPlannerFamilies(ctx);
+    const { options: visibleOptions, fromGroups } = collectVisibleHostOptions(ctx);
 
-    /* 1. Preserve ALL distinct real Orchestrator entries (keyed by label + modelId/value to prevent collapsing) */
-    const orchSeen = new Set();
-    for (let i = 0; i < ctx.modelOptions.length; i += 1) {
-      const opt = ctx.modelOptions[i];
-      if (!opt || typeof opt !== 'object' || !opt.label || !isOrchestratorOpt(opt)) continue;
-      const cleanName = String(opt.label).replace(/\s+/g, ' ').trim();
-      const distinctId = String(opt.modelId ?? opt.value ?? opt.model ?? '').trim().toLowerCase();
-      const dedupeKey = distinctId ? `orch:${cleanName.toLowerCase()}::${distinctId}` : `orch:${cleanName.toLowerCase()}`;
-      if (orchSeen.has(dedupeKey)) continue;
-      orchSeen.add(dedupeKey);
+    /* 1. Single unified Orchestrator entry from native selectorCtx.groups (0 retired Argon / duplicate Carbon rows) */
+    const orchCandidates = visibleOptions.filter((opt) => isOrchestratorOpt(opt));
+    if (orchCandidates.length > 0) {
+      let primaryOrch = orchCandidates[0];
+      if (!fromGroups && orchCandidates.length > 1) {
+        primaryOrch = orchCandidates.find((o) => /neon/i.test(`${o.label} ${o.modelId || ''}`)) ||
+          orchCandidates.find((o) => !/argon/i.test(`${o.label} ${o.modelId || ''}`)) ||
+          orchCandidates[0];
+      }
+      const distinctId = String(primaryOrch.modelId ?? primaryOrch.value ?? primaryOrch.model ?? '').trim().toLowerCase();
       models.push({
-        id: slugId(`${cleanName}-${distinctId}`, `orch-${models.length}`),
+        id: slugId(`orchestrator-${distinctId}`, 'orchestrator'),
         pool: 'gemini',
         icon: 'orch',
-        name: cleanName,
+        name: 'Orchestrator',
+        rawOrchLabel: String(primaryOrch.label).replace(/\s+/g, ' ').trim(),
         isOrchEntry: true,
-        orchOption: opt,
-        tag: '编排',
+        orchOption: primaryOrch,
+        tag: '',
         efforts: [],
         optionsByEffort: {},
-        defaultOption: opt,
-        order: models.length,
+        defaultOption: primaryOrch,
+        order: 0,
       });
     }
 
-    /* 2. Group all standard models preserving exact host effort matrix (4-tier Neon / 3-tier Carbon / fixed) */
+    /* 2. Standard models from visible host groups (preserves exact host 4-tier Neon / 3-tier Carbon / Opus / Sonnet) */
     const pushStd = (displayName, optionList) => {
       const cleanName = String(displayName || '').trim();
       if (!cleanName || !Array.isArray(optionList) || optionList.length === 0) return;
@@ -376,21 +406,21 @@
     };
 
     const stdGrouped = new Map();
-    for (let i = 0; i < ctx.modelOptions.length; i += 1) {
-      const opt = ctx.modelOptions[i];
+    for (let i = 0; i < visibleOptions.length; i += 1) {
+      const opt = visibleOptions[i];
       if (!opt || typeof opt !== 'object' || !opt.label || isOrchestratorOpt(opt)) continue;
       const base = stripEffortSuffix(opt.label) || String(opt.label).trim();
       if (!stdGrouped.has(base)) stdGrouped.set(base, []);
       stdGrouped.get(base).push(opt);
     }
     stdGrouped.forEach((flatList, base) => {
-      const idxList = lookupGroup(ctx.effortIndex, flatList[0].label, base);
+      const idxList = lookupGroup(ctx.effortIndex, flatList[0].label, base).filter((o) => !isHiddenOrDeprecatedOpt(o));
       pushStd(base, idxList.length >= flatList.length ? idxList : flatList);
     });
 
     if (models.length === 0 && isMapLike(ctx.effortIndex)) {
       ctx.effortIndex.forEach((val, key) => {
-        const list = collectOptionsFromIndexEntry(val);
+        const list = collectOptionsFromIndexEntry(val).filter((o) => !isHiddenOrDeprecatedOpt(o));
         if (list.length === 0) return;
         const base = stripEffortSuffix(list[0].label) || String(key || '').trim();
         if (!isOrchestratorOpt(base)) pushStd(base, list);
@@ -443,7 +473,7 @@
         const sameVal = selVal !== undefined && m.orchOption.value === selVal;
         const sameMid = selMid && m.orchOption.modelId === selMid;
         const sameLbl = m.orchOption.label && String(m.orchOption.label).toLowerCase() === selLow;
-        if (sameVal || sameMid || sameLbl) {
+        if (sameVal || sameMid || sameLbl || isOrchestratorOpt(ctx?.selectedModel) || isOrchestratorOpt(selLabel)) {
           idx = i;
           break;
         }

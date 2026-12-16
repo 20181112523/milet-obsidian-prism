@@ -1,6 +1,6 @@
 /* Borealis Theme Pack - Studio-Coordinated Concentric Floating Home Stats Islands (Pure ASCII, zero parent selectors) */
 
-/* 1. Studio-Aware Floating Island Tokens (--hv4-* mapped per 4 studios x 2 polarities) */
+/* 1. Strict 1-to-1 4-Studio Floating Island Tokens (terracotta/porcelain/lilac_mint = light, deep_night = dark) */
 html[data-ag-theme-id="borealis"] .ag-br-home-stage-layer {
   --hv4-sans: var(--ag-borealis-sans);
   --hv4-spring: var(--ag-borealis-spring-fast);
@@ -23,8 +23,8 @@ html[data-ag-theme-id="borealis"] .ag-br-home-stage-layer {
   --hv4-ink-2: var(--ag-borealis-home-ink-2);
   --hv4-ink-3: var(--ag-borealis-home-ink-3);
   --hv4-panel: var(--ag-borealis-home-composer);
-  --hv4-panel-elev: var(--ag-borealis-home-pill-hover);
-  --hv4-well: var(--ag-borealis-home-pill);
+  --hv4-panel-elev: #f4ebe2;
+  --hv4-well: #f5efe8;
   --hv4-island-card-primary: var(--ag-borealis-home-composer);
   --hv4-shadow-e1: var(--ag-borealis-home-shadow-e1);
   --hv4-shadow-e2: var(--ag-borealis-home-shadow-e2);
@@ -32,29 +32,6 @@ html[data-ag-theme-id="borealis"] .ag-br-home-stage-layer {
   --hv4-ruler-active-bg: var(--ag-borealis-home-ruler-act-bg);
   --hv4-ruler-active-ink: var(--ag-borealis-home-ruler-act-ink);
   --hv4-track: var(--ag-borealis-home-track);
-  --hv4-cobalt-dot: #5c8fee;
-  --hv4-cobalt-bar: #5c8fee;
-  --hv4-cobalt-soft-bg: rgba(92, 143, 238, 0.16);
-  --hv4-cobalt-soft-ink: #9cc4ff;
-  --hv4-sage-dot: #4ec496;
-  --hv4-sage-bar: #4ec496;
-  --hv4-sage-soft-bg: rgba(78, 196, 150, 0.16);
-  --hv4-sage-soft-ink: #89e3be;
-  --hv4-badge-primary-bg: rgba(238, 155, 107, 0.22);
-  --hv4-badge-primary-ink: #f3b38c;
-  --hv4-badge-neutral-bg: #2d2420;
-  --hv4-heat-0: rgba(245, 237, 232, 0.08);
-  --hv4-heat-1: rgba(238, 155, 107, 0.28);
-  --hv4-heat-2: rgba(238, 155, 107, 0.50);
-  --hv4-heat-3: rgba(238, 155, 107, 0.74);
-  --hv4-heat-4: #ee9b6b;
-}
-
-/* Light Terracotta Studio Island Tokens */
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"][data-ag-borealis-preset="terracotta"] .ag-br-home-stage-layer,
-html[data-ag-theme-id="borealis"][data-ag-cs-theme="light"][data-ag-borealis-preset="terracotta"] .ag-br-home-stage-layer {
-  --hv4-panel-elev: #f4ebe2;
-  --hv4-well: #f5efe8;
   --hv4-cobalt-dot: #3a6fe6;
   --hv4-cobalt-bar: #3a6fe6;
   --hv4-cobalt-soft-bg: #ebf2ff;
@@ -73,21 +50,8 @@ html[data-ag-theme-id="borealis"][data-ag-cs-theme="light"][data-ag-borealis-pre
   --hv4-heat-4: #bf6234;
 }
 
-/* Dark Porcelain / Mint Studio Island Tokens */
-html[data-ag-theme-id="borealis"][data-ag-borealis-preset="porcelain"] .ag-br-home-stage-layer {
-  --hv4-badge-primary-bg: rgba(106, 203, 174, 0.20);
-  --hv4-badge-primary-ink: #8ce0c6;
-  --hv4-badge-neutral-bg: #1f332e;
-  --hv4-heat-0: rgba(236, 247, 243, 0.08);
-  --hv4-heat-1: rgba(106, 203, 174, 0.28);
-  --hv4-heat-2: rgba(106, 203, 174, 0.50);
-  --hv4-heat-3: rgba(106, 203, 174, 0.74);
-  --hv4-heat-4: #6acbae;
-}
-
 /* Light Porcelain / Mint Studio Island Tokens */
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"][data-ag-borealis-preset="porcelain"] .ag-br-home-stage-layer,
-html[data-ag-theme-id="borealis"][data-ag-cs-theme="light"][data-ag-borealis-preset="porcelain"] .ag-br-home-stage-layer {
+html[data-ag-theme-id="borealis"][data-ag-borealis-preset="porcelain"] .ag-br-home-stage-layer {
   --hv4-panel-elev: #e6f4ee;
   --hv4-well: #edf7f3;
   --hv4-cobalt-dot: #3e78ea;
@@ -108,25 +72,8 @@ html[data-ag-theme-id="borealis"][data-ag-cs-theme="light"][data-ag-borealis-pre
   --hv4-heat-4: #1d9679;
 }
 
-/* Dark Lilac Mint Studio Island Tokens */
+/* Light Lilac Studio Island Tokens */
 html[data-ag-theme-id="borealis"][data-ag-borealis-preset="lilac_mint"] .ag-br-home-stage-layer {
-  --hv4-cobalt-dot: #9c82f2;
-  --hv4-cobalt-bar: #9c82f2;
-  --hv4-cobalt-soft-bg: rgba(156, 130, 242, 0.18);
-  --hv4-cobalt-soft-ink: #cbbcf9;
-  --hv4-badge-primary-bg: rgba(179, 153, 244, 0.22);
-  --hv4-badge-primary-ink: #d4c5fb;
-  --hv4-badge-neutral-bg: #29223b;
-  --hv4-heat-0: rgba(242, 238, 252, 0.08);
-  --hv4-heat-1: rgba(179, 153, 244, 0.28);
-  --hv4-heat-2: rgba(179, 153, 244, 0.50);
-  --hv4-heat-3: rgba(179, 153, 244, 0.74);
-  --hv4-heat-4: #b399f4;
-}
-
-/* Light Lilac Mint Studio Island Tokens */
-html[data-ag-theme-id="borealis"][data-ag-borealis-polarity="light"][data-ag-borealis-preset="lilac_mint"] .ag-br-home-stage-layer,
-html[data-ag-theme-id="borealis"][data-ag-cs-theme="light"][data-ag-borealis-preset="lilac_mint"] .ag-br-home-stage-layer {
   --hv4-panel-elev: #f0e9fa;
   --hv4-well: #f4effb;
   --hv4-cobalt-dot: #7c5ee2;
@@ -147,7 +94,7 @@ html[data-ag-theme-id="borealis"][data-ag-cs-theme="light"][data-ag-borealis-pre
   --hv4-heat-4: #7255e2;
 }
 
-/* Deep Night Aurora I/O Theater Island Tokens (Both Polarities) */
+/* Deep Night Aurora I/O Theater Island Tokens */
 html[data-ag-theme-id="borealis"][data-ag-borealis-preset="deep_night"] .ag-br-home-stage-layer {
   --hv4-panel: #141b30;
   --hv4-panel-elev: #1e2948;
@@ -385,11 +332,12 @@ html[data-ag-theme-id="borealis"] .ag-br-ruler-divider { width: 1px; height: 12p
 html[data-ag-theme-id="borealis"] .ag-br-ruler-btn {
   display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px;
   border: 0; border-radius: 999px; background: transparent; color: var(--ag-borealis-home-ink-2);
-  font-family: var(--ag-borealis-sans); font-size: 13px; white-space: nowrap; cursor: pointer; transform: scale(1);
+  font-family: var(--ag-borealis-sans); font-size: 13px; white-space: nowrap; cursor: pointer;
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(1);
   transition: background-color 180ms var(--ag-borealis-ease-out), color 180ms ease, transform 300ms var(--ag-borealis-spring-fast), box-shadow 220ms ease;
 }
 html[data-ag-theme-id="borealis"] .ag-br-ruler-btn:hover { background: var(--ag-borealis-home-hover); color: var(--ag-borealis-home-ink-1); }
-html[data-ag-theme-id="borealis"] .ag-br-ruler-btn:active { transform: scale(0.93); transition-duration: 75ms; }
+html[data-ag-theme-id="borealis"] .ag-br-ruler-btn:active { transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(0.93); transition-duration: 75ms; }
 html[data-ag-theme-id="borealis"] .ag-br-ruler-btn[data-jelly="true"] { animation: ag-br-ruler-jelly 360ms var(--ag-borealis-spring-fast) both; }
 @keyframes ag-br-ruler-jelly { 0% { transform: scale(1); } 28% { transform: scale(0.92, 1.05); } 62% { transform: scale(1.05, 0.96); } 100% { transform: scale(1); } }
 html[data-ag-theme-id="borealis"] .ag-br-ruler-btn[data-expanded="true"] { background: var(--ag-borealis-home-ruler-act-bg); color: var(--ag-borealis-home-ruler-act-ink); box-shadow: var(--ag-borealis-home-shadow-e1); }
@@ -410,11 +358,12 @@ html[data-ag-theme-id="borealis"] .ag-br-group-sep { width: 3px; height: 3px; ma
 html[data-ag-theme-id="borealis"] .ag-br-swatch-btn {
   position: relative; width: 11px; height: 11px; border-radius: 999px; border: 0; padding: 0; cursor: pointer; flex: none;
   box-shadow: inset 0 0 0 1px var(--ag-borealis-home-dot-ring);
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(1);
   transition: transform 220ms var(--ag-borealis-spring-fast), box-shadow 180ms ease;
 }
-html[data-ag-theme-id="borealis"] .ag-br-swatch-btn:hover { transform: scale(1.22); }
+html[data-ag-theme-id="borealis"] .ag-br-swatch-btn:hover { transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(1.22); }
 html[data-ag-theme-id="borealis"] .ag-br-swatch-btn[aria-pressed="true"] {
-  transform: scale(1.1);
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(1.1);
   box-shadow: inset 0 0 0 1px var(--ag-borealis-home-dot-ring), 0 0 0 1.8px var(--ag-borealis-home-composer), 0 0 0 3px var(--ag-borealis-home-ink-1);
 }
 html[data-ag-theme-id="borealis"] .ag-br-swatch-btn.is-pearl[data-skin="amber_gold"] { background: #f7e86d; }

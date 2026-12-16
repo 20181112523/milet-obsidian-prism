@@ -35,6 +35,7 @@ const BOREALIS_FILES = Object.freeze([
   'vendor/borealis/borealis-composer-attachments.js',
   'vendor/borealis/borealis-conversation-fx.js',
   'vendor/borealis/borealis-home-popovers.js',
+  'vendor/borealis/borealis-home-theater.js',
   'vendor/borealis/borealis-home-stage.js',
   'vendor/borealis/borealis-client.js',
 ]);
@@ -266,7 +267,12 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
 const bootCfg=__BC__,targetHash=__TH__,themeId=${JSON.stringify(themeId)},css=__CSS__,assets=__ASSETS__;
 const rootWin=typeof window!=='undefined'?window:globalThis;
 if(!document.documentElement)return{ok:false,status:'no-document'};
-const previous=rootWin.__agPrismThemePack;if(previous&&typeof previous.destroy==='function')previous.destroy();
+const previous=rootWin.__agPrismThemePack;
+if(${isBorealis ? 'true' : 'false'}&&previous&&previous.__prismCodeHash===targetHash&&typeof previous.syncConfig==='function'&&previous.getStatus?.()?.status!=='destroyed'){
+  previous.syncConfig(Object.assign({},bootCfg,{cssText:css}));
+  return{ok:true,status:'mounted',syncedInPlace:true,themeId:themeId,codeHash:targetHash};
+}
+if(previous&&typeof previous.destroy==='function')previous.destroy();
 document.getElementById?.('ag-prism-theme-pack-css')?.remove();
 ${isBorealis ? 'rootWin.__agPrismBorealisCss=css;' : ''}
 ${runtimeBody}

@@ -115,8 +115,25 @@
         btn.addEventListener('click', (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
-          const swarmBtn = doc.querySelector('[data-testid="conversation-view"] button[aria-label*="Swarm" i], [data-testid="toggle-aux-sidebar"]');
-          if (swarmBtn) swarmBtn.click();
+          const directSwarm = doc.querySelector('[data-testid="conversation-view"] button[aria-label*="Swarm" i], [data-testid="conversation-view"] a[href*="swarm"]');
+          if (directSwarm) { directSwarm.click(); return; }
+          const focusSubagent = () => {
+            if (destroyed) return false;
+            const target =
+              doc.querySelector('[data-testid="overview-panel"] [data-testid="subagent-node"][data-ag-sub-running="1"]') ||
+              doc.querySelector('[data-testid="overview-panel"] [data-testid="subagent-node"]') ||
+              doc.querySelector('[data-testid="subagent-node"]');
+            target?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+            return Boolean(target);
+          };
+          const ovOpen = Boolean(doc.querySelector('[data-testid="overview-panel"]'));
+          if (ovOpen && focusSubagent()) return;
+          const auxBtn = doc.querySelector('[data-testid="toggle-aux-sidebar"]');
+          if (auxBtn) {
+            auxBtn.click();
+            const tid = setTimeout(() => { timers.delete(tid); focusSubagent(); }, 120);
+            timers.add(tid);
+          }
         });
         swarmPill = btn;
         swarmLabelEl = label;

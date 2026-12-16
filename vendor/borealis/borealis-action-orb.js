@@ -221,11 +221,16 @@ void main(){
   }
 
   function hasPendingApproval(doc) {
-    const takeover = doc.querySelector?.('[data-testid="interaction-takeover-card"], [data-testid="side-question-panel"]');
-    if (takeover && !takeover.hidden) return true;
+    const card = doc.querySelector?.('[data-testid="interaction-takeover-card"], [data-testid="side-question-panel"], [data-testid="ask-question-option"]');
+    if (card && !card.hidden) return true;
     const diffAccept = doc.querySelector?.('[data-testid="changed-files-card"] button[data-diff-action="accept"]');
     if (diffAccept && !diffAccept.hidden) return true;
     return false;
+  }
+
+  function isBtnClickable(btn) {
+    if (!btn) return false;
+    return btn.disabled !== true && btn.getAttribute?.('aria-disabled') !== 'true' && !btn.hasAttribute?.('disabled');
   }
 
   function isVoiceRecording(box) {
@@ -297,10 +302,29 @@ void main(){
         nativeBtn: null,
         hovered: false,
         pressed: false,
+        reachX: 0,
+        reachY: 0,
+        targetReachX: 0,
+        targetReachY: 0,
       };
 
-      const onEnter = () => { inst.hovered = true; slot.setAttribute('data-hovered', 'true'); };
-      const onLeave = () => { inst.hovered = false; inst.pressed = false; slot.setAttribute('data-hovered', 'false'); slot.setAttribute('data-pressed', 'false'); };
+      const onEnter = () => { inst.hovered = true; slot.setAttribute('data-hovered', 'true'); ensureLoop(); };
+      const onMove = (ev) => {
+        if (inst.state === 'idle' || ctx.isReducedMotion()) { inst.targetReachX = 0; inst.targetReachY = 0; return; }
+        const r = btn.getBoundingClientRect?.();
+        if (!r || !r.width || !r.height) return;
+        const nx = Math.max(-1, Math.min(1, ((ev.clientX - r.left) / r.width) * 2 - 1));
+        const ny = Math.max(-1, Math.min(1, ((ev.clientY - r.top) / r.height) * 2 - 1));
+        inst.targetReachX = nx * 0.16;
+        inst.targetReachY = ny * 0.16;
+        ensureLoop();
+      };
+      const onLeave = () => {
+        inst.hovered = false; inst.pressed = false;
+        inst.targetReachX = 0; inst.targetReachY = 0;
+        slot.setAttribute('data-hovered', 'false'); slot.setAttribute('data-pressed', 'false');
+        ensureLoop();
+      };
       const onDown = () => { if (inst.state === 'idle') return; inst.pressed = true; slot.setAttribute('data-pressed', 'true'); };
       const onUp = () => { inst.pressed = false; slot.setAttribute('data-pressed', 'false'); };
       const onClick = (ev) => {
@@ -312,27 +336,28 @@ void main(){
           return;
         }
         if (inst.state === 'waiting') {
-          const card = doc.querySelector?.('[data-testid="interaction-takeover-card"], [data-testid="side-question-panel"], [data-testid="changed-files-card"] button[data-diff-action="accept"]');
+          const card = doc.querySelector?.('[data-testid="interaction-takeover-card"], [data-testid="side-question-panel"], [data-testid="ask-question-option"], [data-testid="changed-files-card"] button[data-diff-action="accept"]');
           card?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
           return;
         }
         inst.pulseAt = typeof root.performance?.now === 'function' ? root.performance.now() : Date.now();
         if (inst.state === 'voice') {
           const stopVoiceBtn = box.querySelector?.('[data-testid="voice-live-pill"] button, [data-testid="voice-live-pill"]');
-          stopVoiceBtn?.click?.();
-          ctx.triggerSendRipple?.(box);
+          if (isBtnClickable(stopVoiceBtn)) { stopVoiceBtn.click(); ctx.triggerSendRipple?.(box); }
           return;
         }
         if (inst.state === 'running') {
-          inst.settleReason = 'abort';
           const cancelBtn = box.querySelector?.('[data-testid="input-cancel-button"]');
-          if (cancelBtn) cancelBtn.click();
+          if (!isBtnClickable(cancelBtn)) return;
+          inst.settleReason = 'abort';
+          cancelBtn.click();
           setInstState(inst, 'settling', 'abort');
           return;
         }
         if (inst.state === 'ready' || inst.state === 'steer') {
-          ctx.triggerSendRipple?.(box);
           const sendBtn = box.querySelector?.('[data-testid="send-button"]');
+          if (sendBtn && !isBtnClickable(sendBtn)) return;
+          ctx.triggerSendRipple?.(box);
           if (sendBtn) {
             sendBtn.click();
           } else {
@@ -350,12 +375,14 @@ void main(){
       };
 
       btn.addEventListener('pointerenter', onEnter);
+      btn.addEventListener('pointermove', onMove, { passive: true });
       btn.addEventListener('pointerleave', onLeave);
       btn.addEventListener('pointerdown', onDown);
       btn.addEventListener('pointerup', onUp);
       btn.addEventListener('click', onClick);
       inst.cleanup = () => {
         btn.removeEventListener('pointerenter', onEnter);
+        btn.removeEventListener('pointermove', onMove);
         btn.removeEventListener('pointerleave', onLeave);
         btn.removeEventListener('pointerdown', onDown);
         btn.removeEventListener('pointerup', onUp);
@@ -542,8 +569,11 @@ void main(){
       gl.uniform1f(sr.U.uRim, cur.rim);
       gl.uniform1f(sr.U.uSpec, cur.spec);
       gl.uniform1f(sr.U.uAberr, cur.aberr);
+      const rAlpha = reduced || dtMs <= 0 ? 1 : 1 - Math.exp(-dtMs / 110);
+      inst.reachX += (inst.targetReachX - inst.reachX) * rAlpha;
+      inst.reachY += (inst.targetReachY - inst.reachY) * rAlpha;
       gl.uniform1f(sr.U.uSquashY, 1.0);
-      gl.uniform2f(sr.U.uReach, 0, 0);
+      gl.uniform2f(sr.U.uReach, reduced ? 0 : inst.reachX, reduced ? 0 : inst.reachY);
       const ripActive = !reduced && pAge >= 0 && pAge < 360;
       gl.uniform1f(sr.U.uRippleR, ripActive ? 1.02 + 0.42 * (pAge / 360) : 0);
       gl.uniform1f(sr.U.uRippleAlpha, ripActive ? 0.34 * Math.sin((pAge / 360) * Math.PI) : 0);
@@ -568,7 +598,8 @@ void main(){
     function needsAnimation() {
       if (destroyed || ctx.isSuspended() || instances.size === 0) return false;
       for (const inst of instances.values()) {
-        if (inst.state !== 'idle' || Math.abs(inst.cur.dormant - 1) > 0.01 || Math.abs(inst.cur.aspectX - 1) > 0.01) {
+        if (inst.state !== 'idle' || Math.abs(inst.cur.dormant - 1) > 0.01 || Math.abs(inst.cur.aspectX - 1) > 0.01 ||
+            Math.abs(inst.reachX - inst.targetReachX) > 0.002 || Math.abs(inst.reachY - inst.targetReachY) > 0.002) {
           return true;
         }
       }

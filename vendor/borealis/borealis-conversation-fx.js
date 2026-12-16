@@ -171,6 +171,38 @@
     const toolIcons = new Map();
     const hiddenSvgs = new Set();
     const markedFooters = new Set();
+    let textObs = null;
+    let textObsRoot = null;
+    let textSyncTimer = 0;
+
+    function disconnectTextObs() {
+      if (textSyncTimer) { root.clearTimeout?.(textSyncTimer); textSyncTimer = 0; }
+      try { textObs?.disconnect?.(); } catch {}
+      textObs = null;
+      textObsRoot = null;
+    }
+
+    function ensureTextObs() {
+      if (destroyed || !hasActiveTheater() || typeof root.MutationObserver !== 'function') {
+        disconnectTextObs();
+        return;
+      }
+      const cv = doc?.querySelector?.('[data-testid="conversation-view"]');
+      if (!cv) { disconnectTextObs(); return; }
+      if (textObs && textObsRoot === cv) return;
+      disconnectTextObs();
+      textObs = new root.MutationObserver(() => {
+        if (destroyed || textSyncTimer) return;
+        textSyncTimer = root.setTimeout?.(() => {
+          textSyncTimer = 0;
+          if (!destroyed) syncThinkingTheaters();
+        }, 80) || 0;
+      });
+      try {
+        textObs.observe(cv, { characterData: true, subtree: true });
+        textObsRoot = cv;
+      } catch { disconnectTextObs(); }
+    }
 
     function pruneDisconnected() {
       for (const el of Array.from(markedFooters)) {
@@ -365,8 +397,8 @@
         }
       }
 
-      if (hasActiveTheater()) ensureSharedRaf();
-      else stopRaf();
+      if (hasActiveTheater()) { ensureSharedRaf(); ensureTextObs(); }
+      else { stopRaf(); disconnectTextObs(); }
     }
 
     function unmountToolIcon(row) {
@@ -470,6 +502,7 @@
       if (destroyed) return;
       destroyed = true;
       stopRaf();
+      disconnectTextObs();
       for (const hostEl of Array.from(theaters.keys())) unmountTheater(hostEl);
       for (const row of Array.from(toolIcons.keys())) unmountToolIcon(row);
       for (const el of markedFooters) {

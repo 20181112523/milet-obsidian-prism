@@ -453,13 +453,19 @@
     };
   }
 
-  const PRESET_IDS = ['terracotta', 'porcelain', 'lilac_mint', 'deep_night'];
-  const CLOCK_SHAPES = ['cookie7', 'clover4', 'softSquare', 'circle'];
+  const PRESET_IDS = ['terracotta', 'lilac_mint', 'porcelain', 'deep_night'];
+  const PRESET_ALIASES = { terracotta: 'terracotta', porcelain: 'porcelain', mint: 'porcelain', mint_frost: 'porcelain', lilac_mint: 'lilac_mint', lilac: 'lilac_mint', lilac_mist: 'lilac_mint', deep_night: 'deep_night', midnight: 'deep_night' };
+  const CLOCK_SHAPES = ['Cookie7Sided', 'Clover4Leaf', 'Square'];
   const CLOCK_SHAPE_LABELS = {
-    cookie7: '七瓣柔饼',
-    clover4: '四叶花朵',
-    softSquare: '柔圆方砖',
-    circle: '极简正圆',
+    Cookie7Sided: '7 瓣曲奇',
+    Clover4Leaf: '四叶瓣',
+    Square: '柔方圆',
+  };
+  const SKIN_LIGHT_WHIP_RGB = {
+    classic: [0.32, 0.59, 1.0],
+    aurora: [0.56, 0.45, 1.0],
+    mint_sky: [0.15, 0.82, 0.71],
+    amber_gold: [1.0, 0.66, 0.21],
   };
   const WING_CHAR_DEFS = [
     { ch: 'M', gapBefore: false }, { ch: 'a', gapBefore: false }, { ch: 'k', gapBefore: false }, { ch: 'e', gapBefore: false },
@@ -467,118 +473,113 @@
     { ch: 'r', gapBefore: true }, { ch: 'e', gapBefore: false }, { ch: 'a', gapBefore: false }, { ch: 'l', gapBefore: false },
   ];
 
+  function normalizePresetId(id) {
+    return PRESET_ALIASES[String(id || '').trim()] || 'terracotta';
+  }
+
+  /* Strict 1-to-1 4-Studio 4323 Specs (terracotta/lilac_mint/porcelain = light, deep_night = dark) */
   const PRESET_SPECS = {
     terracotta: {
-      label: '暖陶阳光', swatch: '#ee9b6b', defaultClockShape: 0, studioId: 'terracotta', leftArchRotDeg: 22,
-      light: {
-        baseBg: '#f6efe7', leftArch: '#efd7b2', podiumColor: '#ee9b6b',
-        surgeM3E: ['#ee9b6b', '#3a6fe6', '#efd7b2'], surgeRim: 'rgba(255, 251, 245, 0.72)',
-        rimTint: [0.96, 0.72, 0.56], rimStrength: 0.36, propsEnv: 'terracotta',
-        wingRestRgba: [34, 26, 23, 0.98], wingDyeRgb: [58, 111, 230],
-      },
-      dark: {
-        baseBg: '#171312', leftArch: '#2b201b', podiumColor: '#ee9b6b',
-        surgeM3E: ['#ee9b6b', '#5c8fee', '#2b201b'], surgeRim: 'rgba(245, 237, 232, 0.45)',
-        rimTint: [0.84, 0.52, 0.38], rimStrength: 0.34, propsEnv: 'midnight',
-        wingRestRgba: [245, 237, 232, 0.98], wingDyeRgb: [238, 155, 107],
-      },
-    },
-    porcelain: {
-      label: '冰霜薄荷', swatch: '#6acbae', defaultClockShape: 2, studioId: 'mint', leftArchRotDeg: 22,
-      light: {
-        baseBg: '#ecf7f2', leftArch: '#eccdb8', podiumColor: '#6acbae',
-        surgeM3E: ['#6acbae', '#3e78ea', '#eccdb8'], surgeRim: 'rgba(255, 255, 255, 0.72)',
-        rimTint: [0.52, 0.86, 0.84], rimStrength: 0.34, propsEnv: 'mint',
-        wingRestRgba: [19, 43, 37, 0.98], wingDyeRgb: [62, 120, 234],
-      },
-      dark: {
-        baseBg: '#0f1917', leftArch: '#1c2e29', podiumColor: '#6acbae',
-        surgeM3E: ['#6acbae', '#5c98f5', '#1c2e29'], surgeRim: 'rgba(220, 246, 238, 0.42)',
-        rimTint: [0.36, 0.72, 0.66], rimStrength: 0.32, propsEnv: 'midnight',
-        wingRestRgba: [236, 247, 243, 0.98], wingDyeRgb: [106, 203, 174],
-      },
+      label: '暖陶阳光', swatch: '#ee9b6b', polarity: 'light', defaultSkin: 'classic',
+      defaultClockShape: 0, studioId: 'terracotta', propsEnv: 'terracotta', leftArchRotDeg: 22,
+      baseBg: '#f6efe7', leftArch: '#efd7b2', podiumColor: '#ee9b6b',
+      surgeM3E: ['#ee9b6b', '#3a6fe6', '#efd7b2'], surgeRim: 'rgba(255, 251, 245, 0.72)',
+      rimTint: [0.96, 0.72, 0.56], rimStrength: 0.36,
+      wingRestRgba: [34, 26, 23, 0.98], wingDyeRgb: [58, 111, 230],
     },
     lilac_mint: {
-      label: '晴空丁香', swatch: '#b399f4', defaultClockShape: 1, studioId: 'lilac', leftArchRotDeg: 24,
-      light: {
-        baseBg: '#f3eefa', leftArch: '#ecc8dd', podiumColor: '#b399f4',
-        surgeM3E: ['#b399f4', '#1da9a0', '#ecc8dd'], surgeRim: 'rgba(255, 255, 255, 0.72)',
-        rimTint: [0.72, 0.66, 0.98], rimStrength: 0.34, propsEnv: 'lilac',
-        wingRestRgba: [30, 23, 51, 0.98], wingDyeRgb: [29, 169, 160],
-      },
-      dark: {
-        baseBg: '#15121d', leftArch: '#281d36', podiumColor: '#b399f4',
-        surgeM3E: ['#b399f4', '#4ecdc4', '#281d36'], surgeRim: 'rgba(240, 234, 255, 0.42)',
-        rimTint: [0.56, 0.46, 0.90], rimStrength: 0.32, propsEnv: 'midnight',
-        wingRestRgba: [242, 238, 252, 0.98], wingDyeRgb: [179, 153, 244],
-      },
+      label: '晴空丁香', swatch: '#b399f4', polarity: 'light', defaultSkin: 'mint_sky',
+      defaultClockShape: 1, studioId: 'lilac', propsEnv: 'lilac', leftArchRotDeg: 24,
+      baseBg: '#f3eefa', leftArch: '#ecc8dd', podiumColor: '#b399f4',
+      surgeM3E: ['#b399f4', '#1da9a0', '#ecc8dd'], surgeRim: 'rgba(255, 255, 255, 0.72)',
+      rimTint: [0.72, 0.66, 0.98], rimStrength: 0.34,
+      wingRestRgba: [30, 23, 51, 0.98], wingDyeRgb: [29, 169, 160],
+    },
+    porcelain: {
+      label: '冰霜薄荷', swatch: '#6acbae', polarity: 'light', defaultSkin: 'classic',
+      defaultClockShape: 2, studioId: 'mint', propsEnv: 'mint', leftArchRotDeg: 22,
+      baseBg: '#ecf7f2', leftArch: '#eccdb8', podiumColor: '#6acbae',
+      surgeM3E: ['#6acbae', '#3e78ea', '#eccdb8'], surgeRim: 'rgba(255, 255, 255, 0.72)',
+      rimTint: [0.52, 0.86, 0.84], rimStrength: 0.34,
+      wingRestRgba: [19, 43, 37, 0.98], wingDyeRgb: [62, 120, 234],
     },
     deep_night: {
-      label: '深海极光夜', swatch: '#2654f0', defaultClockShape: 0, studioId: 'midnight', leftArchRotDeg: 22,
-      light: {
-        baseBg: '#060810', leftArch: '#113250', podiumColor: '#2654f0',
-        surgeM3E: ['#2654f0', '#1ec2d6', '#705cf2'], surgeRim: 'rgba(190, 238, 255, 0.36)',
-        rimTint: [0.22, 0.54, 0.92], rimStrength: 0.26, propsEnv: 'midnight',
-        wingRestRgba: [244, 247, 255, 0.98], wingDyeRgb: [30, 194, 214],
-      },
-      dark: {
-        baseBg: '#060810', leftArch: '#113250', podiumColor: '#2654f0',
-        surgeM3E: ['#2654f0', '#1ec2d6', '#705cf2'], surgeRim: 'rgba(190, 238, 255, 0.36)',
-        rimTint: [0.22, 0.54, 0.92], rimStrength: 0.26, propsEnv: 'midnight',
-        wingRestRgba: [244, 247, 255, 0.98], wingDyeRgb: [30, 194, 214],
-      },
+      label: '深海极光夜', swatch: '#2654f0', polarity: 'dark', defaultSkin: 'mint_sky',
+      defaultClockShape: 0, studioId: 'midnight', propsEnv: 'midnight', leftArchRotDeg: 22,
+      baseBg: '#060810', leftArch: '#113250', podiumColor: '#2654f0',
+      surgeM3E: ['#2654f0', '#1ec2d6', '#705cf2'], surgeRim: 'rgba(190, 238, 255, 0.36)',
+      rimTint: [0.22, 0.54, 0.92], rimStrength: 0.26,
+      wingRestRgba: [244, 247, 255, 0.98], wingDyeRgb: [30, 194, 214],
     },
   };
 
-  function resolveStudio(id, pol) {
-    const spec = PRESET_SPECS[id] || PRESET_SPECS.terracotta;
-    const isLight = pol === 'light';
-    const tone = isLight ? spec.light : spec.dark;
+  function resolveStudio(id) {
+    const key = normalizePresetId(id);
+    const spec = PRESET_SPECS[key] || PRESET_SPECS.terracotta;
     return {
+      id: key,
       label: spec.label,
-      baseBg: tone.baseBg,
-      rimTint: tone.rimTint,
-      rimStrength: tone.rimStrength ?? 0.34,
-      propsEnv: tone.propsEnv,
+      polarity: spec.polarity,
+      defaultSkin: spec.defaultSkin,
+      studioId: spec.studioId,
+      baseBg: spec.baseBg,
+      rimTint: spec.rimTint,
+      rimStrength: spec.rimStrength,
+      propsEnv: spec.propsEnv,
       defaultClockShape: spec.defaultClockShape,
-      wingRestRgba: tone.wingRestRgba,
-      wingDyeRgb: tone.wingDyeRgb,
+      wingRestRgba: spec.wingRestRgba,
+      wingDyeRgb: spec.wingDyeRgb,
       fluid: {
         studioId: spec.studioId,
-        baseBg: tone.baseBg,
-        polarity: isLight && id !== 'deep_night' ? 'light' : 'dark',
-        leftArch: tone.leftArch,
+        baseBg: spec.baseBg,
+        polarity: spec.polarity,
+        leftArch: spec.leftArch,
         leftArchRotDeg: spec.leftArchRotDeg,
-        podiumColor: tone.podiumColor,
-        surgeM3E: tone.surgeM3E,
-        surgeRim: tone.surgeRim,
+        podiumColor: spec.podiumColor,
+        surgeM3E: spec.surgeM3E,
+        surgeRim: spec.surgeRim,
       },
     };
   }
 
-  function sampleClockRadius(shapeName, angle) {
-    if (shapeName === 'cookie7') return (0.89 + 0.095 * Math.cos(7 * angle)) * 44;
-    if (shapeName === 'clover4') return (0.82 + 0.175 * Math.cos(4 * angle)) * 44;
-    if (shapeName === 'softSquare') {
-      const c = Math.abs(Math.cos(angle));
-      const s = Math.abs(Math.sin(angle));
-      return (0.92 / Math.pow(Math.pow(c, 3.6) + Math.pow(s, 3.6), 1 / 3.6)) * 44;
-    }
-    return 0.96 * 44;
+  function normalizeClockShape(shapeName) {
+    if (shapeName === 'Cookie7Sided' || shapeName === 'cookie7') return 'Cookie7Sided';
+    if (shapeName === 'Clover4Leaf' || shapeName === 'clover4') return 'Clover4Leaf';
+    return 'Square';
+  }
+
+  function sampleClockRadiusFallback(shapeName, angle) {
+    const s = normalizeClockShape(shapeName);
+    if (s === 'Cookie7Sided') return (0.89 + 0.095 * Math.cos(7 * angle)) * 44;
+    if (s === 'Clover4Leaf') return (0.82 + 0.175 * Math.cos(4 * angle)) * 44;
+    const c = Math.abs(Math.cos(angle));
+    const sn = Math.abs(Math.sin(angle));
+    return (0.92 / Math.pow(Math.pow(c, 3.6) + Math.pow(sn, 3.6), 1 / 3.6)) * 44;
   }
 
   function buildClockPath(shapeName) {
-    return interpolateClockPath(shapeName, shapeName, 1);
+    const s = normalizeClockShape(shapeName);
+    const kit = root.__agPrismBorealisKitEngine;
+    if (typeof kit?.getStaticShapePathD === 'function') {
+      try { const d = kit.getStaticShapePathD(s, 100); if (d) return d; } catch {}
+    }
+    return interpolateClockPath(s, s, 1);
   }
 
   function interpolateClockPath(fromShape, toShape, t) {
+    const aName = normalizeClockShape(fromShape);
+    const bName = normalizeClockShape(toShape);
     const p = Math.max(0, Math.min(1, t));
+    const kit = root.__agPrismBorealisKitEngine;
+    if (typeof kit?.getMorphPathD === 'function') {
+      try { const d = kit.getMorphPathD(aName, bName, p, 100); if (d) return d; } catch {}
+    }
     const samples = 72;
     const pts = [];
     for (let i = 0; i < samples; i += 1) {
       const a = (i / samples) * Math.PI * 2 - Math.PI * 0.5;
-      const r0 = sampleClockRadius(fromShape, a);
-      const r1 = sampleClockRadius(toShape, a);
+      const r0 = sampleClockRadiusFallback(aName, a);
+      const r1 = sampleClockRadiusFallback(bName, a);
       const r = r0 + (r1 - r0) * p;
       pts.push(`${(50 + Math.cos(a) * r).toFixed(2)},${(50 + Math.sin(a) * r).toFixed(2)}`);
     }
@@ -743,6 +744,9 @@
     PRESET_SPECS,
     CLOCK_SHAPES,
     CLOCK_SHAPE_LABELS,
+    SKIN_LIGHT_WHIP_RGB,
+    normalizePresetId,
+    normalizeClockShape,
     resolveStudio,
     buildClockPath,
     interpolateClockPath,

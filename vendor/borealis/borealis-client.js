@@ -3,14 +3,24 @@
   if (!root) return;
 
   const PRESETS = new Set(['terracotta', 'porcelain', 'lilac_mint', 'deep_night']);
+  const LIGHT_PRESETS = new Set(['terracotta', 'porcelain', 'lilac_mint']);
+  const PRESET_POLARITY = Object.freeze({
+    terracotta: 'light',
+    porcelain: 'light',
+    lilac_mint: 'light',
+    deep_night: 'dark',
+  });
+  const LAST_LIGHT_KEY = 'ag_br_last_light_preset_v1';
   const state = {
     status: 'idle',
     destroyed: false,
     config: null,
     preset: 'terracotta',
+    lastLightPreset: 'terracotta',
     polarity: 'dark',
     motionOff: false,
     suspended: false,
+    suppressSwitchUntil: 0,
     rafIds: new Set(),
     observers: new Set(),
     listeners: [],
@@ -102,6 +112,68 @@
     }, 80);
   }
 
+  function readSavedLightPreset() {
+    if (LIGHT_PRESETS.has(state.lastLightPreset)) return state.lastLightPreset;
+    try {
+      const saved = root.localStorage?.getItem?.(LAST_LIGHT_KEY);
+      if (LIGHT_PRESETS.has(saved)) {
+        state.lastLightPreset = saved;
+        return saved;
+      }
+    } catch {}
+    return 'terracotta';
+  }
+
+  function rememberLightPreset(preset) {
+    if (!LIGHT_PRESETS.has(preset)) return;
+    state.lastLightPreset = preset;
+    try { root.localStorage?.setItem?.(LAST_LIGHT_KEY, preset); } catch {}
+  }
+
+  function persistSettingBatch(entries) {
+    if (typeof root.__agPrismSetting !== 'function') return false;
+    try {
+      root.__agPrismSetting(JSON.stringify({ action: 'patch-batch', entries }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function applyHomePresetSelection(doc, nextPreset, meta = null) {
+    if (state.destroyed || !PRESETS.has(nextPreset)) return false;
+    rememberLightPreset(nextPreset);
+    const shouldSyncPolarity = meta?.syncPolarity !== false;
+    const targetPol = shouldSyncPolarity ? (PRESET_POLARITY[nextPreset] || state.polarity) : state.polarity;
+    state.preset = nextPreset;
+    state.polarity = targetPol;
+    if (state.config && typeof state.config === 'object') {
+      state.config = { ...state.config, borealisHomePreset: nextPreset, ...(shouldSyncPolarity ? { themeOverride: targetPol } : {}) };
+    }
+    const html = doc?.documentElement;
+    html?.setAttribute?.('data-ag-borealis-preset', nextPreset);
+    if (shouldSyncPolarity) html?.setAttribute?.('data-ag-borealis-polarity', targetPol);
+
+    state.homeStage?.setPolarity?.(targetPol);
+    state.homeStage?.setPreset?.(nextPreset);
+    state.prismCompat?.sync?.(targetPol);
+    state.iconsStatus?.sync?.(targetPol, state.suspended);
+    state.conversationFx?.sync?.(targetPol, state.suspended);
+    state.modelPicker?.refreshPolarity?.(targetPol);
+    state.actionOrb?.syncDom?.();
+
+    if (shouldSyncPolarity) {
+      state.suppressSwitchUntil = Date.now() + 360;
+      if (typeof root.__agPrismToggleTheme === 'function') {
+        try { root.__agPrismToggleTheme(targetPol, meta?.originX, meta?.originY); } catch {}
+      }
+      persistSettingBatch({ borealisHomePreset: nextPreset, themeOverride: targetPol });
+    } else {
+      persistSettingBatch({ borealisHomePreset: nextPreset });
+    }
+    return true;
+  }
+
   function ensureSubmodules(doc) {
     const mods = root.__agPrismBorealisModules;
     if (!mods || !doc?.body) return;
@@ -143,13 +215,8 @@
     }
     if (!state.homeStage && mods.homeStage?.createHomeStageController) {
       state.homeStage = mods.homeStage.createHomeStageController(doc, {
-        onPresetSelected(nextPreset) {
-          state.preset = nextPreset;
-          doc.documentElement?.setAttribute?.('data-ag-borealis-preset', nextPreset);
-          state.actionOrb?.syncDom?.();
-          if (typeof root.__agPrismConfigWrite === 'function') {
-            try { root.__agPrismConfigWrite({ borealisHomePreset: nextPreset }); } catch {}
-          }
+        onPresetSelected(nextPreset, meta) {
+          applyHomePresetSelection(doc, nextPreset, meta);
         },
       });
     }
@@ -180,6 +247,32 @@
       const onVis = () => applyPauseState(doc);
       const onBlur = () => applyPauseState(doc);
       const onFocus = () => applyPauseState(doc);
+      const onThemeSwitch = (ev) => {
+        if (state.destroyed || Date.now() < state.suppressSwitchUntil) return;
+        const rawTheme = ev?.detail?.theme;
+        const nextPol = rawTheme === 'light' || rawTheme === 'dark' ? rawTheme : resolvePolarity(doc, state.config);
+        if (nextPol === 'dark' && state.preset !== 'deep_night') {
+          rememberLightPreset(state.preset);
+          state.preset = 'deep_night';
+          state.polarity = 'dark';
+          doc.documentElement?.setAttribute?.('data-ag-borealis-preset', 'deep_night');
+          doc.documentElement?.setAttribute?.('data-ag-borealis-polarity', 'dark');
+          state.homeStage?.setPolarity?.('dark');
+          state.homeStage?.setPreset?.('deep_night');
+          state.actionOrb?.syncDom?.();
+          persistSettingBatch({ borealisHomePreset: 'deep_night' });
+        } else if (nextPol === 'light' && state.preset === 'deep_night') {
+          const targetLight = readSavedLightPreset();
+          state.preset = targetLight;
+          state.polarity = 'light';
+          doc.documentElement?.setAttribute?.('data-ag-borealis-preset', targetLight);
+          doc.documentElement?.setAttribute?.('data-ag-borealis-polarity', 'light');
+          state.homeStage?.setPolarity?.('light');
+          state.homeStage?.setPreset?.(targetLight);
+          state.actionOrb?.syncDom?.();
+          persistSettingBatch({ borealisHomePreset: targetLight });
+        }
+      };
       const addL = (target, name, fn) => {
         if (!target || typeof target.addEventListener !== 'function') return;
         target.addEventListener(name, fn);
@@ -188,12 +281,14 @@
       addL(doc, 'visibilitychange', onVis);
       addL(root, 'blur', onBlur);
       addL(root, 'focus', onFocus);
+      addL(root, 'ag-prism-theme-switch', onThemeSwitch);
     }
   }
 
   function sync(config = {}) {
     if (state.destroyed) return { ok: false, status: 'destroyed' };
     const preset = PRESETS.has(config.borealisHomePreset) ? config.borealisHomePreset : state.preset || 'terracotta';
+    rememberLightPreset(preset);
     state.preset = preset;
     state.motionOff = config.motionLevel === 'off' || config.performanceMode === true;
     state.config = { ...config, borealisHomePreset: preset };
@@ -314,16 +409,10 @@
   const api = {
     init: sync,
     sync,
+    syncConfig: sync,
     getStatus: () => ({ status: state.destroyed ? 'destroyed' : state.status }),
     getDebugState,
-    setHomePreset: (preset) => {
-      if (state.destroyed || !PRESETS.has(preset)) return false;
-      state.preset = preset;
-      root.document?.documentElement?.setAttribute?.('data-ag-borealis-preset', preset);
-      state.homeStage?.setPreset?.(preset);
-      state.actionOrb?.syncDom?.();
-      return true;
-    },
+    setHomePreset: (preset, meta = null) => applyHomePresetSelection(root.document, preset, meta || { syncPolarity: false }),
     setOrbSkin: (skinId, opts) => state.homeStage?.setOrbSkin?.(skinId, opts) || false,
     pokeHomeOrb: () => state.homeStage?.pokeOrb?.(),
     triggerHomeOrbAction: (name) => state.homeStage?.triggerOrbAction?.(name) || false,

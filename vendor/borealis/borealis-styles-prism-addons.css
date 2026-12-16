@@ -1,551 +1,570 @@
 /* Borealis Theme Pack - Full Obsidian Prism Light-DOM Addon Channels (Ch1-Ch28) Ceramic Skin (Pure ASCII, zero parent selectors) */
 
-/* 1. Ch1 Conversation Navigator Left Dot Rail, Outline Popover & Code Fold */
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="conversation-navigator-turn"], [data-testid="conversation-navigator-group"]) > span {
-  background: var(--_nd) !important;
-  opacity: 0.44 !important;
-  box-shadow: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="conversation-navigator-turn"], [data-testid="conversation-navigator-group"]):is(:hover, [aria-current="true"], [data-active="true"], [data-selected="true"], [data-state="active"]) > span,
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="conversation-navigator-turn"], [data-testid="conversation-navigator-group"]) > span:is([data-active="true"], .bg-primary, .bg-foreground) {
-  background: var(--ag-borealis-ink-1) !important;
-  opacity: 0.92 !important;
-  box-shadow: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-nav-outline-trigger {
-  border: 0 !important;
-  border-radius: 8px !important;
-  background: var(--ag-borealis-surface) !important;
-  color: var(--ag-borealis-ink-2) !important;
-  box-shadow: var(--ag-borealis-shadow-e1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-nav-outline-trigger:hover {
-  background: var(--ag-borealis-hover) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-nav-outline-popover {
-  background: var(--ag-borealis-surface) !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  border: 0 !important;
-  border-radius: 16px !important;
-  box-shadow: var(--ag-borealis-shadow-e3) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-nav-outline-head { border-bottom: 0 !important; color: var(--ag-borealis-ink-2) !important; }
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-nav-outline-title { color: var(--ag-borealis-ink-1) !important; font-weight: 600 !important; }
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-nav-outline-search {
-  border: 0 !important;
-  background: var(--ag-borealis-well) !important;
-  border-radius: var(--ag-borealis-radius-xs) !important;
-  color: var(--ag-borealis-ink-1) !important;
-  box-shadow: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-nav-outline-item, .ag-cs-nav-outline-chapter) {
-  border: 0 !important;
-  border-radius: var(--ag-borealis-radius-xs) !important;
-  color: var(--ag-borealis-ink-2) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-nav-outline-item, .ag-cs-nav-outline-chapter):is(:hover, .is-active, [aria-current="true"]) {
-  background: var(--ag-borealis-hover) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-nav-outline-num, .ag-cs-nav-outline-badge) {
-  background: var(--ag-borealis-well) !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  color: var(--ag-borealis-ink-3) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-nav-outline-empty { color: var(--ag-borealis-ink-3) !important; }
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-code-fold-btn, .ag-cs-nav-fold-steps-btn) {
-  border: 0 !important;
-  border-radius: 999px !important;
-  background: var(--ag-borealis-surface-high) !important;
-  color: var(--ag-borealis-ink-2) !important;
-  box-shadow: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-code-fold-btn, .ag-cs-nav-fold-steps-btn):hover {
-  background: var(--ag-borealis-hover) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-
-/* 2. Ch2 Omni Viewer & Artifact Polish Controls / TOC / Minimap */
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-omni-aux-overlay, #ag-omni-aux-overlay, [data-testid="omni-viewer-shell"]):not([data-has-browser-hole="true"]) {
-  background-color: var(--ag-borealis-canvas) !important;
-  border: 0 !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-omni-dock, .ag-omni-aux-bar, .ag-omni-menu, .ag-art-controls, .ag-art-toc-pop, .ag-art-minimap, .ag-art-mm-flyout, .ag-art-cb-pop) {
-  background: var(--ag-borealis-surface) !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  border: 0 !important;
-  outline: 0 !important;
-  border-radius: 16px !important;
-  box-shadow: var(--ag-borealis-shadow-e2) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-omni-menu-header, .ag-art-toc-head) { border-bottom: 0 !important; color: var(--ag-borealis-ink-3) !important; }
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-omni-menu-sep { background: rgba(128, 134, 150, 0.14) !important; border: 0 !important; }
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-omni-menu-item, .ag-art-toc-item, .ag-omni-btn, .ag-omni-hdr-toggle, .ag-omni-mermaid-zoom-btn, .ag-art-ctl-btn) {
-  border: 0 !important;
-  border-radius: var(--ag-borealis-radius-xs) !important;
-  color: var(--ag-borealis-ink-2) !important;
-  box-shadow: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-omni-menu-item, .ag-art-toc-item, .ag-omni-btn, .ag-omni-hdr-toggle, .ag-omni-mermaid-zoom-btn, .ag-art-ctl-btn):is(:hover, .is-active, [aria-pressed="true"], [aria-expanded="true"]) {
-  background: var(--ag-borealis-hover) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-omni-pill, .ag-omni-menu-kbd, .ag-art-fm-pill) {
-  background: var(--ag-borealis-well) !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  color: var(--ag-borealis-ink-2) !important;
-  box-shadow: none !important;
-}
-
-/* 3. Ch3 Sidebar Studio Floating Modals, Popovers & Toasts */
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-modal-backdrop, .ag-cs-codex-backdrop, .ag-prism-share-backdrop, .ag-prism-part-dialog-backdrop, .ag-cf-lightbox) {
-  background: var(--scrim) !important;
-  backdrop-filter: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-modal, .ag-prism-model-popover, .ag-prism-sidebar-popover, .ag-prism-spark-files-pop, .ag-prism-sb-toast) {
-  background: var(--ag-borealis-surface) !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  border: 0 !important;
-  outline: 0 !important;
-  border-radius: 16px !important;
-  box-shadow: var(--ag-borealis-shadow-e3) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-modal-input, .ag-prism-modal-btn) {
-  background: var(--ag-borealis-well) !important;
-  border: 0 !important;
-  border-radius: var(--ag-borealis-radius-sm) !important;
-  color: var(--ag-borealis-ink-1) !important;
-  box-shadow: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-prism-modal-btn:hover { background: var(--ag-borealis-hover) !important; }
-
-/* 4. Ch5 Thought Translator Stream Pills, Bottom-Right Status Badge & Settings UI */
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-testid="thinking-collapsible-trigger"][aria-expanded="true"] + div {
-  border-left: 2px solid var(--ag-borealis-surface-high) !important;
-  color: var(--ag-borealis-ink-2) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-thought-code, .ag-prism-thought-file-pill, .ag-prism-thought-raw-toggle, .ag-prism-thought-retry-btn, .ag-prism-thought-retranslate-btn, .ag-prism-thought-cache-badge, .ag-prism-thought-pending-hint, .ag-prism-thought-trunc-badge, .ag-cs-thought-prof-chip, .ag-cs-thought-cache-badge) {
-  background: var(--ag-borealis-well) !important;
-  border: 0 !important;
-  border-radius: var(--ag-borealis-radius-xs) !important;
-  color: var(--ag-borealis-ink-1) !important;
-  box-shadow: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-thought-trigger-badge, [data-testid="thought-trigger-status-badge"]) {
-  background: var(--ag-borealis-surface) !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  color: var(--ag-borealis-ink-2) !important;
-  box-shadow: var(--ag-borealis-shadow-e1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-thought-trigger-badge, [data-testid="thought-trigger-status-badge"], .ag-prism-thought-file-pill, .ag-prism-thought-raw-toggle, .ag-prism-thought-retry-btn, .ag-prism-thought-retranslate-btn, .ag-cs-thought-btn):hover {
-  background: var(--ag-borealis-hover) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-prism-thought-pre {
-  background: var(--ag-borealis-well) !important;
-  border: 0 !important;
-  border-radius: var(--ag-borealis-radius-md) !important;
-  color: var(--ag-borealis-ink-body) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-thought-fallback-badge, .ag-prism-thought-error-bar) {
-  background: var(--ag-borealis-amber-soft) !important;
-  border: 0 !important;
-  border-radius: var(--ag-borealis-radius-xs) !important;
-  color: var(--ag-borealis-amber) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-thought-cfg-box, .ag-cs-thought-diag-panel) {
-  background: var(--ag-borealis-surface) !important;
-  border: 0 !important;
-  border-radius: 14px !important;
-  box-shadow: var(--ag-borealis-island-shadow) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-thought-input, .ag-cs-thought-select, .ag-cs-thought-textarea, .ag-cs-thought-btn, .ag-cs-thought-status) {
-  background: var(--ag-borealis-well) !important;
-  border: 0 !important;
-  border-radius: var(--ag-borealis-radius-sm) !important;
-  color: var(--ag-borealis-ink-1) !important;
-  box-shadow: none !important;
-}
-
-/* 5. Ch6 Inline Diff Cards, Gutter, Annotations & Context Menu */
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-inline-diff-box, .ag-cs-inline-diff-card, .ag-cs-diff-ctx-menu) {
-  background: var(--ag-borealis-surface) !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  border: 0 !important;
-  border-radius: 16px !important;
-  box-shadow: var(--ag-borealis-shadow-e2) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-inline-diff-top {
-  background: var(--ag-borealis-well-bar) !important;
-  border-bottom: 0 !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-inline-diff-body, .ag-cs-inline-diff-gutter, .ag-cs-inline-diff-fold-row, .ag-cs-inline-diff-ann-ed) {
-  background: var(--ag-borealis-well) !important;
-  border: 0 !important;
-  color: var(--ag-borealis-ink-body) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-inline-diff-act-btn, .ag-cs-inline-diff-pill, .ag-cs-inline-diff-ann-chip, .ag-cs-inline-diff-ann-input, .ag-cs-inline-diff-ann-btn, .ag-cs-diff-ctx-item) {
-  border: 0 !important;
-  border-radius: var(--ag-borealis-radius-xs) !important;
-  color: var(--ag-borealis-ink-2) !important;
-  box-shadow: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-inline-diff-ann-input, .ag-cs-inline-diff-pill, .ag-cs-inline-diff-ann-chip) {
-  background: var(--ag-borealis-surface-high) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-inline-diff-act-btn, .ag-cs-inline-diff-ann-btn, .ag-cs-diff-ctx-item):hover {
-  background: var(--ag-borealis-hover) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-
-/* 6. Ch7 Wallpaper HUD, Plaque & Settings */
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(#ag-prism-wp-hud, .ag-prism-wp-hud, .ag-wp-hud, [data-testid="prism-wp-hud"], .ag-wp-hud-adv, .ag-wp-hud-toast, .ag-prism-wp-plaque, .ag-prism-wp-card) {
-  background: var(--ag-borealis-surface) !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  border: 0 !important;
-  border-radius: 16px !important;
-  box-shadow: var(--ag-borealis-shadow-e2) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-wp-hud-moods, .ag-wp-hud-seg) {
-  background: var(--ag-borealis-well) !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  padding: 3px !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-wp-hud-chip, .ag-wp-hud-ico, .ag-wp-hud-seg-btn, .ag-wp-hud-tchip, .ag-wp-plq-btn, .ag-wp-plq-badge, .ag-prism-wp-path-input, .ag-prism-wp-hud-btn) {
-  background: var(--ag-borealis-well) !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  color: var(--ag-borealis-ink-2) !important;
-  box-shadow: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-wp-hud-chip, .ag-wp-hud-seg-btn, .ag-wp-hud-tchip):is(.is-active, [aria-pressed="true"], [data-active="1"]) {
-  background: var(--onyx-key) !important;
-  color: var(--ag-borealis-ink-1) !important;
-  box-shadow: var(--ag-borealis-shadow-e1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-wp-hud-cta, #ag-prism-open-dock, .ag-prism-share-btn-primary, .ag-prism-part-btn-primary) {
-  background: var(--ag-borealis-ink-1) !important;
-  background-image: none !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  box-shadow: var(--ag-borealis-shadow-e1) !important;
-  color: var(--ag-borealis-surface) !important;
-  font-weight: 600 !important;
-}
-
-/* 7. Ch8 Periodic Picker (3D Spatial Dock & 2D Overlay) */
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(#ag-prism-periodic-picker-root, .ag-pp-spatial-dock, .ag-pp-bento-card, .ag-pp-compact-bar, .ag-pp-bench-tooltip, .ag-pp2d-root) {
-  background: var(--ag-borealis-surface) !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  border: 0 !important;
-  border-radius: 18px !important;
-  box-shadow: var(--ag-borealis-shadow-e3) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-pp-compact-model-pill, .ag-pp-hud-pill, .ag-pp-machined-btn, .ag-pp-bento-eff-btn, .ag-pp2d-effort-bar, .ag-pp2d-effort-btn, .ag-pp2d-aux-btn, .ag-pp2d-close-btn) {
-  background: var(--ag-borealis-well) !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  color: var(--ag-borealis-ink-2) !important;
-  box-shadow: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-pp-bento-eff-btn, .ag-pp2d-effort-btn, .ag-pp-compact-model-pill):is(:hover, .is-active, [aria-pressed="true"]) {
-  background: var(--onyx-key) !important;
-  color: var(--ag-borealis-ink-1) !important;
-  box-shadow: var(--ag-borealis-shadow-e1) !important;
-}
-
-/* 8. Ch9 Legacy Settings Section */
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) #ag-cs-settings-sec :is(.ag-cs-settings-fold-head, .ag-cs-about-box) {
-  background: var(--ag-borealis-surface) !important;
-  background-image: none !important;
-  border: 0 !important;
-  border-radius: 14px !important;
-  box-shadow: var(--ag-borealis-island-shadow) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) #ag-cs-settings-sec :is(.ag-cs-repo-chip, [data-ag-cs-repo-status], .ag-cs-settings-ver, .ag-cs-repo-sync-btn) {
-  background: var(--ag-borealis-well) !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) #ag-cs-settings-sec [role="group"][data-ui-kind="switch"] {
-  background: var(--ag-borealis-surface-high) !important;
-  border: 0 !important;
-  box-shadow: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) #ag-cs-settings-sec [role="group"][data-ui-kind="switch"][data-switch-on="1"] {
-  background: var(--ag-borealis-ink-1) !important;
-}
-
-/* 9. Ch10 Mascot Hide Guard Completion + Ch10.5 Mascot Bond Codex */
+/* Ch10 Mascot Hide Guard Completion (Always Active Even Without Ch1 Attr) */
 html[data-ag-theme-id="borealis"] :is(.ag-v2-mascot-actor, .ag-v2-mascot-canvas, .ag-v2-mini-crab-canvas, .ag-v2-mini-pile, .ag-cs-dual-stage) {
   display: none !important;
   pointer-events: none !important;
 }
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-codex-dialog, .ag-cs-codex-panel) {
-  background: var(--ag-borealis-canvas) !important;
-  background-image: none !important;
-  border: 0 !important;
-  border-radius: 20px !important;
-  box-shadow: var(--ag-borealis-shadow-e3) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-codex-pet, .ag-cs-codex-entry) {
-  background: var(--ag-borealis-surface) !important;
-  border: 0 !important;
-  border-radius: 14px !important;
-  box-shadow: var(--ag-borealis-island-shadow) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-codex-filter-btn, .ag-cs-codex-close-btn, .ag-cs-bond-lv-pill, .ag-cs-codex-bar) {
-  background: var(--ag-borealis-well) !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  color: var(--ag-borealis-ink-2) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-codex-bar-fill { background: var(--ag-borealis-ink-1) !important; border-radius: 999px !important; }
 
-/* 10. Ch11 Prompt Suggester (Real .ag-prism-sg-* Classes) */
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-prism-sg-wrap { background: transparent !important; border: 0 !important; }
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-prism-sg-label { color: var(--ag-borealis-ink-3) !important; }
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-sg-card, [data-testid="prism-followup-card"]) {
-  background: var(--ag-borealis-surface) !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  border: 0 !important;
-  border-radius: 14px !important;
-  box-shadow: var(--ag-borealis-island-shadow) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-sg-card, [data-testid="prism-followup-card"]):hover { background: var(--ag-borealis-hover) !important; }
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-sg-text, .ag-prism-sg-icon) { color: var(--ag-borealis-ink-1) !important; }
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-suggest-btn, [data-testid="prism-suggest-trigger"]) {
-  background: var(--ag-borealis-surface-high) !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  color: var(--ag-borealis-ink-2) !important;
-  box-shadow: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-suggest-btn, [data-testid="prism-suggest-trigger"]):hover {
-  background: var(--ag-borealis-hover) !important;
-  color: var(--ag-borealis-ink-1) !important;
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) {
+  /* 1. Ch1 Conversation Navigator Left Dot Rail, Outline Popover & Code Fold */
+  & :is([data-testid="conversation-navigator-turn"], [data-testid="conversation-navigator-group"]) > span {
+    background: var(--_nd) !important;
+    opacity: 0.44 !important;
+    box-shadow: none !important;
+  }
+  & :is([data-testid="conversation-navigator-turn"], [data-testid="conversation-navigator-group"]):is(:hover, [aria-current="true"], [data-active="true"], [data-selected="true"], [data-state="active"]) > span,
+  & :is([data-testid="conversation-navigator-turn"], [data-testid="conversation-navigator-group"]) > span:is([data-active="true"], .bg-primary, .bg-foreground) {
+    background: var(--ag-borealis-ink-1) !important;
+    opacity: 0.92 !important;
+    box-shadow: none !important;
+  }
+  & .ag-cs-nav-outline-trigger {
+    border: 0 !important;
+    border-radius: 8px !important;
+    background: var(--ag-borealis-surface) !important;
+    color: var(--ag-borealis-ink-2) !important;
+    box-shadow: var(--ag-borealis-shadow-e1) !important;
+  }
+  & .ag-cs-nav-outline-trigger:hover { background: var(--ag-borealis-hover) !important; color: var(--ag-borealis-ink-1) !important; }
+  & .ag-cs-nav-outline-popover {
+    background: var(--ag-borealis-surface) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    border: 0 !important;
+    border-radius: 16px !important;
+    box-shadow: var(--ag-borealis-shadow-e3) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & .ag-cs-nav-outline-head { border-bottom: 0 !important; color: var(--ag-borealis-ink-2) !important; }
+  & .ag-cs-nav-outline-title { color: var(--ag-borealis-ink-1) !important; font-weight: 600 !important; }
+  & .ag-cs-nav-outline-search {
+    border: 0 !important;
+    background: var(--ag-borealis-well) !important;
+    border-radius: var(--ag-borealis-radius-xs) !important;
+    color: var(--ag-borealis-ink-1) !important;
+    box-shadow: none !important;
+  }
+  & :is(.ag-cs-nav-outline-item, .ag-cs-nav-outline-chapter) {
+    border: 0 !important;
+    border-radius: var(--ag-borealis-radius-xs) !important;
+    color: var(--ag-borealis-ink-2) !important;
+  }
+  & :is(.ag-cs-nav-outline-item, .ag-cs-nav-outline-chapter):is(:hover, .is-active, [aria-current="true"]) {
+    background: var(--ag-borealis-hover) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & :is(.ag-cs-nav-outline-num, .ag-cs-nav-outline-badge) {
+    background: var(--ag-borealis-well) !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    color: var(--ag-borealis-ink-3) !important;
+  }
+  & .ag-cs-nav-outline-empty { color: var(--ag-borealis-ink-3) !important; }
+  & :is(.ag-cs-code-fold-btn, .ag-cs-nav-fold-steps-btn) {
+    border: 0 !important;
+    border-radius: 999px !important;
+    background: var(--ag-borealis-surface-high) !important;
+    color: var(--ag-borealis-ink-2) !important;
+    box-shadow: none !important;
+  }
+  & :is(.ag-cs-code-fold-btn, .ag-cs-nav-fold-steps-btn):hover { background: var(--ag-borealis-hover) !important; color: var(--ag-borealis-ink-1) !important; }
+
+  /* 2. Ch2 Omni Viewer & Artifact Polish Controls / TOC / Minimap */
+  & :is(.ag-omni-aux-overlay, #ag-omni-aux-overlay, [data-testid="omni-viewer-shell"]):not([data-has-browser-hole="true"]) {
+    background-color: var(--ag-borealis-canvas) !important;
+    border: 0 !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & :is(.ag-omni-dock, .ag-omni-aux-bar, .ag-omni-menu, .ag-art-controls, .ag-art-toc-pop, .ag-art-minimap, .ag-art-mm-flyout, .ag-art-cb-pop) {
+    background: var(--ag-borealis-surface) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 0 !important;
+    outline: 0 !important;
+    border-radius: 16px !important;
+    box-shadow: var(--ag-borealis-shadow-e2) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & :is(.ag-omni-menu-header, .ag-art-toc-head) { border-bottom: 0 !important; color: var(--ag-borealis-ink-3) !important; }
+  & .ag-omni-menu-sep { background: rgba(128, 134, 150, 0.14) !important; border: 0 !important; }
+  & :is(.ag-omni-menu-item, .ag-art-toc-item, .ag-omni-btn, .ag-omni-hdr-toggle, .ag-omni-mermaid-zoom-btn, .ag-art-ctl-btn) {
+    border: 0 !important;
+    border-radius: var(--ag-borealis-radius-xs) !important;
+    color: var(--ag-borealis-ink-2) !important;
+    box-shadow: none !important;
+  }
+  & :is(.ag-omni-menu-item, .ag-art-toc-item, .ag-omni-btn, .ag-omni-hdr-toggle, .ag-omni-mermaid-zoom-btn, .ag-art-ctl-btn):is(:hover, .is-active, [aria-pressed="true"], [aria-expanded="true"]) {
+    background: var(--ag-borealis-hover) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & :is(.ag-omni-pill, .ag-omni-menu-kbd, .ag-art-fm-pill) {
+    background: var(--ag-borealis-well) !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    color: var(--ag-borealis-ink-2) !important;
+    box-shadow: none !important;
+  }
+
+  /* 3. Ch3 Sidebar Studio Floating Modals, Popovers & Toasts */
+  & :is(.ag-prism-modal, .ag-prism-model-popover, .ag-prism-sidebar-popover, .ag-prism-spark-files-pop, .ag-prism-sb-toast) {
+    background: var(--ag-borealis-surface) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    border: 0 !important;
+    outline: 0 !important;
+    border-radius: 16px !important;
+    box-shadow: var(--ag-borealis-shadow-e3) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & :is(.ag-prism-modal-input, .ag-prism-modal-btn) {
+    background: var(--ag-borealis-well) !important;
+    border: 0 !important;
+    border-radius: var(--ag-borealis-radius-sm) !important;
+    color: var(--ag-borealis-ink-1) !important;
+    box-shadow: none !important;
+  }
+  & .ag-prism-modal-btn:hover { background: var(--ag-borealis-hover) !important; }
+
+  /* 4. Ch5 Thought Translator Stream Pills & Settings UI */
+  & [data-testid="thinking-collapsible-trigger"][aria-expanded="true"] + div {
+    border-left: 2px solid var(--ag-borealis-surface-high) !important;
+    color: var(--ag-borealis-ink-2) !important;
+  }
+  & :is(.ag-prism-thought-code, .ag-prism-thought-file-pill, .ag-prism-thought-raw-toggle, .ag-prism-thought-retry-btn, .ag-prism-thought-retranslate-btn, .ag-prism-thought-cache-badge, .ag-prism-thought-pending-hint, .ag-prism-thought-trunc-badge, .ag-cs-thought-prof-chip, .ag-cs-thought-cache-badge) {
+    background: var(--ag-borealis-well) !important;
+    border: 0 !important;
+    border-radius: var(--ag-borealis-radius-xs) !important;
+    color: var(--ag-borealis-ink-1) !important;
+    box-shadow: none !important;
+  }
+  & :is(.ag-prism-thought-file-pill, .ag-prism-thought-raw-toggle, .ag-prism-thought-retry-btn, .ag-prism-thought-retranslate-btn, .ag-cs-thought-btn):hover {
+    background: var(--ag-borealis-hover) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & .ag-prism-thought-pre {
+    background: var(--ag-borealis-well) !important;
+    border: 0 !important;
+    border-radius: var(--ag-borealis-radius-md) !important;
+    color: var(--ag-borealis-ink-body) !important;
+  }
+  & :is(.ag-prism-thought-fallback-badge, .ag-prism-thought-error-bar) {
+    background: var(--ag-borealis-amber-soft) !important;
+    border: 0 !important;
+    border-radius: var(--ag-borealis-radius-xs) !important;
+    color: var(--ag-borealis-amber) !important;
+  }
+  & :is(.ag-cs-thought-cfg-box, .ag-cs-thought-diag-panel) {
+    background: var(--ag-borealis-surface) !important;
+    border: 0 !important;
+    border-radius: 14px !important;
+    box-shadow: var(--ag-borealis-island-shadow) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & :is(.ag-cs-thought-input, .ag-cs-thought-select, .ag-cs-thought-textarea, .ag-cs-thought-btn, .ag-cs-thought-status) {
+    background: var(--ag-borealis-well) !important;
+    border: 0 !important;
+    border-radius: var(--ag-borealis-radius-sm) !important;
+    color: var(--ag-borealis-ink-1) !important;
+    box-shadow: none !important;
+  }
+
+  /* 5. Ch6 Inline Diff Cards, Gutter, Annotations & Context Menu */
+  & :is(.ag-cs-inline-diff-box, .ag-cs-inline-diff-card, .ag-cs-diff-ctx-menu) {
+    background: var(--ag-borealis-surface) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    border: 0 !important;
+    border-radius: 16px !important;
+    box-shadow: var(--ag-borealis-shadow-e2) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & .ag-cs-inline-diff-top { background: var(--ag-borealis-well-bar) !important; border-bottom: 0 !important; color: var(--ag-borealis-ink-1) !important; }
+  & :is(.ag-cs-inline-diff-body, .ag-cs-inline-diff-gutter, .ag-cs-inline-diff-fold-row, .ag-cs-inline-diff-ann-ed) {
+    background: var(--ag-borealis-well) !important;
+    border: 0 !important;
+    color: var(--ag-borealis-ink-body) !important;
+  }
+  & :is(.ag-cs-inline-diff-act-btn, .ag-cs-inline-diff-pill, .ag-cs-inline-diff-ann-chip, .ag-cs-inline-diff-ann-input, .ag-cs-inline-diff-ann-btn, .ag-cs-diff-ctx-item) {
+    border: 0 !important;
+    border-radius: var(--ag-borealis-radius-xs) !important;
+    color: var(--ag-borealis-ink-2) !important;
+    box-shadow: none !important;
+  }
+  & :is(.ag-cs-inline-diff-ann-input, .ag-cs-inline-diff-pill, .ag-cs-inline-diff-ann-chip) { background: var(--ag-borealis-surface-high) !important; color: var(--ag-borealis-ink-1) !important; }
+  & :is(.ag-cs-inline-diff-act-btn, .ag-cs-inline-diff-ann-btn, .ag-cs-diff-ctx-item):hover { background: var(--ag-borealis-hover) !important; color: var(--ag-borealis-ink-1) !important; }
+
+  /* 6. Ch7 Wallpaper Controls & Primary CTA Pills */
+  & :is(.ag-wp-hud-moods, .ag-wp-hud-seg) { background: var(--ag-borealis-well) !important; border: 0 !important; border-radius: 999px !important; padding: 3px !important; }
+  & :is(.ag-wp-hud-chip, .ag-wp-hud-ico, .ag-wp-hud-seg-btn, .ag-wp-hud-tchip, .ag-wp-plq-btn, .ag-wp-plq-badge, .ag-prism-wp-path-input, .ag-prism-wp-hud-btn) {
+    background: var(--ag-borealis-well) !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    color: var(--ag-borealis-ink-2) !important;
+    box-shadow: none !important;
+  }
+  & :is(.ag-wp-hud-chip, .ag-wp-hud-seg-btn, .ag-wp-hud-tchip):is(.is-active, [aria-pressed="true"], [data-active="1"]) {
+    background: var(--onyx-key) !important;
+    color: var(--ag-borealis-ink-1) !important;
+    box-shadow: var(--ag-borealis-shadow-e1) !important;
+  }
+  & :is(.ag-prism-wp-hud-cta, #ag-prism-open-dock, .ag-prism-share-btn-primary, .ag-prism-part-btn-primary) {
+    background: var(--ag-borealis-ink-1) !important;
+    background-image: none !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    box-shadow: var(--ag-borealis-shadow-e1) !important;
+    color: var(--ag-borealis-surface) !important;
+    font-weight: 600 !important;
+  }
+
+  /* 7. Ch8 Periodic Picker Pills */
+  & :is(.ag-pp-compact-model-pill, .ag-pp-hud-pill, .ag-pp-machined-btn, .ag-pp-bento-eff-btn, .ag-pp2d-effort-bar, .ag-pp2d-effort-btn, .ag-pp2d-aux-btn, .ag-pp2d-close-btn) {
+    background: var(--ag-borealis-well) !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    color: var(--ag-borealis-ink-2) !important;
+    box-shadow: none !important;
+  }
+  & :is(.ag-pp-bento-eff-btn, .ag-pp2d-effort-btn, .ag-pp-compact-model-pill):is(:hover, .is-active, [aria-pressed="true"]) {
+    background: var(--onyx-key) !important;
+    color: var(--ag-borealis-ink-1) !important;
+    box-shadow: var(--ag-borealis-shadow-e1) !important;
+  }
+
+  /* 8. Ch9 Legacy Settings Section */
+  & #ag-cs-settings-sec :is(.ag-cs-settings-fold-head, .ag-cs-about-box) {
+    background: var(--ag-borealis-surface) !important;
+    background-image: none !important;
+    border: 0 !important;
+    border-radius: 14px !important;
+    box-shadow: var(--ag-borealis-island-shadow) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & #ag-cs-settings-sec :is(.ag-cs-repo-chip, [data-ag-cs-repo-status], .ag-cs-settings-ver, .ag-cs-repo-sync-btn) {
+    background: var(--ag-borealis-well) !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & #ag-cs-settings-sec [role="group"][data-ui-kind="switch"] { background: var(--ag-borealis-surface-high) !important; border: 0 !important; box-shadow: none !important; }
+  & #ag-cs-settings-sec [role="group"][data-ui-kind="switch"][data-switch-on="1"] { background: var(--ag-borealis-ink-1) !important; }
+
+  /* 9. Ch10.5 Mascot Bond Codex */
+  & :is(.ag-cs-codex-dialog, .ag-cs-codex-panel) {
+    background: var(--ag-borealis-canvas) !important;
+    background-image: none !important;
+    border: 0 !important;
+    border-radius: 20px !important;
+    box-shadow: var(--ag-borealis-shadow-e3) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & :is(.ag-cs-codex-pet, .ag-cs-codex-entry) { background: var(--ag-borealis-surface) !important; border: 0 !important; border-radius: 14px !important; box-shadow: var(--ag-borealis-island-shadow) !important; }
+  & :is(.ag-cs-codex-filter-btn, .ag-cs-codex-close-btn, .ag-cs-bond-lv-pill, .ag-cs-codex-bar) { background: var(--ag-borealis-well) !important; border: 0 !important; border-radius: 999px !important; color: var(--ag-borealis-ink-2) !important; }
+  & .ag-cs-codex-bar-fill { background: var(--ag-borealis-ink-1) !important; border-radius: 999px !important; }
+
+  /* 10. Ch11 Prompt Suggester */
+  & .ag-prism-sg-wrap { background: transparent !important; border: 0 !important; }
+  & .ag-prism-sg-label { color: var(--ag-borealis-ink-3) !important; }
+  & :is(.ag-prism-sg-card, [data-testid="prism-followup-card"]) {
+    background: var(--ag-borealis-surface) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    border: 0 !important;
+    border-radius: 14px !important;
+    box-shadow: var(--ag-borealis-island-shadow) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & :is(.ag-prism-sg-card, [data-testid="prism-followup-card"]):hover { background: var(--ag-borealis-hover) !important; }
+  & :is(.ag-prism-sg-text, .ag-prism-sg-icon) { color: var(--ag-borealis-ink-1) !important; }
+  & :is(.ag-prism-suggest-btn, [data-testid="prism-suggest-trigger"]) {
+    background: var(--ag-borealis-surface-high) !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    color: var(--ag-borealis-ink-2) !important;
+    box-shadow: none !important;
+  }
+  & :is(.ag-prism-suggest-btn, [data-testid="prism-suggest-trigger"]):hover { background: var(--ag-borealis-hover) !important; color: var(--ag-borealis-ink-1) !important; }
+
+  /* 11. Ch14 Effort Slider Base Pills */
+  & :is(.ces-set-btn, .ces-set-opt, .ces-ag-effort-row, .ag-cs-orch-row) {
+    background: var(--ag-borealis-well) !important;
+    border: 0 !important;
+    border-radius: var(--ag-borealis-radius-sm) !important;
+    color: var(--ag-borealis-ink-1) !important;
+    box-shadow: none !important;
+  }
+
+  /* 12. Ch16 Context Menu, Turn Action Rail, /btw Card & Share Dialog */
+  & :is(.ag-cs-ctx-menu, .ag-cs-ctx-submenu, .ag-cs-ctx-toast, .ag-cs-ctx-rail, .ag-btw-card, .ag-btw-panel, [data-testid="prism-btw-card"], .ag-prism-share-dialog) {
+    background: var(--ag-borealis-surface) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    border: 0 !important;
+    outline: 0 !important;
+    border-radius: 16px !important;
+    box-shadow: var(--ag-borealis-shadow-e3) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & :is(.ag-cs-ctx-item, .ag-cs-ctx-rail-btn, .ag-cs-turn-diff-btn, .ag-cs-turn-more-btn, .ag-prism-share-btn, .ag-prism-share-turn-row, .ag-prism-diff-modal-row) {
+    border: 0 !important;
+    border-radius: var(--ag-borealis-radius-xs) !important;
+    color: var(--ag-borealis-ink-2) !important;
+    box-shadow: none !important;
+  }
+  & :is(.ag-cs-ctx-item, .ag-cs-ctx-rail-btn, .ag-cs-turn-diff-btn, .ag-cs-turn-more-btn, .ag-prism-share-btn, .ag-prism-share-turn-row, .ag-prism-diff-modal-row):hover {
+    background: var(--ag-borealis-hover) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & :is(.ag-prism-share-seg, .ag-prism-diff-modal-list) { background: var(--ag-borealis-well) !important; border: 0 !important; border-radius: 12px !important; }
+
+  /* 13. Ch17 Project Partitions Popups, Submenus, Dialogs & Toast */
+  & :is(.ag-prism-part-popup, .ag-prism-part-submenu, .ag-prism-part-dialog, .ag-prism-part-toast) {
+    background: var(--ag-borealis-surface) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    border: 0 !important;
+    border-radius: 16px !important;
+    box-shadow: var(--ag-borealis-shadow-e3) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & :is(.ag-prism-part-popup-item, .ag-prism-part-menu-item, .ag-prism-part-btn) {
+    border: 0 !important;
+    border-radius: var(--ag-borealis-radius-xs) !important;
+    color: var(--ag-borealis-ink-2) !important;
+    box-shadow: none !important;
+  }
+  & :is(.ag-prism-part-popup-item, .ag-prism-part-menu-item, .ag-prism-part-btn):hover { background: var(--ag-borealis-hover) !important; color: var(--ag-borealis-ink-1) !important; }
+  & .ag-prism-part-dialog-input { background: var(--ag-borealis-well) !important; border: 0 !important; border-radius: var(--ag-borealis-radius-sm) !important; color: var(--ag-borealis-ink-1) !important; }
+  & .ag-prism-part-btn-danger { background: var(--ag-borealis-coral-soft) !important; border: 0 !important; border-radius: 999px !important; color: var(--ag-borealis-coral) !important; }
+
+  /* 15. Ch20 Dock Light-DOM Trigger, Theme Toggle & Theme Toast */
+  & :is(.ag-prism-dock-trigger, #ag-prism-theme-toggle) {
+    width: 28px !important;
+    height: 28px !important;
+    border: 0 !important;
+    border-radius: 9px !important;
+    background: transparent !important;
+    color: var(--ag-borealis-ink-2) !important;
+    box-shadow: none !important;
+    transition: background-color 140ms ease, color 140ms ease, transform 180ms var(--ag-borealis-spring-fast) !important;
+  }
+  & :is(.ag-prism-dock-trigger, #ag-prism-theme-toggle):hover { background: var(--ag-borealis-hover) !important; color: var(--ag-borealis-ink-1) !important; }
+  & .ag-prism-theme-toast {
+    background: var(--ag-borealis-surface) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    box-shadow: var(--ag-borealis-shadow-e2) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+
+  /* 16. Ch25 Composer Drafts & Ch27 Base Pills */
+  & :is([data-testid="quote-scope-pill"], .ag-draft-pill, [data-testid="composer-draft-banner"]) {
+    background: var(--ag-borealis-well) !important;
+    border: 0 !important;
+    border-radius: var(--ag-borealis-radius-sm) !important;
+    color: var(--ag-borealis-ink-1) !important;
+    box-shadow: none !important;
+  }
+  & :is(.ag-cf-lb-btn, .ag-cf-lb-nav, .ag-cf-gal-toggle, .ag-cf-gal-more, .ag-cf-thumb, .ag-cf-inline-single, .ag-cf-inline-cell, .ag-cf-inline-collapsed, .ag-cf-step-thumb, .ag-af-recall-btn, .ag-af-perm-toggle, .ag-af-subagent-badge) {
+    border: 0 !important;
+    border-radius: var(--ag-borealis-radius-xs) !important;
+    background: var(--ag-borealis-well) !important;
+    color: var(--ag-borealis-ink-1) !important;
+    box-shadow: none !important;
+  }
+  & :is(.ag-cf-lb-btn, .ag-cf-lb-nav, .ag-cf-gal-toggle, .ag-cf-cust-back, .ag-af-recall-btn, .ag-af-perm-toggle):hover { background: var(--ag-borealis-hover) !important; }
+
+  /* 18. Ch28 Side Stage & Annotation Basket */
+  & :is(.ag-ab-dock, .ag-ab-toast, .ag-ss-stage-frame, .ag-ss-cap-hud, .ag-ss-cap-editor) {
+    background: var(--ag-borealis-surface) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    border: 0 !important;
+    border-radius: 16px !important;
+    box-shadow: var(--ag-borealis-shadow-e2) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & :is(.ag-ab-head, .ag-ab-row) { border: 0 !important; color: var(--ag-borealis-ink-1) !important; }
+  & :is(.ag-ab-btn, .ag-ab-icon-btn, .ag-ab-title-btn, .ag-ab-badge, .ag-ss-cap-ta, .ag-ss-cap-btn, .ag-ss-cap-badge, .ag-ss-icon-btn) {
+    background: var(--ag-borealis-well) !important;
+    border: 0 !important;
+    border-radius: var(--ag-borealis-radius-xs) !important;
+    color: var(--ag-borealis-ink-1) !important;
+    box-shadow: none !important;
+  }
+  & :is(.ag-ab-btn, .ag-ab-icon-btn, .ag-ab-title-btn, .ag-ss-cap-btn, .ag-ss-icon-btn):hover { background: var(--ag-borealis-hover) !important; }
 }
 
-/* 11. Ch14 Effort Slider Fallback Controls */
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ces-settings-panel, .ces-set) {
-  background: var(--ag-borealis-surface) !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  border: 0 !important;
-  border-radius: 16px !important;
-  box-shadow: var(--ag-borealis-shadow-e3) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ces-set-btn, .ces-set-opt, .ces-ag-effort-row, .ag-cs-orch-row) {
-  background: var(--ag-borealis-well) !important;
-  border: 0 !important;
-  border-radius: var(--ag-borealis-radius-sm) !important;
-  color: var(--ag-borealis-ink-1) !important;
-  box-shadow: none !important;
-}
+/* 19. High-Specificity Tier: Ch18 Real Vertical Tabs, Ch15 Reticle, Ch27 Lightbox/Wipe, Ch8 2D, Ch14 Sweep, Ch7 Shield, Ch5 Badge & Ch16 Danger */
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_) {
+  & :is(.ag-prism-modal-backdrop, .ag-cs-codex-backdrop, .ag-prism-share-backdrop, .ag-prism-part-dialog-backdrop, .ag-cf-lightbox) {
+    background: var(--scrim) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  & :is(.ag-prism-thought-trigger-badge, [data-testid="thought-trigger-status-badge"]) {
+    background: var(--ag-borealis-surface) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    padding: 2px 8px !important;
+    font-size: 11px !important;
+    color: var(--ag-borealis-ink-2) !important;
+    box-shadow: var(--ag-borealis-shadow-e1) !important;
+    opacity: 0.56 !important;
+    transition: opacity 160ms ease, background-color 140ms ease, color 140ms ease !important;
+  }
+  & :is(.ag-prism-thought-trigger-badge, [data-testid="thought-trigger-status-badge"]):is(:hover, :focus-visible) {
+    opacity: 1 !important;
+    background: var(--ag-borealis-hover) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
 
-/* 12. Ch16 Context Menu, Turn Action Rail, /btw Card & Real Share Dialog */
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-ctx-menu, .ag-cs-ctx-submenu, .ag-cs-ctx-toast, .ag-cs-ctx-rail, .ag-btw-card, .ag-btw-panel, [data-testid="prism-btw-card"], .ag-prism-share-dialog) {
-  background: var(--ag-borealis-surface) !important;
-  background-color: var(--ag-borealis-surface) !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  border: 0 !important;
-  outline: 0 !important;
-  border-radius: 16px !important;
-  box-shadow: var(--ag-borealis-shadow-e3) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-ctx-item, .ag-cs-ctx-rail-btn, .ag-cs-turn-diff-btn, .ag-cs-turn-more-btn, .ag-prism-share-btn, .ag-prism-share-turn-row, .ag-prism-diff-modal-row) {
-  border: 0 !important;
-  border-radius: var(--ag-borealis-radius-xs) !important;
-  color: var(--ag-borealis-ink-2) !important;
-  box-shadow: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-ctx-item, .ag-cs-ctx-rail-btn, .ag-cs-turn-diff-btn, .ag-cs-turn-more-btn, .ag-prism-share-btn, .ag-prism-share-turn-row, .ag-prism-diff-modal-row):hover {
-  background: var(--ag-borealis-hover) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-share-seg, .ag-prism-diff-modal-list) {
-  background: var(--ag-borealis-well) !important;
-  border: 0 !important;
-  border-radius: 12px !important;
-}
+  /* Ch7 Wallpaper Optics Fallback Shield */
+  & #ag-prism-wallpaper-root { display: none !important; opacity: 0 !important; pointer-events: none !important; }
+  & :is(#ag-prism-wp-hud, .ag-prism-wp-hud, .ag-wp-hud, [data-testid="prism-wp-hud"], .ag-wp-hud-adv, .ag-wp-hud-toast, .ag-prism-wp-plaque, .ag-prism-wp-card) {
+    background: var(--ag-borealis-surface) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 0 !important;
+    border-radius: 16px !important;
+    box-shadow: var(--ag-borealis-shadow-e2) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
 
-/* 13. Ch17 Project Partitions Popups, Submenus, Dialogs & Toast */
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-part-popup, .ag-prism-part-submenu, .ag-prism-part-dialog, .ag-prism-part-toast) {
-  background: var(--ag-borealis-surface) !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  border: 0 !important;
-  border-radius: 16px !important;
-  box-shadow: var(--ag-borealis-shadow-e3) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-part-popup-item, .ag-prism-part-menu-item, .ag-prism-part-btn) {
-  border: 0 !important;
-  border-radius: var(--ag-borealis-radius-xs) !important;
-  color: var(--ag-borealis-ink-2) !important;
-  box-shadow: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-part-popup-item, .ag-prism-part-menu-item, .ag-prism-part-btn):hover {
-  background: var(--ag-borealis-hover) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-prism-part-dialog-input {
-  background: var(--ag-borealis-well) !important;
-  border: 0 !important;
-  border-radius: var(--ag-borealis-radius-sm) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-prism-part-btn-danger {
-  background: var(--ag-borealis-coral-soft) !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  color: var(--ag-borealis-coral) !important;
-}
+  /* Ch8 Periodic Picker 2D (Zero Blur/Veil/Spot/Glow) */
+  & :is(#ag-prism-periodic-picker-root, .ag-pp-spatial-dock, .ag-pp-bento-card, .ag-pp-compact-bar, .ag-pp-bench-tooltip, .ag-pp2d-root, .ag-pp2d-shell) {
+    background: var(--ag-borealis-surface) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 0 !important;
+    border-radius: 18px !important;
+    box-shadow: var(--ag-borealis-shadow-e3) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & .ag-pp2d-shell::before {
+    background: var(--ag-borealis-surface) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  & :is(.ag-pp2d-veil, .ag-pp2d-spot), & .ag-pp2d-veil::before { display: none !important; opacity: 0 !important; animation: none !important; }
+  & .ag-pp2d-effort-cursor { background: var(--ag-borealis-ink-1) !important; box-shadow: none !important; }
 
-/* 14. Ch18 Side Panel Vertical Tabs (Real .ag-cs-vtabs-* Classes) */
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) [data-side-panel-strip]:not([data-has-browser-hole="true"]) {
-  background: var(--ag-borealis-shell) !important;
-  border: 0 !important;
-  box-shadow: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-side-panel-strip] button, .ag-cs-vtabs-toggle, .ag-cs-vtabs-ctx-item) {
-  border: 0 !important;
-  border-radius: var(--ag-borealis-radius-sm) !important;
-  color: var(--ag-borealis-ink-2) !important;
-  box-shadow: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-side-panel-strip] button, .ag-cs-vtabs-toggle):is(:hover, [aria-selected="true"], [data-active="true"], .is-active) {
-  background: var(--ag-borealis-side-active) !important;
-  color: var(--ag-borealis-ink-1) !important;
-  box-shadow: var(--ag-borealis-island-shadow) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-vtabs-ctx-menu {
-  background: var(--ag-borealis-surface) !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  border: 0 !important;
-  border-radius: 16px !important;
-  box-shadow: var(--ag-borealis-shadow-e3) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-vtabs-ctx-item:hover {
-  background: var(--ag-borealis-hover) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-vtabs-glide-bar { background: var(--ag-borealis-ink-1) !important; box-shadow: none !important; }
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-cs-vtabs-sash-line { background: rgba(128, 134, 150, 0.14) !important; box-shadow: none !important; }
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-vtabs-head, .ag-cs-vtabs-dup-badge) { border: 0 !important; color: var(--ag-borealis-ink-3) !important; }
+  /* Ch14 Effort Slider Zero Sweep/Stars/Bloom */
+  & :is(.ces-settings-panel, .ces-set) {
+    background: var(--ag-borealis-surface) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 0 !important;
+    border-radius: 16px !important;
+    box-shadow: var(--ag-borealis-shadow-e3) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & :is(.ces-energy, .ces-energy__sweep, .ces-stars, .ces-star, .ces-claude-canvas),
+  & .ces-ag-effort-value::before,
+  & .ces-ag-effort-value::after { display: none !important; opacity: 0 !important; animation: none !important; }
+  & .ces-track { background: var(--ag-borealis-well) !important; box-shadow: none !important; }
+  & .ces-fill { background: var(--ag-borealis-ink-1) !important; box-shadow: none !important; }
+  & .ces-knob { background: var(--ag-borealis-surface) !important; border: 0 !important; box-shadow: var(--ag-borealis-shadow-e1) !important; }
+  & :is(.ces-ag-effort-row, [data-ces-effort-row="true"])[data-ces-max="true"] { background: var(--ag-borealis-surface-high) !important; box-shadow: none !important; }
 
-/* 15. Ch20 Dock Light-DOM Trigger, Theme Toggle & Theme Toast */
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-dock-trigger, #ag-prism-theme-toggle) {
-  width: 28px !important;
-  height: 28px !important;
-  border: 0 !important;
-  border-radius: 9px !important;
-  background: transparent !important;
-  color: var(--ag-borealis-ink-2) !important;
-  box-shadow: none !important;
-  transition: background-color 140ms ease, color 140ms ease, transform 180ms var(--ag-borealis-spring-fast) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-prism-dock-trigger, #ag-prism-theme-toggle):hover {
-  background: var(--ag-borealis-hover) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-prism-theme-toast {
-  background: var(--ag-borealis-surface) !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  box-shadow: var(--ag-borealis-shadow-e2) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
+  /* Ch15 Middle-Click Autoscroll Reticle & Ch16 Destructive Coral Hover */
+  & .ag-cs-mid-scroll-reticle {
+    background: var(--ag-borealis-surface) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 0 !important;
+    box-shadow: var(--ag-borealis-shadow-e2) !important;
+  }
+  & .ag-cs-mid-scroll-reticle > span:nth-child(2) { background: var(--ag-borealis-ink-1) !important; box-shadow: none !important; }
+  & .ag-cs-mid-scroll-reticle > span:first-child { border-bottom-color: var(--ag-borealis-ink-2) !important; }
+  & .ag-cs-mid-scroll-reticle > span:last-child { border-top-color: var(--ag-borealis-ink-2) !important; }
+  & .ag-cs-ctx-item:is([data-danger="1"], [data-tone="danger"], [data-action*="delete" i], [data-action*="remove" i], [data-action*="discard" i], [data-action*="clear" i]):is(:hover, [data-active="1"], :focus-visible) {
+    background: var(--ag-borealis-coral-soft) !important;
+    color: var(--ag-borealis-coral) !important;
+  }
+  & .ag-cs-ctx-item:is([data-danger="1"], [data-tone="danger"], [data-action*="delete" i], [data-action*="remove" i], [data-action*="discard" i], [data-action*="clear" i]):is(:hover, [data-active="1"], :focus-visible) svg {
+    color: var(--ag-borealis-coral) !important;
+  }
 
-/* 16. Ch22 Visual Accents Suppression & Ch25 Composer Drafts */
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cs-liftoff-veil, [data-ag-cs-sonar="1"]::after, [data-ag-cs-fiber-camp]::after, [data-ag-cs-thought-streaming="1"]::after) {
-  display: none !important;
-  opacity: 0 !important;
-  animation: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is([data-testid="quote-scope-pill"], .ag-draft-pill, [data-testid="composer-draft-banner"]) {
-  background: var(--ag-borealis-well) !important;
-  border: 0 !important;
-  border-radius: var(--ag-borealis-radius-sm) !important;
-  color: var(--ag-borealis-ink-1) !important;
-  box-shadow: none !important;
-}
+  /* Ch18 Side Panel Vertical Tabs (Real [data-ag-vtabs-*], Zero Caustic Sweep/Neon) */
+  & :is([data-side-panel-strip], [data-ag-vtabs-strip="1"]):not([data-has-browser-hole="true"]) {
+    background: var(--ag-borealis-shell) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 0 !important;
+    border-left: 0 !important;
+    box-shadow: none !important;
+  }
+  & [data-ag-vtabs-strip="1"] :is(.ag-cs-vtabs-head, [data-ag-vtabs-actions="1"]) { border: 0 !important; border-top: 0 !important; border-bottom: 0 !important; color: var(--ag-borealis-ink-3) !important; }
+  & :is([data-side-panel-strip] button, [data-ag-vtabs-strip="1"] [data-ag-vtabs-tab="1"], .ag-cs-vtabs-toggle, .ag-cs-vtabs-ctx-item) {
+    border: 0 !important;
+    border-radius: var(--ag-borealis-radius-sm) !important;
+    color: var(--ag-borealis-ink-2) !important;
+    box-shadow: none !important;
+  }
+  & [data-ag-vtabs-strip="1"] [data-ag-vtabs-tab="1"]:hover { background: var(--ag-borealis-hover-fog) !important; color: var(--ag-borealis-ink-1) !important; }
+  & :is([data-side-panel-strip] button, [data-ag-vtabs-strip="1"] [data-ag-vtabs-tab="1"], .ag-cs-vtabs-toggle):is([aria-selected="true"], [data-active="true"], [data-selected="true"], .is-active),
+  & :is([data-side-panel-strip] button, .ag-cs-vtabs-toggle):hover {
+    background: var(--ag-borealis-side-active) !important;
+    color: var(--ag-borealis-ink-1) !important;
+    box-shadow: var(--ag-borealis-island-shadow) !important;
+  }
+  & [data-ag-vtabs-strip="1"] [data-ag-vtabs-tab="1"][data-ag-vtabs-caustic="1"]::before { display: none !important; content: none !important; background: none !important; animation: none !important; }
+  & [data-ag-vtabs-strip="1"] [data-ag-vtabs-tab="1"][data-ag-vtabs-ready="1"]::before,
+  & [data-ag-vtabs-strip="1"] [data-ag-vtabs-tab="1"][data-ag-vtabs-ready="1"] .ag-cs-vtabs-ord::before {
+    background-color: var(--ag-borealis-accent) !important;
+    box-shadow: none !important;
+    animation: none !important;
+  }
+  & [data-ag-vtabs-strip="1"] :is(.ag-cs-vtabs-ord, .ag-cs-vtabs-dup-badge) { background-color: var(--ag-borealis-surface-high) !important; border: 0 !important; box-shadow: none !important; color: var(--ag-borealis-ink-2) !important; }
+  & .ag-cs-vtabs-ctx-menu {
+    background: var(--ag-borealis-surface) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 0 !important;
+    border-radius: 16px !important;
+    box-shadow: var(--ag-borealis-shadow-e3) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & .ag-cs-vtabs-ctx-menu .ag-cs-vtabs-ctx-check { color: var(--ag-borealis-ink-1) !important; }
+  & .ag-cs-vtabs-ctx-item:hover { background: var(--ag-borealis-hover) !important; color: var(--ag-borealis-ink-1) !important; }
+  & .ag-cs-vtabs-glide-bar { background: var(--ag-borealis-ink-1) !important; box-shadow: none !important; }
+  & .ag-cs-vtabs-sash-line { background-color: rgba(128, 134, 150, 0.18) !important; box-shadow: none !important; }
+  & :is([data-ag-vtabs-strip="1"] [data-ag-vtabs-list="1"], [data-ag-vtabs-strip="1"][data-ag-vtabs-flat="1"]) {
+    &::-webkit-scrollbar { width: 4px !important; height: 4px !important; }
+    &::-webkit-scrollbar-thumb { background: var(--ag-borealis-scroll-thumb) !important; border-radius: 999px !important; }
+    &::-webkit-scrollbar-thumb:hover { background: var(--ag-borealis-scroll-hover) !important; }
+  }
 
-/* 17. Ch27 Codex Flow Lightbox, Gallery, Inline Cards & Antifrustration Controls */
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cf-lb-hud, .ag-cf-lb-top, .ag-cf-lb-title, .ag-cf-gallery, .ag-cf-inline-card, .ag-cf-hover-pop, .ag-cf-cust-back, .ag-af-side-bar) {
-  background: var(--ag-borealis-surface) !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  border: 0 !important;
-  border-radius: 14px !important;
-  box-shadow: var(--ag-borealis-shadow-e2) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cf-lb-btn, .ag-cf-lb-nav, .ag-cf-gal-toggle, .ag-cf-thumb, .ag-af-recall-btn, .ag-af-perm-toggle, .ag-af-subagent-badge) {
-  border: 0 !important;
-  border-radius: var(--ag-borealis-radius-xs) !important;
-  background: var(--ag-borealis-well) !important;
-  color: var(--ag-borealis-ink-1) !important;
-  box-shadow: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-cf-lb-btn, .ag-cf-lb-nav, .ag-cf-gal-toggle, .ag-cf-cust-back, .ag-af-recall-btn, .ag-af-perm-toggle):hover {
-  background: var(--ag-borealis-hover) !important;
-}
-
-/* 18. Ch28 Side Stage & Annotation Basket (Real .ag-ab-* & .ag-ss-* Classes) */
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-ab-dock, .ag-ab-toast, .ag-ss-stage-frame, .ag-ss-cap-hud, .ag-ss-cap-editor) {
-  background: var(--ag-borealis-surface) !important;
-  background-image: none !important;
-  backdrop-filter: none !important;
-  border: 0 !important;
-  border-radius: 16px !important;
-  box-shadow: var(--ag-borealis-shadow-e2) !important;
-  color: var(--ag-borealis-ink-1) !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-ab-head, .ag-ab-row) { border: 0 !important; color: var(--ag-borealis-ink-1) !important; }
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-ab-btn, .ag-ab-icon-btn, .ag-ab-title-btn, .ag-ab-badge, .ag-ss-cap-ta, .ag-ss-cap-btn, .ag-ss-cap-badge, .ag-ss-icon-btn) {
-  background: var(--ag-borealis-well) !important;
-  border: 0 !important;
-  border-radius: var(--ag-borealis-radius-xs) !important;
-  color: var(--ag-borealis-ink-1) !important;
-  box-shadow: none !important;
-}
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_) :is(.ag-ab-btn, .ag-ab-icon-btn, .ag-ab-title-btn, .ag-ss-cap-btn, .ag-ss-icon-btn):hover {
-  background: var(--ag-borealis-hover) !important;
+  /* Ch12/Ch22/Ch27 Residual Prism Rim/Canvas/Blur Suppression */
+  & :is(.ag-cs-liftoff-veil, .ag-cs-orch-canvas),
+  & :is([data-ag-cs-sonar="1"], [data-ag-cs-fiber-camp], [data-ag-cs-thought-streaming="1"])::after,
+  & :is([data-ag-cs-prism-box="1"], [data-ag-cs-prism-reflect])::before { display: none !important; opacity: 0 !important; animation: none !important; }
+  & .ag-cs-hs-fill { background: var(--ag-borealis-ink-1) !important; box-shadow: none !important; }
+  & :is(.ag-cf-lb-hud, .ag-cf-lb-top, .ag-cf-lb-title, .ag-cf-gallery, .ag-cf-inline-card, .ag-cf-hover-pop, .ag-cf-cust-back, .ag-af-side-bar) {
+    background: var(--ag-borealis-surface) !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 0 !important;
+    border-radius: 14px !important;
+    box-shadow: var(--ag-borealis-shadow-e2) !important;
+    color: var(--ag-borealis-ink-1) !important;
+  }
+  & .ag-cf-inline-more { background: var(--scrim) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; color: #f2f3f5 !important; }
+  & .ag-cf-lb-wipe-rail { background: var(--ag-borealis-ink-1) !important; box-shadow: none !important; }
+  & .ag-cf-lb-wipe-knob { background: var(--ag-borealis-surface) !important; border: 0 !important; box-shadow: var(--ag-borealis-shadow-e2) !important; color: var(--ag-borealis-ink-1) !important; }
+  & .ag-cf-thumb-name { background: var(--ag-borealis-surface) !important; border: 0 !important; box-shadow: var(--ag-borealis-shadow-e1) !important; color: var(--ag-borealis-ink-1) !important; }
 }

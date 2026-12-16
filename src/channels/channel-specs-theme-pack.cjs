@@ -34,6 +34,7 @@ const THEME_PACK_SPECS = Object.freeze([
       'vendor/borealis/borealis-composer-attachments.js',
       'vendor/borealis/borealis-conversation-fx.js',
       'vendor/borealis/borealis-home-popovers.js',
+      'vendor/borealis/borealis-home-theater.js',
       'vendor/borealis/borealis-home-stage.js',
       'vendor/borealis/borealis-client.js',
     ],

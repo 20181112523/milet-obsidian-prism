@@ -520,3 +520,119 @@ test('asset bridge hot-reload revokeAll and destroy allow new instance asset loa
   assert.equal(await postDestroyReq, 'blob:reload-2');
   b2.destroy();
 });
+
+test('Ch30 Borealis in-place syncConfig preserves live instance when code hash matches, and still tears down on classic', async () => {
+  const { isSpecEnabledForConfig } = await import('../src/daemon/channel-coordinator.mjs');
+  assert.equal(isSpecEnabledForConfig(cdp, { id: 'wallpaper' }, { themeId: 'borealis' }), false);
+  assert.equal(isSpecEnabledForConfig(cdp, { id: 'wallpaper', defaultShouldEnable: () => true }, { themeId: 'classic' }), true);
+
+  const { extractTaggedChannelHash } = require('../src/channels/channel-spec.cjs');
+  const exprA = ch30.buildThemePackChannel({ themeId: 'borealis', borealisHomePreset: 'terracotta', themeOverride: 'light' });
+  const exprB = ch30.buildThemePackChannel({ themeId: 'borealis', borealisHomePreset: 'deep_night', themeOverride: 'dark' });
+  const hashA = extractTaggedChannelHash(exprA);
+  const hashB = extractTaggedChannelHash(exprB);
+  assert.ok(hashA && hashB && hashA === hashB, 'Borealis codeHash must remain identical across preset/polarity changes');
+
+  let destroyCount = 0;
+  const syncCalls = [];
+  const win = {
+    __agPrismThemePack: {
+      __prismCodeHash: hashA,
+      getStatus: () => ({ status: 'mounted' }),
+      syncConfig: (cfg) => { syncCalls.push(cfg); },
+      destroy: () => { destroyCount += 1; },
+    },
+  };
+  const doc = {
+    documentElement: { removeAttribute() {}, setAttribute() {} },
+    getElementById: () => null,
+  };
+  const ctx = vm.createContext({ window: win, globalThis: win, document: doc, JSON, Object, Boolean, String });
+  ctx.globalThis = win;
+  const syncRes = vm.runInContext(exprB, ctx);
+  assert.equal(syncRes.ok, true);
+  assert.equal(syncRes.syncedInPlace, true);
+  assert.equal(destroyCount, 0, 'Preset/polarity switch must NOT destroy WebGL2 themePack instance');
+  assert.equal(syncCalls.length, 1);
+  assert.equal(syncCalls[0].borealisHomePreset, 'deep_night');
+  assert.equal(syncCalls[0].themeOverride, 'dark');
+
+  const removeRes = vm.runInContext(ch30.THEME_PACK_REMOVE_EXPRESSION, ctx);
+  assert.equal(removeRes.ok, true);
+  assert.equal(destroyCount, 1);
+});
+
+test('borealis-client uses __agPrismSetting patch-batch and ag-prism-theme-switch bidirectional sync (0 __agPrismConfigWrite)', () => {
+  const clientSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-client.js'), 'utf8');
+  assert.equal(clientSrc.includes('__agPrismConfigWrite'), false);
+
+  const storage = new Map();
+  const settingCalls = [];
+  const toggleCalls = [];
+  const winListeners = new Map();
+  const htmlAttrs = new Map();
+  const html = {
+    style: { setProperty() {}, removeProperty() {} },
+    classList: { contains: () => false },
+    setAttribute: (k, v) => htmlAttrs.set(k, String(v)),
+    getAttribute: (k) => (htmlAttrs.has(k) ? htmlAttrs.get(k) : null),
+    removeAttribute: (k) => htmlAttrs.delete(k),
+    hasAttribute: (k) => htmlAttrs.has(k),
+  };
+  const doc = {
+    documentElement: html,
+    body: { classList: { contains: () => false } },
+    head: { appendChild() {} },
+    getElementById: () => null,
+    createElement: (tag) => ({ tagName: tag.toUpperCase(), style: {}, setAttribute() {}, remove() {} }),
+  };
+  const win = {
+    document: doc,
+    localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)) },
+    __agPrismSetting: (raw) => settingCalls.push(JSON.parse(raw)),
+    __agPrismToggleTheme: (pol, x, y) => toggleCalls.push({ pol, x, y }),
+    addEventListener: (ev, fn) => {
+      if (!winListeners.has(ev)) winListeners.set(ev, new Set());
+      winListeners.get(ev).add(fn);
+    },
+    removeEventListener: (ev, fn) => winListeners.get(ev)?.delete(fn),
+    __agPrismBorealisCss: 'html{color:inherit}',
+    __agPrismBorealisModules: {},
+  };
+  let nowMs = 10000;
+  const FakeDate = { now: () => nowMs };
+  const ctx = vm.createContext({ window: win, globalThis: win, document: doc, localStorage: win.localStorage, Date: FakeDate, JSON, Map, Set, Object, String, Boolean, Number, Math });
+  ctx.globalThis = win;
+  vm.runInContext(clientSrc, ctx);
+
+  win.__agPrismBorealis.syncConfig({ themeId: 'borealis', borealisHomePreset: 'porcelain', themeOverride: 'light', borealisHomeStage: true });
+  win.__agPrismBorealis.setHomePreset('deep_night', { originX: 12, originY: 34 });
+  assert.equal(settingCalls.length, 1);
+  assert.equal(settingCalls[0].action, 'patch-batch');
+  assert.deepEqual(settingCalls[0].entries, { borealisHomePreset: 'deep_night', themeOverride: 'dark' });
+  assert.deepEqual(toggleCalls[0], { pol: 'dark', x: 12, y: 34 });
+
+  // Advance past 900ms anti-feedback window; host switches back to light -> restores memorized light preset ('porcelain')
+  nowMs += 1500;
+  html.setAttribute('data-ag-cs-theme', 'light');
+  for (const fn of winListeners.get('ag-prism-theme-switch') || []) fn({ detail: { theme: 'light' } });
+  assert.equal(settingCalls.length, 2);
+  assert.deepEqual(settingCalls[1].entries, { borealisHomePreset: 'porcelain' });
+
+  win.__agPrismBorealis.destroy();
+});
+
+test('Borealis theme fuses Prism Ch1 effects, sidebar-motion, orch-crystal-panel, and Ch7 optics-css cleanly', () => {
+  const opticsCss = require('../vendor/wallpaper/optics-css.js');
+  assert.equal(opticsCss.WALLPAPER_CSS.includes('html[data-ag-prism-wallpaper="on"]:not([data-ag-theme-id="borealis"])'), true);
+
+  const sidebarMotionSrc = fs.readFileSync(path.join(ROOT, 'src/runtime/sidebar-motion.js'), 'utf8');
+  assert.equal(sidebarMotionSrc.includes("getAttribute?.('data-ag-theme-id') === 'borealis'"), true);
+
+  const orchPanelSrc = fs.readFileSync(path.join(ROOT, 'src/runtime/orch-crystal-panel.js'), 'utf8');
+  assert.equal(orchPanelSrc.includes("ga(getRootHtml(), 'data-ag-theme-id') === 'borealis'"), true);
+
+  const uiRuntimeSrc = fs.readFileSync(path.join(ROOT, 'ui-runtime.js'), 'utf8');
+  assert.equal(uiRuntimeSrc.includes("const isExtTheme = () => ga(de(), 'data-ag-theme-id') === 'borealis'"), true);
+  assert.equal(uiRuntimeSrc.includes('isCaretOn = () => !isExtTheme()'), true);
+});
