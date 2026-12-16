@@ -186,7 +186,7 @@ html[data-ag-theme-id="borealis"] .ag-br-orb-slot[data-orb-state="settling"][dat
 @keyframes ag-br-stop-abort { 0% { opacity:1; transform:translate(-50%,-50%) scale(1); } 100% { opacity:0; transform:translate(-50%,-50%) scale(0.32); } }
 
 /* 4. Zero-Ghosting Suppression, Dual-Sheet Spatial Model Picker & Independent Orchestrator Subcard */
-html[data-ag-theme-id="borealis"][data-ag-br-mp-open="1"] :is([data-testid="model-selector-panel"],.ces-ag-effort-row) { display:none!important; opacity:0!important; visibility:hidden!important; pointer-events:none!important; }
+html[data-ag-theme-id="borealis"][data-ag-br-mp-open="1"] :is([data-testid="model-selector-panel"],[data-testid="model-selector-popover"],[data-testid="model-selector-content"],[data-testid="model-selector-orchestrator"],.ces-ag-effort-row,.ces-ag-section,.ag-pp-popover) { display:none!important; opacity:0!important; visibility:hidden!important; pointer-events:none!important; }
 
 html[data-ag-theme-id="borealis"] .ag-br-mp-portal {
   position:fixed; z-index:2147483000; width:328px; max-width:calc(100vw - 24px); display:flex; flex-direction:column; gap:5px;
@@ -279,7 +279,6 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_) .ag-br-mp-effort-seg {
   border:0!important; box-shadow:none!important;
   &[aria-pressed="true"] { background-color:var(--ag-br-mp-effort-act-bg)!important; color:var(--ag-br-mp-effort-act-ink)!important; border:0!important; box-shadow:none!important; }
 }
-html[data-ag-theme-id="borealis"] .ag-br-orch-effort-wrap { display:flex; flex-direction:column; gap:7px; padding:8px 4px 0; }
 
 /* 5. Persistent 4->3->1 M3E Connected Elastic Effort Rail */
 html[data-ag-theme-id="borealis"] .ag-br-mp-effort-head { display:flex; align-items:center; justify-content:space-between; font-size:11.5px; color:var(--ag-borealis-ink-2); user-select:none; & > span:last-child { font-size:11px; color:var(--ag-borealis-ink-3); } }

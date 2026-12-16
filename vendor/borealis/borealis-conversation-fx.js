@@ -40,23 +40,15 @@
       fill: 'none', stroke: 'currentColor', 'stroke-width': '1.35',
       'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
     });
-    if (kind === 'terminal-run') {
-      svg.appendChild(svgNode(doc, 'rect', { x: '2', y: '2.8', width: '12', height: '10.4', rx: '2.4' }));
-      svg.appendChild(svgNode(doc, 'path', { d: 'M5 6.4 L7 8.1 L5 9.8 M8.4 9.8 H11' }));
-    } else if (kind === 'web-research') {
-      svg.appendChild(svgNode(doc, 'circle', { cx: '7.2', cy: '7.2', r: '4.2' }));
-      svg.appendChild(svgNode(doc, 'path', { d: 'M10.4 10.4 L13.4 13.4' }));
-    } else if (kind === 'code-edit') {
-      svg.appendChild(svgNode(doc, 'path', { d: 'M4.2 2.4 H9.2 L12.2 5.4 V13.6 H4.2 Z' }));
-      svg.appendChild(svgNode(doc, 'path', { d: 'M9 2.5 V5.5 H12 M6.2 8.4 H10 M6.2 10.8 H8.8' }));
-    } else if (kind === 'approval-confirmed') {
-      svg.appendChild(svgNode(doc, 'circle', { cx: '8', cy: '8', r: '5.5' }));
-      svg.appendChild(svgNode(doc, 'path', { d: 'M5.6 8.1 L7.3 9.8 L10.6 6.3' }));
-    } else {
-      /* Generic delicate fine-stroke utility glyph for unmatched rows (wait/cron/swarm/step) */
-      svg.appendChild(svgNode(doc, 'rect', { x: '2.6', y: '3.2', width: '10.8', height: '9.6', rx: '2.4' }));
-      svg.appendChild(svgNode(doc, 'path', { d: 'M5.4 6.6 H10.6 M5.4 9.4 H8.6' }));
-    }
+    const specs = {
+      'terminal-run': [['rect', { x: '2', y: '2.8', width: '12', height: '10.4', rx: '2.4' }], ['path', { d: 'M5 6.4 L7 8.1 L5 9.8 M8.4 9.8 H11' }]],
+      'web-research': [['circle', { cx: '7.2', cy: '7.2', r: '4.2' }], ['path', { d: 'M10.4 10.4 L13.4 13.4' }]],
+      'code-edit': [['path', { d: 'M4.2 2.4 H9.2 L12.2 5.4 V13.6 H4.2 Z' }], ['path', { d: 'M9 2.5 V5.5 H12 M6.2 8.4 H10 M6.2 10.8 H8.8' }]],
+      'approval-confirmed': [['circle', { cx: '8', cy: '8', r: '5.5' }], ['path', { d: 'M5.6 8.1 L7.3 9.8 L10.6 6.3' }]],
+      generic: [['rect', { x: '2.6', y: '3.2', width: '10.8', height: '9.6', rx: '2.4' }], ['path', { d: 'M5.4 6.6 H10.6 M5.4 9.4 H8.6' }]],
+    };
+    const items = specs[kind] || specs.generic;
+    for (let i = 0; i < items.length; i += 1) svg.appendChild(svgNode(doc, items[i][0], items[i][1]));
     return svg;
   }
 
@@ -65,21 +57,22 @@
     '[data-testid="conversation-view"] [data-testid="thinking-collapsible-trigger"]',
   ].join(', ');
 
-  /* Real Antigravity 2.41.1 + offline replica tool call / command / task rows */
+  /* Real Antigravity 2.41.1 + offline replica tool call / command / task rows (T-17: step-plan-item excluded) */
   const TOOL_SEL = [
     '[data-testid="conversation-view"] [data-testid="tool-call-row"]',
     '[data-testid="conversation-view"] [data-testid="tool-group-collapsible"]',
     '[data-testid="conversation-view"] [data-testid="running-row"]',
     '[data-testid="conversation-view"] [data-testid="background-task-row"]',
-    '[data-testid="conversation-view"] [data-testid="step-plan-item"]',
     '[data-testid="conversation-view"] [data-testid="tool-group-collapsible"] + div > div[aria-expanded]',
     '[data-testid="conversation-view"] [data-testid="tool-group-collapsible"] + div button[aria-expanded]:not([data-testid])',
     '[data-testid="conversation-view"] [data-testid="worked-for-collapsible"] + div button[aria-expanded]:not([data-testid])',
   ].join(', ');
 
-  const DONE_THINK_TEXT_RE = /^(?:worked|thought)\s+for\s+\d|^(?:已思考|已工作|已探索|已检查|已读取)\s*\d*/i;
-  const LIVE_THINK_TEXT_RE = /\b(?:thinking|working|exploring|searching|analyzing|planning|running)\b|正在思考|思考中|正在探索|运行中/i;
+  const DONE_THINK_TEXT_RE = /^(?:worked|thought)\s+for\s+\d|^(?:\u5df2\u601d\u8003|\u5df2\u5de5\u4f5c|\u5df2\u63a2\u7d22|\u5df2\u68c0\u67e5|\u5df2\u8bfb\u53d6)\s*\d*/i;
+  const LIVE_THINK_TEXT_RE = /\b(?:thinking|working|exploring|searching|analyzing|planning|running)\b|\u6b63\u5728\u601d\u8003|\u601d\u8003\u4e2d|\u6b63\u5728\u63a2\u7d22|\u8fd0\u884c\u4e2d/i;
   const CHEVRON_CLASS_RE = /chevron|caret|arrow-down|arrow-right/i;
+  const SUBAGENT_BAR_RE = /\b\d+\s+subagents?\s+running\b|\d+\s*\u4e2a\u5b50(?:\u4ee3\u7406|\u667a\u80fd\u4f53)/i;
+  const STREAM_ANY_SEL = '[data-testid="input-cancel-button"], [data-testid="stop-button"], [data-ag-cs-thought-streaming="1"], [data-op-thought-state="streaming"]';
 
   function tagKitSvgs(node) {
     if (!node) return;
@@ -94,10 +87,17 @@
     if (!svg) return false;
     const cls = String(svg.getAttribute?.('class') || '');
     if (CHEVRON_CLASS_RE.test(cls)) return true;
-    /* Check if SVG sits after the primary text node (trailing disclosure chevron) */
-    if (container && typeof container.compareDocumentPosition === 'function' && container.firstChild) {
+    /* Check if SVG sits as the last non-owned child after primary text (trailing disclosure chevron) */
+    if (container && container.firstChild) {
       const text = String(container.textContent || '').trim();
-      if (text.length > 0 && svg === container.lastElementChild) return true;
+      if (text.length > 0) {
+        const kids = container.children || [];
+        let lastNative = null;
+        for (let k = kids.length - 1; k >= 0; k -= 1) {
+          if (kids[k].getAttribute?.(OWNED_ATTR) !== '1') { lastNative = kids[k]; break; }
+        }
+        if (svg === lastNative) return true;
+      }
     }
     const paths = svg.querySelectorAll?.('path, polyline');
     if (paths && paths.length === 1) {
@@ -136,6 +136,28 @@
         }
         sib = sib.nextElementSibling;
       }
+      cur = cur.parentElement;
+    }
+    return false;
+  }
+
+  function hasVisibleInnerTriggers(workedEl) {
+    if (!workedEl || workedEl.getAttribute?.('aria-expanded') === 'false') return false;
+    if (workedEl.querySelector?.('[data-testid="thinking-collapsible-trigger"]')) return true;
+    const sib = workedEl.nextElementSibling;
+    if (sib && !sib.hidden && sib.style?.display !== 'none') {
+      const inner = sib.querySelectorAll?.('[data-testid="thinking-collapsible-trigger"]');
+      if (inner && inner.length > 0) return true;
+    }
+    return false;
+  }
+
+  function isInsideCollapsedWorked(el) {
+    let cur = el?.parentElement;
+    for (let d = 0; d < 4 && cur; d += 1) {
+      if (cur.hidden || cur.style?.display === 'none') return true;
+      const prev = cur.previousElementSibling;
+      if (prev && prev.getAttribute?.('data-testid') === 'worked-for-collapsible' && prev.getAttribute?.('aria-expanded') === 'false') return true;
       cur = cur.parentElement;
     }
     return false;
@@ -218,6 +240,14 @@
 
     function hideLeadingNativeSvg(container) {
       if (!container || typeof container.querySelectorAll !== 'function') return;
+      /* T-12: Also hide native <span> loading spinners inside claimed thinking/tool rows */
+      const spinners = container.querySelectorAll('[data-testid="status-loading-spinner"]');
+      for (let i = 0; i < spinners.length; i += 1) {
+        const sp = spinners[i];
+        if (sp.closest && sp.closest(`[${OWNED_ATTR}="1"]`)) continue;
+        if (sp.getAttribute(HIDDEN_ICON_ATTR) !== '1') sp.setAttribute(HIDDEN_ICON_ATTR, '1');
+        hiddenSvgs.add(sp);
+      }
       const all = container.querySelectorAll('svg');
       const nativeSvgs = [];
       for (let i = 0; i < all.length; i += 1) {
@@ -281,7 +311,7 @@
           }
         }
         if (stillRunning) rafId = root.requestAnimationFrame(step);
-        else lastTickMs = 0;
+        else { lastTickMs = 0; disconnectTextObs(); }
       };
       rafId = root.requestAnimationFrame(step);
     }
@@ -300,16 +330,12 @@
       const fluidEng = root.__agPrismBorealisFluidEngine;
       if (!fluidEng || typeof fluidEng.createThinkingTheater !== 'function' || !doc?.querySelectorAll) return;
 
-      const streaming = Boolean(doc.querySelector('[data-testid="input-cancel-button"]'));
+      const streaming = Boolean(doc.querySelector(STREAM_ANY_SEL));
       const rawNodes = Array.from(doc.querySelectorAll(THINK_SEL));
       const targets = [];
       for (let i = 0; i < rawNodes.length; i += 1) {
         const el = rawNodes[i];
         if (!el || el.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
-        if (el.getAttribute?.('data-testid') === 'worked-for-collapsible' &&
-            el.querySelector?.('[data-testid="thinking-collapsible-trigger"]')) {
-          continue;
-        }
         targets.push(el);
       }
 
@@ -318,9 +344,33 @@
         if (!alive.has(hostEl) || hostEl.isConnected === false) unmountTheater(hostEl);
       }
 
+      /* T-13 (A3): Strictly <= 1 live wavy rail per conversation-view; expanded outer never steals wave */
+      const byConv = new Map();
+      for (let i = 0; i < targets.length; i += 1) {
+        const cv = targets[i].closest?.('[data-testid="conversation-view"]') || doc.body;
+        if (!byConv.has(cv)) byConv.set(cv, []);
+        byConv.get(cv).push(targets[i]);
+      }
+      const liveSet = new Set();
+      for (const convList of byConv.values()) {
+        const eligible = [];
+        for (let i = 0; i < convList.length; i += 1) {
+          const el = convList[i];
+          const isWorked = el.getAttribute?.('data-testid') === 'worked-for-collapsible';
+          if (isWorked && hasVisibleInnerTriggers(el)) continue;
+          if (!isWorked && isInsideCollapsedWorked(el)) continue;
+          eligible.push(el);
+        }
+        let chosen = null;
+        for (let i = 0; i < eligible.length; i += 1) {
+          if (resolveThinkingLiveState(eligible[i], i, eligible.length, streaming)) chosen = eligible[i];
+        }
+        if (chosen) liveSet.add(chosen);
+      }
+
       for (let i = 0; i < targets.length; i += 1) {
         const hostEl = targets[i];
-        const isLive = resolveThinkingLiveState(hostEl, i, targets.length, streaming);
+        const isLive = liveSet.has(hostEl);
         if (isLive) hostEl.setAttribute('data-ag-br-thinking-live', '1');
         else hostEl.removeAttribute('data-ag-br-thinking-live');
 
@@ -333,8 +383,8 @@
               initialPhase: isLive ? 'thinking' : 'done',
               showReplayButton: false,
               expandable: false,
-              demoLocked: false,
-              thinkingDurationMs: 600000,
+              demoLocked: isLive,
+              thinkingDurationMs: 12000,
               getDoneLabel: () => ({ primary: '' }),
             });
           } catch {
@@ -372,13 +422,11 @@
           }
 
           hideLeadingNativeSvg(hostEl);
-          /* Always prepend to leading edge so core never jumps right of label */
           if (hostEl.firstChild) hostEl.insertBefore(prefixWrap, hostEl.firstChild);
           else hostEl.appendChild(prefixWrap);
 
-          if (wavyRail && hostEl.parentNode) {
-            hostEl.parentNode.insertBefore(wavyRail, hostEl.nextSibling || null);
-          }
+          /* T-13: Mount wavyRail INSIDE hostEl so hostEl.nextElementSibling (thought body) is 100% untouched */
+          if (wavyRail) hostEl.appendChild(wavyRail);
 
           rec = { theater, prefixWrap, wavyRail, wasLive: isLive };
           theaters.set(hostEl, rec);
@@ -387,11 +435,14 @@
           if (rec.prefixWrap.parentNode === hostEl && hostEl.firstChild !== rec.prefixWrap) {
             hostEl.insertBefore(rec.prefixWrap, hostEl.firstChild);
           }
+          if (rec.wavyRail && rec.wavyRail.parentNode !== hostEl) hostEl.appendChild(rec.wavyRail);
           const curPh = rec.theater.getPhase?.() || 'done';
           if (isLive && !rec.wasLive) {
-            try { rec.theater.replay?.(600000); } catch {}
+            try { rec.theater.replay?.(12000); rec.theater.setDemoLocked?.(true); } catch {}
+          } else if (isLive && curPh === 'thinking') {
+            try { rec.theater.setDemoLocked?.(true); } catch {}
           } else if (!isLive && (rec.wasLive || curPh === 'thinking')) {
-            try { rec.theater.finishNow?.(); } catch {}
+            try { rec.theater.setDemoLocked?.(false); rec.theater.finishNow?.(); } catch {}
           }
           rec.wasLive = isLive;
           const nowPh = rec.theater.getPhase?.() || 'done';
@@ -420,7 +471,7 @@
     function isToolRowActive(row, isLastInStreaming) {
       if (row.getAttribute?.('aria-busy') === 'true' || row.getAttribute?.('data-running') === 'true') return true;
       const sp = row.querySelector?.('[data-testid="status-loading-spinner"], .animate-spin');
-      if (sp && sp.getAttribute?.(HIDDEN_ICON_ATTR) !== '1' && sp.style?.display !== 'none') return true;
+      if (sp && sp.isConnected !== false && !sp.hidden && sp.style?.display !== 'none') return true;
       const txt = String(row.textContent || '');
       if (/\b(?:running|searching|reading|editing|executing)\b|\u6b63\u5728|\u6267\u884c\u4e2d|\u641c\u7d22\u4e2d/i.test(txt) && isLastInStreaming) return true;
       return false;
@@ -428,7 +479,7 @@
 
     function syncToolIcons(forceRebuild) {
       if (!doc?.querySelectorAll) return;
-      const streaming = Boolean(doc.querySelector?.('[data-testid="input-cancel-button"]'));
+      const streaming = Boolean(doc.querySelector?.(STREAM_ANY_SEL));
 
       const rawRows = Array.from(doc.querySelectorAll(TOOL_SEL));
       const rows = [];
@@ -436,8 +487,9 @@
       for (let i = 0; i < rawRows.length; i += 1) {
         const r = rawRows[i];
         if (!r || seen.has(r) || r.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
-        if (r.closest?.('[data-testid="overview-panel"]')) continue;
-        if (r.matches?.('[data-testid="worked-for-collapsible"], [data-testid="thinking-collapsible-trigger"]')) continue;
+        if (r.closest?.('[data-testid="overview-panel"], [data-testid="step-plan"]')) continue;
+        if (r.matches?.('[data-testid="worked-for-collapsible"], [data-testid="thinking-collapsible-trigger"], [data-testid="step-plan-item"], [data-testid="subagent-node"]')) continue;
+        if (r.getAttribute?.('data-ag-br-swarm-glyph') === '1' || mods.swarmGlyphs?.isSubagentLaunchRow?.(r)) continue;
         seen.add(r);
         rows.push(r);
       }
@@ -532,25 +584,38 @@
       if (diffCard) {
         const rows = diffCard.querySelectorAll?.('[data-testid="changed-file-row"], button[data-diff-action="accept"]');
         const txt = String(diffCard.textContent || '');
-        const addM = txt.match(/\+(\d+)/);
-        const delM = txt.match(/(?:^|\s)-(\d+)/);
-        return {
-          variant: 'files',
-          elapsed,
-          fileCount: rows?.length || 1,
-          added: addM ? Number(addM[1]) : 0,
-          removed: delM ? Number(delM[1]) : 0,
-          card: diffCard,
-        };
+        const addM = txt.match(/\+(\d+)/), delM = txt.match(/(?:^|\s)-(\d+)/);
+        return { variant: 'files', elapsed, fileCount: rows?.length || 1, added: addM ? Number(addM[1]) : 0, removed: delM ? Number(delM[1]) : 0, card: diffCard };
       }
       const modelTrig = doc.querySelector?.('[data-testid="model-selector-trigger"]');
       const modelName = String(modelTrig?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 26);
       return { variant: 'plain', elapsed, modelName };
     }
 
+    function findResponseFooter(resp) {
+      let cur = resp?.nextElementSibling;
+      for (let hops = 0; hops < 2 && cur; hops += 1) {
+        if (cur.matches?.('[data-testid="user-input-step"], [data-testid="agent-input-box"]')) return null;
+        const txt = String(cur.textContent || '').trim();
+        if (SUBAGENT_BAR_RE.test(txt) && !cur.matches?.('[data-testid="cascade-system-message-toolbar"]')) {
+          cur.setAttribute('data-ag-br-subagent-bar', '1');
+          cur = cur.nextElementSibling;
+          continue;
+        }
+        const btns = cur.querySelectorAll?.('button:not([data-ag-prism-theme-pack-owned="1"])');
+        if (btns && btns.length >= 1 && btns.length <= 7) {
+          if (cur.getAttribute?.(MSG_FOOTER_ATTR) === '1' || cur.matches?.('[data-testid="cascade-system-message-toolbar"]') || txt.length < 64) {
+            return cur;
+          }
+        }
+        cur = cur.nextElementSibling;
+      }
+      return null;
+    }
+
     function syncMessageFooters() {
       if (!doc?.querySelectorAll) return;
-      const streaming = Boolean(doc.querySelector?.('[data-testid="input-cancel-button"]'));
+      const streaming = Boolean(doc.querySelector?.(STREAM_ANY_SEL));
       const responses = Array.from(doc.querySelectorAll('[data-testid="conversation-view"] [data-testid="planner-response-text"], [data-testid="conversation-view"] [data-testid="agent-response"]'));
       for (const [sib, badge] of Array.from(completionBadges.entries())) {
         if (!sib || sib.isConnected === false) {
@@ -560,14 +625,17 @@
       }
       for (let i = 0; i < responses.length; i += 1) {
         const resp = responses[i];
-        const sib = resp?.nextElementSibling;
-        if (!sib || sib.matches?.('[data-testid="user-input-step"], [data-testid="agent-input-box"]')) continue;
-        const btns = sib.querySelectorAll?.('button:not([data-ag-prism-theme-pack-owned="1"])');
-        if (!btns || btns.length < 1 || btns.length > 6) continue;
+        const sib = findResponseFooter(resp);
+        if (!sib) continue;
         if (sib.getAttribute?.(MSG_FOOTER_ATTR) !== '1') {
-          if (String(sib.textContent || '').trim().length >= 48) continue;
           sib.setAttribute(MSG_FOOTER_ATTR, '1');
           markedFooters.add(sib);
+        }
+        const kids = sib.children || [];
+        for (let k = 0; k < kids.length; k += 1) {
+          const ch = kids[k];
+          if (ch.getAttribute?.(OWNED_ATTR) === '1') continue;
+          if (SUBAGENT_BAR_RE.test(String(ch.textContent || ''))) ch.setAttribute('data-ag-br-subagent-bar', '1');
         }
         if (streaming && i === responses.length - 1) continue;
         if (completionBadges.has(sib)) continue;
@@ -675,14 +743,12 @@
       if (next === suspended) return;
       suspended = next;
       if (suspended) stopRaf();
-      else ensureSharedRaf();
+      else { syncThinkingTheaters(); syncMessageFooters(); ensureSharedRaf(); }
     }
 
     function destroy() {
       if (destroyed) return;
-      destroyed = true;
-      stopRaf();
-      disconnectTextObs();
+      destroyed = true; stopRaf(); disconnectTextObs();
       for (const tid of timers) root.clearTimeout?.(tid);
       timers.clear();
       for (const hostEl of Array.from(theaters.keys())) unmountTheater(hostEl);
@@ -691,16 +757,11 @@
       completionBadges.clear();
       for (const wrap of selLabels) { try { wrap?.remove?.(); } catch {} }
       selLabels.clear();
-      for (const el of markedFooters) {
-        try { el?.removeAttribute?.(MSG_FOOTER_ATTR); } catch {}
-      }
+      for (const el of markedFooters) { try { el?.removeAttribute?.(MSG_FOOTER_ATTR); } catch {} }
       markedFooters.clear();
+      doc?.querySelectorAll?.('[data-ag-br-subagent-bar="1"]')?.forEach?.((n) => { try { n.removeAttribute('data-ag-br-subagent-bar'); } catch {} });
       for (const svg of hiddenSvgs) {
-        try {
-          svg?.removeAttribute?.(HIDDEN_ICON_ATTR);
-          svg?.style?.removeProperty?.('display');
-          svg?.style?.removeProperty?.('visibility');
-        } catch {}
+        try { svg?.removeAttribute?.(HIDDEN_ICON_ATTR); svg?.style?.removeProperty?.('display'); svg?.style?.removeProperty?.('visibility'); } catch {}
       }
       hiddenSvgs.clear();
     }

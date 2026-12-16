@@ -3,6 +3,11 @@
   if (!root) return;
   const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
 
+  const qs = (n, s) => n?.querySelector?.(s) || null;
+  const qsa = (n, s) => n?.querySelectorAll?.(s) || [];
+  const sa = (n, k, v) => n?.setAttribute?.(k, String(v));
+  const ga = (n, k) => n?.getAttribute?.(k) || '';
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
   const PERIOD_LABELS = { '7d': '近 7 天', '30d': '近 30 天', '26w': '近 26 周' };
   const WEEKDAY_SHORT = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
   const WINDOW_5H_MS = 5 * 3600 * 1000;
@@ -11,33 +16,23 @@
 
   function isoDateOffset(daysAgo, baseMs) {
     const d = new Date((baseMs ?? Date.now()) - daysAgo * 86400000);
-    return {
-      iso: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
-      label: `${d.getMonth() + 1}月${d.getDate()}日`,
-      dowMon0: (d.getDay() + 6) % 7,
-    };
+    return { iso: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, label: `${d.getMonth() + 1}月${d.getDate()}日`, dowMon0: (d.getDay() + 6) % 7 };
   }
   function formatTok(n) {
     const fn = mods.prismCompat?.formatCompactTokens;
     if (typeof fn === 'function') return fn(n) || '0';
     if (!Number.isFinite(n) || n <= 0) return '0';
-    if (n >= 1e6) return `${(n / 1e6).toFixed(2).replace(/\.?0+$/, '')}M`;
-    return n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n));
+    return n >= 1e6 ? `${(n / 1e6).toFixed(2).replace(/\.?0+$/, '')}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n));
   }
   const poolStatusLabel = (pct) => (pct == null ? '等待同步' : pct >= 50 ? '充裕' : pct >= 20 ? '适中' : '偏紧');
   const readPoolModelsFallback = (k) => (k === 'gemini' ? ['Gemini 4', 'Orchestrator'] : ['Claude / GPT']);
-  function parseResetMsRaw(raw) {
-    if (typeof raw === 'number' && Number.isFinite(raw)) return raw > 1e11 ? raw : raw * 1e3;
-    if (typeof raw === 'string' && raw.trim()) { const p = Date.parse(raw); return Number.isFinite(p) ? p : NaN; }
-    return NaN;
-  }
+  const parseResetMsRaw = (raw) => (typeof raw === 'number' && Number.isFinite(raw) ? (raw > 1e11 ? raw : raw * 1e3) : typeof raw === 'string' && raw.trim() ? (Number.isFinite(Date.parse(raw)) ? Date.parse(raw) : NaN) : NaN);
   function parseEtaMs(etaText) {
-    const s = String(etaText || '').trim();
-    if (!s) return NaN;
+    const s = String(etaText || '').trim(); if (!s) return NaN;
     let total = 0, hit = false;
-    const dm = /(\d+)\s*d/i.exec(s); if (dm) { total += Number(dm[1]) * 86400000; hit = true; }
-    const hm = /(\d+)\s*h/i.exec(s); if (hm) { total += Number(hm[1]) * 3600000; hit = true; }
-    const mm = /(\d+)\s*m/i.exec(s); if (mm) { total += Number(mm[1]) * 60000; hit = true; }
+    for (const [re, mul] of [[/(\d+)\s*d/i, 86400000], [/(\d+)\s*h/i, 3600000], [/(\d+)\s*m/i, 60000]]) {
+      const m = re.exec(s); if (m) { total += Number(m[1]) * mul; hit = true; }
+    }
     return hit ? total : NaN;
   }
   function findRawPoolReset5hMs(poolKey) {
@@ -58,8 +53,7 @@
     for (const g of snap.groups) {
       if (!g || typeof g !== 'object') continue;
       const text = [g.id, g.groupId, g.name, g.label, g.displayName, g.description, g.windows?.['5h']?.id, g.fiveHour?.id].filter(Boolean).join(' ');
-      const kind = Q_CLAUDE_RE.test(text) ? 'partner' : (Q_GEMINI_RE.test(text) ? 'gemini' : 'other');
-      if (kind !== poolKey) continue;
+      if ((Q_CLAUDE_RE.test(text) ? 'partner' : Q_GEMINI_RE.test(text) ? 'gemini' : 'other') !== poolKey) continue;
       const b5 = g.windows?.['5h'] || g.fiveHour;
       return !b5 || b5.available === false || b5.disabled ? NaN : parseResetMsRaw(b5.resetAt ?? b5.resetTime);
     }
@@ -69,9 +63,8 @@
     if (!q || h5Val == null) return { ratio: 0, hasTime: false };
     const direct = parseResetMsRaw(q.resetAt5h ?? q.resetMs5h ?? q.resetAt);
     const rawReset = Number.isFinite(direct) ? direct : findRawPoolReset5hMs(poolKey);
-    let remMs = Number.isFinite(rawReset) ? Math.max(0, rawReset - Date.now()) : NaN;
-    if (!Number.isFinite(remMs)) remMs = parseEtaMs(q.eta5h);
-    return Number.isFinite(remMs) ? { ratio: Math.max(0, Math.min(1, remMs / WINDOW_5H_MS)), hasTime: true } : { ratio: 0, hasTime: false };
+    const remMs = Number.isFinite(rawReset) ? Math.max(0, rawReset - Date.now()) : parseEtaMs(q.eta5h);
+    return Number.isFinite(remMs) ? { ratio: clamp(remMs / WINDOW_5H_MS, 0, 1), hasTime: true } : { ratio: 0, hasTime: false };
   }
   function buildHeatmapSpecs(period, nowMs) {
     const today = isoDateOffset(0, nowMs), cells = [];
@@ -83,20 +76,16 @@
       return { cols: 7, rows: 1, cells };
     }
     if (period === '26w') {
-      for (let row = 0; row < 7; row += 1) {
-        for (let col = 0; col < 26; col += 1) {
-          const dAgo = (25 - col) * 7 + (today.dowMon0 - row);
-          if (dAgo < 0) cells.push({ col, row, daysAgo: dAgo, iso: '', label: WEEKDAY_SHORT[row], future: true });
-          else { const info = isoDateOffset(dAgo, nowMs); cells.push({ col, row, daysAgo: dAgo, iso: info.iso, label: `${info.label} · ${WEEKDAY_SHORT[row]}`, future: false }); }
-        }
+      for (let row = 0; row < 7; row += 1) for (let col = 0; col < 26; col += 1) {
+        const dAgo = (25 - col) * 7 + (today.dowMon0 - row);
+        if (dAgo < 0) cells.push({ col, row, daysAgo: dAgo, iso: '', label: WEEKDAY_SHORT[row], future: true });
+        else { const info = isoDateOffset(dAgo, nowMs); cells.push({ col, row, daysAgo: dAgo, iso: info.iso, label: `${info.label} · ${WEEKDAY_SHORT[row]}`, future: false }); }
       }
       return { cols: 26, rows: 7, cells };
     }
-    for (let row = 0; row < 3; row += 1) {
-      for (let col = 0; col < 10; col += 1) {
-        const dAgo = 29 - (col * 3 + row), info = isoDateOffset(dAgo, nowMs);
-        cells.push({ col, row, daysAgo: dAgo, iso: info.iso, label: info.label, future: false });
-      }
+    for (let row = 0; row < 3; row += 1) for (let col = 0; col < 10; col += 1) {
+      const dAgo = 29 - (col * 3 + row), info = isoDateOffset(dAgo, nowMs);
+      cells.push({ col, row, daysAgo: dAgo, iso: info.iso, label: info.label, future: false });
     }
     return { cols: 10, rows: 3, cells };
   }
@@ -119,243 +108,190 @@
       onRequestClose() { close(); opts.onStateChange?.(null); },
     });
 
-    const quotasDock = opts.hostEl.querySelector?.('.hv4-island-stack.is-quotas') || null;
-    const overviewDock = opts.hostEl.querySelector?.('.hv4-island-stack.is-overview') || null;
-    const tooltipEl = opts.hostEl.querySelector?.('.hv4-island-tooltip') || null;
-    const tooltipTitle = tooltipEl?.querySelector?.('.hv4-island-tooltip-title') || null;
-    const tooltipSub = tooltipEl?.querySelector?.('.hv4-island-tooltip-sub') || null;
-    for (const node of [quotasDock, overviewDock, tooltipEl]) node?.setAttribute?.('data-ag-prism-theme-pack-owned', '1');
+    const qDock = qs(opts.hostEl, '.hv4-island-stack.is-quotas'), oDock = qs(opts.hostEl, '.hv4-island-stack.is-overview');
+    const tipEl = qs(opts.hostEl, '.hv4-island-tooltip'), tipT = qs(tipEl, '.hv4-island-tooltip-title'), tipS = qs(tipEl, '.hv4-island-tooltip-sub');
+    for (const n of [qDock, oDock, tipEl]) sa(n, 'data-ag-prism-theme-pack-owned', '1');
 
-    function showRealTooltip(title, sub, clientX, clientY) {
-      if (!tooltipEl || destroyed) return;
-      if (tooltipTitle) tooltipTitle.textContent = title || '';
-      if (tooltipSub) tooltipSub.textContent = sub || '';
-      tooltipEl.setAttribute('data-visible', 'true');
-      const vw = Number(root.innerWidth) || 1280, estW = Math.max(Number(tooltipEl.offsetWidth) || 168, 148), estH = Number(tooltipEl.offsetHeight) || 42;
-      tooltipEl.style.left = `${Math.max(estW * 0.5 + 12, Math.min(vw - estW * 0.5 - 12, clientX)).toFixed(1)}px`;
-      tooltipEl.style.top = `${Math.max(estH + 14, clientY - 12).toFixed(1)}px`;
+    function showTip(title, sub, x, y) {
+      if (!tipEl || destroyed) return;
+      if (tipT) tipT.textContent = title || ''; if (tipS) tipS.textContent = sub || '';
+      sa(tipEl, 'data-visible', 'true');
+      const vw = Number(root.innerWidth) || 1280, ew = Math.max(Number(tipEl.offsetWidth) || 168, 148), eh = Number(tipEl.offsetHeight) || 42;
+      tipEl.style.left = `${clamp(x, ew * 0.5 + 12, vw - ew * 0.5 - 12).toFixed(1)}px`;
+      tipEl.style.top = `${Math.max(eh + 14, y - 12).toFixed(1)}px`;
     }
-    const hideRealTooltip = () => tooltipEl?.setAttribute?.('data-visible', 'false');
+    const hideTip = () => sa(tipEl, 'data-visible', 'false');
 
-    function bindRealTooltipIntercept(dockEl) {
+    function bindTip(dockEl) {
       if (!dockEl) return;
-      const findHost = (t) => (t?.closest ? t.closest('.hv4-m3e-wavy-bar, .hv4-pixel-dot') : null);
-      const showFor = (ev, isClick) => {
-        const el = findHost(ev?.target); if (!el) return;
+      const hit = (t) => t?.closest?.('.hv4-m3e-wavy-bar, .hv4-pixel-dot') || null;
+      const onShow = (ev, click) => {
+        const el = hit(ev?.target); if (!el) return;
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
-        const title = el.getAttribute('data-real-tip-title') || '', sub = el.getAttribute('data-real-tip-sub') || '';
-        if (!title && !sub) { hideRealTooltip(); return; }
+        const title = ga(el, 'data-real-tip-title'), sub = ga(el, 'data-real-tip-sub');
+        if (!title && !sub) { hideTip(); return; }
         const r = el.getBoundingClientRect?.();
         const cx = ev && typeof ev.clientX === 'number' && ev.clientX > 0 ? ev.clientX : (r ? r.left + r.width * 0.5 : (Number(root.innerWidth) || 1280) * 0.5);
-        showRealTooltip(title, sub, cx, r ? r.top : (ev?.clientY || 200));
-        if (isClick && el.classList?.contains?.('hv4-m3e-wavy-bar')) { el.setAttribute('data-tapped', 'true'); later(() => el.removeAttribute('data-tapped'), 240); }
+        showTip(title, sub, cx, r ? r.top : (ev?.clientY || 200));
+        if (click && el.classList?.contains?.('hv4-m3e-wavy-bar')) { sa(el, 'data-tapped', 'true'); later(() => el.removeAttribute('data-tapped'), 240); }
       };
-      const onLeave = (ev) => { const el = findHost(ev?.target); if (!el) return; ev.stopImmediatePropagation?.(); ev.stopPropagation?.(); hideRealTooltip(); };
-      for (const evt of ['pointerenter', 'pointerover', 'pointermove', 'focus', 'focusin']) addL(dockEl, evt, (ev) => showFor(ev, false), true);
-      addL(dockEl, 'click', (ev) => showFor(ev, true), true);
-      for (const evt of ['pointerleave', 'pointerout', 'blur', 'focusout']) addL(dockEl, evt, onLeave, true);
+      const onOut = (ev) => { if (!hit(ev?.target)) return; ev.stopImmediatePropagation?.(); ev.stopPropagation?.(); hideTip(); };
+      for (const e of ['pointerenter', 'pointerover', 'pointermove', 'focus', 'focusin']) addL(dockEl, e, (ev) => onShow(ev, false), true);
+      addL(dockEl, 'click', (ev) => onShow(ev, true), true);
+      for (const e of ['pointerleave', 'pointerout', 'blur', 'focusout']) addL(dockEl, e, onOut, true);
     }
-    bindRealTooltipIntercept(quotasDock);
-    bindRealTooltipIntercept(overviewDock);
+    bindTip(qDock); bindTip(oDock);
 
-    function syncIslandGeometry() {
+    function syncGeom() {
       if (destroyed) return;
       raw.syncPosition?.();
-      const sr = opts.hostEl?.getBoundingClientRect?.();
-      if (!sr || sr.width < 120) return;
+      const sr = opts.hostEl?.getBoundingClientRect?.(); if (!sr || sr.width < 120) return;
       const cx = `${(sr.left + sr.width * 0.5).toFixed(1)}px`, w = `${Math.min(692, Math.max(280, Math.floor(sr.width - 28)))}px`;
-      for (const d of [quotasDock, overviewDock]) if (d) { d.style.left = cx; d.style.width = w; }
+      for (const d of [qDock, oDock]) if (d) { d.style.left = cx; d.style.width = w; }
     }
-    const toPctCss = (v) => (v != null && Number.isFinite(Number(v)) ? `${Math.max(0, Math.min(100, Number(v)))}%` : '0%');
+    const toPct = (v) => (v != null && Number.isFinite(Number(v)) ? `${clamp(Number(v), 0, 100)}%` : '0%');
 
-    /* B-P1-09 / B-P1-10 / B-P1-11: Strict pct5h vs pctWeek, exact SVG (14,14) r=10.5 reset ring, true 0% width */
     function hydrateQuotas() {
-      if (!quotasDock || destroyed) return;
+      if (!qDock || destroyed) return;
       const quotas = mods.prismCompat?.readLiveQuotas?.(null) || { gemini: null, partner: null };
-      const liveMeta = quotasDock.querySelector?.('.hv4-island-live-meta span:last-child');
-      if (liveMeta) liveMeta.textContent = (quotas.gemini || quotas.partner) ? '5h / 周双窗 · 实时同步' : '5h / 周双窗 · 等待配额快照';
-      const cards = quotasDock.querySelectorAll?.('.hv4-island-card.is-pool') || [];
+      const lm = qs(qDock, '.hv4-island-live-meta span:last-child');
+      if (lm) lm.textContent = (quotas.gemini || quotas.partner) ? '5h / 周双窗 · 实时同步' : '5h / 周双窗 · 等待配额快照';
+      const cards = qsa(qDock, '.hv4-island-card.is-pool');
       const specs = [{ key: 'gemini', title: 'Gemini 共享池', data: quotas.gemini }, { key: 'partner', title: 'Claude / GPT 共享池', data: quotas.partner }];
       for (let i = 0; i < cards.length && i < specs.length; i += 1) {
         const card = cards[i], sp = specs[i], q = sp.data;
-        const h5Val = q && q.pct5h != null ? Math.max(0, Math.min(100, Number(q.pct5h))) : null;
-        const wVal = q && q.pctWeek != null ? Math.max(0, Math.min(100, Number(q.pctWeek))) : null;
-        const setText = (sel, txt) => { const n = card.querySelector?.(sel); if (n) n.textContent = txt; return n; };
-        setText('.hv4-pool-name', sp.title);
-        setText('.hv4-pool-status span:last-child', poolStatusLabel(h5Val != null ? h5Val : wVal));
-        setText('.hv4-pool-reset-short', h5Val != null ? (q.eta5h ? `${q.eta5h} 后重置` : '5h 窗口活跃') : (wVal != null ? '仅周窗可用' : '—'));
-        setText('.hv4-pool-win-tag', h5Val != null ? '5h 滑动窗剩余' : (wVal != null ? '5h 窗暂不可用' : '5h 滑动窗剩余'));
-        const ringFill = card.querySelector?.('.hv4-ring-fill'), ringHand = card.querySelector?.('.hv4-ring-hand');
-        const r = Number(ringFill?.getAttribute?.('r')) || 10.5, cx = Number(ringFill?.getAttribute?.('cx')) || 14, cy = Number(ringFill?.getAttribute?.('cy')) || 14;
-        const circ = 2 * Math.PI * r, cd = resolve5hCountdownRatio(sp.key, q, h5Val);
-        if (ringFill) { ringFill.setAttribute('stroke-dasharray', circ.toFixed(2)); ringFill.setAttribute('stroke-dashoffset', (circ * (1 - cd.ratio)).toFixed(2)); }
-        if (ringHand) ringHand.setAttribute('transform', `rotate(${(cd.hasTime ? (1 - cd.ratio) * 360 : 0).toFixed(1)} ${cx} ${cy})`);
-        const pctTxt = h5Val != null ? `${h5Val}%` : '—', pctEl = setText('.hv4-pool-hero-pct', pctTxt);
+        const h5 = q && q.pct5h != null ? clamp(Number(q.pct5h), 0, 100) : null, wk = q && q.pctWeek != null ? clamp(Number(q.pctWeek), 0, 100) : null;
+        const setT = (sel, txt) => { const n = qs(card, sel); if (n) n.textContent = txt; return n; };
+        setT('.hv4-pool-name', sp.title);
+        setT('.hv4-pool-status span:last-child', poolStatusLabel(h5 != null ? h5 : wk));
+        setT('.hv4-pool-reset-short', h5 != null ? (q.eta5h ? `${q.eta5h} 后重置` : '5h 窗口活跃') : (wk != null ? '仅周窗可用' : '—'));
+        setT('.hv4-pool-win-tag', h5 != null ? '5h 滑动窗剩余' : (wk != null ? '5h 窗暂不可用' : '5h 滑动窗剩余'));
+        const rf = qs(card, '.hv4-ring-fill'), rh = qs(card, '.hv4-ring-hand');
+        const r = Number(ga(rf, 'r')) || 10.5, cx = Number(ga(rf, 'cx')) || 14, cy = Number(ga(rf, 'cy')) || 14, circ = 2 * Math.PI * r, cd = resolve5hCountdownRatio(sp.key, q, h5);
+        if (rf) { sa(rf, 'stroke-dasharray', circ.toFixed(2)); sa(rf, 'stroke-dashoffset', (circ * (1 - cd.ratio)).toFixed(2)); }
+        if (rh) sa(rh, 'transform', `rotate(${(cd.hasTime ? (1 - cd.ratio) * 360 : 0).toFixed(1)} ${cx} ${cy})`);
+        const pctTxt = h5 != null ? `${h5}%` : '—', pctEl = setT('.hv4-pool-hero-pct', pctTxt);
         if (pctEl?.dataset) pctEl.dataset.rollVal = pctTxt;
-        card.querySelector?.('.hv4-wavy-fill')?.style?.setProperty?.('--pct', toPctCss(h5Val));
-        const barBtn = card.querySelector?.('.hv4-m3e-wavy-bar');
-        if (barBtn) {
+        qs(card, '.hv4-wavy-fill')?.style?.setProperty?.('--pct', toPct(h5));
+        const bar = qs(card, '.hv4-m3e-wavy-bar');
+        if (bar) {
           const tips = [];
-          if (h5Val != null) { tips.push(`5h 剩余 ${h5Val}%`); if (q?.eta5h) tips.push(`${q.eta5h} 后重置`); }
-          else if (wVal != null) tips.push('5h 滑动窗暂不可用');
-          if (wVal != null) tips.push(`周余量 ${wVal}%${q?.etaWeek ? ` (${q.etaWeek} 后重置)` : ''}`);
-          const tipSub = tips.length ? tips.join(' · ') : '等待 Antigravity 实时配额同步';
-          barBtn.setAttribute('aria-label', `${sp.title} ${tipSub}`); barBtn.setAttribute('data-real-tip-title', sp.title); barBtn.setAttribute('data-real-tip-sub', tipSub);
+          if (h5 != null) { tips.push(`5h 剩余 ${h5}%`); if (q?.eta5h) tips.push(`${q.eta5h} 后重置`); } else if (wk != null) tips.push('5h 滑动窗暂不可用');
+          if (wk != null) tips.push(`周余量 ${wk}%${q?.etaWeek ? ` (${q.etaWeek} 后重置)` : ''}`);
+          const ts = tips.length ? tips.join(' · ') : '等待 Antigravity 实时配额同步';
+          sa(bar, 'aria-label', `${sp.title} ${ts}`); sa(bar, 'data-real-tip-title', sp.title); sa(bar, 'data-real-tip-sub', ts);
         }
-        setText('.hv4-pool-week-label', q && q.etaWeek ? `周累计窗 · ${q.etaWeek} 后重置` : '周累计窗');
-        setText('.hv4-pool-week-pct', wVal != null ? `${wVal}%` : '—');
-        card.querySelector?.('.hv4-week-fill')?.style?.setProperty?.('--pct', toPctCss(wVal));
-        const pills = card.querySelectorAll?.('.hv4-pool-models .hv4-pool-model-pill') || [], names = readPoolModelsFallback(sp.key);
-        for (let m = 0; m < pills.length; m += 1) {
-          pills[m].hidden = m >= names.length;
-          const lbl = pills[m].querySelector?.('span:last-child');
-          if (m < names.length && lbl) lbl.textContent = names[m];
-        }
+        setT('.hv4-pool-week-label', q && q.etaWeek ? `周累计窗 · ${q.etaWeek} 后重置` : '周累计窗');
+        setT('.hv4-pool-week-pct', wk != null ? `${wk}%` : '—');
+        qs(card, '.hv4-week-fill')?.style?.setProperty?.('--pct', toPct(wk));
+        const pills = qsa(card, '.hv4-pool-models .hv4-pool-model-pill'), names = readPoolModelsFallback(sp.key);
+        for (let m = 0; m < pills.length; m += 1) { pills[m].hidden = m >= names.length; const l = qs(pills[m], 'span:last-child'); if (m < names.length && l) l.textContent = names[m]; }
       }
     }
 
-    /* B-P1-07 / B-P1-08 / B-P1-12: Exact calendar heatmap grid + 4-state period fidelity + clean hidden rows */
     function hydrateOverview() {
-      if (!overviewDock || destroyed) return;
-      const period = raw.getOverviewPeriod?.() || '30d', periodLabel = PERIOD_LABELS[period] || '近 30 天';
-      const usage = mods.prismCompat?.readRealUsageBreakdown?.() || null;
-      const gridSpec = buildHeatmapSpecs(period, Date.now());
-      const readNum = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0);
-      const readModelTok = (val) => (typeof val === 'number' ? readNum(val) : readNum(val?.total ?? val?.totalTokens ?? val?.tokens)
-        || (readNum(val?.input ?? val?.inputTokens) + readNum(val?.output ?? val?.outputTokens) + readNum(val?.cacheRead ?? val?.cacheReadTokens) + readNum(val?.cacheWrite ?? val?.cacheWriteTokens)));
-
-      let winTokens = 0, winInput = 0, winCacheRead = 0, sumDailySessions = 0, maxDayTok = 0, activeDays = 0, hasSessionIds = false;
-      const winSessionSet = new Set(), periodModelMap = new Map(), cellData = [];
-      const hasDailyMap = Boolean(usage?.dailyMap && typeof usage.dailyMap.get === 'function' && usage.dailyMap.size > 0);
-
-      for (const spec of gridSpec.cells) {
-        const rec = (!spec.future && hasDailyMap) ? (usage.dailyMap.get(spec.iso) || null) : null;
-        const inp = rec ? readNum(rec.input ?? rec.inputTokens) : 0, out = rec ? readNum(rec.output ?? rec.outputTokens) : 0;
-        const cr = rec ? readNum(rec.cacheRead ?? rec.cacheReadTokens) : 0, cw = rec ? readNum(rec.cacheWrite ?? rec.cacheWriteTokens) : 0;
-        const tok = rec ? (readNum(rec.total ?? rec.tokens ?? rec.totalTokens) || (inp + out + cr + cw)) : 0;
-        let ses = rec ? readNum(rec.sessions) : 0;
+      if (!oDock || destroyed) return;
+      const period = raw.getOverviewPeriod?.() || '30d', pLbl = PERIOD_LABELS[period] || '近 30 天';
+      const usage = mods.prismCompat?.readRealUsageBreakdown?.() || null, gSpec = buildHeatmapSpecs(period, Date.now());
+      const rn = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0);
+      const rmt = (v) => (typeof v === 'number' ? rn(v) : rn(v?.total ?? v?.totalTokens ?? v?.tokens) || (rn(v?.input ?? v?.inputTokens) + rn(v?.output ?? v?.outputTokens) + rn(v?.cacheRead ?? v?.cacheReadTokens) + rn(v?.cacheWrite ?? v?.cacheWriteTokens)));
+      let wTok = 0, wIn = 0, wCr = 0, sumSes = 0, maxTok = 0, actDays = 0, hasIds = false;
+      const sesSet = new Set(), mMap = new Map(), cData = [];
+      const hasDaily = Boolean(usage?.dailyMap && typeof usage.dailyMap.get === 'function' && usage.dailyMap.size > 0);
+      for (const spec of gSpec.cells) {
+        const rec = (!spec.future && hasDaily) ? (usage.dailyMap.get(spec.iso) || null) : null;
+        const inp = rec ? rn(rec.input ?? rec.inputTokens) : 0, out = rec ? rn(rec.output ?? rec.outputTokens) : 0, cr = rec ? rn(rec.cacheRead ?? rec.cacheReadTokens) : 0, cw = rec ? rn(rec.cacheWrite ?? rec.cacheWriteTokens) : 0;
+        const tok = rec ? (rn(rec.total ?? rec.tokens ?? rec.totalTokens) || (inp + out + cr + cw)) : 0;
+        let ses = rec ? rn(rec.sessions) : 0;
         if (rec?.sessionIds) {
-          hasSessionIds = true;
-          const ids = Array.isArray(rec.sessionIds) ? rec.sessionIds : (typeof rec.sessionIds[Symbol.iterator] === 'function' ? [...rec.sessionIds] : []);
-          if (ids.length) ses = ids.length;
-          for (const id of ids) winSessionSet.add(String(id));
+          hasIds = true; const ids = Array.isArray(rec.sessionIds) ? rec.sessionIds : (typeof rec.sessionIds[Symbol.iterator] === 'function' ? [...rec.sessionIds] : []);
+          if (ids.length) ses = ids.length; for (const id of ids) sesSet.add(String(id));
         }
         if (rec?.models && typeof rec.models === 'object') {
-          const entries = rec.models instanceof Map ? [...rec.models.entries()] : Object.entries(rec.models);
-          for (const [k, v] of entries) { const nm = String(k || '').trim(), mt = readModelTok(v); if (nm && mt > 0) periodModelMap.set(nm, (periodModelMap.get(nm) || 0) + mt); }
+          for (const [k, v] of (rec.models instanceof Map ? [...rec.models.entries()] : Object.entries(rec.models))) { const nm = String(k || '').trim(), mt = rmt(v); if (nm && mt > 0) mMap.set(nm, (mMap.get(nm) || 0) + mt); }
         }
-        if (tok > maxDayTok) maxDayTok = tok;
-        if (tok > 0 || ses > 0) activeDays += 1;
-        sumDailySessions += ses; winTokens += tok; winInput += inp; winCacheRead += cr;
-        cellData.push({ spec, sessions: ses, tokens: tok });
+        if (tok > maxTok) maxTok = tok; if (tok > 0 || ses > 0) actDays += 1;
+        sumSes += ses; wTok += tok; wIn += inp; wCr += cr; cData.push({ spec, sessions: ses, tokens: tok });
       }
+      const cumS = rn(usage?.sessions), cumT = rn(usage?.totalTokens ?? usage?.tokens ?? usage?.total), hasCum = cumS > 0 || cumT > 0;
+      const wSes = hasIds ? sesSet.size : (cumS > 0 ? Math.min(sumSes, cumS) : sumSes), hasPer = wSes > 0 || wTok > 0;
+      const cDen = wIn + wCr, pCache = cDen > 0 ? Math.round((wCr / cDen) * 100) : null;
 
-      const cumSessions = readNum(usage?.sessions), cumTokens = readNum(usage?.totalTokens ?? usage?.tokens ?? usage?.total);
-      const hasCumulative = cumSessions > 0 || cumTokens > 0;
-      const winSessions = hasSessionIds ? winSessionSet.size : (cumSessions > 0 ? Math.min(sumDailySessions, cumSessions) : sumDailySessions);
-      const hasPeriodData = winSessions > 0 || winTokens > 0;
-      const cacheDenom = winInput + winCacheRead, periodCachePct = cacheDenom > 0 ? Math.round((winCacheRead / cacheDenom) * 100) : null;
-
-      let kpiOut, heatSubText, modelsTagText, modelItems = [], emptyModelLabel = `${periodLabel}暂无模型用量`, emptyModelPct = '0%';
+      let kpi, hSub, mTag, mItems = [], empLbl = `${pLbl}暂无模型用量`, empPct = '0%';
       if (!usage) {
-        kpiOut = [{ val: '—', delta: '等待同步' }, { val: '—', delta: '等待同步' }, { val: '—', delta: '等待同步' }];
-        heatSubText = '等待本地用量同步'; modelsTagText = '等待同步'; emptyModelLabel = '等待本地用量同步'; emptyModelPct = '—';
-      } else if (hasPeriodData) {
-        kpiOut = [{ val: String(winSessions), delta: periodLabel }, { val: formatTok(winTokens), delta: periodLabel }, { val: periodCachePct != null ? `${periodCachePct}%` : '—', delta: periodCachePct != null ? '实测命中' : '暂无' }];
-        heatSubText = `活跃 ${activeDays} 天 · 共 ${formatTok(winTokens)} tokens`;
-        if (periodModelMap.size > 0) {
-          modelsTagText = periodLabel;
-          modelItems = [...periodModelMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name, tokens]) => ({ name, tokens }));
-        } else { modelsTagText = `${periodLabel} · 无明细`; emptyModelLabel = '当前周期无分模型明细'; emptyModelPct = '—'; }
-      } else if (hasDailyMap) {
-        kpiOut = [{ val: '0', delta: `${periodLabel} · 零活动` }, { val: '0', delta: `${periodLabel} · 零活动` }, { val: '—', delta: '零活动' }];
-        heatSubText = hasCumulative ? `${periodLabel}无活跃记录 · 累计 ${cumSessions} 次会话` : `${periodLabel}无活跃记录`;
-        modelsTagText = `${periodLabel} · 零活动`;
-      } else if (hasCumulative) {
-        kpiOut = [{ val: cumSessions > 0 ? String(cumSessions) : '—', delta: '全部累计' }, { val: cumTokens > 0 ? formatTok(cumTokens) : '—', delta: '全部累计' }, { val: usage.cachePct != null ? `${usage.cachePct}%` : '—', delta: usage.cachePct != null ? '累计命中' : '暂无' }];
-        heatSubText = '暂无按日明细 · 仅汇总累计';
-        modelItems = Array.isArray(usage.models) ? usage.models.map((m) => ({ name: String(m?.name || m?.id || '').trim(), tokens: readModelTok(m) })).filter((m) => m.name && m.tokens > 0).slice(0, 4) : [];
-        modelsTagText = modelItems.length ? '全部累计' : '全部累计 · 无明细'; emptyModelLabel = '暂无分模型明细'; emptyModelPct = '—';
-      } else {
-        kpiOut = [{ val: '0', delta: periodLabel }, { val: '0', delta: periodLabel }, { val: '—', delta: '暂无' }];
-        heatSubText = `${periodLabel}无活跃记录`; modelsTagText = `${periodLabel} · 零活动`;
-      }
+        kpi = [['—', '等待同步'], ['—', '等待同步'], ['—', '等待同步']]; hSub = '等待本地用量同步'; mTag = '等待同步'; empLbl = '等待本地用量同步'; empPct = '—';
+      } else if (hasPer) {
+        kpi = [[String(wSes), pLbl], [formatTok(wTok), pLbl], [pCache != null ? `${pCache}%` : '—', pCache != null ? '实测命中' : '暂无']];
+        hSub = `活跃 ${actDays} 天 · 共 ${formatTok(wTok)} tokens`;
+        if (mMap.size > 0) { mTag = pLbl; mItems = [...mMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name, tokens]) => ({ name, tokens })); }
+        else { mTag = `${pLbl} · 无明细`; empLbl = '当前周期无分模型明细'; empPct = '—'; }
+      } else if (hasDaily) {
+        kpi = [['0', `${pLbl} · 零活动`], ['0', `${pLbl} · 零活动`], ['—', '零活动']];
+        hSub = hasCum ? `${pLbl}无活跃记录 · 累计 ${cumS} 次会话` : `${pLbl}无活跃记录`; mTag = `${pLbl} · 零活动`;
+      } else if (hasCum) {
+        kpi = [[cumS > 0 ? String(cumS) : '—', '全部累计'], [cumT > 0 ? formatTok(cumT) : '—', '全部累计'], [usage.cachePct != null ? `${usage.cachePct}%` : '—', usage.cachePct != null ? '累计命中' : '暂无']];
+        hSub = '暂无按日明细 · 仅汇总累计';
+        mItems = Array.isArray(usage.models) ? usage.models.map((m) => ({ name: String(m?.name || m?.id || '').trim(), tokens: rmt(m) })).filter((m) => m.name && m.tokens > 0).slice(0, 4) : [];
+        mTag = mItems.length ? '全部累计' : '全部累计 · 无明细'; empLbl = '暂无分模型明细'; empPct = '—';
+      } else { kpi = [['0', pLbl], ['0', pLbl], ['—', '暂无']]; hSub = `${pLbl}无活跃记录`; mTag = `${pLbl} · 零活动`; }
 
-      const kpiVals = overviewDock.querySelectorAll?.('.hv4-kpi-val') || [], kpiDeltas = overviewDock.querySelectorAll?.('.hv4-kpi-delta') || [];
-      for (let i = 0; i < kpiVals.length && i < kpiOut.length; i += 1) {
-        kpiVals[i].textContent = kpiOut[i].val; if (kpiVals[i].dataset) kpiVals[i].dataset.rollVal = kpiOut[i].val;
-        if (kpiDeltas[i]) kpiDeltas[i].textContent = kpiOut[i].delta;
-      }
-      const heatTitle = overviewDock.querySelector?.('.is-heatmap .hv4-subcard-title'), heatSub = overviewDock.querySelector?.('.is-heatmap .hv4-subcard-sub');
-      if (heatTitle) heatTitle.textContent = `${periodLabel}活跃脉搏`;
-      if (heatSub) heatSub.textContent = heatSubText;
+      const kV = qsa(oDock, '.hv4-kpi-val'), kD = qsa(oDock, '.hv4-kpi-delta');
+      for (let i = 0; i < kV.length && i < kpi.length; i += 1) { kV[i].textContent = kpi[i][0]; if (kV[i].dataset) kV[i].dataset.rollVal = kpi[i][0]; if (kD[i]) kD[i].textContent = kpi[i][1]; }
+      const ht = qs(oDock, '.is-heatmap .hv4-subcard-title'), hs = qs(oDock, '.is-heatmap .hv4-subcard-sub');
+      if (ht) ht.textContent = `${pLbl}活跃脉搏`; if (hs) hs.textContent = hSub;
 
-      const heatGrid = overviewDock.querySelector?.('.hv4-pixel-heat-grid');
-      if (heatGrid && typeof doc?.createElement === 'function') {
-        heatGrid.setAttribute('data-period', period);
-        heatGrid.style?.setProperty?.('--heat-cols', String(gridSpec.cols));
-        heatGrid.style?.setProperty?.('--heat-rows', String(gridSpec.rows));
-        const frag = typeof doc.createDocumentFragment === 'function' ? doc.createDocumentFragment() : null, dotsOut = [];
-        for (const cd of cellData) {
+      const grid = qs(oDock, '.hv4-pixel-heat-grid');
+      if (grid && typeof doc?.createElement === 'function') {
+        sa(grid, 'data-period', period); grid.style?.setProperty?.('--heat-cols', String(gSpec.cols)); grid.style?.setProperty?.('--heat-rows', String(gSpec.rows));
+        const frag = typeof doc.createDocumentFragment === 'function' ? doc.createDocumentFragment() : null, out = [];
+        for (const cd of cData) {
           const sp = cd.spec, dot = doc.createElement('button');
-          dot.type = 'button'; dot.className = 'hv4-pixel-dot'; dot.setAttribute('data-ag-prism-theme-pack-owned', '1');
-          dot.setAttribute('data-col', String(sp.col)); dot.setAttribute('data-row', String(sp.row));
-          if (sp.iso) dot.setAttribute('data-date', sp.iso);
-          let lv = 0, tipSub = '0 次本地会话';
-          if (sp.future) { dot.setAttribute('data-future', 'true'); tipSub = '未来日期'; }
-          else if (!usage) tipSub = '等待本地用量同步';
-          else if (!hasDailyMap) tipSub = '暂无按日明细';
-          else if (cd.tokens > 0 && maxDayTok > 0) { const ratio = cd.tokens / maxDayTok; lv = ratio > 0.75 ? 4 : ratio > 0.45 ? 3 : ratio > 0.2 ? 2 : 1; tipSub = `${cd.sessions} 次会话 · ${formatTok(cd.tokens)} tokens`; }
-          else if (cd.sessions > 0) { lv = 1; tipSub = `${cd.sessions} 次会话`; }
-          dot.setAttribute('data-lv', String(lv)); dot.setAttribute('aria-label', `${sp.label}：${tipSub}`);
-          dot.setAttribute('data-real-tip-title', sp.label); dot.setAttribute('data-real-tip-sub', tipSub);
-          if (frag) frag.appendChild(dot); else dotsOut.push(dot);
+          dot.type = 'button'; dot.className = 'hv4-pixel-dot'; sa(dot, 'data-ag-prism-theme-pack-owned', '1'); sa(dot, 'data-col', sp.col); sa(dot, 'data-row', sp.row);
+          if (sp.iso) sa(dot, 'data-date', sp.iso);
+          let lv = 0, ts = '0 次本地会话';
+          if (sp.future) { sa(dot, 'data-future', 'true'); ts = '未来日期'; }
+          else if (!usage) ts = '等待本地用量同步'; else if (!hasDaily) ts = '暂无按日明细';
+          else if (cd.tokens > 0 && maxTok > 0) { const rt = cd.tokens / maxTok; lv = rt > 0.75 ? 4 : rt > 0.45 ? 3 : rt > 0.2 ? 2 : 1; ts = `${cd.sessions} 次会话 · ${formatTok(cd.tokens)} tokens`; }
+          else if (cd.sessions > 0) { lv = 1; ts = `${cd.sessions} 次会话`; }
+          sa(dot, 'data-lv', lv); sa(dot, 'aria-label', `${sp.label}：${ts}`); sa(dot, 'data-real-tip-title', sp.label); sa(dot, 'data-real-tip-sub', ts);
+          if (frag) frag.appendChild(dot); else out.push(dot);
         }
-        if (frag && typeof heatGrid.replaceChildren === 'function') heatGrid.replaceChildren(frag);
-        else if (typeof heatGrid.replaceChildren === 'function') heatGrid.replaceChildren(...dotsOut);
+        if (frag && typeof grid.replaceChildren === 'function') grid.replaceChildren(frag); else grid.replaceChildren?.(...out);
       }
 
-      const modelsTag = overviewDock.querySelector?.('.hv4-subcard-pill'); if (modelsTag) modelsTag.textContent = modelsTagText;
-      const rows = overviewDock.querySelectorAll?.('.hv4-model-bar-row') || [], modelSum = modelItems.reduce((a, m) => a + (m.tokens || 0), 0);
+      const mtEl = qs(oDock, '.hv4-subcard-pill'); if (mtEl) mtEl.textContent = mTag;
+      const rows = qsa(oDock, '.hv4-model-bar-row'), mSum = mItems.reduce((a, m) => a + (m.tokens || 0), 0);
       for (let i = 0; i < rows.length; i += 1) {
-        const row = rows[i], nameEl = row.querySelector?.('.hv4-model-bar-name'), pctEl = row.querySelector?.('.hv4-model-bar-pct'), fillEl = row.querySelector?.('.hv4-model-bar-fill'), item = modelItems[i] || null;
-        if (item && modelSum > 0) {
-          row.hidden = false; const pct = Math.max(1, Math.round((item.tokens / modelSum) * 100));
-          if (nameEl) nameEl.textContent = item.name;
-          if (pctEl) { pctEl.textContent = `${pct}%`; if (pctEl.dataset) pctEl.dataset.rollVal = `${pct}%`; }
-          fillEl?.style?.setProperty?.('--pct', `${pct}%`);
-        } else if (i === 0 && modelItems.length === 0) {
-          row.hidden = false;
-          if (nameEl) nameEl.textContent = emptyModelLabel;
-          if (pctEl) { pctEl.textContent = emptyModelPct; if (pctEl.dataset) pctEl.dataset.rollVal = emptyModelPct; }
-          fillEl?.style?.setProperty?.('--pct', '0%');
+        const row = rows[i], nEl = qs(row, '.hv4-model-bar-name'), pEl = qs(row, '.hv4-model-bar-pct'), fEl = qs(row, '.hv4-model-bar-fill'), it = mItems[i] || null;
+        if (it && mSum > 0) {
+          row.hidden = false; const pct = Math.max(1, Math.round((it.tokens / mSum) * 100));
+          if (nEl) nEl.textContent = it.name; if (pEl) { pEl.textContent = `${pct}%`; if (pEl.dataset) pEl.dataset.rollVal = `${pct}%`; } fEl?.style?.setProperty?.('--pct', `${pct}%`);
+        } else if (i === 0 && mItems.length === 0) {
+          row.hidden = false; if (nEl) nEl.textContent = empLbl; if (pEl) { pEl.textContent = empPct; if (pEl.dataset) pEl.dataset.rollVal = empPct; } fEl?.style?.setProperty?.('--pct', '0%');
         } else {
-          row.hidden = true;
-          if (nameEl) nameEl.textContent = '';
-          if (pctEl) { pctEl.textContent = ''; if (pctEl.dataset) pctEl.dataset.rollVal = ''; }
-          fillEl?.style?.setProperty?.('--pct', '0%');
+          row.hidden = true; if (nEl) nEl.textContent = ''; if (pEl) { pEl.textContent = ''; if (pEl.dataset) pEl.dataset.rollVal = ''; } fEl?.style?.setProperty?.('--pct', '0%');
         }
       }
     }
 
     const hydrateAll = () => { hydrateQuotas(); hydrateOverview(); };
-    if (overviewDock) addL(overviewDock, 'click', (ev) => { if (!ev?.target?.closest?.('.hv4-period-btn')) return; hydrateOverview(); root.requestAnimationFrame?.(() => hydrateOverview()); }, false);
+    if (oDock) addL(oDock, 'click', (ev) => { if (!ev?.target?.closest?.('.hv4-period-btn')) return; hydrateOverview(); root.requestAnimationFrame?.(() => hydrateOverview()); }, false);
     function open(kind) {
       if (destroyed) return;
       activeKind = kind === activeKind ? null : kind;
-      hideRealTooltip(); raw.open(activeKind); hydrateAll(); syncIslandGeometry();
+      hideTip(); raw.open(activeKind); hydrateAll(); syncGeom();
       if (activeKind === 'overview') mods.prismCompat?.requestUsageSummary?.(() => hydrateOverview());
       opts.onStateChange?.(activeKind);
     }
-    function close() { if (destroyed || activeKind === null) return; activeKind = null; hideRealTooltip(); raw.open(null); opts.onStateChange?.(null); }
+    function close() { if (destroyed || activeKind === null) return; activeKind = null; hideTip(); raw.open(null); opts.onStateChange?.(null); }
 
-    hydrateAll(); syncIslandGeometry();
+    hydrateAll(); syncGeom();
     return {
       open, close, getActive: () => activeKind, getTopCenterAnchor: () => raw.getTopCenterAnchor?.() || null,
-      refresh() { if (!destroyed) { hydrateAll(); syncIslandGeometry(); } }, syncPosition: syncIslandGeometry,
-      contains: (t) => Boolean(t && (quotasDock?.contains?.(t) || overviewDock?.contains?.(t))),
+      refresh() { if (!destroyed) { hydrateAll(); syncGeom(); } }, syncPosition: syncGeom,
+      contains: (t) => Boolean(t && (qDock?.contains?.(t) || oDock?.contains?.(t))),
       destroy() {
-        if (destroyed) return; destroyed = true; activeKind = null; hideRealTooltip();
+        if (destroyed) return; destroyed = true; activeKind = null; hideTip();
         for (const id of timers) root.clearTimeout?.(id); timers.clear();
         for (const [el, evt, fn, cap] of listeners) { try { el?.removeEventListener?.(evt, fn, cap); } catch {} }
         listeners.length = 0; try { raw.destroy?.(); } catch {}
@@ -484,6 +420,101 @@
     };
   }
 
-  mods.homeHelpers = { PRESET_IDS, PRESET_SPECS, CLOCK_SHAPES, CLOCK_SHAPE_LABELS, SKIN_LIGHT_WHIP_RGB, normalizePresetId, normalizeClockShape, resolveStudio, buildClockPath, interpolateClockPath, computeAnalogDotAvoidDeg, createWingPianoController };
+  /* T-02: Persistent document.body Fullscreen M3E 3-Layer Giant Petals Surge (0fps idle, survives .agy-home unmount) */
+  function createHomeSurgeController(getDoc) {
+    const docRef = () => (typeof getDoc === 'function' ? getDoc() : root.document);
+    const LY = [[0, 8, 0.095, 0.2], [0.14, 6, 0.088, 1.1], [0.28, 10, 0.072, 2.0]];
+    const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    let cv = null, ctx = null, raf = 0, anim = null, lastPreset = 'terracotta', lastOrigin = null, triggers = 0;
+
+    function blocked(d) {
+      if (!d?.body || d.hidden) return true;
+      const h = d.documentElement;
+      return h?.getAttribute?.('data-ag-borealis-motion') === 'off' || h?.getAttribute?.('data-ag-cs-motion') === 'off'
+        || h?.getAttribute?.('data-has-browser-hole') === 'true' || Boolean(d.querySelector?.('[data-has-browser-hole="true"]'));
+    }
+    function prep(d) {
+      if (!d?.body) return null;
+      if (!cv || cv.ownerDocument !== d) {
+        cv?.remove?.(); cv = d.createElement('canvas'); cv.id = 'ag-br-home-surge-canvas'; cv.className = 'ag-br-home-surge-global';
+        cv.setAttribute('data-ag-prism-theme-pack-owned', '1'); cv.setAttribute('aria-hidden', 'true');
+        cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147482920;display:none;';
+        ctx = cv.getContext?.('2d', { alpha: true }) || null;
+      }
+      if (!cv.isConnected) d.body.appendChild(cv);
+      const vw = Math.max(320, Number(root.innerWidth) || 1280), vh = Math.max(240, Number(root.innerHeight) || 800), dpr = Math.min(Number(root.devicePixelRatio) || 1, 2);
+      const pw = Math.round(vw * dpr), ph = Math.round(vh * dpr);
+      if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+      return { vw, vh, dpr };
+    }
+    function paintPetals(c, u, cols, cx, cy, vw, vh, rev) {
+      const maxR = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy)) + 160;
+      for (let li = 0; li < 3; li += 1) {
+        const [dl, pet, amp, rot] = LY[li], raw = c01((u - dl) / (1 - dl)), lu = rev ? 1 - raw : raw;
+        if (lu <= 0.005) continue;
+        const rad = (rev ? 0.14 + 0.86 * ease(lu) : ease(lu)) * maxR, aS = (1 - lu * 0.62) * amp, pts = [];
+        for (let i = 0; i < 48; i += 1) {
+          const a = (i / 48) * Math.PI * 2, pw = Math.pow(Math.abs(Math.cos(a * pet * 0.5 + rot + (rev ? -raw * 1.2 : lu * 1.4))), 0.65);
+          const r = rad * (1 - aS * 0.55 + aS * 1.25 * pw);
+          pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+        }
+        c.fillStyle = cols[li] || cols[0]; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 0; i < 48; i += 1) {
+          const p0 = pts[(i + 47) % 48], p1 = pts[i], p2 = pts[(i + 1) % 48], p3 = pts[(i + 2) % 48];
+          c.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
+        }
+        c.closePath(); c.fill();
+      }
+    }
+    function clear() {
+      if (raf) { root.cancelAnimationFrame?.(raf); raf = 0; }
+      anim = null;
+      if (ctx && cv) { try { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); } catch {} }
+      if (cv?.style) cv.style.display = 'none';
+    }
+    function draw(nowMs, forceU) {
+      if (!anim) return false;
+      const d = docRef();
+      if (blocked(d)) { const cb = anim.cb; clear(); cb?.(); return false; }
+      const dim = prep(d); if (!dim) { clear(); return false; }
+      const u = typeof forceU === 'number' ? forceU : c01((nowMs - anim.t0) / anim.dur);
+      if (ctx) {
+        ctx.save(); ctx.setTransform(dim.dpr, 0, 0, dim.dpr, 0, 0); ctx.clearRect(0, 0, dim.vw, dim.vh);
+        if (anim.rev) { ctx.globalAlpha = (1 - ease(u)) * 0.92; paintPetals(ctx, u, anim.cols, anim.ox, anim.oy, dim.vw, dim.vh, true); }
+        else if (u < 0.54) { ctx.globalAlpha = 1; paintPetals(ctx, c01(u / 0.54), anim.cols, anim.ox, anim.oy, dim.vw, dim.vh, false); }
+        else { ctx.globalAlpha = 1 - ease(c01((u - 0.54) / 0.46)); paintPetals(ctx, 1, anim.cols, anim.ox, anim.oy, dim.vw, dim.vh, false); }
+        ctx.restore();
+      }
+      if (u >= 1) { const cb = anim.cb; clear(); cb?.(); return false; }
+      return true;
+    }
+    function kick(rev, ox, oy, preset, opts) {
+      const o = preset && typeof preset === 'object' ? preset : (opts || {}), pIn = typeof preset === 'string' ? preset : o.preset;
+      const d = docRef(), pid = normalizePresetId(pIn || d?.documentElement?.getAttribute?.('data-ag-borealis-preset') || lastPreset);
+      lastPreset = pid;
+      if (blocked(d)) { o.onComplete?.(); return false; }
+      const dim = prep(d); if (!dim) { o.onComplete?.(); return false; }
+      const s = resolveStudio(pid), cx = Number.isFinite(ox) ? ox : (Number.isFinite(o.x) ? o.x : dim.vw * 0.6), cy = Number.isFinite(oy) ? oy : (Number.isFinite(o.y) ? o.y : dim.vh * 0.34);
+      lastOrigin = { x: Math.round(cx), y: Math.round(cy) }; triggers += 1;
+      if (raf) { root.cancelAnimationFrame?.(raf); raf = 0; }
+      cv.style.display = 'block';
+      anim = { rev, ox: cx, oy: cy, t0: root.performance?.now?.() ?? Date.now(), dur: Math.max(200, Number(o.durationMs) || (rev ? 420 : 540)), cols: rev ? [s.fluid.leftArch, s.fluid.podiumColor, s.fluid.baseBg] : s.fluid.surgeM3E, cb: typeof o.onComplete === 'function' ? o.onComplete : null };
+      draw(anim.t0, rev ? 0.02 : 0.06);
+      if (typeof root.requestAnimationFrame === 'function') { const tick = (ts) => { raf = 0; if (draw(ts)) raf = root.requestAnimationFrame(tick); }; raf = root.requestAnimationFrame(tick); }
+      else { clear(); o.onComplete?.(); }
+      return true;
+    }
+    return {
+      triggerSendBreakthrough: (x, y, preset, opts) => kick(false, x, y, preset, opts),
+      playReturnBloom: (preset, opts) => kick(true, opts?.x, opts?.y, preset, opts),
+      clear, isActive: () => Boolean(anim),
+      getDebugState: () => ({ active: Boolean(anim), mode: anim ? (anim.rev ? 'return' : 'send') : null, lastPreset, lastOrigin, triggerCount: triggers, canvasMounted: Boolean(cv && cv.isConnected) }),
+      destroy() { clear(); cv?.remove?.(); cv = null; ctx = null; },
+    };
+  }
+
+  mods.homeHelpers = { PRESET_IDS, PRESET_SPECS, CLOCK_SHAPES, CLOCK_SHAPE_LABELS, SKIN_LIGHT_WHIP_RGB, normalizePresetId, normalizeClockShape, resolveStudio, buildClockPath, interpolateClockPath, computeAnalogDotAvoidDeg, createWingPianoController, createHomeSurgeController };
+  mods.homeSurge = mods.homeSurge || createHomeSurgeController();
   mods.createHomeStatsPopoversController = createHomeStatsPopoversController;
 })(typeof window !== 'undefined' ? window : globalThis);

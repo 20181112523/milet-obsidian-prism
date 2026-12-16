@@ -32,6 +32,7 @@
     let lastViewKey = '';
     let lastViewWasHome = false;
     let lastHomeSendAt = 0;
+    let lastReturnBloomAt = 0;
     let transitionCount = 0;
     let lastTransitionMode = 'none';
     let swarmPill = null;
@@ -151,20 +152,29 @@
     }
     mods.showBorealisToast = showBorealisToast;
 
+    function fireHomeReturnBloom() {
+      if (destroyed || isSuspended()) return;
+      const now = Date.now();
+      if (now - lastReturnBloomAt < 350) return;
+      lastReturnBloomAt = now;
+      const preset = doc?.documentElement?.getAttribute?.('data-ag-borealis-preset') || 'terracotta';
+      try { mods.homeSurge?.playReturnBloom?.(preset); } catch {}
+    }
+
     function isSubagentNodeRunning(node) {
       if (!node || node.isConnected === false) return false;
       if (node.getAttribute?.('data-ag-sub-running') === '1') return true;
       if (node.getAttribute?.('aria-busy') === 'true') return true;
       if (node.getAttribute?.('data-running') === 'true' || node.getAttribute?.('data-state') === 'running') return true;
       if (node.querySelector?.('.ag-br-status-slot[data-state="thinking"], .ag-br-status-slot[data-state="task"], .ag-br-status-slot[data-state="tool"], [data-ag-br-status="thinking"], [data-ag-br-status="task"], [data-ag-br-status="tool"]')) return true;
-      const spinner = node.querySelector?.('[data-testid="status-loading-spinner"]');
-      if (spinner && spinner.getAttribute?.('data-ag-br-hidden-native') !== '1' && spinner.style?.display !== 'none') return true;
+      const spinner = node.querySelector?.('[data-testid="status-loading-spinner"], .animate-spin');
+      if (spinner && spinner.isConnected !== false && !spinner.hidden && spinner.style?.display !== 'none') return true;
       return false;
     }
 
     function detectSwarmStats() {
       if (!doc?.querySelectorAll) return { visible: false, active: 0, total: 0 };
-      const subNodes = doc.querySelectorAll('[data-testid="subagent-node"]');
+      const subNodes = doc.querySelectorAll('[data-testid="subagent-node"], [data-ag-br-swarm-glyph="1"]');
       const seen = new Set();
       let active = 0;
       for (let i = 0; i < subNodes.length; i += 1) {
@@ -295,9 +305,10 @@
 
       if (isSuspended()) return;
 
-      /* Path 4: Workspace -> Return Home (micro-shrink departure veil + layered bloom) */
+      /* Path 4: Workspace -> Return Home (micro-shrink departure veil + layered surge return bloom) */
       if (view.isHome) {
         lastTransitionMode = 'return-home';
+        fireHomeReturnBloom();
         spawnDepartureVeil('return-home', 260);
         try { onHomeReturn?.(); } catch {}
         if (typeof view.el.animate === 'function') {
@@ -475,6 +486,15 @@
       lastHomeSendAt = Math.max(lastHomeSendAt, at);
       if (ev?.detail?.box) triggerSendRipple(ev.detail.box);
     };
+    const onNavClickCapture = (ev) => {
+      if (destroyed || isSuspended()) return;
+      const tgt = ev?.target && typeof ev.target.closest === 'function' ? ev.target : ev?.target?.parentNode;
+      const navBtn = tgt?.closest?.('[data-testid="new-conversation-button"], [data-testid="home-button"], [aria-label="New conversation"], [aria-label*="\u65b0\u5efa\u5bf9\u8bdd"]');
+      if (!navBtn) return;
+      if (!doc?.querySelector?.('.agy-home') && doc?.querySelector?.('[data-testid="conversation-view"]')) {
+        fireHomeReturnBloom();
+      }
+    };
 
     doc?.addEventListener?.('focusin', onFocusIn, true);
     doc?.addEventListener?.('focusout', onFocusOut, true);
@@ -483,6 +503,7 @@
     doc?.addEventListener?.('dragleave', onDragLeave, true);
     doc?.addEventListener?.('drop', onDrop, true);
     doc?.addEventListener?.('dragend', onDragEnd, true);
+    doc?.addEventListener?.('click', onNavClickCapture, true);
     root.addEventListener?.('dragend', onDragEnd, true);
     root.addEventListener?.('blur', onDragEnd);
     root.addEventListener?.('ag-borealis-home-send', onHomeSendEv);
@@ -510,6 +531,7 @@
         doc?.removeEventListener?.('dragleave', onDragLeave, true);
         doc?.removeEventListener?.('drop', onDrop, true);
         doc?.removeEventListener?.('dragend', onDragEnd, true);
+        doc?.removeEventListener?.('click', onNavClickCapture, true);
         root.removeEventListener?.('dragend', onDragEnd, true);
         root.removeEventListener?.('blur', onDragEnd);
         root.removeEventListener?.('ag-borealis-home-send', onHomeSendEv);

@@ -189,34 +189,29 @@ void main(){
     const scrim = doc.createElement('span');
     scrim.className = 'ag-br-orb-scrim';
     layer.appendChild(scrim);
-
-    const gArrow = svgEl(doc, 'svg', { class: 'ag-br-orb-glyph ag-br-orb-g-arrow', width: 16, height: 16, viewBox: '0 0 18 18', fill: 'none' });
-    gArrow.appendChild(svgEl(doc, 'path', { d: 'M9 13.75V4.45', stroke: '#ffffff', 'stroke-width': 2.15, 'stroke-linecap': 'round' }));
-    gArrow.appendChild(svgEl(doc, 'path', { d: 'M5.15 8.15L9 4.2L12.85 8.15', stroke: '#ffffff', 'stroke-width': 2.15, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-
-    const gVoice = svgEl(doc, 'svg', { class: 'ag-br-orb-glyph ag-br-orb-g-voice', width: 16, height: 16, viewBox: '0 0 18 18', fill: 'none' });
-    gVoice.appendChild(svgEl(doc, 'rect', { class: 'ag-br-voice-bar ag-br-vb1', x: 3.35, y: 6.1, width: 2.35, height: 5.8, rx: 1.18, fill: '#ffffff' }));
-    gVoice.appendChild(svgEl(doc, 'rect', { class: 'ag-br-voice-bar ag-br-vb2', x: 7.82, y: 3.6, width: 2.35, height: 10.8, rx: 1.18, fill: '#ffffff' }));
-    gVoice.appendChild(svgEl(doc, 'rect', { class: 'ag-br-voice-bar ag-br-vb3', x: 12.3, y: 6.1, width: 2.35, height: 5.8, rx: 1.18, fill: '#ffffff' }));
-
-    const gStop = svgEl(doc, 'svg', { class: 'ag-br-orb-glyph ag-br-orb-g-stop', width: 16, height: 16, viewBox: '0 0 18 18', fill: 'none' });
-    gStop.appendChild(svgEl(doc, 'rect', { x: 5, y: 5, width: 8, height: 8, rx: 2.15, fill: '#ffffff' }));
-
-    const gSteer = svgEl(doc, 'svg', { class: 'ag-br-orb-glyph ag-br-orb-g-steer', width: 21, height: 16, viewBox: '0 0 22 18', fill: 'none' });
-    gSteer.appendChild(svgEl(doc, 'path', { d: 'M3.2 6.8H8.4', stroke: '#ffffff', 'stroke-width': 2.05, 'stroke-linecap': 'round' }));
-    gSteer.appendChild(svgEl(doc, 'path', { d: 'M3.2 11.2H6.9', stroke: '#ffffff', 'stroke-width': 2.05, 'stroke-linecap': 'round' }));
-    gSteer.appendChild(svgEl(doc, 'path', { d: 'M14.7 13.4V4.75', stroke: '#ffffff', 'stroke-width': 2.05, 'stroke-linecap': 'round' }));
-    gSteer.appendChild(svgEl(doc, 'path', { d: 'M11.6 7.85L14.7 4.55L17.8 7.85', stroke: '#ffffff', 'stroke-width': 2.05, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-
-    const gWait = svgEl(doc, 'svg', { class: 'ag-br-orb-glyph ag-br-orb-g-waiting', width: 16, height: 16, viewBox: '0 0 18 18', fill: 'none' });
-    gWait.appendChild(svgEl(doc, 'circle', { class: 'ag-br-wait-dot ag-br-wait-d1', cx: 4.5, cy: 9, r: 1.5, fill: '#ffffff' }));
-    gWait.appendChild(svgEl(doc, 'circle', { class: 'ag-br-wait-dot ag-br-wait-d2', cx: 9, cy: 9, r: 1.5, fill: '#ffffff' }));
-    gWait.appendChild(svgEl(doc, 'circle', { class: 'ag-br-wait-dot ag-br-wait-d3', cx: 13.5, cy: 9, r: 1.5, fill: '#ffffff' }));
-
-    const gCheck = svgEl(doc, 'svg', { class: 'ag-br-orb-glyph ag-br-orb-g-check', width: 16, height: 16, viewBox: '0 0 18 18', fill: 'none' });
-    gCheck.appendChild(svgEl(doc, 'path', { d: 'M4.5 9.35L7.6 12.4L13.65 6.05', stroke: '#ffffff', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-
-    layer.appendChild(gArrow); layer.appendChild(gVoice); layer.appendChild(gStop); layer.appendChild(gSteer); layer.appendChild(gWait); layer.appendChild(gCheck);
+    const addG = (cls, w, vb, nodes) => {
+      const g = svgEl(doc, 'svg', { class: `ag-br-orb-glyph ${cls}`, width: w, height: 16, viewBox: vb, fill: 'none' });
+      for (let i = 0; i < nodes.length; i += 1) g.appendChild(svgEl(doc, nodes[i][0], nodes[i][1]));
+      layer.appendChild(g);
+    };
+    const st = (sw) => ({ stroke: '#ffffff', 'stroke-width': sw, 'stroke-linecap': 'round' });
+    addG('ag-br-orb-g-arrow', 16, '0 0 18 18', [['path', { d: 'M9 13.75V4.45', ...st(2.15) }], ['path', { d: 'M5.15 8.15L9 4.2L12.85 8.15', ...st(2.15), 'stroke-linejoin': 'round' }]]);
+    addG('ag-br-orb-g-voice', 16, '0 0 18 18', [
+      ['rect', { class: 'ag-br-voice-bar ag-br-vb1', x: 3.35, y: 6.1, width: 2.35, height: 5.8, rx: 1.18, fill: '#ffffff' }],
+      ['rect', { class: 'ag-br-voice-bar ag-br-vb2', x: 7.82, y: 3.6, width: 2.35, height: 10.8, rx: 1.18, fill: '#ffffff' }],
+      ['rect', { class: 'ag-br-voice-bar ag-br-vb3', x: 12.3, y: 6.1, width: 2.35, height: 5.8, rx: 1.18, fill: '#ffffff' }],
+    ]);
+    addG('ag-br-orb-g-stop', 16, '0 0 18 18', [['rect', { x: 5, y: 5, width: 8, height: 8, rx: 2.15, fill: '#ffffff' }]]);
+    addG('ag-br-orb-g-steer', 21, '0 0 22 18', [
+      ['path', { d: 'M3.2 6.8H8.4', ...st(2.05) }], ['path', { d: 'M3.2 11.2H6.9', ...st(2.05) }],
+      ['path', { d: 'M14.7 13.4V4.75', ...st(2.05) }], ['path', { d: 'M11.6 7.85L14.7 4.55L17.8 7.85', ...st(2.05), 'stroke-linejoin': 'round' }],
+    ]);
+    addG('ag-br-orb-g-waiting', 16, '0 0 18 18', [
+      ['circle', { class: 'ag-br-wait-dot ag-br-wait-d1', cx: 4.5, cy: 9, r: 1.5, fill: '#ffffff' }],
+      ['circle', { class: 'ag-br-wait-dot ag-br-wait-d2', cx: 9, cy: 9, r: 1.5, fill: '#ffffff' }],
+      ['circle', { class: 'ag-br-wait-dot ag-br-wait-d3', cx: 13.5, cy: 9, r: 1.5, fill: '#ffffff' }],
+    ]);
+    addG('ag-br-orb-g-check', 16, '0 0 18 18', [['path', { d: 'M4.5 9.35L7.6 12.4L13.65 6.05', ...st(2.2), 'stroke-linejoin': 'round' }]]);
     return layer;
   }
 
@@ -271,7 +266,36 @@ void main(){
   }
 
   const APPROVAL_SEL = '[data-testid="interaction-takeover-card"], [data-testid="side-question-panel"], [data-testid="ask-question-option"], [data-testid="changed-files-card"] button[data-diff-action="accept"]';
+  const BLOCKING_APPROVAL_SEL = '[data-testid="interaction-takeover-card"], [data-testid="side-question-panel"], [data-testid="ask-question-option"]';
   const ATTACHMENT_SEL = '[data-testid="attached-context-pill"], [data-testid="input-attachment"], [data-testid="user-message-document-chip"], [data-testid="quote-scope-pill"], [data-ag-attachment-chip="1"]';
+  const CANCEL_BTN_SEL = '[data-testid="input-cancel-button"], [data-testid="stop-button"], button[aria-label*="Stop generating" i], button[aria-label*="Stop generation" i]';
+  const LIVE_STREAM_SEL = '[data-ag-br-thinking-live="1"], [data-ag-cs-thought-streaming="1"], [data-op-thought-state="streaming"], [data-ag-cs-spark-streaming="1"], [data-testid="running-row"], [data-testid="step-plan"][data-ag-sp-running="1"], [data-testid="step-plan-item"][data-status="in_progress"], [data-testid="tool-call-row"][aria-busy="true"]';
+
+  function isConversationStreaming(box, doc) {
+    const cancel = box?.querySelector?.(CANCEL_BTN_SEL);
+    if (cancel && !cancel.hidden) return true;
+    const scope = box?.closest?.('[data-tiling-pane], [data-pane-id], [data-testid="conversation-view"]');
+    if (scope) {
+      const liveEl = scope.querySelector?.(LIVE_STREAM_SEL);
+      if (liveEl && !liveEl.closest?.('[data-testid="overview-panel"]')) return true;
+      const spinners = scope.querySelectorAll?.('[data-testid="status-loading-spinner"]');
+      if (spinners) {
+        for (let i = 0; i < spinners.length; i += 1) {
+          const sp = spinners[i];
+          if (!sp.hidden && sp.style?.display !== 'none' && !sp.closest?.('[data-testid="overview-panel"]')) return true;
+        }
+      }
+    }
+    const selRow = doc?.querySelector?.('[data-testid="conversation-row-sidebar"][data-selected="true"]');
+    if (selRow?.getAttribute?.('data-ag-cs-row-running') === '1') {
+      const cvs = doc?.querySelectorAll?.('[data-testid="conversation-view"]');
+      if (!cvs || cvs.length <= 1) return true;
+      const paneCid = scope?.getAttribute?.('data-cascade-id') || scope?.querySelector?.('[data-cascade-id]')?.getAttribute?.('data-cascade-id');
+      const rowCid = selRow.getAttribute('data-cascade-id');
+      if (paneCid && rowCid && paneCid === rowCid) return true;
+    }
+    return false;
+  }
 
   function findPendingApprovalCard(box, doc) {
     const scope = box?.closest?.('[data-tiling-pane], [data-pane-id], [data-testid="conversation-view"]') || doc;
@@ -427,7 +451,7 @@ void main(){
           return;
         }
         if (inst.state === 'running') {
-          const cancelBtn = box.querySelector?.('[data-testid="input-cancel-button"]');
+          const cancelBtn = box.querySelector?.(CANCEL_BTN_SEL);
           if (!isBtnClickable(cancelBtn)) return;
           inst.settleReason = 'abort';
           cancelBtn.click();
@@ -454,24 +478,12 @@ void main(){
         }
       };
 
-      btn.addEventListener('pointerenter', onEnter);
-      btn.addEventListener('pointermove', onMove, { passive: true });
-      btn.addEventListener('pointerleave', onLeave);
-      btn.addEventListener('pointerdown', onDown);
-      btn.addEventListener('pointerup', onUp);
-      btn.addEventListener('click', onClick);
+      const evs = [['pointerenter', onEnter], ['pointermove', onMove, { passive: true }], ['pointerleave', onLeave], ['pointerdown', onDown], ['pointerup', onUp], ['click', onClick]];
+      for (let i = 0; i < evs.length; i += 1) btn.addEventListener(evs[i][0], evs[i][1], evs[i][2]);
       inst.cleanup = () => {
         if (inst.settleTimer) { root.clearTimeout?.(inst.settleTimer); timers.delete(inst.settleTimer); inst.settleTimer = 0; }
-        btn.removeEventListener('pointerenter', onEnter);
-        btn.removeEventListener('pointermove', onMove);
-        btn.removeEventListener('pointerleave', onLeave);
-        btn.removeEventListener('pointerdown', onDown);
-        btn.removeEventListener('pointerup', onUp);
-        btn.removeEventListener('click', onClick);
-        if (inst.nativeBtn) {
-          inst.nativeBtn.removeAttribute('data-ag-br-native-send-hidden');
-          inst.nativeBtn.hidden = false;
-        }
+        for (let i = 0; i < evs.length; i += 1) btn.removeEventListener(evs[i][0], evs[i][1]);
+        if (inst.nativeBtn) { inst.nativeBtn.removeAttribute('data-ag-br-native-send-hidden'); inst.nativeBtn.hidden = false; }
         slot.remove();
       };
       return inst;
@@ -526,35 +538,28 @@ void main(){
 
     function detectInstState(inst) {
       const box = inst.box;
-      const hasCancel = Boolean(box.querySelector?.('[data-testid="input-cancel-button"]'));
+      const cancelEl = box.querySelector?.(CANCEL_BTN_SEL);
+      const hasCancel = Boolean(cancelEl && !cancelEl.hidden);
       const text = getComposerText(box);
       const hasDraft = text.length > 0 || hasComposerAttachments(box);
       const voicePhase = detectVoicePhase(box);
       inst.isHome = Boolean(box.closest?.('.agy-home'));
       inst.pendingApprovalEl = null;
+      const streaming = hasCancel || (!inst.isHome && isConversationStreaming(box, doc));
 
-      if (hasCancel) {
-        setInstState(inst, hasDraft ? 'steer' : 'running');
+      if (hasCancel) { setInstState(inst, hasDraft ? 'steer' : 'running'); return; }
+      if (streaming && hasDraft) { setInstState(inst, 'steer'); return; }
+      if (streaming) {
+        const blk = findPendingApprovalCard(box, doc);
+        if (blk && blk.matches?.(BLOCKING_APPROVAL_SEL)) { inst.pendingApprovalEl = blk; setInstState(inst, 'waiting'); return; }
+        setInstState(inst, 'running');
         return;
       }
-      if (inst.state === 'running' || inst.state === 'steer') {
-        setInstState(inst, 'settling', 'done');
-        return;
-      }
-      if (voicePhase === 'recording' || voicePhase === 'paused' || voicePhase === 'transcribing') {
-        setInstState(inst, 'voice');
-        return;
-      }
-      if (hasDraft) {
-        setInstState(inst, 'ready');
-        return;
-      }
+      if (inst.state === 'running' || inst.state === 'steer') { setInstState(inst, 'settling', 'done'); return; }
+      if (voicePhase === 'recording' || voicePhase === 'paused' || voicePhase === 'transcribing') { setInstState(inst, 'voice'); return; }
+      if (hasDraft) { setInstState(inst, 'ready'); return; }
       const approvalCard = !inst.isHome ? findPendingApprovalCard(box, doc) : null;
-      if (approvalCard) {
-        inst.pendingApprovalEl = approvalCard;
-        setInstState(inst, 'waiting');
-        return;
-      }
+      if (approvalCard) { inst.pendingApprovalEl = approvalCard; setInstState(inst, 'waiting'); return; }
       if (inst.state === 'settling') return;
       setInstState(inst, 'idle');
     }
@@ -570,7 +575,7 @@ void main(){
         }
       }
       for (const box of boxes) {
-        const nativeBtn = box.querySelector?.('[data-testid="input-cancel-button"], [data-testid="send-button"]');
+        const nativeBtn = box.querySelector?.('[data-testid="input-cancel-button"], [data-testid="stop-button"], [data-testid="send-button"]');
         if (!nativeBtn || !nativeBtn.parentElement) continue;
         let inst = instances.get(box);
         if (!inst) {
@@ -652,39 +657,25 @@ void main(){
         sr.canvas.width = Math.max(sr.canvas.width, w);
         sr.canvas.height = Math.max(sr.canvas.height, h);
       }
-      gl.useProgram(sr.prog);
-      gl.viewport(0, 0, w, h);
-      gl.uniform2f(sr.U.uRes, w, h);
-      gl.uniform3fv(sr.U.uLab, sr.labByTheme[pol]);
-      gl.uniform3fv(sr.U.uDormantLab, packPair(dormPair));
-      gl.uniform1f(sr.U.uGlow, pol === 'dark' ? 0.18 : 0.12);
-      gl.uniform1f(sr.U.uDormant, cur.dormant);
-      gl.uniform1f(sr.U.uScale, 1 / effScale);
-      gl.uniform1f(sr.U.uPhase, inst.phase);
-      gl.uniform1f(sr.U.uAspectX, effAspectX);
-      gl.uniform1f(sr.U.uWobble, reduced ? 0 : cur.wobble);
-      gl.uniform1f(sr.U.uChroma, cur.chroma);
-      gl.uniform1f(sr.U.uShift, cur.shift);
-      gl.uniform1f(sr.U.uInner, cur.inner);
-      gl.uniform1f(sr.U.uRim, cur.rim);
-      gl.uniform1f(sr.U.uSpec, cur.spec);
-      gl.uniform1f(sr.U.uAberr, cur.aberr);
+      const U = sr.U;
+      gl.useProgram(sr.prog); gl.viewport(0, 0, w, h); gl.uniform2f(U.uRes, w, h);
+      gl.uniform3fv(U.uLab, sr.labByTheme[pol]); gl.uniform3fv(U.uDormantLab, packPair(dormPair));
+      gl.uniform1f(U.uGlow, pol === 'dark' ? 0.18 : 0.12); gl.uniform1f(U.uDormant, cur.dormant);
+      gl.uniform1f(U.uScale, 1 / effScale); gl.uniform1f(U.uPhase, inst.phase);
+      gl.uniform1f(U.uAspectX, effAspectX); gl.uniform1f(U.uWobble, reduced ? 0 : cur.wobble);
+      gl.uniform1f(U.uChroma, cur.chroma); gl.uniform1f(U.uShift, cur.shift);
+      gl.uniform1f(U.uInner, cur.inner); gl.uniform1f(U.uRim, cur.rim);
+      gl.uniform1f(U.uSpec, cur.spec); gl.uniform1f(U.uAberr, cur.aberr);
       const rAlpha = reduced || dtMs <= 0 ? 1 : 1 - Math.exp(-dtMs / 110);
-      inst.reachX += (inst.targetReachX - inst.reachX) * rAlpha;
-      inst.reachY += (inst.targetReachY - inst.reachY) * rAlpha;
-      gl.uniform1f(sr.U.uSquashY, effSquashY);
-      gl.uniform2f(sr.U.uReach, reduced ? 0 : (inst.reachX + tr.reachX), reduced ? 0 : (inst.reachY + tr.reachY));
+      inst.reachX += (inst.targetReachX - inst.reachX) * rAlpha; inst.reachY += (inst.targetReachY - inst.reachY) * rAlpha;
+      gl.uniform1f(U.uSquashY, effSquashY);
+      gl.uniform2f(U.uReach, reduced ? 0 : (inst.reachX + tr.reachX), reduced ? 0 : (inst.reachY + tr.reachY));
       const ripActive = !reduced && (tr.rippleAlpha > 0.001 || (pAge >= 0 && pAge < 360));
-      gl.uniform1f(sr.U.uRippleR, tr.rippleAlpha > 0.001 ? tr.rippleR : (ripActive ? 1.02 + 0.42 * (pAge / 360) : 0));
-      gl.uniform1f(sr.U.uRippleAlpha, tr.rippleAlpha > 0.001 ? tr.rippleAlpha : (ripActive ? 0.34 * Math.sin((pAge / 360) * Math.PI) : 0));
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (inst.canvas.width !== w || inst.canvas.height !== h) {
-        inst.canvas.width = w; inst.canvas.height = h;
-      }
-      inst.ctx2d.clearRect(0, 0, w, h);
-      inst.ctx2d.drawImage(sr.canvas, 0, sr.canvas.height - h, w, h, 0, 0, w, h);
+      gl.uniform1f(U.uRippleR, tr.rippleAlpha > 0.001 ? tr.rippleR : (ripActive ? 1.02 + 0.42 * (pAge / 360) : 0));
+      gl.uniform1f(U.uRippleAlpha, tr.rippleAlpha > 0.001 ? tr.rippleAlpha : (ripActive ? 0.34 * Math.sin((pAge / 360) * Math.PI) : 0));
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (inst.canvas.width !== w || inst.canvas.height !== h) { inst.canvas.width = w; inst.canvas.height = h; }
+      inst.ctx2d.clearRect(0, 0, w, h); inst.ctx2d.drawImage(sr.canvas, 0, sr.canvas.height - h, w, h, 0, 0, w, h);
       drawCount += 1;
     }
 

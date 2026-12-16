@@ -713,3 +713,65 @@ test('Round 9: Google Sans Flex woff2 RPC, FontFace registration, Omni viewer th
   const sbSrc = fs.readFileSync(path.join(ROOT, 'vendor/sidebar-studio/sidebar-client.js'), 'utf8');
   assert.ok(sbSrc.includes('isBor ? CHAT_PULSE_MINIMAL_SHADOW_CSS.replace('));
 });
+
+test('Round 11 Ch30 manifests register icon-kit, swarm-glyphs, and account-hero in topological order and borealis-client wires lifecycle cleanly', () => {
+  const { BOREALIS_FILES } = require('../src/channels/builders-ch30.cjs');
+  const { THEME_PACK_SPECS } = require('../src/channels/channel-specs-theme-pack.cjs');
+  const { cacheSourcePaths } = require('../workbench/theme-pack-routes.cjs');
+  const routeFiles = cacheSourcePaths(ROOT).map((p) => path.relative(ROOT, p).replace(/\\/g, '/'));
+
+  for (const list of [BOREALIS_FILES, THEME_PACK_SPECS[0].files, routeFiles]) {
+    const idxIconKit = list.indexOf('vendor/borealis/borealis-icon-kit.js');
+    const idxIconsStatus = list.indexOf('vendor/borealis/borealis-icons-status.js');
+    const idxSwarmGlyphs = list.indexOf('vendor/borealis/borealis-swarm-glyphs.js');
+    const idxMasthead = list.indexOf('vendor/borealis/borealis-session-masthead.js');
+    const idxAccountHero = list.indexOf('vendor/borealis/borealis-account-hero.js');
+    const idxClient = list.indexOf('vendor/borealis/borealis-client.js');
+    assert.ok(idxIconKit >= 0 && idxIconKit < idxIconsStatus, 'borealis-icon-kit.js must precede borealis-icons-status.js');
+    assert.ok(idxSwarmGlyphs >= 0 && idxSwarmGlyphs < idxMasthead, 'borealis-swarm-glyphs.js must precede borealis-session-masthead.js');
+    assert.ok(idxAccountHero >= 0 && idxAccountHero < idxClient, 'borealis-account-hero.js must precede borealis-client.js');
+  }
+
+  const clientSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-client.js'), 'utf8');
+  const calls = { iconKitSync: 0, iconKitSusp: [], iconKitDestroy: 0, heroSync: 0, heroSusp: [], heroDestroy: 0, compatSusp: [] };
+  const htmlAttrs = new Map();
+  const doc = {
+    hidden: false,
+    documentElement: {
+      setAttribute: (k, v) => htmlAttrs.set(k, String(v)),
+      getAttribute: (k) => (htmlAttrs.has(k) ? htmlAttrs.get(k) : null),
+      removeAttribute: (k) => htmlAttrs.delete(k),
+      hasAttribute: (k) => htmlAttrs.has(k),
+    },
+    body: { classList: { contains: () => false } },
+    head: { appendChild() {} },
+    getElementById: () => null,
+    createElement: (tag) => ({ tagName: tag.toUpperCase(), style: {}, setAttribute() {}, remove() {} }),
+  };
+  const win = {
+    document: doc,
+    __agPrismBorealisCss: 'html{color:inherit}',
+    __agPrismBorealisModules: {
+      createPrismCompatController: () => ({ sync() {}, setSuspended: (s) => calls.compatSusp.push(s), destroy() {} }),
+      createIconKitController: () => ({ sync: () => { calls.iconKitSync += 1; }, setSuspended: (s) => calls.iconKitSusp.push(s), destroy: () => { calls.iconKitDestroy += 1; }, getDebugState: () => ({ ok: true }) }),
+      createAccountHeroController: () => ({ sync: () => { calls.heroSync += 1; }, setSuspended: (s) => calls.heroSusp.push(s), destroy: () => { calls.heroDestroy += 1; }, getDebugState: () => ({ ok: true }) }),
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  const ctx = vm.createContext({ window: win, globalThis: win, document: doc, Promise, JSON, Map, Set, Object, String, Boolean, Number, Math });
+  ctx.globalThis = win;
+  vm.runInContext(clientSrc, ctx);
+  win.__agPrismBorealis.syncConfig({ themeId: 'borealis', borealisHomePreset: 'terracotta', themeOverride: 'light', performanceMode: false });
+  assert.ok(calls.iconKitSync >= 1 && calls.heroSync >= 1);
+  win.__agPrismBorealis.syncConfig({ themeId: 'borealis', borealisHomePreset: 'terracotta', themeOverride: 'light', performanceMode: true });
+  assert.equal(calls.iconKitSusp.at(-1), true);
+  assert.equal(calls.heroSusp.at(-1), true);
+  assert.equal(calls.compatSusp.at(-1), true);
+  const dbg = win.__agPrismBorealis.getDebugState();
+  assert.deepEqual(dbg.iconKit, { ok: true });
+  assert.deepEqual(dbg.accountHero, { ok: true });
+  win.__agPrismBorealis.destroy();
+  assert.equal(calls.iconKitDestroy, 1);
+  assert.equal(calls.heroDestroy, 1);
+});

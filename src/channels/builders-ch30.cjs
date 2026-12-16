@@ -27,6 +27,7 @@ const BOREALIS_FILES = Object.freeze([
   'vendor/borealis/engines/borealis-kit-status.bundle.js',
   'vendor/borealis/engines/borealis-fluid-stage.bundle.js',
   'vendor/borealis/borealis-prism-compat.js',
+  'vendor/borealis/borealis-icon-kit.js',
   'vendor/borealis/borealis-icons-status.js',
   'vendor/borealis/borealis-action-orb.js',
   'vendor/borealis/borealis-model-fiber.js',
@@ -38,7 +39,9 @@ const BOREALIS_FILES = Object.freeze([
   'vendor/borealis/borealis-home-theater.js',
   'vendor/borealis/borealis-home-stage.js',
   'vendor/borealis/borealis-quick-settings.js',
+  'vendor/borealis/borealis-swarm-glyphs.js',
   'vendor/borealis/borealis-session-masthead.js',
+  'vendor/borealis/borealis-account-hero.js',
   'vendor/borealis/borealis-client.js',
 ]);
 const isPrebuiltEngineFile = (rel) =>

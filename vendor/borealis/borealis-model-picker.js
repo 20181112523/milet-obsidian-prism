@@ -111,10 +111,15 @@
         const text = String(trig.textContent || '');
         const meta = mf?.classifyModelMeta ? mf.classifyModelMeta(text, /orchestrator|编排/i.test(text)) : { icon: 'gemini' };
         const kind = meta.icon || 'gemini';
-        const orig = trig.querySelector?.('[data-testid="model-selector-icon"], img, svg:not(.ag-br-mp-trig-icon):not(.lucide-chevron-down):not(.lucide-chevron-up)');
-        if (orig && !orig.closest?.(`[${OWNED_ATTR}="1"]`) && orig.getAttribute('data-ag-br-orig-trig-icon') !== '1') {
-          orig.setAttribute('data-ag-br-orig-trig-icon', '1');
-          hiddenTrigIcons.add(orig);
+        const origs = trig.querySelectorAll?.('[data-testid="model-selector-icon"], img, svg:not(.ag-br-mp-trig-icon):not(.ag-br-mp-trig-svg):not(.lucide-chevron-down):not(.lucide-chevron-up)');
+        if (origs) {
+          for (let j = 0; j < origs.length; j += 1) {
+            const orig = origs[j];
+            if (!orig.closest?.(`[${OWNED_ATTR}="1"]`) && orig.getAttribute('data-ag-br-orig-trig-icon') !== '1') {
+              orig.setAttribute('data-ag-br-orig-trig-icon', '1');
+              hiddenTrigIcons.add(orig);
+            }
+          }
         }
         trig.setAttribute('data-ag-br-trig-icon', '1');
         const prev = triggerIcons.get(trig);
@@ -149,14 +154,11 @@
     }
 
     function clearNeighborPush(segs) {
-      const lists = segs ? [segs] : [dom?.effortSegs, dom?.orchEffortSegs];
-      for (let l = 0; l < lists.length; l += 1) {
-        const arr = lists[l];
-        if (!arr) continue;
-        for (let i = 0; i < arr.length; i += 1) {
-          arr[i].removeAttribute('data-push');
-          arr[i].removeAttribute('data-pressing');
-        }
+      const arr = segs || dom?.effortSegs;
+      if (!arr) return;
+      for (let i = 0; i < arr.length; i += 1) {
+        arr[i].removeAttribute('data-push');
+        arr[i].removeAttribute('data-pressing');
       }
     }
 
@@ -174,13 +176,14 @@
     function positionPortal() {
       if (!portal || !activeTrigger) return;
       const r = activeTrigger.getBoundingClientRect();
-      const comp = activeTrigger.closest?.('.surface-composer-card, .surface-composer, [data-testid="agent-input-box"]');
-      const anchorTop = comp ? comp.getBoundingClientRect().top : r.top;
       const vw = Number(root.innerWidth) || 1280;
       const vh = Number(root.innerHeight) || 720;
       const pw = Math.min(328, vw - 24);
       const left = Math.max(12, Math.min(vw - pw - 12, r.left));
-      const bottom = Math.max(16, vh - anchorTop + 10);
+      const measuredH = Number(portal.getBoundingClientRect?.().height) || Number(portal.offsetHeight) || 0;
+      const portalH = Math.max(220, Math.min(vh - 28, measuredH > 80 ? measuredH : 360));
+      const maxBottom = Math.max(16, vh - portalH - 12);
+      const bottom = Math.max(16, Math.min(maxBottom, vh - r.top + 8));
       portal.style.left = `${Math.round(left)}px`;
       portal.style.bottom = `${Math.round(bottom)}px`;
 
@@ -312,7 +315,6 @@
           dom.orchSubBadge.textContent = efLabel ? `${shortPlannerName(activePlanner.name)} · ${efLabel}` : shortPlannerName(activePlanner.name);
         }
         for (let i = 0; i < dom.orchRows.length; i += 1) dom.orchRows[i].btn.setAttribute('aria-selected', String(i === selectedPlannerIdx));
-        syncEffortRail(dom.orchEffortStage, dom.orchEffortHint, dom.orchEffortSegs, activePlanner);
       }
 
       positionPortal();
@@ -455,18 +457,8 @@
         orchRows.push(rec);
       }
       card.appendChild(list);
-
-      const efWrap = mkEl(doc, 'div', 'ag-br-orch-effort-wrap');
-      const efHead = mkEl(doc, 'div', 'ag-br-mp-effort-head');
-      efHead.appendChild(mkEl(doc, 'span', null, '规划推理深度'));
-      const efHint = mkEl(doc, 'span');
-      efHead.appendChild(efHint);
-      const { stage, segs } = buildEffortRailGroup((ef) => selectEffortKey(ef, true));
-      efWrap.appendChild(efHead);
-      efWrap.appendChild(stage);
-      card.appendChild(efWrap);
       (doc.body || doc.documentElement).appendChild(card);
-      return { card, badge, orchMercury, orchRows, orchEffortStage: stage, orchEffortHint: efHint, orchEffortSegs: segs };
+      return { card, badge, orchMercury, orchRows };
     }
 
     function buildPortalShell() {
@@ -506,8 +498,7 @@
       dom = {
         topSheet, botSheet, mercury, rows, poolHeads, effortTitle, effortHint, effortStage, effortSegs,
         orchSubBadge: subParts?.badge || null, orchMercury: subParts?.orchMercury || null,
-        orchRows: subParts?.orchRows || null, orchEffortStage: subParts?.orchEffortStage || null,
-        orchEffortHint: subParts?.orchEffortHint || null, orchEffortSegs: subParts?.orchEffortSegs || null,
+        orchRows: subParts?.orchRows || null,
       };
     }
 
@@ -595,7 +586,9 @@
       if (typeof root.ResizeObserver === 'function') {
         try {
           triggerRo = new root.ResizeObserver(() => schedulePosition());
-          triggerRo.observe(trigger.closest?.('.surface-composer, [data-testid="agent-input-box"]') || trigger);
+          triggerRo.observe(trigger);
+          const comp = trigger.closest?.('.surface-composer, [data-testid="agent-input-box"]');
+          if (comp && comp !== trigger) triggerRo.observe(comp);
         } catch {}
       }
       if (typeof root.requestAnimationFrame === 'function') {

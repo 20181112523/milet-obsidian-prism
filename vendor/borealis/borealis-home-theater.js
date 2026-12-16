@@ -4,6 +4,21 @@
   const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
+  const OWNED = 'data-ag-prism-theme-pack-owned';
+  const qs = (n, s) => n?.querySelector?.(s) || null;
+  const qsa = (n, s) => n?.querySelectorAll?.(s) || [];
+  const sa = (n, k, v) => n?.setAttribute?.(k, String(v));
+  const ga = (n, k) => n?.getAttribute?.(k) || '';
+  const ra = (n, k) => n?.removeAttribute?.(k);
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const mkNode = (doc, tag, cls, attrs, text) => {
+    const n = doc.createElement(tag);
+    if (cls) n.className = cls;
+    sa(n, OWNED, '1');
+    if (attrs) for (const [k, v] of Object.entries(attrs)) sa(n, k, v);
+    if (text != null) n.textContent = text;
+    return n;
+  };
   const WEEKDAYS_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   const DEFAULT_SUBTITLE = '把想法丢给我，一起造出来';
   const FOCUS_SUBTITLE = '键入 / 唤起技能、@ 引用文件，或直接回车跃入工作台';
@@ -71,340 +86,244 @@
     return sig;
   }
 
-  const findComposerEditor = (box) => box?.querySelector?.(ED_SEL) || null;
+  const findComposerEditor = (box) => qs(box, ED_SEL);
   function readComposerText(box) {
-    const ed = findComposerEditor(box);
-    if (!ed) return '';
+    const ed = findComposerEditor(box); if (!ed) return '';
     let raw = '';
-    try {
-      const h = root.__agPrismComposerDraftsDom;
-      raw = typeof h?.readEditorPlainText === 'function' ? h.readEditorPlainText(ed) : (typeof ed.value === 'string' ? ed.value : String(ed.innerText ?? ed.textContent ?? ''));
-    } catch { raw = String(ed.textContent || ''); }
+    try { const h = root.__agPrismComposerDraftsDom; raw = typeof h?.readEditorPlainText === 'function' ? h.readEditorPlainText(ed) : (typeof ed.value === 'string' ? ed.value : String(ed.innerText ?? ed.textContent ?? '')); }
+    catch { raw = String(ed.textContent || ''); }
     return String(raw || '').replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').trim();
   }
-  const hasComposerPayload = (box) => Boolean(box && (readComposerText(box).length > 0 || box.querySelector?.(CHIP_SEL)));
+  const hasComposerPayload = (box) => Boolean(box && (readComposerText(box).length > 0 || qs(box, CHIP_SEL)));
   function isCandidateMenuOpen(doc) {
-    if (!doc?.querySelectorAll) return false;
-    const menus = doc.querySelectorAll(MENU_SEL);
-    for (let i = 0; i < menus.length; i += 1) {
-      const m = menus[i];
+    for (const m of qsa(doc, MENU_SEL)) {
       if (!m || m.hidden || m.isConnected === false || m.style?.display === 'none' || m.style?.visibility === 'hidden') continue;
-      const rects = m.getClientRects?.();
-      if (!rects || rects.length > 0) return true;
+      const rects = m.getClientRects?.(); if (!rects || rects.length > 0) return true;
     }
     return false;
   }
-  function isValidHomeEnter(doc, box, ev) {
-    return Boolean(ev && box && ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey
-      && !ev.isComposing && ev.keyCode !== 229 && !ev.defaultPrevented && !isCandidateMenuOpen(doc) && ev.target?.closest?.(ED_SEL));
-  }
+  const isValidHomeEnter = (doc, box, ev) => Boolean(ev && box && ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.isComposing && ev.keyCode !== 229 && !ev.defaultPrevented && !isCandidateMenuOpen(doc) && ev.target?.closest?.(ED_SEL));
 
   function writeComposerDraft(doc, box, text) {
-    const ed = findComposerEditor(box);
-    if (!ed || typeof text !== 'string' || !text) return false;
+    const ed = findComposerEditor(box); if (!ed || typeof text !== 'string' || !text) return false;
     const focusEd = () => { try { ed.focus?.({ preventScroll: true }); } catch { try { ed.focus?.(); } catch {} } };
     const selAll = (end) => {
       if (!doc?.createRange || !doc?.getSelection) return;
-      try {
-        const sel = doc.getSelection(), rng = doc.createRange();
-        rng.selectNodeContents(ed); if (end) rng.collapse(false);
-        sel.removeAllRanges(); sel.addRange(rng);
-      } catch {}
+      try { const sel = doc.getSelection(), rng = doc.createRange(); rng.selectNodeContents(ed); if (end) rng.collapse(false); sel.removeAllRanges(); sel.addRange(rng); } catch {}
     };
     focusEd();
+    try { const h = root.__agPrismComposerDraftsDom; if (typeof h?.writeEditorPlainText === 'function' && h.writeEditorPlainText(root, doc, ed, text)) { focusEd(); selAll(true); return true; } } catch {}
     try {
-      const h = root.__agPrismComposerDraftsDom;
-      if (typeof h?.writeEditorPlainText === 'function' && h.writeEditorPlainText(root, doc, ed, text)) { focusEd(); selAll(true); return true; }
-    } catch {}
-    try {
-      const EvCtor = root.InputEvent || root.Event;
+      const Ev = root.InputEvent || root.Event;
       if (typeof ed.value === 'string') {
         const proto = ed.tagName === 'TEXTAREA' ? root.HTMLTextAreaElement?.prototype : root.HTMLInputElement?.prototype;
-        const setter = proto ? Object.getOwnPropertyDescriptor(proto, 'value')?.set : null;
-        if (setter) setter.call(ed, text); else ed.value = text;
-        if (EvCtor) ed.dispatchEvent?.(new EvCtor('input', { bubbles: true, data: text, inputType: 'insertText' }));
+        const setV = proto ? Object.getOwnPropertyDescriptor(proto, 'value')?.set : null;
+        if (setV) setV.call(ed, text); else ed.value = text;
+        if (Ev) ed.dispatchEvent?.(new Ev('input', { bubbles: true, data: text, inputType: 'insertText' }));
         return true;
       }
-      let ok = false;
-      selAll(false);
+      let ok = false; selAll(false);
       try {
         const DT = root.DataTransfer, CEv = root.ClipboardEvent;
         if (DT && CEv && typeof ed.dispatchEvent === 'function') {
           const dt = new DT(); dt.setData?.('text/plain', text);
           const ev = new CEv('paste', { bubbles: true, cancelable: true, clipboardData: dt });
-          ed.dispatchEvent(ev);
-          if (readComposerText(box).includes(text.trim()) || ev.defaultPrevented) ok = true;
+          ed.dispatchEvent(ev); if (readComposerText(box).includes(text.trim()) || ev.defaultPrevented) ok = true;
         }
       } catch {}
       if (!ok && typeof doc?.execCommand === 'function') { try { selAll(false); ok = Boolean(doc.execCommand('insertText', false, text)); } catch {} }
-      if (!ok) {
-        ed.textContent = text;
-        if (EvCtor) ed.dispatchEvent?.(new EvCtor('input', { bubbles: true, data: text, inputType: 'insertReplacementText' }));
-      }
-      selAll(true);
-      return true;
+      if (!ok) { ed.textContent = text; if (Ev) ed.dispatchEvent?.(new Ev('input', { bubbles: true, data: text, inputType: 'insertReplacementText' })); }
+      selAll(true); return true;
     } catch { return false; }
   }
 
   function attachMagnetic6px(node, opts = {}) {
     if (!node || typeof node.addEventListener !== 'function') return;
-    const maxPx = Number(opts.maxPx) > 0 ? Number(opts.maxPx) : 6;
-    const isDisabled = typeof opts.isDisabled === 'function' ? opts.isDisabled : () => false;
+    const maxPx = Number(opts.maxPx) > 0 ? Number(opts.maxPx) : 6, dis = typeof opts.isDisabled === 'function' ? opts.isDisabled : () => false;
     const addL = typeof opts.listen === 'function' ? opts.listen : (t, ev, fn, o) => t.addEventListener(ev, fn, o);
     addL(node, 'pointermove', (ev) => {
-      if (isDisabled()) return;
-      const r = node.getBoundingClientRect?.();
-      if (!r || !r.width || !r.height) return;
-      const nx = ((ev.clientX - (r.left + r.width * 0.5)) / (r.width * 0.5)) * maxPx;
-      const ny = ((ev.clientY - (r.top + r.height * 0.5)) / (r.height * 0.5)) * maxPx;
-      node.style?.setProperty?.('--mag-x', `${Math.max(-maxPx, Math.min(maxPx, nx)).toFixed(1)}px`);
-      node.style?.setProperty?.('--mag-y', `${Math.max(-maxPx, Math.min(maxPx, ny)).toFixed(1)}px`);
+      if (dis()) return; const r = node.getBoundingClientRect?.(); if (!r || !r.width || !r.height) return;
+      node.style?.setProperty?.('--mag-x', `${clamp(((ev.clientX - (r.left + r.width * 0.5)) / (r.width * 0.5)) * maxPx, -maxPx, maxPx).toFixed(1)}px`);
+      node.style?.setProperty?.('--mag-y', `${clamp(((ev.clientY - (r.top + r.height * 0.5)) / (r.height * 0.5)) * maxPx, -maxPx, maxPx).toFixed(1)}px`);
     }, { passive: true });
     addL(node, 'pointerleave', () => { node.style?.setProperty?.('--mag-x', '0px'); node.style?.setProperty?.('--mag-y', '0px'); }, { passive: true });
   }
 
-  /* B-P0-04: 4323 4 Inspiration Quick-Start Capsules */
   function createInspirationRowController(doc, hooks = {}) {
-    const row = doc.createElement('div');
-    row.className = 'hv4-inspire-row ag-br-inspire-row';
-    row.setAttribute('data-ag-prism-theme-pack-owned', '1');
-    row.setAttribute('data-testid', 'borealis-home-inspire-row');
-    row.setAttribute('data-bloom', 'false');
+    const row = mkNode(doc, 'div', 'hv4-inspire-row ag-br-inspire-row', { 'data-testid': 'borealis-home-inspire-row', 'data-bloom': 'false' });
     const buttons = [];
     for (let i = 0; i < INSPIRATION_BUBBLES.length; i += 1) {
-      const def = INSPIRATION_BUBBLES[i], btn = doc.createElement('button');
-      btn.type = 'button'; btn.className = 'hv4-inspire-bubble ag-br-inspire-bubble';
-      btn.setAttribute('data-ag-prism-theme-pack-owned', '1');
-      btn.setAttribute('data-inspire-id', def.id);
+      const def = INSPIRATION_BUBBLES[i], btn = mkNode(doc, 'button', 'hv4-inspire-bubble ag-br-inspire-bubble', { type: 'button', 'data-inspire-id': def.id });
       btn.style.setProperty('--idx', String(i));
-      const dot = doc.createElement('span'); dot.className = 'ag-br-inspire-bead';
-      dot.setAttribute('data-ag-prism-theme-pack-owned', '1'); dot.setAttribute('aria-hidden', 'true'); dot.style.background = def.bead;
-      const lbl = doc.createElement('span'); lbl.setAttribute('data-ag-prism-theme-pack-owned', '1'); lbl.textContent = def.label;
-      btn.appendChild(dot); btn.appendChild(lbl);
+      const dot = mkNode(doc, 'span', 'ag-br-inspire-bead', { 'aria-hidden': 'true' }); dot.style.background = def.bead;
+      btn.appendChild(dot); btn.appendChild(mkNode(doc, 'span', '', null, def.label));
       attachMagnetic6px(btn, { maxPx: 6, isDisabled: hooks.isDisabled, listen: hooks.listen });
       btn.addEventListener('pointerdown', (ev) => { ev.preventDefault(); });
       btn.addEventListener('click', (ev) => { ev.stopPropagation(); hooks.onSelect?.(def); });
       buttons.push(btn); row.appendChild(btn);
     }
     return {
-      el: row,
-      getCount: () => buttons.length,
-      isVisible: () => row.getAttribute('data-bloom') === 'true',
+      el: row, getCount: () => buttons.length, isVisible: () => ga(row, 'data-bloom') === 'true',
       syncPosition(stageEl, boxEl, barEl) {
         if (!stageEl || !row.isConnected) return;
-        const sr = stageEl.getBoundingClientRect?.();
-        if (!sr || sr.height < 120) return;
+        const sr = stageEl.getBoundingClientRect?.(); if (!sr || sr.height < 120) return;
         const br = boxEl?.getBoundingClientRect?.(), barR = barEl?.getBoundingClientRect?.();
         const maxTop = barR && barR.top > sr.top ? Math.max(24, (barR.top - sr.top) - 42) : Math.max(24, sr.height - 96);
         if (br && br.height > 10) {
           row.style.top = `${Math.min((br.bottom - sr.top) + 10, maxTop).toFixed(1)}px`;
           row.style.left = `${((br.left + br.width * 0.5) - sr.left).toFixed(1)}px`;
           row.style.width = `${Math.min(692, Math.max(260, Math.round(br.width)))}px`;
-        } else {
-          row.style.top = `${maxTop.toFixed(1)}px`; row.style.left = '50%'; row.style.width = 'min(692px, calc(100% - 48px))';
-        }
+        } else { row.style.top = `${maxTop.toFixed(1)}px`; row.style.left = '50%'; row.style.width = 'min(692px, calc(100% - 48px))'; }
       },
       syncBloom({ introReady, islandOpen, hasPayload, focused } = {}) {
-        row.setAttribute('data-bloom', Boolean(introReady && !islandOpen && !hasPayload) ? 'true' : 'false');
-        row.setAttribute('data-composer-focused', focused ? 'true' : 'false');
+        sa(row, 'data-bloom', Boolean(introReady && !islandOpen && !hasPayload));
+        sa(row, 'data-composer-focused', Boolean(focused));
       },
       destroy() { row.remove?.(); },
     };
   }
 
-  /* B-P0-03: 4323 800ms Layered Home Intro Choreography (single-shot rAF -> 0fps) */
   function createHomeIntroController(doc, hooks = {}) {
-    const DURATION_MS = 800;
-    let rafId = 0, startMs = 0, done = false, compReady = false, dead = false;
-    const easeCubic = (t) => { const c = Math.max(0, Math.min(1, t)); return 1 - Math.pow(1 - c, 3); };
-    const easeBack = (t, ov = 1.45) => { const c = Math.max(0, Math.min(1, t)); return 1 + (ov + 1) * Math.pow(c - 1, 3) + ov * Math.pow(c - 1, 2); };
-    const stopRaf = () => { if (rafId) { root.cancelAnimationFrame?.(rafId); rafId = 0; } };
-    function clearStyles() {
-      hooks.getStage?.()?.setAttribute?.('data-intro', 'done');
+    const DUR = 800; let raf = 0, t0 = 0, done = false, compReady = false, dead = false;
+    const eCub = (t) => { const c = clamp(t, 0, 1); return 1 - Math.pow(1 - c, 3); };
+    const eBack = (t, ov = 1.45) => { const c = clamp(t, 0, 1); return 1 + (ov + 1) * Math.pow(c - 1, 3) + ov * Math.pow(c - 1, 2); };
+    const stop = () => { if (raf) { root.cancelAnimationFrame?.(raf); raf = 0; } };
+    function clear() {
+      sa(hooks.getStage?.(), 'data-intro', 'done');
       hooks.setFluidIntro?.({ archScale: 1, podiumScale: 1, podiumRotDeg: 0 });
       const od = hooks.getOrbDrop?.(); if (od?.style) { od.style.opacity = ''; od.style.transform = ''; }
       for (const el of hooks.getComposerEls?.() || []) if (el?.style) { el.style.opacity = ''; el.style.transform = ''; }
       for (const el of hooks.getChromeEls?.() || []) if (el?.style) el.style.opacity = '';
       hooks.clearPianoIntro?.();
     }
-    function finish() {
-      stopRaf(); done = true; clearStyles();
-      if (!compReady) { compReady = true; hooks.onComposerReady?.(); }
-      hooks.onDone?.();
-    }
-    function applyAt(elapsedMs) {
-      if (dead) return;
-      if (elapsedMs >= DURATION_MS) { finish(); return; }
-      hooks.getStage?.()?.setAttribute?.('data-intro', 'active');
-      const t = Math.max(0, elapsedMs), uField = Math.max(0, Math.min(1, t / 340));
-      hooks.setFluidIntro?.({ archScale: 0.56 + 0.44 * easeCubic(uField), podiumScale: 0.08 + 0.92 * easeBack(uField, 1.35), podiumRotDeg: -14 * (1 - easeCubic(uField)) });
+    function finish() { stop(); done = true; clear(); if (!compReady) { compReady = true; hooks.onComposerReady?.(); } hooks.onDone?.(); }
+    function applyAt(ms) {
+      if (dead) return; if (ms >= DUR) { finish(); return; }
+      sa(hooks.getStage?.(), 'data-intro', 'active');
+      const t = Math.max(0, ms), uF = clamp(t / 340, 0, 1);
+      hooks.setFluidIntro?.({ archScale: 0.56 + 0.44 * eCub(uF), podiumScale: 0.08 + 0.92 * eBack(uF, 1.35), podiumRotDeg: -14 * (1 - eCub(uF)) });
       const od = hooks.getOrbDrop?.();
       if (od?.style) {
-        const uOrb = Math.max(0, Math.min(1, (t - 150) / 380));
-        if (uOrb <= 0) { od.style.opacity = '0'; od.style.transform = 'translate3d(0,-84px,0) scale(0.72)'; }
-        else { const oe = easeBack(uOrb, 1.55); od.style.opacity = Math.min(1, uOrb / 0.24).toFixed(3); od.style.transform = `translate3d(0,${(-84 * (1 - oe)).toFixed(2)}px,0) scale(${(0.72 + 0.28 * oe).toFixed(4)})`; }
+        const uO = clamp((t - 150) / 380, 0, 1);
+        if (uO <= 0) { od.style.opacity = '0'; od.style.transform = 'translate3d(0,-84px,0) scale(0.72)'; }
+        else { const oe = eBack(uO, 1.55); od.style.opacity = Math.min(1, uO / 0.24).toFixed(3); od.style.transform = `translate3d(0,${(-84 * (1 - oe)).toFixed(2)}px,0) scale(${(0.72 + 0.28 * oe).toFixed(4)})`; }
       }
-      hooks.setPianoIntro?.(t, easeCubic);
-      const eComp = easeCubic(Math.max(0, Math.min(1, (t - 420) / 340)));
-      for (const el of hooks.getComposerEls?.() || []) if (el?.style) { el.style.opacity = eComp.toFixed(3); el.style.transform = `translate3d(0,${(18 * (1 - eComp)).toFixed(2)}px,0)`; }
+      hooks.setPianoIntro?.(t, eCub);
+      const eC = eCub(clamp((t - 420) / 340, 0, 1));
+      for (const el of hooks.getComposerEls?.() || []) if (el?.style) { el.style.opacity = eC.toFixed(3); el.style.transform = `translate3d(0,${(18 * (1 - eC)).toFixed(2)}px,0)`; }
       if (!compReady && t >= 480) { compReady = true; hooks.onComposerReady?.(); }
-      const cOp = easeCubic(Math.max(0, Math.min(1, (t - 480) / 320))).toFixed(3);
+      const cOp = eCub(clamp((t - 480) / 320, 0, 1)).toFixed(3);
       for (const el of hooks.getChromeEls?.() || []) if (el?.style) el.style.opacity = cOp;
     }
     function start() {
-      if (dead) return;
-      stopRaf(); done = false; compReady = false;
+      if (dead) return; stop(); done = false; compReady = false;
       if (hooks.isReduced?.() || hooks.isSuspended?.() || doc?.hidden || typeof root.requestAnimationFrame !== 'function') { finish(); return; }
-      startMs = root.performance?.now?.() ?? Date.now();
-      applyAt(0);
-      const tick = (nowMs) => {
-        rafId = 0;
-        if (dead) return;
-        if (doc?.hidden || hooks.isReduced?.() || hooks.isSuspended?.()) { finish(); return; }
-        applyAt(nowMs - startMs);
-        if (!done) rafId = root.requestAnimationFrame(tick);
-      };
-      rafId = root.requestAnimationFrame(tick);
+      t0 = root.performance?.now?.() ?? Date.now(); applyAt(0);
+      const tick = (nowMs) => { raf = 0; if (dead) return; if (doc?.hidden || hooks.isReduced?.() || hooks.isSuspended?.()) { finish(); return; } applyAt(nowMs - t0); if (!done) raf = root.requestAnimationFrame(tick); };
+      raf = root.requestAnimationFrame(tick);
     }
-    return { start, finish, applyAt, isDone: () => done, getState: () => ({ done, active: Boolean(rafId), durationMs: DURATION_MS }), destroy() { dead = true; stopRaf(); clearStyles(); } };
+    return { start, finish, applyAt, isDone: () => done, getState: () => ({ done, active: Boolean(raf), durationMs: DUR }), destroy() { dead = true; stop(); clear(); } };
   }
 
-  /* B-P1-04: Short-Lived Home 3-Point Spring Sidebar Jelly Contour + 0.992->1.0 Stage Breathing */
   function createHomeRailJellyController(doc, hooks = {}) {
-    const svg = doc.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('class', 'ag-br-rail-jelly-svg'); svg.setAttribute('data-ag-prism-theme-pack-owned', '1'); svg.setAttribute('aria-hidden', 'true');
-    const pathEl = doc.createElementNS(SVG_NS, 'path'); pathEl.setAttribute('class', 'ag-br-rail-jelly-path'); svg.appendChild(pathEl);
-    const mkSp = (pos, omega, zeta) => ({ pos, vel: 0, target: pos, omega, zeta });
+    const svg = doc.createElementNS(SVG_NS, 'svg'), pathEl = doc.createElementNS(SVG_NS, 'path');
+    sa(svg, 'class', 'ag-br-rail-jelly-svg'); sa(svg, OWNED, '1'); sa(svg, 'aria-hidden', 'true');
+    sa(pathEl, 'class', 'ag-br-rail-jelly-path'); svg.appendChild(pathEl);
+    const mkSp = (pos, w, z) => ({ pos, vel: 0, target: pos, w, z });
     const topSp = mkSp(56, 11.4, 0.64), midSp = mkSp(56, 15.0, 0.61), botSp = mkSp(56, 10.6, 0.66);
-    const radSp = mkSp(24, 12.6, 0.70), stageSp = mkSp(0, 9.8, 0.68), clockSp = mkSp(0, 14.2, 0.68);
-    let rafId = 0, prevMs = 0, startMs = 0, expanding = false, dead = false, clippedSb = null;
-    let lastBulgePx = 0, maxExpandBulgePx = 0, minCollapseBulgePx = 0, minBreathScale = 1;
-
-    function stepSp(sp, dt) {
-      sp.vel += (-sp.omega * sp.omega * (sp.pos - sp.target) - 2 * sp.zeta * sp.omega * sp.vel) * dt;
-      sp.pos += sp.vel * dt;
-      if (Math.abs(sp.pos - sp.target) < 0.32 && Math.abs(sp.vel) < 0.85) { sp.pos = sp.target; sp.vel = 0; return false; }
-      return true;
+    const radSp = mkSp(24, 12.6, 0.70), stgSp = mkSp(0, 9.8, 0.68), clkSp = mkSp(0, 14.2, 0.68);
+    let raf = 0, prevMs = 0, t0 = 0, exp = false, dead = false, sbEl = null, lastB = 0, maxEB = 0, minCB = 0, minBr = 1;
+    const step = (sp, dt) => { sp.vel += (-sp.w * sp.w * (sp.pos - sp.target) - 2 * sp.z * sp.w * sp.vel) * dt; sp.pos += sp.vel * dt; if (Math.abs(sp.pos - sp.target) < 0.32 && Math.abs(sp.vel) < 0.85) { sp.pos = sp.target; sp.vel = 0; return false; } return true; };
+    function mkPath(xt, xm, xb, rad, h) {
+      const xT = Math.max(44, xt), xM = Math.max(36, xm), xB = Math.max(44, xb), H = Math.max(120, h);
+      const r = Math.max(10, Math.min(rad, xT * 0.49, xB * 0.49, H * 0.25)), yM = H * 0.43, u = Math.max(12, yM - r), d = Math.max(12, H - r - yM);
+      return `M 0,${r.toFixed(2)} Q 0,0 ${r.toFixed(2)},0 L ${(xT - r).toFixed(2)},0 Q ${xT.toFixed(2)},0 ${xT.toFixed(2)},${r.toFixed(2)} C ${xT.toFixed(2)},${(r + u * 0.48).toFixed(2)} ${xM.toFixed(2)},${(yM - u * 0.48).toFixed(2)} ${xM.toFixed(2)},${yM.toFixed(2)} C ${xM.toFixed(2)},${(yM + d * 0.48).toFixed(2)} ${xB.toFixed(2)},${(H - r - d * 0.48).toFixed(2)} ${xB.toFixed(2)},${(H - r).toFixed(2)} Q ${xB.toFixed(2)},${H.toFixed(2)} ${(xB - r).toFixed(2)},${H.toFixed(2)} L ${r.toFixed(2)},${H.toFixed(2)} Q 0,${H.toFixed(2)} 0,${(H - r).toFixed(2)} Z`;
     }
-    function buildPath(xt, xm, xb, rad, h) {
-      const xTop = Math.max(44, xt), xMid = Math.max(36, xm), xBot = Math.max(44, xb), totalH = Math.max(120, h);
-      const r = Math.max(10, Math.min(rad, xTop * 0.49, xBot * 0.49, totalH * 0.25)), yMid = totalH * 0.43;
-      const up = Math.max(12, yMid - r), dn = Math.max(12, (totalH - r) - yMid);
-      return `M 0,${r.toFixed(2)} Q 0,0 ${r.toFixed(2)},0 L ${(xTop - r).toFixed(2)},0 Q ${xTop.toFixed(2)},0 ${xTop.toFixed(2)},${r.toFixed(2)} C ${xTop.toFixed(2)},${(r + up * 0.48).toFixed(2)} ${xMid.toFixed(2)},${(yMid - up * 0.48).toFixed(2)} ${xMid.toFixed(2)},${yMid.toFixed(2)} C ${xMid.toFixed(2)},${(yMid + dn * 0.48).toFixed(2)} ${xBot.toFixed(2)},${(totalH - r - dn * 0.48).toFixed(2)} ${xBot.toFixed(2)},${(totalH - r).toFixed(2)} Q ${xBot.toFixed(2)},${totalH.toFixed(2)} ${(xBot - r).toFixed(2)},${totalH.toFixed(2)} L ${r.toFixed(2)},${totalH.toFixed(2)} Q 0,${totalH.toFixed(2)} 0,${(totalH - r).toFixed(2)} Z`;
-    }
-    function clearVisuals() {
-      if (clippedSb?.style) { try { clippedSb.style.clipPath = ''; } catch {} }
-      clippedSb = null; svg.setAttribute('data-active', 'false');
+    function clear() {
+      if (sbEl?.style) { try { sbEl.style.clipPath = ''; } catch {} }
+      sbEl = null; sa(svg, 'data-active', 'false');
       const stg = hooks.getStage?.();
       if (stg?.style) { stg.style.setProperty('--ag-br-stage-x', '0px'); stg.style.setProperty('--ag-br-stage-scale', '1'); stg.style.setProperty('--ag-br-clock-x', '0px'); }
     }
-    function stop() { if (rafId) { root.cancelAnimationFrame?.(rafId); rafId = 0; } clearVisuals(); }
-    function trigger(nextExpanded) {
+    const stop = () => { if (raf) { root.cancelAnimationFrame?.(raf); raf = 0; } clear(); };
+    function trigger(nextExp) {
       if (dead || hooks.isReduced?.() || hooks.isSuspended?.() || doc?.hidden || (Number(root.innerWidth) || 1280) <= 820) { stop(); return; }
       const stg = hooks.getStage?.(); if (!stg) return;
-      const sb = doc.querySelector?.('[data-testid="sidebar-split"] > div:first-child') || null;
-      const sbW = sb?.getBoundingClientRect?.()?.width || 0;
-      expanding = Boolean(nextExpanded);
-      const startW = sbW > 20 ? sbW : (expanding ? 56 : 252), targetW = expanding ? Math.max(236, sbW > 180 ? sbW : 252) : 56;
-      topSp.pos = midSp.pos = botSp.pos = startW; topSp.vel = midSp.vel = botSp.vel = 0; topSp.target = midSp.target = botSp.target = targetW;
-      radSp.pos = expanding ? 24 : 16; radSp.vel = 0; radSp.target = expanding ? 16 : 24;
-      midSp.omega = expanding ? 15.0 : 14.4; midSp.zeta = expanding ? 0.61 : 0.64;
-      topSp.omega = expanding ? 11.4 : 11.8; topSp.zeta = expanding ? 0.64 : 0.66;
-      botSp.omega = expanding ? 10.6 : 11.2; botSp.zeta = expanding ? 0.66 : 0.67;
-      stageSp.pos = expanding ? -16 : 16; stageSp.vel = expanding ? 190 : -190; stageSp.target = 0;
-      clockSp.pos = expanding ? -20 : 20; clockSp.vel = expanding ? 220 : -220; clockSp.target = 0;
-      minBreathScale = 1; startMs = prevMs = root.performance?.now?.() ?? Date.now(); clippedSb = sb;
+      const sb = qs(doc, '[data-testid="sidebar-split"] > div:first-child'), sbW = sb?.getBoundingClientRect?.()?.width || 0;
+      exp = Boolean(nextExp);
+      const sW = sbW > 20 ? sbW : (exp ? 56 : 252), tW = exp ? Math.max(236, sbW > 180 ? sbW : 252) : 56;
+      topSp.pos = midSp.pos = botSp.pos = sW; topSp.vel = midSp.vel = botSp.vel = 0; topSp.target = midSp.target = botSp.target = tW;
+      radSp.pos = exp ? 24 : 22; radSp.vel = 0; radSp.target = exp ? 22 : 24;
+      midSp.w = exp ? 15.0 : 14.4; midSp.z = exp ? 0.61 : 0.64; topSp.w = exp ? 11.4 : 11.8; topSp.z = exp ? 0.64 : 0.66; botSp.w = exp ? 10.6 : 11.2; botSp.z = exp ? 0.66 : 0.67;
+      stgSp.pos = exp ? -16 : 16; stgSp.vel = exp ? 190 : -190; stgSp.target = 0;
+      clkSp.pos = exp ? -20 : 20; clkSp.vel = exp ? 220 : -220; clkSp.target = 0;
+      minBr = 1; t0 = prevMs = root.performance?.now?.() ?? Date.now(); sbEl = sb;
       if (typeof root.requestAnimationFrame !== 'function') { stop(); return; }
-      if (rafId) root.cancelAnimationFrame?.(rafId);
-      const tick = (nowMs) => {
-        rafId = 0;
-        if (dead || doc?.hidden || hooks.isReduced?.() || hooks.isSuspended?.() || nowMs - startMs > 860) { stop(); return; }
-        const dt = Math.max(0.001, Math.min(0.04, (nowMs - prevMs) / 1000)); prevMs = nowMs;
-        let moving = stepSp(topSp, dt);
-        moving = stepSp(midSp, dt) || moving; moving = stepSp(botSp, dt) || moving; moving = stepSp(radSp, dt) || moving;
-        if (nowMs - startMs >= 14) moving = stepSp(clockSp, dt) || moving;
-        if (nowMs - startMs >= 38) moving = stepSp(stageSp, dt) || moving;
-        lastBulgePx = midSp.pos - 0.5 * (topSp.pos + botSp.pos);
-        if (lastBulgePx > maxExpandBulgePx) maxExpandBulgePx = lastBulgePx;
-        if (lastBulgePx < minCollapseBulgePx) minCollapseBulgePx = lastBulgePx;
-        const sr = stg.getBoundingClientRect?.(), sbr = clippedSb?.getBoundingClientRect?.();
-        const h = Math.max(160, sbr?.height || ((sr?.height || 720) - 18));
-        const d = buildPath(topSp.pos, midSp.pos, botSp.pos, radSp.pos, h);
-        svg.setAttribute('viewBox', `0 0 360 ${Math.round(h)}`); pathEl.setAttribute('d', d);
+      if (raf) root.cancelAnimationFrame?.(raf);
+      const tick = (now) => {
+        raf = 0; if (dead || doc?.hidden || hooks.isReduced?.() || hooks.isSuspended?.() || now - t0 > 860) { stop(); return; }
+        const dt = clamp((now - prevMs) / 1000, 0.001, 0.04); prevMs = now;
+        let mv = step(topSp, dt); mv = step(midSp, dt) || mv; mv = step(botSp, dt) || mv; mv = step(radSp, dt) || mv;
+        if (now - t0 >= 14) mv = step(clkSp, dt) || mv;
+        if (now - t0 >= 38) mv = step(stgSp, dt) || mv;
+        lastB = midSp.pos - 0.5 * (topSp.pos + botSp.pos);
+        if (lastB > maxEB) maxEB = lastB; if (lastB < minCB) minCB = lastB;
+        const sr = stg.getBoundingClientRect?.(), sbr = sbEl?.getBoundingClientRect?.(), h = Math.max(160, sbr?.height || ((sr?.height || 720) - 26));
+        const d = mkPath(topSp.pos, midSp.pos, botSp.pos, radSp.pos, h);
+        sa(svg, 'viewBox', `0 0 360 ${Math.round(h)}`); sa(pathEl, 'd', d);
         if (sr && sbr) { svg.style.left = `${(sbr.left - sr.left).toFixed(1)}px`; svg.style.top = `${(sbr.top - sr.top).toFixed(1)}px`; svg.style.height = `${h.toFixed(1)}px`; }
-        svg.setAttribute('data-active', expanding ? 'true' : 'false');
-        if (clippedSb?.style) { try { clippedSb.style.clipPath = expanding ? '' : `path("${d}")`; } catch {} }
-        const breath = 1 - 0.008 * Math.min(1, Math.abs(stageSp.vel) / 360);
-        if (breath < minBreathScale) minBreathScale = breath;
-        stg.style.setProperty('--ag-br-stage-x', `${stageSp.pos.toFixed(2)}px`);
-        stg.style.setProperty('--ag-br-stage-scale', breath.toFixed(5));
-        stg.style.setProperty('--ag-br-clock-x', `${clockSp.pos.toFixed(2)}px`);
+        sa(svg, 'data-active', exp);
+        if (sbEl?.style) { try { sbEl.style.clipPath = exp ? '' : `path("${d}")`; } catch {} }
+        const br = 1 - 0.008 * Math.min(1, Math.abs(stgSp.vel) / 360); if (br < minBr) minBr = br;
+        stg.style.setProperty('--ag-br-stage-x', `${stgSp.pos.toFixed(2)}px`); stg.style.setProperty('--ag-br-stage-scale', br.toFixed(5)); stg.style.setProperty('--ag-br-clock-x', `${clkSp.pos.toFixed(2)}px`);
         hooks.onStep?.();
-        if (moving) rafId = root.requestAnimationFrame(tick); else clearVisuals();
+        if (mv) raf = root.requestAnimationFrame(tick); else clear();
       };
-      rafId = root.requestAnimationFrame(tick);
+      raf = root.requestAnimationFrame(tick);
     }
     return {
       el: svg, trigger, stop,
-      getStats: () => ({ active: Boolean(rafId), lastBulgePx: Number(lastBulgePx.toFixed(2)), maxExpandBulgePx: Number(maxExpandBulgePx.toFixed(2)), minCollapseBulgePx: Number(minCollapseBulgePx.toFixed(2)), minBreathScale: Number(minBreathScale.toFixed(5)) }),
+      getStats: () => ({ active: Boolean(raf), lastBulgePx: Number(lastB.toFixed(2)), maxExpandBulgePx: Number(maxEB.toFixed(2)), minCollapseBulgePx: Number(minCB.toFixed(2)), minBreathScale: Number(minBr.toFixed(5)) }),
       destroy() { dead = true; stop(); svg.remove?.(); },
     };
   }
 
-  /* B-P1-05: Unified Orb Gaze Priority Controller (drag > popover > typing > hover > rail > idle) */
   function createOrbGazeController(hooks = {}) {
-    const ORDER = ['drag', 'popover', 'typing', 'hover', 'rail', 'idle'];
-    const slots = Object.create(null);
-    let railTimer = 0, locked = false, activeSlot = null, lastX = null, lastY = null;
+    const ORDER = ['drag', 'popover', 'typing', 'hover', 'rail', 'idle'], slots = Object.create(null);
+    let rTmr = 0, locked = false, active = null, lx = null, ly = null;
     function flush() {
-      let nextSlot = null, nx = null, ny = null;
-      if (!locked) {
-        for (let i = 0; i < ORDER.length; i += 1) {
-          const e = slots[ORDER[i]];
-          if (e && Number.isFinite(e.x) && Number.isFinite(e.y)) { nextSlot = ORDER[i]; nx = e.x; ny = e.y; break; }
-        }
-      }
-      activeSlot = nextSlot;
-      if (nx === lastX && ny === lastY) return;
-      lastX = nx; lastY = ny;
-      hooks.applyTarget?.(nx, ny, nextSlot);
+      let ns = null, nx = null, ny = null;
+      if (!locked) for (const k of ORDER) { const e = slots[k]; if (e && Number.isFinite(e.x) && Number.isFinite(e.y)) { ns = k; nx = e.x; ny = e.y; break; } }
+      active = ns; if (nx === lx && ny === ly) return; lx = nx; ly = ny; hooks.applyTarget?.(nx, ny, ns);
     }
-    function setSource(slot, x, y) {
-      if (x == null || y == null || !Number.isFinite(x) || !Number.isFinite(y)) delete slots[slot];
-      else slots[slot] = { x, y };
-      flush();
-    }
+    function setSource(slot, x, y) { if (x == null || y == null || !Number.isFinite(x) || !Number.isFinite(y)) delete slots[slot]; else slots[slot] = { x, y }; flush(); }
     return {
       setSource,
       guideComposer(box) {
         if (!box) { setSource('typing', null, null); return; }
-        const r = (findComposerEditor(box) || box).getBoundingClientRect?.();
-        if (!r || r.width <= 0 || r.height <= 0) return;
-        const xFrac = Math.min(0.84, 0.16 + Math.min(readComposerText(box).length, 42) * 0.016);
-        setSource('typing', r.left + r.width * xFrac, r.top + Math.min(r.height * 0.52, 26));
+        const r = (findComposerEditor(box) || box).getBoundingClientRect?.(); if (!r || r.width <= 0 || r.height <= 0) return;
+        setSource('typing', r.left + r.width * Math.min(0.84, 0.16 + Math.min(readComposerText(box).length, 42) * 0.016), r.top + Math.min(r.height * 0.52, 26));
       },
-      triggerRailGlance(open, orbCircle) {
-        if (railTimer) { root.clearTimeout?.(railTimer); railTimer = 0; }
-        if (!orbCircle || !Number.isFinite(orbCircle.cx) || !Number.isFinite(orbCircle.cy)) return;
-        setSource('rail', orbCircle.cx + (open ? 245 : -245), orbCircle.cy - 14);
-        if (typeof root.setTimeout === 'function') railTimer = root.setTimeout(() => { railTimer = 0; setSource('rail', null, null); }, 400);
+      triggerRailGlance(open, orb) {
+        if (rTmr) { root.clearTimeout?.(rTmr); rTmr = 0; }
+        if (!orb || !Number.isFinite(orb.cx) || !Number.isFinite(orb.cy)) return;
+        setSource('rail', orb.cx + (open ? 245 : -245), orb.cy - 14);
+        if (typeof root.setTimeout === 'function') rTmr = root.setTimeout(() => { rTmr = 0; setSource('rail', null, null); }, 400);
       },
-      setLocked(flag) { locked = Boolean(flag); flush(); },
-      getActiveSource: () => activeSlot,
-      clearAll() { if (railTimer) { root.clearTimeout?.(railTimer); railTimer = 0; } for (const k of ORDER) delete slots[k]; locked = false; flush(); },
+      setLocked(flag) { locked = Boolean(flag); flush(); }, getActiveSource: () => active,
+      clearAll() { if (rTmr) { root.clearTimeout?.(rTmr); rTmr = 0; } for (const k of ORDER) delete slots[k]; locked = false; flush(); },
     };
   }
 
   function createVelvetAssetLoader({ isAlive, after, markReq } = {}) {
-    let fallbackUrls = [];
-    function makeFallback(rel) {
+    let urls = [];
+    function fb(rel) {
       const b64 = String(rel).includes('normal') ? VELVET_FALLBACK_B64.normal : VELVET_FALLBACK_B64.pile;
       try {
         if (typeof root.atob === 'function' && typeof root.Blob === 'function' && typeof root.URL?.createObjectURL === 'function') {
           const bin = root.atob(b64), bytes = new Uint8Array(bin.length);
           for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
-          const url = root.URL.createObjectURL(new root.Blob([bytes], { type: 'image/png' }));
-          fallbackUrls.push(url); return url;
+          const u = root.URL.createObjectURL(new root.Blob([bytes], { type: 'image/png' })); urls.push(u); return u;
         }
       } catch {}
       return `data:image/png;base64,${b64}`;
@@ -414,61 +333,48 @@
         const alive = typeof isAlive === 'function' ? isAlive : () => true;
         if (!alive()) return new Promise(() => {});
         markReq?.(rel);
-        return new Promise((resolve) => {
+        return new Promise((res) => {
           const run = (n) => {
             if (!alive()) return;
-            const retry = () => { if (!alive()) return; if (n < ORB_RETRY_MS.length && typeof after === 'function') { after(() => run(n + 1), ORB_RETRY_MS[n]); return; } resolve(makeFallback(rel)); };
-            const b = root.__agPrismBorealisAssetBridge;
-            if (!b?.loadAssetObjectUrl) { retry(); return; }
-            Promise.resolve().then(() => b.loadAssetObjectUrl(rel, 'borealis')).then((u) => { if (!alive()) return; if (u) resolve(u); else retry(); }, retry);
+            const retry = () => { if (!alive()) return; if (n < ORB_RETRY_MS.length && typeof after === 'function') { after(() => run(n + 1), ORB_RETRY_MS[n]); return; } res(fb(rel)); };
+            const b = root.__agPrismBorealisAssetBridge; if (!b?.loadAssetObjectUrl) { retry(); return; }
+            Promise.resolve().then(() => b.loadAssetObjectUrl(rel, 'borealis')).then((u) => { if (alive()) { if (u) res(u); else retry(); } }, retry);
           };
           run(0);
         });
       },
-      revokeFallbacks() { for (const u of fallbackUrls) { try { root.URL?.revokeObjectURL?.(u); } catch {} } fallbackUrls = []; },
+      revokeFallbacks() { for (const u of urls) { try { root.URL?.revokeObjectURL?.(u); } catch {} } urls = []; },
     };
   }
 
   function createIdleTheaterController(doc, hooks = {}) {
-    let destroyed = false, beatCursor = 0, sculptureCursor = 0, beatCount = 0, lastLabel = null, gazeActive = false, gazeTimer = 0, intervalId = 0;
-    const nowMs = () => root.performance?.now?.() ?? Date.now();
-    let lastUserMs = nowMs(), lastBeatMs = lastUserMs - 4000;
-    const clearGaze = () => { if (gazeTimer) { root.clearTimeout?.(gazeTimer); gazeTimer = 0; } };
-    function yieldActivity() {
-      lastUserMs = nowMs();
-      if (gazeActive) { gazeActive = false; clearGaze(); hooks.orbLookAt?.(null, null); }
-    }
-    function triggerIdleBeat(explicitBeat) {
-      if (destroyed || hooks.isReduced?.() || hooks.isSuspended?.() || doc?.hidden) return null;
-      const beat = typeof explicitBeat === 'number' ? ((explicitBeat % 3) + 3) % 3 : (beatCursor % 3);
-      beatCursor = (beat + 1) % 3; lastBeatMs = nowMs(); beatCount += 1;
-      if (beat === 0) {
-        const target = hooks.spinSculpture?.(sculptureCursor); sculptureCursor = (sculptureCursor + 1) % 4;
-        if (target && Number.isFinite(target.screenX) && Number.isFinite(target.screenY)) {
-          gazeActive = true; hooks.orbLookAt?.(target.screenX, target.screenY); hooks.orbHappy?.(); clearGaze();
-          if (typeof root.setTimeout === 'function') gazeTimer = root.setTimeout(() => { gazeTimer = 0; if (gazeActive) { gazeActive = false; if (!destroyed) hooks.orbLookAt?.(null, null); } }, 1850);
-          return (lastLabel = `sculpture_glance:${target.id || 'prop'}`);
+    let dead = false, bCur = 0, sCur = 0, beats = 0, last = null, gazeOn = false, gTmr = 0, ivId = 0;
+    const now = () => root.performance?.now?.() ?? Date.now();
+    let lastUser = now(), lastBeat = lastUser - 4000;
+    const clrG = () => { if (gTmr) { root.clearTimeout?.(gTmr); gTmr = 0; } };
+    function yieldActivity() { lastUser = now(); if (gazeOn) { gazeOn = false; clrG(); hooks.orbLookAt?.(null, null); } }
+    function triggerIdleBeat(expBeat) {
+      if (dead || hooks.isReduced?.() || hooks.isSuspended?.() || doc?.hidden) return null;
+      const b = typeof expBeat === 'number' ? ((expBeat % 3) + 3) % 3 : (bCur % 3);
+      bCur = (b + 1) % 3; lastBeat = now(); beats += 1;
+      if (b === 0) {
+        const t = hooks.spinSculpture?.(sCur); sCur = (sCur + 1) % 4;
+        if (t && Number.isFinite(t.screenX) && Number.isFinite(t.screenY)) {
+          gazeOn = true; hooks.orbLookAt?.(t.screenX, t.screenY); hooks.orbHappy?.(); clrG();
+          if (typeof root.setTimeout === 'function') gTmr = root.setTimeout(() => { gTmr = 0; if (gazeOn) { gazeOn = false; if (!dead) hooks.orbLookAt?.(null, null); } }, 1850);
+          return (last = `sculpture_glance:${t.id || 'prop'}`);
         }
       }
-      if (beat === 1) { hooks.sweepTitle?.(0.92, 1.15); return (lastLabel = 'sunlit_wing_sweep'); }
-      hooks.orbRibbonFlourish?.();
-      return (lastLabel = 'orb_ribbon_flourish');
+      if (b === 1) { hooks.sweepTitle?.(0.92, 1.15); return (last = 'sunlit_wing_sweep'); }
+      hooks.orbRibbonFlourish?.(); return (last = 'orb_ribbon_flourish');
     }
-    if (typeof root.setInterval === 'function') {
-      intervalId = root.setInterval(() => {
-        if (destroyed || doc?.hidden || hooks.isSuspended?.() || hooks.isReduced?.() || hooks.isBusy?.()) return;
-        const t = nowMs(); if (t - lastUserMs >= 8500 && t - lastBeatMs >= 8500) triggerIdleBeat();
-      }, 900);
-    }
-    return {
-      yieldActivity, triggerIdleBeat, getStats: () => ({ beatCount, lastLabel }),
-      destroy() { if (destroyed) return; destroyed = true; clearGaze(); if (intervalId) { root.clearInterval?.(intervalId); intervalId = 0; } },
-    };
+    if (typeof root.setInterval === 'function') ivId = root.setInterval(() => { if (!dead && !doc?.hidden && !hooks.isSuspended?.() && !hooks.isReduced?.() && !hooks.isBusy?.()) { const t = now(); if (t - lastUser >= 8500 && t - lastBeat >= 8500) triggerIdleBeat(); } }, 900);
+    return { yieldActivity, triggerIdleBeat, getStats: () => ({ beatCount: beats, lastLabel: last }), destroy() { if (dead) return; dead = true; clrG(); if (ivId) { root.clearInterval?.(ivId); ivId = 0; } } };
   }
 
   function fillRuler(doc, btn, items, fallbackLabel) {
     if (!btn) return;
-    const mk = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; n.setAttribute('data-ag-prism-theme-pack-owned', '1'); if (text != null) n.textContent = text; return n; };
+    const mk = (t, c, txt) => mkNode(doc, t, c, null, txt);
     btn.replaceChildren();
     if (!items.length) btn.appendChild(mk('span', 'ag-br-home-stat-lbl', fallbackLabel));
     else for (let i = 0; i < items.length; i += 1) {
@@ -485,14 +391,12 @@
 
   function createClockController(doc, hooks = {}) {
     const hh = mods.homeHelpers || {}, shapes = hh.CLOCK_SHAPES || ['Cookie7Sided', 'Clover4Leaf', 'Square'], labels = hh.CLOCK_SHAPE_LABELS || {};
-    const { buildClockPath, interpolateClockPath, computeAnalogDotAvoidDeg } = hh;
-    const saved = readClockPrefs(shapes);
+    const { buildClockPath, interpolateClockPath, computeAnalogDotAvoidDeg } = hh, saved = readClockPrefs(shapes);
     let idx = saved.shapeIdx !== null ? saved.shapeIdx : 0, userPinned = saved.shapeIdx !== null;
     let analog = Boolean(saved.analog), morphRaf = 0, morphDir = 1, dblIdx = null, dblAt = 0, timerId = 0, dead = false;
-    const mk = (tag, cls, attrs, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; n.setAttribute('data-ag-prism-theme-pack-owned', '1'); if (attrs) for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v)); if (text != null) n.textContent = text; return n; };
-    const mkSvg = (tag, attrs) => { const n = doc.createElementNS(SVG_NS, tag); if (attrs) for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v)); return n; };
+    const mk = (t, c, a, txt) => mkNode(doc, t, c, a, txt);
+    const mkSvg = (t, a) => { const n = doc.createElementNS(SVG_NS, t); if (a) for (const [k, v] of Object.entries(a)) sa(n, k, v); return n; };
     const add = (p, kids) => { for (const k of kids) p.appendChild(k); return p; };
-    const sa = (n, k, v) => n?.setAttribute?.(k, String(v));
 
     const btn = mk('button', 'ag-br-clock', { type: 'button', 'data-testid': 'borealis-living-clock', 'aria-label': 'Living M3E clock', title: '单击切换 M3E 形状（7瓣曲奇 · 四叶瓣 · 柔方圆）· 双击切换模拟双针' });
     const pathEl = mkSvg('path', { class: 'ag-br-clock-body', d: buildClockPath ? buildClockPath(shapes[idx]) : '' });
@@ -569,11 +473,100 @@
     };
   }
 
+  const WS_TRIG_SEL = '[data-testid="project-selector-trigger"],[data-testid*="project-selector"],[data-testid*="workspace-selector"],[data-testid*="branch-selector"]';
+  const WS_ITEM_SEL = `button,[role="combobox"],select,${WS_TRIG_SEL},[data-testid*="workspace"],[data-testid*="branch"]`;
+  const RAIL_KEEP_SEL = '[data-testid="app-logo-menu-trigger"],[data-testid="app-icon-new-conversation-button"],[data-testid="sidebar-toggle"],[data-testid="toggle-sidebar-button"]';
+  const RAIL_HIDE_SEL = '[data-ag-br-nav-btn="1"],[data-testid="nav-back-button"],[data-testid="nav-forward-button"],[data-testid="sidebar-search-button"],[data-testid="conversation-filter-button"]';
+  const RAIL_HIDE_LBL = /^(?:后退|前进|返回|back|forward|search|搜索|查找|筛选)/i;
+
+  function clearHomeAuxDom(ui) {
+    if (!ui) return;
+    ra(ui.greetWrap, 'data-ag-br-home-greeting-wrap'); ra(ui.wsBar, 'data-ag-br-home-ws-bar'); ra(ui.railTop, 'data-ag-br-home-rail-top');
+    for (const n of ui.shells || []) ra(n, 'data-ag-br-home-composer-shell');
+    for (const n of ui.homeHidden || []) ra(n, 'data-ag-br-home-hide');
+    ui.shells = []; ui.homeHidden = []; ui.railTop = null;
+  }
+
+  function tagHomeAuxDom(doc, homeEl, ui) {
+    if (!homeEl || !ui) return;
+    for (const n of ui.shells || []) ra(n, 'data-ag-br-home-composer-shell');
+    for (const n of ui.homeHidden || []) ra(n, 'data-ag-br-home-hide');
+    ra(ui.railTop, 'data-ag-br-home-rail-top');
+    const shells = [], homeHidden = [], inputBox = qs(homeEl, '[data-testid="agent-input-box"]');
+    const card = qs(homeEl, '.surface-composer-card') || qs(inputBox, '.surface-composer-card');
+    const anchor = card || inputBox, greeting = qs(homeEl, '[data-testid="home-greeting"]');
+    if (greeting && anchor) {
+      let w = greeting;
+      while (w.parentElement && w.parentElement !== homeEl && !w.parentElement.contains(anchor)) w = w.parentElement;
+      if (ui.greetWrap && ui.greetWrap !== w) ra(ui.greetWrap, 'data-ag-br-home-greeting-wrap');
+      sa(w, 'data-ag-br-home-greeting-wrap', '1'); ui.greetWrap = w;
+    }
+    let wsBar = null, cur = anchor;
+    for (let d = 0; cur && cur !== homeEl && d < 8; d += 1) {
+      if (cur !== card && cur !== ui.stage && cur.parentElement !== homeEl) { sa(cur, 'data-ag-br-home-composer-shell', '1'); shells.push(cur); }
+      if (!wsBar) {
+        for (let sib = cur.previousElementSibling; sib; sib = sib.previousElementSibling) {
+          if (sib === ui.stage || sib === ui.greetWrap || sib.classList?.contains?.('ag-cs-home-panel-seat')) continue;
+          if (qs(sib, '[data-testid="home-greeting"],[data-testid="agent-input-box"],.surface-composer-card')) continue;
+          if (sib.matches?.(WS_ITEM_SEL) || qs(sib, WS_ITEM_SEL)) { wsBar = sib; break; }
+        }
+      }
+      cur = cur.parentElement;
+    }
+    if (!wsBar) {
+      const trig = qs(homeEl, WS_TRIG_SEL);
+      if (trig && !trig.closest?.('.agy-composer-footer,[data-testid="input-box-bottom-toolbar"]')) {
+        let row = trig.parentElement || trig;
+        for (let h = 0; h < 3 && row?.parentElement && row.parentElement !== homeEl && row.parentElement !== card && row.parentElement !== inputBox && row.parentElement.parentElement !== homeEl && !qs(row.parentElement, ED_SEL); h += 1) row = row.parentElement;
+        if (row && row !== homeEl && row !== card && !qs(row, ED_SEL)) wsBar = row;
+      }
+    }
+    if (!wsBar) {
+      for (const host of [card, inputBox]) {
+        for (const k of host?.children || []) {
+          if (k === card || qs(k, ED_SEL)) break;
+          if (k.classList?.contains?.('agy-composer-footer') || ga(k, 'data-testid') === 'input-box-bottom-toolbar') continue;
+          if (k.matches?.(WS_ITEM_SEL) || qs(k, WS_ITEM_SEL)) { wsBar = k; break; }
+        }
+        if (wsBar) break;
+      }
+    }
+    if (ui.wsBar && ui.wsBar !== wsBar) ra(ui.wsBar, 'data-ag-br-home-ws-bar');
+    if (wsBar) { ra(wsBar, 'data-ag-br-home-composer-shell'); sa(wsBar, 'data-ag-br-home-ws-bar', '1'); ui.wsBar = wsBar; } else ui.wsBar = null;
+
+    const rail = qs(doc, '[data-testid="sidebar-split"] > div:first-child');
+    if (rail) {
+      const list = qs(rail, '[data-testid="conversation-list-sidebar"]'), nav = qs(rail, '[data-testid="sidebar-navigation-items"]');
+      const markHide = (el) => { if (!el || ga(el, 'data-ag-br-home-hide') === '1') return; sa(el, 'data-ag-br-home-hide', '1'); homeHidden.push(el); };
+      for (const b of qsa(rail, 'button')) {
+        if (b.matches?.(RAIL_KEEP_SEL) || list?.contains?.(b) || nav?.contains?.(b)) continue;
+        const lbl = `${ga(b, 'aria-label')} ${ga(b, 'title')}`.trim();
+        if (b.matches?.(RAIL_HIDE_SEL) || RAIL_HIDE_LBL.test(lbl)) markHide(b);
+      }
+      const brand = qs(rail, '[data-testid="app-logo-menu-trigger"],[data-testid="app-icon-new-conversation-button"]');
+      const toggle = qs(rail, '[data-testid="sidebar-toggle"],[data-testid="toggle-sidebar-button"]');
+      if (brand && toggle) {
+        let p = brand.parentElement;
+        while (p && p !== rail && !p.contains?.(toggle)) p = p.parentElement;
+        if (p && p !== rail) {
+          sa(p, 'data-ag-br-home-rail-top', '1'); ui.railTop = p;
+          for (const ch of p.children || []) {
+            if (ch === brand || ch === toggle || ch.contains?.(brand) || ch.contains?.(toggle)) continue;
+            const btns = Array.from(qsa(ch, 'button,a,[role="button"]'));
+            if (btns.length && btns.every((x) => ga(x, 'data-ag-br-home-hide') === '1')) markHide(ch);
+          }
+        }
+      }
+    }
+    ui.shells = shells; ui.homeHidden = homeHidden;
+  }
+
   mods.homeTheater = {
     DEFAULT_SUBTITLE, FOCUS_SUBTITLE, USAGE_CACHE_KEY, ORB_RETRY_MS, PROP_HINTS, INSPIRATION_BUBBLES, SKIN_SW,
     resolveWhipTintRgb, readClockPrefs, writeClockShape, writeClockMode, readSavedSkin, writeSavedSkin,
     readCachedUsage, writeCachedUsage, findComposerEditor, readComposerText, hasComposerPayload,
     isCandidateMenuOpen, isValidHomeEnter, writeComposerDraft, attachMagnetic6px, fillRuler,
+    tagHomeAuxDom, clearHomeAuxDom,
     createInspirationRowController, createHomeIntroController, createHomeRailJellyController,
     createOrbGazeController, createClockController, createVelvetAssetLoader, createIdleTheaterController,
   };

@@ -35,7 +35,9 @@
     workspaceFx: null,
     homeStage: null,
     prismCompat: null,
+    iconKit: null,
     iconsStatus: null,
+    accountHero: null,
     composerAttachments: null,
     conversationFx: null,
   };
@@ -81,7 +83,10 @@
     if (next) state.actionOrb?.pause?.();
     else state.actionOrb?.resume?.();
     state.homeStage?.setSuspended?.(next);
+    state.prismCompat?.setSuspended?.(next);
+    state.iconKit?.setSuspended?.(next);
     state.iconsStatus?.setSuspended?.(next);
+    state.accountHero?.setSuspended?.(next);
     state.conversationFx?.setSuspended?.(next);
   }
 
@@ -93,8 +98,10 @@
       state.polarity = nextPolarity;
       html?.setAttribute?.('data-ag-borealis-polarity', nextPolarity);
     }
-    state.prismCompat?.sync?.(state.polarity);
+    state.prismCompat?.sync?.(state.polarity, state.suspended);
+    state.iconKit?.sync?.(state.polarity);
     state.iconsStatus?.sync?.(state.polarity, state.suspended);
+    state.accountHero?.sync?.(state.polarity, state.suspended);
     state.homeStage?.setPolarity?.(state.polarity);
     state.homeStage?.syncVisibility?.();
     state.actionOrb?.syncDom?.();
@@ -187,9 +194,13 @@
 
     state.homeStage?.setPolarity?.(targetPol);
     state.homeStage?.setPreset?.(nextPreset);
-    state.prismCompat?.sync?.(targetPol);
+    state.prismCompat?.sync?.(targetPol, state.suspended);
+    state.iconKit?.sync?.(targetPol);
     state.iconsStatus?.sync?.(targetPol, state.suspended);
+    state.accountHero?.sync?.(targetPol, state.suspended);
     state.conversationFx?.sync?.(targetPol, state.suspended);
+    state.quickSettings?.sync?.(targetPol);
+    state.sessionMasthead?.sync?.(targetPol, state.suspended);
     state.modelPicker?.refreshPolarity?.(targetPol);
     state.actionOrb?.syncDom?.();
 
@@ -211,8 +222,17 @@
     if (!state.prismCompat && typeof mods.createPrismCompatController === 'function') {
       state.prismCompat = mods.createPrismCompatController(doc);
     }
+    if (!state.iconKit && typeof mods.createIconKitController === 'function') {
+      state.iconKit = mods.createIconKitController(doc);
+    }
     if (!state.iconsStatus && typeof mods.createIconsStatusController === 'function') {
       state.iconsStatus = mods.createIconsStatusController(doc, {
+        isSuspended: () => state.suspended || state.motionOff,
+      });
+    }
+    if (!state.accountHero && typeof mods.createAccountHeroController === 'function') {
+      state.accountHero = mods.createAccountHeroController(doc, {
+        getPolarity: () => state.polarity,
         isSuspended: () => state.suspended || state.motionOff,
       });
     }
@@ -394,7 +414,11 @@
       modelPicker: pickerStats,
       home: homeStats,
       prismCompat: state.prismCompat?.getDebugState?.() || null,
+      iconKit: state.iconKit?.getDebugState?.() || null,
       iconsStatus: state.iconsStatus?.getDebugState?.() || null,
+      accountHero: state.accountHero?.getDebugState?.() || null,
+      quickSettings: state.quickSettings?.getDebugState?.() || null,
+      sessionMasthead: state.sessionMasthead?.getDebugState?.() || null,
       composerAttachments: state.composerAttachments?.getDebugState?.() || null,
       workspaceFx: state.workspaceFx?.getDebugState?.() || null,
       conversationFx: state.conversationFx?.getDebugState?.() || null,
@@ -426,6 +450,8 @@
     try { state.conversationFx?.destroy?.(); } catch {}
     try { state.homeStage?.destroy?.(); } catch {}
     try { state.iconsStatus?.destroy?.(); } catch {}
+    try { state.iconKit?.destroy?.(); } catch {}
+    try { state.accountHero?.destroy?.(); } catch {}
     try { state.prismCompat?.destroy?.(); } catch {}
     try { state.quickSettings?.destroy?.(); } catch {}
     try { state.sessionMasthead?.destroy?.(); } catch {}
@@ -442,6 +468,8 @@
     state.conversationFx = null;
     state.homeStage = null;
     state.iconsStatus = null;
+    state.iconKit = null;
+    state.accountHero = null;
     state.prismCompat = null;
     state.quickSettings = null;
     state.sessionMasthead = null;

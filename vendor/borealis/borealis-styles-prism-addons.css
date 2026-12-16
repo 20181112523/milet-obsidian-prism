@@ -610,10 +610,23 @@ html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_) {
   & .ag-cs-inline-diff-ann-btn.is-del { background: var(--ag-borealis-coral-soft) !important; color: var(--ag-borealis-coral) !important; border: 0 !important; }
   & .ag-cs-inline-diff-ann-btn.is-del:hover { background: var(--ag-borealis-coral) !important; color: var(--ag-borealis-canvas) !important; }
 
+  /* Ch23 Prompt Enhancer Light-DOM Fallback Ceramic Floating Pebble (Zero Half-Clipped Tab Flash) */
+  & .ag-pe-root[data-pe-dock="right"] .ag-pe-ear-wrap { left: calc(100% + 8px) !important; bottom: 14px !important; padding: 0 !important; gap: 6px !important; }
+  & .ag-pe-root[data-pe-dock="right"] .ag-pe-ear {
+    width: 34px !important; height: 34px !important; min-height: 34px !important; padding: 0 !important; border: 0 !important;
+    border-radius: 999px !important; background: var(--ag-borealis-surface) !important; box-shadow: var(--ag-borealis-island-shadow) !important;
+    color: var(--ag-borealis-ink-3) !important; opacity: 0.84 !important;
+  }
+  & .ag-pe-root[data-pe-dock="right"] .ag-pe-ear:is(:hover, :focus-visible, [data-pe-has-draft="1"], [data-pe-state="running"]) {
+    background: var(--ag-borealis-accent-soft) !important; color: var(--ag-borealis-accent) !important; box-shadow: var(--ag-borealis-shadow-e2) !important; opacity: 1 !important;
+  }
+  & .ag-pe-root[data-pe-dock="right"] .ag-pe-ear:is(:hover, :focus-visible) { border-radius: 13px !important; transform: translate3d(2px, -1px, 0) scale(1.07) !important; }
+
   /* Ch27 New Output Dot & Subagent Badge (Zero Hard Outer Ring, Single Subtle Reveal) */
   & .ag-af-new-out-dot { background: var(--ag-borealis-accent) !important; box-shadow: none !important; animation: ag-br-dot-in 220ms var(--ag-borealis-spring-fast) both !important; }
   & .ag-af-subagent-badge { background: var(--ag-borealis-amber) !important; box-shadow: none !important; }
 }
-html[data-ag-cs-style][data-ag-theme-id="borealis"]:is([data-ag-borealis-motion="off"], [data-ag-cs-motion="off"]):not(#_):not(#_):not(#_) .ag-af-new-out-dot {
+html[data-ag-cs-style][data-ag-theme-id="borealis"]:is([data-ag-borealis-motion="off"], [data-ag-cs-motion="off"], [data-ag-cs-win-blur="1"], [data-ag-cs-perf-mode="performance"]):not(#_):not(#_):not(#_) :is(.ag-af-new-out-dot, .ag-pe-root .ag-pe-ear, .ag-pe-root .ag-br-pe-star) {
   animation: none !important;
+  transition: none !important;
 }
