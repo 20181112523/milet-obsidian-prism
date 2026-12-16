@@ -378,6 +378,7 @@ void main(){
         transStartAt: -9999,
         transClickRipple: false,
         pendingApprovalEl: null,
+        settleTimer: 0,
       };
 
       const onEnter = () => { inst.hovered = true; slot.setAttribute('data-hovered', 'true'); ensureLoop(); };
@@ -460,6 +461,7 @@ void main(){
       btn.addEventListener('pointerup', onUp);
       btn.addEventListener('click', onClick);
       inst.cleanup = () => {
+        if (inst.settleTimer) { root.clearTimeout?.(inst.settleTimer); timers.delete(inst.settleTimer); inst.settleTimer = 0; }
         btn.removeEventListener('pointerenter', onEnter);
         btn.removeEventListener('pointermove', onMove);
         btn.removeEventListener('pointerleave', onLeave);
@@ -492,13 +494,21 @@ void main(){
       } else if (next !== 'running') {
         inst.slot.removeAttribute('data-launch-out');
       }
+      if (inst.settleTimer) { root.clearTimeout?.(inst.settleTimer); timers.delete(inst.settleTimer); inst.settleTimer = 0; }
       if (next === 'settling') {
         inst.settledAt = now;
         inst.slot.removeAttribute('data-settle-anim');
         inst.slot.setAttribute('data-settle-reason', inst.settleReason);
         inst.slot.setAttribute('data-settle-anim', inst.settleReason);
+        const stid = root.setTimeout?.(() => {
+          timers.delete(stid);
+          if (inst.settleTimer === stid) inst.settleTimer = 0;
+          if (!destroyed && inst.state === 'settling') { setInstState(inst, 'idle'); detectInstState(inst); }
+        }, SETTLE_MS + 20);
+        if (stid) { inst.settleTimer = stid; timers.add(stid); }
       } else {
         inst.slot.removeAttribute('data-settle-anim');
+        inst.slot.removeAttribute('data-settle-reason');
       }
       inst.slot.setAttribute('data-orb-state', next);
       const titles = {
@@ -726,17 +736,25 @@ void main(){
 
     const onInput = () => syncDom();
     const onVoiceKey = (ev) => {
-      if (destroyed || ev.key !== 'Escape' || ev.isComposing || ev.defaultPrevented) return;
-      for (const [box, inst] of instances) {
-        if (inst.state !== 'voice') continue;
-        const pill = box.querySelector?.('[data-testid="voice-live-pill"]');
-        const cancelBtn = pill?.querySelector?.('[data-action="cancel"], button[aria-label*="cancel" i], button[aria-label*="\u53d6\u6d88"], button[aria-label*="\u5173\u95ed"]');
-        if (isBtnClickable(cancelBtn)) {
-          ev.preventDefault?.(); ev.stopPropagation?.();
-          cancelBtn.click();
-          syncDom();
-          return;
+      if (destroyed || ev.isComposing || ev.keyCode === 229 || ev.defaultPrevented) return;
+      if (ev.key === 'Escape' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        for (const [box, inst] of instances) {
+          if (inst.state !== 'voice') continue;
+          const pill = box.querySelector?.('[data-testid="voice-live-pill"]');
+          const cancelBtn = pill?.querySelector?.('[data-action="cancel"], button[aria-label*="cancel" i], button[aria-label*="\u53d6\u6d88"], button[aria-label*="\u5173\u95ed"]');
+          if (isBtnClickable(cancelBtn)) { ev.preventDefault?.(); ev.stopPropagation?.(); cancelBtn.click(); syncDom(); return; }
         }
+        return;
+      }
+      if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && String(ev.key || '').toLowerCase() === 'm') {
+        const tgtBox = ev.target?.closest?.('[data-testid="agent-input-box"]') || doc.activeElement?.closest?.('[data-testid="agent-input-box"]') || instances.keys().next().value;
+        if (!tgtBox) return;
+        const inst = instances.get(tgtBox);
+        const pill = tgtBox.querySelector?.('[data-testid="voice-live-pill"]');
+        const actBtn = inst?.state === 'voice'
+          ? (pill?.querySelector?.('[data-action="pause"], [data-action="resume"], button[aria-label*="pause" i], button[aria-label*="resume" i], button[aria-label*="\u6682\u505c"], button[aria-label*="\u7ee7\u7eed"], button') || pill)
+          : (tgtBox.querySelector?.('[data-testid="voice-start-button"]') || pill);
+        if (isBtnClickable(actBtn)) { ev.preventDefault?.(); ev.stopPropagation?.(); actBtn.click(); syncDom(); }
       }
     };
     doc?.addEventListener?.('input', onInput, true);

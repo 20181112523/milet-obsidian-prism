@@ -6,6 +6,31 @@
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const OWNED_ATTR = 'data-ag-prism-theme-pack-owned';
   const HIDDEN_ATTR = 'data-ag-br-swarm-hidden-native';
+  const GLYPH_CLAIM_ATTR = 'data-ag-br-swarm-glyph';
+  const SKIP_TEXT_SEL = 'kbd, .agy-row-shortcut-badge, .ag-br-status-slot, [data-ag-prism-theme-pack-owned="1"], [aria-hidden="true"], [class*="shortcut"], [class*="keycap"]';
+
+  function extractCleanLabel(el) {
+    if (!el) return '';
+    let out = '';
+    const walk = (n) => {
+      if (!n) return;
+      if (n.nodeType === 3) { out += String(n.nodeValue || ''); return; }
+      if (n !== el && typeof n.matches === 'function' && n.matches(SKIP_TEXT_SEL)) return;
+      const kids = n.childNodes && n.childNodes.length ? n.childNodes : n.children;
+      if (kids && kids.length) {
+        for (let i = 0; i < kids.length; i += 1) walk(kids[i]);
+      } else if (typeof n._text === 'string' && n._text) {
+        out += n._text;
+      } else if (n === el && typeof n.textContent === 'string') {
+        out += n.textContent;
+      }
+    };
+    walk(el);
+    return out
+      .replace(/(?:\s*(?:Ctrl|Cmd|Alt|Shift|\u2318|\u2325|\u21e7)\s*\+\s*[A-Z0-9]+)+\s*$/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
   const CLOCK_MODE_KEY = 'ag_br_masthead_clock_mode_v1';
   const WEEKDAYS_ZH = ['\u65e5', '\u4e00', '\u4e8c', '\u4e09', '\u56db', '\u4e94', '\u516d'];
   const TWO_PI = Math.PI * 2;
@@ -317,8 +342,8 @@
     return 'subagent';
   }
 
-  function insertTextIntoComposer(doc, prompt) {
-    const box = doc.querySelector?.('[data-testid="agent-input-box"]');
+  function insertTextIntoComposer(doc, prompt, scope) {
+    const box = scope?.querySelector?.('[data-testid="agent-input-box"]') || doc.querySelector?.('[data-testid="agent-input-box"]');
     const ed = box?.querySelector?.('[contenteditable="true"], textarea');
     if (!ed) return false;
     try { ed.focus?.(); } catch {}
@@ -347,7 +372,7 @@
     let polarity = getPolarityFn() === 'light' ? 'light' : 'dark';
     let suspended = false, destroyed = false;
     let clockMode = 'analog', clockTimer = 0, rafId = 0;
-    let masthead = null, starterDock = null;
+    const views = new Map();
     const glyphs = new Map();
     const hiddenNatives = new Set();
     let t1Entry = null;
@@ -374,8 +399,7 @@
       return { svg, hourG, minG, dotPos };
     }
 
-    function ensureMasthead() {
-      if (masthead) return masthead;
+    function createViewEntry(cv) {
       const el = mkEl(doc, 'header', 'v4-session-masthead', null, { [OWNED_ATTR]: '1', 'data-testid': 'borealis-session-masthead', 'aria-label': '\u4f1a\u8bdd\u5f00\u7bc7\u6249\u9875' });
       const dialBtn = mkEl(doc, 'button', 'v4-masthead-dial', null, { type: 'button', 'data-mode': clockMode, 'aria-pressed': String(clockMode === 'stacked'), title: '\u70b9\u51fb\u5207\u6362\u6a21\u62df\u8868\u76d8 / \u53e0\u5b57\u6570\u5b57\u949f' });
       const dial = buildDialSvg();
@@ -387,8 +411,10 @@
       dialBtn.addEventListener('click', (ev) => {
         ev.preventDefault(); ev.stopPropagation();
         clockMode = clockMode === 'analog' ? 'stacked' : 'analog';
-        dialBtn.setAttribute('data-mode', clockMode);
-        dialBtn.setAttribute('aria-pressed', String(clockMode === 'stacked'));
+        for (const rec of views.values()) {
+          rec.dialBtn.setAttribute('data-mode', clockMode);
+          rec.dialBtn.setAttribute('aria-pressed', String(clockMode === 'stacked'));
+        }
         try { root.localStorage?.setItem?.(CLOCK_MODE_KEY, clockMode); } catch {}
       });
 
@@ -404,7 +430,8 @@
       diffBtn.appendChild(pmSvg); diffBtn.appendChild(diffTxt);
       diffBtn.addEventListener('click', (ev) => {
         ev.preventDefault(); ev.stopPropagation();
-        const card = doc.querySelector?.('[data-testid="changed-files-card"]');
+        const pane = cv.closest?.('[data-tiling-pane], [data-pane-id]') || cv;
+        const card = pane.querySelector?.('[data-testid="changed-files-card"]') || doc.querySelector?.('[data-testid="changed-files-card"]');
         if (card) { card.scrollIntoView?.({ behavior: 'smooth', block: 'center' }); return; }
         doc.querySelector?.('[data-testid="toggle-aux-sidebar"]')?.click?.();
       });
@@ -415,7 +442,8 @@
       swarmBtn.appendChild(swarmTxt);
       swarmBtn.addEventListener('click', (ev) => {
         ev.preventDefault(); ev.stopPropagation();
-        const pill = doc.querySelector?.('[data-testid="borealis-topbar-swarm-pill"]');
+        const pane = cv.closest?.('[data-tiling-pane], [data-pane-id]') || doc;
+        const pill = pane.querySelector?.('[data-testid="borealis-topbar-swarm-pill"]') || doc.querySelector?.('[data-testid="borealis-topbar-swarm-pill"]');
         if (pill) { pill.click(); return; }
         doc.querySelector?.('[data-testid="toggle-aux-sidebar"]')?.click?.();
       });
@@ -424,7 +452,7 @@
       info.appendChild(metaEl); info.appendChild(titleEl); info.appendChild(beans);
       el.appendChild(dialBtn); el.appendChild(info);
 
-      starterDock = mkEl(doc, 'div', 'v4-starter-dock', null, { [OWNED_ATTR]: '1', 'data-testid': 'borealis-starter-dock', 'data-visible': 'false' });
+      const starterDock = mkEl(doc, 'div', 'v4-starter-dock', null, { [OWNED_ATTR]: '1', 'data-testid': 'borealis-starter-dock', 'data-visible': 'false' });
       const sList = mkEl(doc, 'div', 'v4-starter-list', null, { role: 'group', 'aria-label': '\u7a7a\u4f1a\u8bdd\u5feb\u6377\u8d77\u6b65\u63d0\u793a' });
       for (let i = 0; i < STARTER_PILLS.length; i += 1) {
         const sp = STARTER_PILLS[i];
@@ -433,93 +461,118 @@
         const s = svgEl(doc, 'svg', { class: 'v4-starter-glyph-svg', width: '18', height: '18', viewBox: '0 0 100 100', 'aria-hidden': 'true' });
         s.appendChild(svgEl(doc, 'path', { class: 'v4-starter-glyph-path', d: getInsetShapePath(sp.shape, 0.04) }));
         gw.appendChild(s); b.appendChild(gw); b.appendChild(mkEl(doc, 'span', 'v4-starter-label', sp.label));
-        b.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); insertTextIntoComposer(doc, sp.prompt); });
+        b.addEventListener('click', (ev) => {
+          ev.preventDefault(); ev.stopPropagation();
+          insertTextIntoComposer(doc, sp.prompt, cv.closest?.('[data-tiling-pane], [data-pane-id]') || cv);
+        });
         sList.appendChild(b);
       }
       starterDock.appendChild(sList);
-
-      masthead = { el, dialBtn, dial, hhEl, mmEl, metaEl, titleEl, diffBtn, diffTxt, swarmBtn, swarmTxt, repoName: '' };
-      updateClock();
-      scheduleClockTick();
-      return masthead;
+      const entry = { el, starterDock, dialBtn, dial, hhEl, mmEl, metaEl, titleEl, diffBtn, diffTxt, swarmBtn, swarmTxt, repoName: '' };
+      views.set(cv, entry);
+      if (!clockTimer) scheduleClockTick();
+      return entry;
     }
 
     function updateClock() {
-      if (!masthead || destroyed) return;
+      if (views.size === 0 || destroyed) return;
       const now = new Date(), h = now.getHours(), m = now.getMinutes();
       const hh = String(h).padStart(2, '0'), mm = String(m).padStart(2, '0');
       const hDeg = Number((((h % 12) * 30 + m * 0.5) % 360).toFixed(2));
       const mDeg = Number(((m * 6) % 360).toFixed(2));
       const dDeg = computeSmartDotDeg(hDeg, mDeg);
-      masthead.dial.hourG.setAttribute('transform', `rotate(${hDeg} 50 50)`);
-      masthead.dial.minG.setAttribute('transform', `rotate(${mDeg} 50 50)`);
-      masthead.dial.dotPos.setAttribute('transform', `rotate(${dDeg} 50 50)`);
-      if (masthead.hhEl.textContent !== hh) masthead.hhEl.textContent = hh;
-      if (masthead.mmEl.textContent !== mm) masthead.mmEl.textContent = mm;
       const dateStr = formatDateZh(now);
-      const nextMeta = masthead.repoName ? `${dateStr} \u00b7 ${masthead.repoName}` : dateStr;
-      if (masthead.metaEl.textContent !== nextMeta) masthead.metaEl.textContent = nextMeta;
+      for (const mh of views.values()) {
+        mh.dial.hourG.setAttribute('transform', `rotate(${hDeg} 50 50)`);
+        mh.dial.minG.setAttribute('transform', `rotate(${mDeg} 50 50)`);
+        mh.dial.dotPos.setAttribute('transform', `rotate(${dDeg} 50 50)`);
+        if (mh.hhEl.textContent !== hh) mh.hhEl.textContent = hh;
+        if (mh.mmEl.textContent !== mm) mh.mmEl.textContent = mm;
+        const nextMeta = mh.repoName ? `${dateStr} \u00b7 ${mh.repoName}` : dateStr;
+        if (mh.metaEl.textContent !== nextMeta) mh.metaEl.textContent = nextMeta;
+      }
     }
 
     function clearClockTimer() { if (clockTimer) { root.clearTimeout?.(clockTimer); clockTimer = 0; } }
     function scheduleClockTick() {
       clearClockTimer();
-      if (destroyed || doc?.hidden) return;
+      if (destroyed || doc?.hidden || views.size === 0) return;
       const now = new Date();
       const ms = Math.max(200, (60 - now.getSeconds()) * 1000 - now.getMilliseconds() + 40);
       clockTimer = root.setTimeout?.(() => { clockTimer = 0; if (!destroyed && !doc?.hidden) { updateClock(); scheduleClockTick(); } }, ms) || 0;
     }
 
-    function readLiveSessionMeta() {
-      const selRow = doc.querySelector?.('[data-testid="conversation-row-sidebar"][data-selected="true"]');
-      const barTitle = doc.querySelector?.('[data-testid="pane-titlebar"] h1, [data-testid="pane-titlebar"] [data-testid="conversation-title"], [data-testid="title-menu-bar"] [data-testid="breadcrumb-title"]');
-      const rawTitle = String(selRow?.textContent || barTitle?.textContent || '').replace(/\s+/g, ' ').trim();
+    function readLiveSessionMeta(cv, isMultiPane) {
+      const pane = cv.closest?.('[data-tiling-pane], [data-pane-id]') || null;
+      const scope = pane || cv;
+      const segSource = pane || (!isMultiPane ? doc : cv);
+      const crumbs = Array.from(segSource.querySelectorAll?.('nav[aria-label="Breadcrumb"] [data-testid="breadcrumb-segment"]') || []);
+      const curCrumb = crumbs.find((c) => c.getAttribute?.('aria-current') === 'page') || (crumbs.length > 0 ? crumbs[crumbs.length - 1] : null);
+      const barTitle = scope.querySelector?.('[data-testid="pane-titlebar"] [data-testid="conversation-title"], [data-testid="pane-titlebar"] h1')
+        || (!isMultiPane ? doc.querySelector?.('[data-testid="title-menu-bar"] [data-testid="breadcrumb-title"], [data-testid="pane-titlebar"] [data-testid="conversation-title"]') : null);
+      const selRow = !isMultiPane ? doc.querySelector?.('[data-testid="conversation-row-sidebar"][data-selected="true"]') : null;
+      const rawTitle = extractCleanLabel(curCrumb) || extractCleanLabel(barTitle) || extractCleanLabel(selRow);
       const title = rawTitle ? rawTitle.slice(0, 72) : '\u5f53\u524d\u4f1a\u8bdd';
-      const wsEl = doc.querySelector?.('[data-testid="workspace-title"], [data-testid="section-header"][data-ag-pp-peer-header="1"], [data-testid="pane-titlebar"] [data-testid="breadcrumb-workspace"]');
-      const repo = String(wsEl?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 36);
-      const diffBtns = doc.querySelectorAll?.('[data-testid="changed-files-card"] button[data-diff-action="accept"], [data-testid="changed-files-card"] [data-testid="changed-file-row"]');
-      const subNodes = doc.querySelectorAll?.('[data-testid="subagent-node"]') || [];
+
+      const prevCrumb = crumbs.length >= 2 ? crumbs[crumbs.length - 2] : null;
+      const wsEl = scope.querySelector?.('[data-testid="breadcrumb-workspace"], [data-testid="workspace-title"]')
+        || (!isMultiPane ? doc.querySelector?.('[data-testid="breadcrumb-workspace"], [data-testid="workspace-title"]') : null);
+      const repo = (extractCleanLabel(prevCrumb) || extractCleanLabel(wsEl)).slice(0, 36);
+
+      const diffBtns = scope.querySelectorAll?.('[data-testid="changed-files-card"] button[data-diff-action="accept"], [data-testid="changed-files-card"] [data-testid="changed-file-row"]');
+      const subSource = pane ? pane.querySelectorAll?.('[data-testid="subagent-node"]') : doc.querySelectorAll?.('[data-testid="subagent-node"]');
+      const subNodes = subSource && subSource.length ? subSource : (!isMultiPane ? (doc.querySelectorAll?.('[data-testid="subagent-node"]') || []) : []);
       let activeSwarm = 0;
       for (let i = 0; i < subNodes.length; i += 1) if (isSubagentRunning(subNodes[i])) activeSwarm += 1;
-      const hasMsgs = Boolean(doc.querySelector?.('[data-testid="conversation-view"] [data-testid="user-input-step"], [data-testid="conversation-view"] [data-testid="planner-response-text"], [data-testid="conversation-view"] [data-testid="agent-response"]'));
+      const hasMsgs = Boolean(cv.querySelector?.('[data-testid="user-input-step"], [data-testid="planner-response-text"], [data-testid="agent-response"]'));
       return { title, repo, pendingDiff: diffBtns ? diffBtns.length : 0, activeSwarm, isEmpty: !hasMsgs };
     }
 
+    function unmountViewEntry(cv) {
+      const rec = views.get(cv);
+      if (!rec) return;
+      try { rec.el?.remove?.(); } catch {}
+      try { rec.starterDock?.remove?.(); } catch {}
+      views.delete(cv);
+    }
+
     function syncMastheadDom() {
-      const cv = doc.querySelector?.('[data-testid="conversation-view"]');
       const isHome = Boolean(doc.querySelector?.('.agy-home'));
-      if (!cv || isHome) {
-        masthead?.el?.remove?.();
-        starterDock?.remove?.();
-        return;
+      const cvs = isHome ? [] : Array.from(doc.querySelectorAll?.('[data-testid="conversation-view"]') || []);
+      const alive = new Set(cvs);
+      for (const cv of Array.from(views.keys())) {
+        if (!alive.has(cv) || cv.isConnected === false) unmountViewEntry(cv);
       }
-      const vp = cv.querySelector?.('[data-testid="autoscroll-viewport"]');
-      const inner = (vp && Array.from(vp.children || []).find((c) => c.tagName === 'DIV')) || vp;
-      if (!inner) return;
-      const mh = ensureMasthead();
-      const meta = readLiveSessionMeta();
-      mh.repoName = meta.repo;
-      updateClock();
-      if (mh.titleEl.textContent !== meta.title) mh.titleEl.textContent = meta.title;
-      mh.diffBtn.setAttribute('data-has-diff', meta.pendingDiff > 0 ? 'true' : 'false');
-      const dLbl = meta.pendingDiff > 0 ? `${meta.pendingDiff} \u5904\u5f85\u5ba1` : '\u5de5\u4f5c\u533a\u51c0\u7a7a';
-      if (mh.diffTxt.textContent !== dLbl) mh.diffTxt.textContent = dLbl;
-      mh.swarmBtn.setAttribute('data-active', meta.activeSwarm > 0 ? 'true' : 'false');
-      const sLbl = meta.activeSwarm > 0 ? `Swarm \u00b7 ${meta.activeSwarm} \u6d3b\u8dc3` : 'Swarm \u5f85\u547d';
-      if (mh.swarmTxt.textContent !== sLbl) mh.swarmTxt.textContent = sLbl;
-      if (mh.el.parentNode !== inner) {
-        if (inner.firstChild) inner.insertBefore(mh.el, inner.firstChild);
-        else inner.appendChild(mh.el);
-      }
-      if (starterDock) {
-        starterDock.setAttribute('data-visible', meta.isEmpty ? 'true' : 'false');
-        starterDock.hidden = !meta.isEmpty;
+      if (cvs.length === 0) { clearClockTimer(); return; }
+      const isMulti = cvs.length > 1;
+      for (let i = 0; i < cvs.length; i += 1) {
+        const cv = cvs[i];
+        const vp = cv.querySelector?.('[data-testid="autoscroll-viewport"]');
+        const inner = (vp && Array.from(vp.children || []).find((c) => c.tagName === 'DIV')) || vp;
+        if (!inner) continue;
+        const mh = views.get(cv) || createViewEntry(cv);
+        const meta = readLiveSessionMeta(cv, isMulti);
+        mh.repoName = meta.repo;
+        if (mh.titleEl.textContent !== meta.title) mh.titleEl.textContent = meta.title;
+        mh.diffBtn.setAttribute('data-has-diff', meta.pendingDiff > 0 ? 'true' : 'false');
+        const dLbl = meta.pendingDiff > 0 ? `${meta.pendingDiff} \u5904\u5f85\u5ba1` : '\u5de5\u4f5c\u533a\u51c0\u7a7a';
+        if (mh.diffTxt.textContent !== dLbl) mh.diffTxt.textContent = dLbl;
+        mh.swarmBtn.setAttribute('data-active', meta.activeSwarm > 0 ? 'true' : 'false');
+        const sLbl = meta.activeSwarm > 0 ? `Swarm \u00b7 ${meta.activeSwarm} \u6d3b\u8dc3` : 'Swarm \u5f85\u547d';
+        if (mh.swarmTxt.textContent !== sLbl) mh.swarmTxt.textContent = sLbl;
+        if (mh.el.parentNode !== inner) {
+          if (inner.firstChild) inner.insertBefore(mh.el, inner.firstChild);
+          else inner.appendChild(mh.el);
+        }
+        mh.starterDock.setAttribute('data-visible', meta.isEmpty ? 'true' : 'false');
+        mh.starterDock.hidden = !meta.isEmpty;
         if (meta.isEmpty) {
-          if (starterDock.parentNode !== inner) inner.appendChild(starterDock);
-        } else if (starterDock.parentNode) {
-          starterDock.remove();
+          if (mh.starterDock.parentNode !== inner) inner.appendChild(mh.starterDock);
+        } else if (mh.starterDock.parentNode) {
+          mh.starterDock.remove();
         }
       }
+      updateClock();
     }
 
     function sizeCanvas(cv, size) {
@@ -537,7 +590,7 @@
       const alive = new Set(nodes);
       for (const [n, rec] of Array.from(glyphs.entries())) {
         if (!alive.has(n) || n.isConnected === false) {
-          try { rec.wrap?.remove?.(); } catch {}
+          try { rec.wrap?.remove?.(); n?.removeAttribute?.(GLYPH_CLAIM_ATTR); n?.removeAttribute?.('data-ag-br-member-kind'); } catch {}
           glyphs.delete(n);
         }
       }
@@ -545,6 +598,12 @@
         const node = nodes[i], kind = classifyMemberKind(node), running = isSubagentRunning(node);
         const size = kind === 'subagent' ? 18 : 20;
         node.setAttribute('data-ag-br-member-kind', kind);
+        node.setAttribute(GLYPH_CLAIM_ATTR, '1');
+        const oldSlot = node.querySelector?.('.ag-br-status-slot');
+        if (oldSlot && oldSlot.getAttribute(HIDDEN_ATTR) !== '1') {
+          oldSlot.setAttribute(HIDDEN_ATTR, '1');
+          hiddenNatives.add(oldSlot);
+        }
         const nat = node.querySelector?.('[data-testid="status-loading-spinner"], svg:not([data-ag-prism-theme-pack-owned="1"])');
         if (nat && !nat.closest?.(`[${OWNED_ATTR}="1"]`) && nat.getAttribute(HIDDEN_ATTR) !== '1') {
           nat.setAttribute(HIDDEN_ATTR, '1');
@@ -552,7 +611,7 @@
         }
         let rec = glyphs.get(node);
         if (!rec) {
-          const wrap = mkEl(doc, 'span', 'ag-br-swarm-glyph-slot', null, { [OWNED_ATTR]: '1', 'data-testid': 'borealis-swarm-glyph', 'data-member-kind': kind, 'aria-hidden': 'true' });
+          const wrap = mkEl(doc, 'span', 'ag-br-swarm-glyph-slot ag-br-swarm-glyph', null, { [OWNED_ATTR]: '1', 'data-testid': 'borealis-swarm-glyph', 'data-member-kind': kind, 'aria-hidden': 'true' });
           const canvas = mkEl(doc, 'canvas', 'ag-br-swarm-glyph-cv');
           wrap.appendChild(canvas);
           if (node.firstChild) node.insertBefore(wrap, node.firstChild);
@@ -648,9 +707,10 @@
         else ensureRaf();
       },
       getDebugState: () => ({
-        mounted: Boolean(masthead?.el?.isConnected),
+        mounted: views.size > 0,
+        viewCount: views.size,
         clockMode,
-        starterVisible: Boolean(starterDock && !starterDock.hidden),
+        starterVisible: Array.from(views.values()).some((v) => v.starterDock && !v.starterDock.hidden),
         glyphCount: glyphs.size,
         rafActive: Boolean(rafId),
       }),
@@ -659,10 +719,10 @@
         clearClockTimer();
         stopRaf();
         doc?.removeEventListener?.('visibilitychange', onVis);
-        masthead?.el?.remove?.();
-        starterDock?.remove?.();
-        masthead = null; starterDock = null;
-        for (const rec of glyphs.values()) { try { rec.wrap?.remove?.(); } catch {} }
+        for (const cv of Array.from(views.keys())) unmountViewEntry(cv);
+        for (const [n, rec] of Array.from(glyphs.entries())) {
+          try { rec.wrap?.remove?.(); n?.removeAttribute?.(GLYPH_CLAIM_ATTR); n?.removeAttribute?.('data-ag-br-member-kind'); } catch {}
+        }
         glyphs.clear();
         if (t1Entry?.canvas) {
           try { t1Entry.canvas.parentNode?.removeAttribute?.('data-t1'); t1Entry.canvas.remove(); } catch {}

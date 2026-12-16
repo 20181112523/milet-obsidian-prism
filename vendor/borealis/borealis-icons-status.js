@@ -362,10 +362,17 @@
       scan(ROW_PP, 'pp', '.ag-prism-part-spinner', (r) => ({ unread: Boolean(qs(r, '.ag-pp-ud')) }));
       scan('.ag-prism-sb-row', 'st', '.ag-prism-sb-spin', (r) => ({ amber: Boolean(qs(r, '.ag-prism-sb-amber')) }));
 
+      const hasSwarmGlyph = (h) => (
+        ga(h, 'data-ag-br-swarm-glyph') === '1'
+        || Boolean(ga(h, 'data-ag-br-member-kind'))
+        || Boolean(qs(h, '.ag-br-swarm-glyph,.ag-br-swarm-glyph-slot,[data-testid="borealis-swarm-glyph"],[data-ag-br-swarm-glyph]'))
+        || (ga(h, 'data-testid') === 'subagent-node' && typeof mods.createSessionMastheadController === 'function')
+      );
       for (const sp of qsa(doc, `${T('overview-panel')} :is(${NATIVE_SP_SEL})`)) {
         if (!sp || cl(sp, ROW_SB)) continue;
         const host = cl(sp, `${T('subagent-node')}, ${T('running-row')}, ${T('background-task-row')}`) || sp.parentElement;
         if (!host) continue;
+        if (hasSwarmGlyph(host)) { hideEl(sp, REPLACED_SP, repSpins, 0); continue; }
         const tid = getRowTid(host, 'ov');
         alive.add(tid);
         const rec = ensureSlot(tid, host, sp, eng);
