@@ -10,7 +10,8 @@
   const ACCOUNT_TAB_RE = /^\s*(account|账户|账号|帳號|帐户)\s*$/i;
   const SIGNOUT_RE = /^\s*(sign\s*out|log\s*out|退出登录|退出账号|登出|注销)\s*$/i;
   const PRIVACY_RE = /(hide\s+name|hide\s+email|name\s+and\s+email|隐藏姓名|隐藏名称|隐藏邮箱|隐私模式)/i;
-  const PLAN_LABEL_RE = /(google\s+ai\s+(?:ultra|pro|standard|enterprise)|ai\s+ultra|ai\s+pro|team\s+(?:standard|premium)|enterprise|free\s+plan)/i;
+  const PLAN_LABEL_RE = /(google\s+ai\s+(?:ultra|pro|standard|enterprise)|google\s+one\s+ai\s+premium|ai\s+ultra|ai\s+pro|team\s+(?:standard|premium)|enterprise|free\s+plan)/i;
+  const PLAN_LINE_RE = /(?:your\s+plan|current\s+plan|当前方案|订阅方案|我的方案)\s*[:：]\s*([^\n\r]+)/i;
   const PLAN_ROW_RE = /(your\s+plan|current\s+plan|subscription|当前方案|订阅方案|我的方案|套餐|email|电子邮箱|邮箱)/i;
   const SAFE_IMG_RE = /^(?:https?:|data:image\/|blob:)/i;
   const AVATAR_TONES = Object.freeze(['#3b78f6', '#2b9a68', '#d97745', '#735ce6', '#c85a7c', '#2c8e99']);
@@ -88,12 +89,44 @@
     const us = safe(() => store?.getState?.()?.userStatus);
     if (!us || typeof us !== 'object') return null;
     const rawAv = String(us.avatarUrl || us.photoUrl || us.picture || us.pictureUrl || us.profilePictureUrl || us.profileImageUrl || '').trim();
+    const plans = [
+      us.userTier?.name,
+      us.userTier?.displayName,
+      us.planStatus?.planInfo?.displayName,
+      us.planInfo?.displayName,
+      us.subscriptionDisplayName,
+      us.planStatus?.planInfo?.planName,
+      us.planInfo?.planName,
+      us.planName,
+      us.tierName,
+      us.subscriptionTier,
+    ].map((v) => String(v || '').trim()).filter(Boolean);
     return {
       name: String(us.name || us.displayName || us.fullName || '').trim(),
       email: String(us.email || us.userEmail || '').trim(),
       avatarUrl: SAFE_IMG_RE.test(rawAv) ? rawAv : '',
-      plan: String(us.planStatus?.planInfo?.planName || us.planInfo?.planName || us.planName || us.tierName || us.subscriptionTier || '').trim(),
+      plans,
     };
+  }
+
+  function scorePlanName(p) {
+    const s = String(p || '').trim();
+    if (!s) return 0;
+    if (/google\s+ai\s+ultra/i.test(s)) return 100;
+    if (/google\s+(?:ai|one)\s+(?:pro|premium|standard|enterprise)/i.test(s)) return 90;
+    if (/(?:ai\s+ultra|team\s+premium|enterprise)/i.test(s)) return 80;
+    if (/(?:ai\s+pro|team\s+standard)/i.test(s)) return 70;
+    if (/ultra/i.test(s)) return 65;
+    if (/^(?:pro|standard|free|plus|basic)$/i.test(s)) return 25;
+    return 45;
+  }
+
+  function pickBestPlan(domPlan, reduxPlans) {
+    const cands = [];
+    if (domPlan) cands.push({ text: domPlan, score: scorePlanName(domPlan) + 15 });
+    for (const p of (reduxPlans || [])) cands.push({ text: p, score: scorePlanName(p) });
+    cands.sort((a, b) => b.score - a.score);
+    return cands[0]?.text || '';
   }
 
   const isSwOn = (el) => Boolean(el && (el.checked === true || ga(el, 'aria-checked') === 'true' || ga(el, 'data-state') === 'checked' || (typeof el.hasAttribute === 'function' && el.hasAttribute('data-checked') && ga(el, 'data-checked') !== 'false')));
@@ -140,8 +173,28 @@
     return Boolean(findSignOutButton(main) && (detectPrivacyToggle(main).found || PLAN_ROW_RE.test(String(main.textContent || ''))));
   }
 
+  function extractDomPlan(main) {
+    if (!main) return '';
+    for (const el of qsa(main, 'div, span, p, h3, h4')) {
+      if (el.closest?.(`#${HERO_ID}`) || el.children?.length > 2) continue;
+      const t = String(el.textContent || '').trim();
+      if (!t || t.length > 96) continue;
+      const lm = PLAN_LINE_RE.exec(t);
+      if (lm) {
+        const cleaned = lm[1].replace(/\s*(?:manage|upgrade|管理|升级).*$/i, '').replace(/\s+/g, ' ').trim();
+        if (cleaned) {
+          const exact = PLAN_LABEL_RE.exec(cleaned);
+          return exact ? exact[0].replace(/\s+/g, ' ').trim() : cleaned.slice(0, 40);
+        }
+      }
+    }
+    const raw = String(main.textContent || '');
+    const pm = PLAN_LABEL_RE.exec(raw);
+    return pm ? pm[0].replace(/\s+/g, ' ').trim() : '';
+  }
+
   function readDomProfile(main, sidebar) {
-    let email = '', name = '', avatarUrl = '', plan = '';
+    let email = '', name = '', avatarUrl = '', plan = extractDomPlan(main);
     for (const sc of [main, sidebar].filter(Boolean)) {
       if (!avatarUrl) {
         const img = qsa(sc, 'img').find((n) => !n.closest?.(`#${HERO_ID}`) && SAFE_IMG_RE.test(String(n.getAttribute?.('src') || n.src || '')));
@@ -345,7 +398,12 @@
       bindWatcher(dialog || main);
       if (!cachedStore) cachedStore = findReduxStore(doc);
       const rx = readReduxUser(cachedStore), dm = readDomProfile(main, sidebar);
-      const profile = { name: rx?.name || dm.name || '', email: rx?.email || dm.email || '', avatarUrl: rx?.avatarUrl || dm.avatarUrl || '', plan: rx?.plan || dm.plan || '' };
+      const profile = {
+        name: rx?.name || dm.name || '',
+        email: rx?.email || dm.email || '',
+        avatarUrl: rx?.avatarUrl || dm.avatarUrl || '',
+        plan: pickBestPlan(dm.plan, rx?.plans),
+      };
       const hero = ensureHero(), box = mountBoxOf(main);
       if (box && hero.parentNode !== box) { if (box.firstChild) box.insertBefore(hero, box.firstChild); else box.appendChild(hero); }
       renderHero(profile, detectPrivacyToggle(main).checked);

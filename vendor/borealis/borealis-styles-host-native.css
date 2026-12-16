@@ -435,6 +435,21 @@ html[data-ag-cs-style][data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_) {
     &:focus:not(:focus-visible) { outline: 0 !important; --tw-ring-color: transparent !important; --tw-ring-shadow: 0 0 #0000 !important; --tw-ring-offset-shadow: 0 0 #0000 !important; }
     &:focus-visible { outline: 2px solid var(--ag-borealis-accent-soft) !important; outline-offset: 1px !important; --tw-ring-color: transparent !important; --tw-ring-shadow: 0 0 #0000 !important; }
   }
+  & [data-side-panel-body] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, [role="searchbox"], [role="combobox"]) {
+    border: 0 !important; border-color: transparent !important; outline: 0 !important; outline-offset: 0 !important; box-shadow: none !important;
+    --tw-ring-color: transparent !important; --tw-ring-shadow: 0 0 #0000 !important; --tw-ring-offset-shadow: 0 0 #0000 !important; --tw-ring-offset-width: 0px !important;
+    &:is(:focus, :focus-visible) {
+      border: 0 !important; outline: 0 !important; box-shadow: inset 0 0 0 1.5px var(--ag-borealis-accent) !important;
+    }
+  }
+  & [data-side-panel-body] :is(div, form, label):is([class*="focus-within:"], [class*="ring-"], .border-primary, .border-ring, [class*="border-primary/"], [class*="border-focus"], .rounded-full):focus-within {
+    border-color: transparent !important; outline: 0 !important; outline-offset: 0 !important;
+    --tw-ring-color: transparent !important; --tw-ring-shadow: 0 0 #0000 !important; --tw-ring-offset-shadow: 0 0 #0000 !important; --tw-ring-offset-width: 0px !important;
+    box-shadow: inset 0 0 0 1.5px var(--ag-borealis-accent) !important;
+    & :is(input, textarea, [role="searchbox"], [role="combobox"]):is(:focus, :focus-visible) {
+      border: 0 !important; outline: 0 !important; box-shadow: none !important;
+    }
+  }
 }
 
 /* 11. Motion-Aware Entrance Animations (Strict Off Guard for motionLevel="off") */

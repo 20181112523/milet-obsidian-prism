@@ -3,46 +3,28 @@
   if (!root) return;
   const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
   const SVG_NS = 'http://www.w3.org/2000/svg';
+  const HIDE_ATTR = 'data-ag-br-native-send-hidden';
   const TAU = Math.PI * 2;
   const RAD = 1 / 1.28;
   const RMAX = 1 / RAD;
   const SETTLE_MS = 420;
+  const nowMs = () => (typeof root.performance?.now === 'function' ? root.performance.now() : Date.now());
 
   /* 7-State Fluid Targets aligned with .concept-site V6.14 Action Orb */
   const TARGETS = {
-    idle: { aspectX: 1.0, scale: 0.88, wobble: 0.0, speed: 0.05, chroma: 0.3, inner: 0.0, rim: 0.0, spec: 0.0, aberr: 0.0, shift: 0.0, dormant: 1.0 },
+    idle: { aspectX: 1.0, scale: 0.94, wobble: 0.0, speed: 0.05, chroma: 0.3, inner: 0.0, rim: 0.0, spec: 0.0, aberr: 0.0, shift: 0.0, dormant: 1.0 },
     ready: { aspectX: 1.0, scale: 1.04, wobble: 0.2, speed: 0.8, chroma: 1.24, inner: 0.44, rim: 1.26, spec: 0.4, aberr: 0.72, shift: 0.08, dormant: 0.0 },
     voice: { aspectX: 1.0, scale: 1.04, wobble: 0.44, speed: 1.25, chroma: 1.26, inner: 0.46, rim: 1.24, spec: 0.38, aberr: 0.76, shift: 0.16, dormant: 0.0 },
     running: { aspectX: 1.0, scale: 1.0, wobble: 0.72, speed: 1.45, chroma: 1.24, inner: 0.42, rim: 1.2, spec: 0.36, aberr: 0.78, shift: 0.22, dormant: 0.0 },
     steer: { aspectX: 1.38, scale: 1.02, wobble: 0.54, speed: 1.85, chroma: 1.28, inner: 0.44, rim: 1.18, spec: 0.38, aberr: 0.85, shift: 0.34, dormant: 0.0 },
     waiting: { aspectX: 1.0, scale: 0.96, wobble: 0.05, speed: 0.22, chroma: 0.64, inner: 0.16, rim: 0.38, spec: 0.1, aberr: 0.16, shift: 0.05, dormant: 0.34 },
-    settling: { aspectX: 1.0, scale: 0.9, wobble: 0.0, speed: 0.08, chroma: 0.35, inner: 0.02, rim: 0.05, spec: 0.0, aberr: 0.02, shift: 0.0, dormant: 0.96 },
+    settling: { aspectX: 1.0, scale: 0.92, wobble: 0.0, speed: 0.08, chroma: 0.35, inner: 0.02, rim: 0.05, spec: 0.0, aberr: 0.02, shift: 0.0, dormant: 0.96 },
   };
-
-  const PALETTES = {
-    light: ['#246BFD', '#FF3D7F', '#FFBD14', '#00DC9C'],
-    dark: ['#3B8BFF', '#FF5495', '#FFD22E', '#19F0B2'],
-  };
-
-  /* 4323 V4.2 Pure Neutral Zero-Tint Dormant Pebble Palettes */
-  const DORMANT_WS = {
-    light: ['#DCDFE6', '#CFD3DC'],
-    dark: ['#323338', '#3F4149'],
-  };
-
+  const PALETTES = { light: ['#246BFD', '#FF3D7F', '#FFBD14', '#00DC9C'], dark: ['#3B8BFF', '#FF5495', '#FFD22E', '#19F0B2'] };
+  const DORMANT_WS = { light: ['#DFE3EC', '#CED4E0'], dark: ['#3A3D47', '#4A4E5B'] };
   const DORMANT_HOME = {
-    light: {
-      terracotta: ['#EFE3D8', '#E3D1C2'],
-      porcelain: ['#DCE5F4', '#CBD8EE'],
-      lilac_mint: ['#E4DCFA', '#D3E9E2'],
-      deep_night: ['#232E4D', '#2E3C63'],
-    },
-    dark: {
-      terracotta: ['#3A2E2A', '#4A3A34'],
-      porcelain: ['#273044', '#333F59'],
-      lilac_mint: ['#2F2843', '#3D3456'],
-      deep_night: ['#232E4D', '#2E3C63'],
-    },
+    light: { terracotta: ['#ECDAD0', '#DFC7B8'], porcelain: ['#D7E2F4', '#C4D4EE'], lilac_mint: ['#E0D7FA', '#CBE5DC'], deep_night: ['#2E3B61', '#3D4F80'] },
+    dark: { terracotta: ['#3E312D', '#4E3E38'], porcelain: ['#2A344B', '#374461'], lilac_mint: ['#332C4A', '#42395E'], deep_night: ['#2E3B61', '#3D4F80'] },
   };
 
   const VS = `#version 300 es
@@ -229,40 +211,29 @@ void main(){
     if ((prev === 'running' || prev === 'steer' || prev === 'voice') && next === 'settling') return 'settle';
     return null;
   }
+  const mkTr = (scaleOffset = 0, aspectOffset = 0, squashY = 1, reachX = 0, reachY = 0, rippleR = 0, rippleAlpha = 0, active = true) => ({
+    scaleOffset, aspectOffset, squashY, reachX, reachY, rippleR, rippleAlpha, active,
+  });
   function sampleTransient(kind, tMs, clickRipple) {
     const dur = kind ? ORB_TRANSIENT_MS[kind] : 0;
-    if (!dur || !(tMs >= 0) || tMs >= dur) return { scaleOffset: 0, aspectOffset: 0, squashY: 1, reachX: 0, reachY: 0, rippleR: 0, rippleAlpha: 0, active: false };
+    if (!dur || !(tMs >= 0) || tMs >= dur) return mkTr(0, 0, 1, 0, 0, 0, 0, false);
     const u = tMs / dur;
     if (kind === 'wake') {
-      if (tMs < 90) {
-        const s = Math.sin((tMs / 90) * Math.PI);
-        return { scaleOffset: -0.09 * s, aspectOffset: 0, squashY: 1 - 0.08 * s, reachX: 0, reachY: 0, rippleR: 0, rippleAlpha: 0, active: true };
-      }
+      if (tMs < 90) { const s = Math.sin((tMs / 90) * Math.PI); return mkTr(-0.09 * s, 0, 1 - 0.08 * s); }
       const u2 = (tMs - 90) / (dur - 90), rMag = 0.19 * Math.sin(u2 * Math.PI) * (1 - u2 * 0.25);
-      return { scaleOffset: 0.1 * Math.sin(u2 * Math.PI) * Math.exp(-2.2 * u2), aspectOffset: 0, squashY: 1, reachX: ORB_WAKE_DIR[0] * rMag, reachY: ORB_WAKE_DIR[1] * rMag, rippleR: 0, rippleAlpha: 0, active: true };
+      return mkTr(0.1 * Math.sin(u2 * Math.PI) * Math.exp(-2.2 * u2), 0, 1, ORB_WAKE_DIR[0] * rMag, ORB_WAKE_DIR[1] * rMag);
     }
     if (kind === 'press') {
-      if (tMs < 110) {
-        const s = Math.sin((tMs / 110) * Math.PI);
-        return { scaleOffset: -0.18 * s, aspectOffset: 0, squashY: 1 - 0.12 * s, reachX: 0, reachY: 0, rippleR: 0, rippleAlpha: 0, active: true };
-      }
+      if (tMs < 110) { const s = Math.sin((tMs / 110) * Math.PI); return mkTr(-0.18 * s, 0, 1 - 0.12 * s); }
       const u2 = (tMs - 110) / (dur - 110), tail = smoothTail(u);
-      return {
-        scaleOffset: 0.13 * Math.sin(u2 * Math.PI * 1.4) * Math.exp(-2.5 * u2) * tail,
-        aspectOffset: 0,
-        squashY: 1 + 0.1 * Math.sin(u2 * Math.PI * 1.5) * Math.exp(-2.8 * u2) * tail,
-        reachX: 0, reachY: 0,
-        rippleR: 1.02 + 0.44 * easeOutCubic(u2),
-        rippleAlpha: 0.38 * Math.sin(u2 * Math.PI) * (1 - u2 * 0.3),
-        active: true,
-      };
+      return mkTr(0.13 * Math.sin(u2 * Math.PI * 1.4) * Math.exp(-2.5 * u2) * tail, 0, 1 + 0.1 * Math.sin(u2 * Math.PI * 1.5) * Math.exp(-2.8 * u2) * tail, 0, 0, 1.02 + 0.44 * easeOutCubic(u2), 0.38 * Math.sin(u2 * Math.PI) * (1 - u2 * 0.3));
     }
     if (kind === 'steer') {
       const s = Math.sin(u * Math.PI), tail = smoothTail(u), rMag = 0.14 * s * Math.exp(-1.5 * u);
-      return { scaleOffset: 0, aspectOffset: 0.2 * Math.sin(u * Math.PI * 1.25) * Math.exp(-2.2 * u) * tail, squashY: 1 - 0.14 * s * Math.exp(-1.8 * u), reachX: -rMag, reachY: 0, rippleR: 0, rippleAlpha: 0, active: true };
+      return mkTr(0, 0.2 * Math.sin(u * Math.PI * 1.25) * Math.exp(-2.2 * u) * tail, 1 - 0.14 * s * Math.exp(-1.8 * u), -rMag, 0);
     }
     const s = Math.sin(u * Math.PI), k = 1 - u * 0.3;
-    return { scaleOffset: -0.11 * s * k, aspectOffset: 0, squashY: 1, reachX: 0, reachY: 0, rippleR: clickRipple ? 1.02 + 0.4 * easeOutCubic(u) : 0, rippleAlpha: clickRipple ? 0.24 * s * k : 0, active: true };
+    return mkTr(-0.11 * s * k, 0, 1, 0, 0, clickRipple ? 1.02 + 0.4 * easeOutCubic(u) : 0, clickRipple ? 0.24 * s * k : 0);
   }
 
   const APPROVAL_SEL = '[data-testid="interaction-takeover-card"], [data-testid="side-question-panel"], [data-testid="ask-question-option"], [data-testid="changed-files-card"] button[data-diff-action="accept"]';
@@ -383,26 +354,10 @@ void main(){
       slot.appendChild(btn);
 
       const inst = {
-        box, slot, btn, canvas, ctx2d,
-        state: 'idle',
-        settleReason: 'done',
-        settledAt: 0,
-        pulseAt: -9999,
-        phase: 4.3,
-        cur: { ...TARGETS.idle },
-        isHome: Boolean(box.closest?.('.agy-home')),
-        nativeBtn: null,
-        hovered: false,
-        pressed: false,
-        reachX: 0,
-        reachY: 0,
-        targetReachX: 0,
-        targetReachY: 0,
-        transKind: null,
-        transStartAt: -9999,
-        transClickRipple: false,
-        pendingApprovalEl: null,
-        settleTimer: 0,
+        box, slot, btn, canvas, ctx2d, state: 'idle', settleReason: 'done', settledAt: 0, pulseAt: -9999, phase: 4.3,
+        cur: { ...TARGETS.idle }, isHome: Boolean(box.closest?.('.agy-home')), nativeBtn: null, hiddenVoiceEls: [],
+        hovered: false, pressed: false, reachX: 0, reachY: 0, targetReachX: 0, targetReachY: 0,
+        transKind: null, transStartAt: -9999, transClickRipple: false, pendingApprovalEl: null, settleTimer: 0,
       };
 
       const onEnter = () => { inst.hovered = true; slot.setAttribute('data-hovered', 'true'); ensureLoop(); };
@@ -443,7 +398,7 @@ void main(){
           }
           return;
         }
-        inst.pulseAt = typeof root.performance?.now === 'function' ? root.performance.now() : Date.now();
+        inst.pulseAt = nowMs();
         if (inst.state === 'voice') {
           const pill = box.querySelector?.('[data-testid="voice-live-pill"]');
           const stopVoiceBtn = pill?.querySelector?.('[data-action="stop"], button[aria-label*="stop" i], button[aria-label*="\u505c\u6b62"], button[aria-label*="\u5b8c\u6210"], button:last-of-type') || pill;
@@ -483,7 +438,9 @@ void main(){
       inst.cleanup = () => {
         if (inst.settleTimer) { root.clearTimeout?.(inst.settleTimer); timers.delete(inst.settleTimer); inst.settleTimer = 0; }
         for (let i = 0; i < evs.length; i += 1) btn.removeEventListener(evs[i][0], evs[i][1]);
-        if (inst.nativeBtn) { inst.nativeBtn.removeAttribute('data-ag-br-native-send-hidden'); inst.nativeBtn.hidden = false; }
+        if (inst.nativeBtn) { inst.nativeBtn.removeAttribute(HIDE_ATTR); inst.nativeBtn.hidden = false; }
+        for (let i = 0; i < inst.hiddenVoiceEls.length; i += 1) inst.hiddenVoiceEls[i]?.removeAttribute?.(HIDE_ATTR);
+        inst.hiddenVoiceEls = [];
         slot.remove();
       };
       return inst;
@@ -493,7 +450,7 @@ void main(){
       if (reason) inst.settleReason = reason;
       const prev = inst.state;
       if (prev === next) return;
-      const now = typeof root.performance?.now === 'function' ? root.performance.now() : Date.now();
+      const now = nowMs();
       const tk = transKindFor(prev, next);
       if (tk) {
         inst.transKind = tk;
@@ -576,25 +533,29 @@ void main(){
       }
       for (const box of boxes) {
         const nativeBtn = box.querySelector?.('[data-testid="input-cancel-button"], [data-testid="stop-button"], [data-testid="send-button"]');
-        if (!nativeBtn || !nativeBtn.parentElement) continue;
+        const voicePill = box.querySelector?.('[data-testid="voice-live-pill"]');
+        const voiceStart = box.querySelector?.('[data-testid="voice-start-button"]');
+        const anchorEl = nativeBtn || voicePill || voiceStart;
+        if (!anchorEl || !anchorEl.parentElement) continue;
         let inst = instances.get(box);
-        if (!inst) {
-          inst = createSlot(box);
-          instances.set(box, inst);
-        }
+        if (!inst) { inst = createSlot(box); instances.set(box, inst); }
         if (inst.nativeBtn && inst.nativeBtn !== nativeBtn) {
-          inst.nativeBtn.removeAttribute('data-ag-br-native-send-hidden');
+          inst.nativeBtn.removeAttribute(HIDE_ATTR);
           inst.nativeBtn.hidden = false;
         }
-        inst.nativeBtn = nativeBtn;
-        nativeBtn.setAttribute('data-ag-br-native-send-hidden', '1');
-        nativeBtn.hidden = true;
-        if (inst.slot.parentElement !== nativeBtn.parentElement) {
-          nativeBtn.parentElement.appendChild(inst.slot);
+        inst.nativeBtn = nativeBtn || null;
+        if (nativeBtn) { nativeBtn.setAttribute(HIDE_ATTR, '1'); nativeBtn.hidden = true; }
+        const hideIdleVoice = detectVoicePhase(box) === 'idle';
+        for (let i = 0; i < inst.hiddenVoiceEls.length; i += 1) inst.hiddenVoiceEls[i]?.removeAttribute?.(HIDE_ATTR);
+        inst.hiddenVoiceEls = [];
+        if (hideIdleVoice) {
+          if (voicePill) { voicePill.setAttribute(HIDE_ATTR, '1'); inst.hiddenVoiceEls.push(voicePill); }
+          if (voiceStart) { voiceStart.setAttribute(HIDE_ATTR, '1'); inst.hiddenVoiceEls.push(voiceStart); }
         }
+        if (inst.slot.parentElement !== anchorEl.parentElement) anchorEl.parentElement.appendChild(inst.slot);
         detectInstState(inst);
       }
-      renderOnce(typeof root.performance?.now === 'function' ? root.performance.now() : Date.now(), 0);
+      renderOnce(nowMs(), 0);
       ensureLoop();
     }
 
@@ -688,7 +649,7 @@ void main(){
 
     function needsAnimation() {
       if (destroyed || ctx.isSuspended() || instances.size === 0) return false;
-      const now = typeof root.performance?.now === 'function' ? root.performance.now() : Date.now();
+      const now = nowMs();
       for (const inst of instances.values()) {
         const transDur = inst.transKind ? (ORB_TRANSIENT_MS[inst.transKind] || 0) : 0;
         if (inst.state !== 'idle' || Math.abs(inst.cur.dormant - 1) > 0.01 || Math.abs(inst.cur.aspectX - 1) > 0.01 ||
@@ -714,7 +675,7 @@ void main(){
 
     function ensureLoop() {
       if (rafId || !needsAnimation() || typeof root.requestAnimationFrame !== 'function') return;
-      lastMs = typeof root.performance?.now === 'function' ? root.performance.now() : Date.now();
+      lastMs = nowMs();
       rafId = root.requestAnimationFrame(tick);
     }
 
@@ -745,7 +706,12 @@ void main(){
         const actBtn = inst?.state === 'voice'
           ? (pill?.querySelector?.('[data-action="pause"], [data-action="resume"], button[aria-label*="pause" i], button[aria-label*="resume" i], button[aria-label*="\u6682\u505c"], button[aria-label*="\u7ee7\u7eed"], button') || pill)
           : (tgtBox.querySelector?.('[data-testid="voice-start-button"]') || pill);
-        if (isBtnClickable(actBtn)) { ev.preventDefault?.(); ev.stopPropagation?.(); actBtn.click(); syncDom(); }
+        if (isBtnClickable(actBtn)) {
+          ev.preventDefault?.(); ev.stopPropagation?.();
+          pill?.removeAttribute?.(HIDE_ATTR);
+          actBtn.removeAttribute?.(HIDE_ATTR);
+          actBtn.click(); syncDom();
+        }
       }
     };
     doc?.addEventListener?.('input', onInput, true);

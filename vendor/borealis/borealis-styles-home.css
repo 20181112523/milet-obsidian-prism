@@ -122,16 +122,18 @@ html[data-ag-theme-id="borealis"][data-ag-borealis-home-active="1"]:not([data-ha
   transition: background-color 260ms var(--ag-borealis-ease-out), box-shadow 260ms ease;
 }
 
-html[data-ag-theme-id="borealis"][data-ag-borealis-home-active="1"]:not([data-has-browser-hole="true"]):not(#_):not(#_):not(#_) [data-testid="sidebar-split"] > div:first-child :is([data-ag-br-home-hide="1"], [data-ag-br-nav-btn="1"], [data-testid="nav-back-button"], [data-testid="nav-forward-button"], [data-testid="sidebar-search-button"], [data-testid="conversation-filter-button"], button[aria-label="Back"], button[aria-label="Forward"]) {
+html[data-ag-theme-id="borealis"][data-ag-borealis-home-active="1"]:not([data-has-browser-hole="true"]):not(#_):not(#_):not(#_) :is([data-ag-br-home-hide="1"], [data-ag-br-nav-btn="1"], [data-testid="nav-back-button"], [data-testid="nav-forward-button"], [data-testid="sidebar-search-button"], [data-testid="conversation-filter-button"], [data-testid="title-menu-bar"] :is(button[aria-label="Back"], button[aria-label="Forward"]), div.shrink-0[style*="height: 46px"] :is(button[aria-label="Back"], button[aria-label="Forward"]), [data-testid="sidebar-split"] > div:first-child :is(button[aria-label="Back"], button[aria-label="Forward"])) {
   display: none !important;
 }
 
-html[data-ag-theme-id="borealis"][data-ag-borealis-home-active="1"]:not([data-ag-borealis-sidebar-collapsed="1"]):not([data-ag-cs-sidebar-collapsed="1"]):not([data-has-browser-hole="true"]):not(#_):not(#_):not(#_) [data-testid="sidebar-split"] > div:first-child [data-ag-br-home-rail-top="1"] {
+html[data-ag-theme-id="borealis"][data-ag-borealis-home-active="1"]:not([data-ag-borealis-sidebar-collapsed="1"]):not([data-ag-cs-sidebar-collapsed="1"]):not([data-has-browser-hole="true"]):not(#_):not(#_):not(#_) [data-ag-br-home-rail-top="1"] {
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  padding: 4px 8px 6px !important;
+  min-width: var(--ag-br-home-rail-w, 252px) !important;
+  padding: 4px 10px 4px 8px !important;
   gap: 6px !important;
+  box-sizing: border-box !important;
 }
 
 html[data-ag-theme-id="borealis"][data-ag-borealis-home-active="1"]:not([data-has-browser-hole="true"]) [data-testid="sidebar-split"] > div:first-child [data-testid="new-conversation-button"] {
@@ -196,43 +198,44 @@ html[data-ag-theme-id="borealis"] .agy-home[data-ag-br-home-ready="1"] :is(.mt-a
   transition: opacity 220ms cubic-bezier(0.31, 0.94, 0.34, 1), transform 320ms var(--ag-borealis-ease-out);
 }
 
-/* T-01: Purge ALL outer composer shells (supports .surface-composer inside OR outside agent-input-box) */
+/* T-01: Purge outer composer shells */
 html[data-ag-theme-id="borealis"][data-ag-borealis-preset]:not(#_):not(#_):not(#_) body .agy-home :is(.mt-auto, [data-testid="agent-input-box"], .surface-composer, [data-ag-br-home-composer-shell="1"]):not(.surface-composer-card):not([data-ag-br-home-ws-bar="1"]) {
-  background: transparent !important; background-color: transparent !important; background-image: none !important;
-  border: 0 !important; border-color: transparent !important; outline: 0 !important;
+  background: transparent !important; border: 0 !important; outline: 0 !important;
   box-shadow: none !important; border-radius: 0 !important; padding: 0 !important;
 }
 
-/* T-01: Translucent 4-studio ceramic pills for workspace/branch selector row above composer (zero native blue-gray box) */
+/* T-01: Translucent 4-studio ceramic pills for workspace/branch selector row */
 html[data-ag-theme-id="borealis"][data-ag-borealis-preset]:not(#_):not(#_):not(#_) body .agy-home[data-ag-br-home-ready="1"] [data-ag-br-home-ws-bar="1"] {
   display: flex !important; flex-wrap: wrap !important; align-items: center !important;
   justify-content: center !important; gap: 7px !important; margin-bottom: 6px !important; padding: 0 !important;
-  background: transparent !important; background-color: transparent !important; border: 0 !important; box-shadow: none !important;
-  color: var(--ag-borealis-home-ink-2) !important;
+  background: transparent !important; border: 0 !important; box-shadow: none !important; color: var(--ag-borealis-home-ink-2) !important;
 }
 
-html[data-ag-theme-id="borealis"][data-ag-borealis-preset]:not(#_):not(#_):not(#_) body .agy-home[data-ag-br-home-ready="1"] [data-ag-br-home-ws-bar="1"] :is(div, span):not([role="combobox"]):not([role="button"]):not([class*="chip"]):not([class*="badge"]) {
-  background: transparent !important; background-color: transparent !important; border: 0 !important; box-shadow: none !important;
+html[data-ag-theme-id="borealis"][data-ag-borealis-preset]:not(#_):not(#_):not(#_) body .agy-home[data-ag-br-home-ready="1"] [data-ag-br-home-ws-bar="1"] :is(div, span):not([role="combobox"]):not([role="button"]) {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
 }
 
-html[data-ag-theme-id="borealis"][data-ag-borealis-preset]:not(#_):not(#_):not(#_) body .agy-home[data-ag-br-home-ready="1"] :is([data-ag-br-home-ws-bar="1"] :is(button, select, [role="combobox"], [role="button"], [data-testid*="project-selector"], [data-testid*="workspace"], [data-testid*="branch"], [class*="chip"], [class*="badge"]), [data-testid="project-selector-trigger"], [data-testid*="project-selector"], [data-testid*="workspace-selector"], [data-testid*="branch-selector"], button[role="combobox"]):not([contenteditable="true"]):not([data-lexical-editor="true"]):not(textarea):not(input):not([data-testid="model-selector-trigger"]):not([data-testid="permissions-selector-trigger"]):not([data-testid="add-context-button"]):not([data-testid="voice-start-button"]):not([data-testid="borealis-action-orb"]):not(.ag-br-orb-btn) {
+html[data-ag-theme-id="borealis"][data-ag-borealis-preset]:not(#_):not(#_):not(#_) body .agy-home[data-ag-br-home-ready="1"] :is([data-ag-br-home-ws-bar="1"] :is(button, select, [role="combobox"], [role="button"]), [data-testid="project-selector-trigger"], [data-testid*="project-selector"], [data-testid*="workspace-selector"], [data-testid*="branch-selector"], button[role="combobox"]):not([contenteditable="true"]):not([data-lexical-editor="true"]):not(textarea):not(input):not([data-testid="model-selector-trigger"]):not([data-testid="permissions-selector-trigger"]):not([data-testid="add-context-button"]):not([data-testid="voice-start-button"]):not([data-testid="borealis-action-orb"]):not(.ag-br-orb-btn) {
   height: 28px !important; min-height: 28px !important; padding: 0 12px !important; gap: 6px !important;
-  background: var(--ag-borealis-home-ws-bg) !important; background-color: var(--ag-borealis-home-ws-bg) !important; background-image: none !important;
-  color: var(--ag-borealis-home-bubble-ink) !important; border: 0 !important; border-color: transparent !important; outline: 0 !important;
-  border-radius: 999px !important; box-shadow: var(--ag-borealis-home-shadow-e1) !important; font-size: 12px !important; font-weight: 520 !important;
-  transition: background-color 160ms ease, color 160ms ease, box-shadow 180ms ease !important;
+  background: var(--ag-borealis-home-ws-bg) !important; color: var(--ag-borealis-home-bubble-ink) !important;
+  border: 0 !important; outline: 0 !important; border-radius: 999px !important; box-shadow: var(--ag-borealis-home-shadow-e1) !important;
+  font-size: 12px !important; font-weight: 520 !important; transition: background-color 160ms ease, color 160ms ease, box-shadow 180ms ease !important;
 }
 
-html[data-ag-theme-id="borealis"][data-ag-borealis-preset]:not(#_):not(#_):not(#_) body .agy-home[data-ag-br-home-ready="1"] :is([data-ag-br-home-ws-bar="1"] :is(button, select, [role="combobox"], [role="button"], [data-testid*="project-selector"], [data-testid*="workspace"], [data-testid*="branch"], [class*="chip"], [class*="badge"]), [data-testid="project-selector-trigger"], [data-testid*="project-selector"], [data-testid*="workspace-selector"], [data-testid*="branch-selector"], button[role="combobox"]):not([contenteditable="true"]):not([data-lexical-editor="true"]):not(textarea):not(input):not([data-testid="model-selector-trigger"]):not([data-testid="permissions-selector-trigger"]):not([data-testid="add-context-button"]):not([data-testid="voice-start-button"]):not([data-testid="borealis-action-orb"]):not(.ag-br-orb-btn):is(:hover, :focus-visible) {
-  background: var(--ag-borealis-home-pill-hover) !important; background-color: var(--ag-borealis-home-pill-hover) !important;
-  color: var(--ag-borealis-home-ink-1) !important; box-shadow: var(--ag-borealis-home-shadow-e2) !important;
+html[data-ag-theme-id="borealis"][data-ag-borealis-preset]:not(#_):not(#_):not(#_) body .agy-home[data-ag-br-home-ready="1"] :is([data-ag-br-home-ws-bar="1"] :is(button, select, [role="combobox"], [role="button"]), [data-testid="project-selector-trigger"], [data-testid*="project-selector"], [data-testid*="workspace-selector"], [data-testid*="branch-selector"], button[role="combobox"]):not([contenteditable="true"]):not([data-lexical-editor="true"]):not(textarea):not(input):not([data-testid="model-selector-trigger"]):not([data-testid="permissions-selector-trigger"]):not([data-testid="add-context-button"]):not([data-testid="voice-start-button"]):not([data-testid="borealis-action-orb"]):not(.ag-br-orb-btn):is(:hover, :focus-visible) {
+  background: var(--ag-borealis-home-pill-hover) !important; color: var(--ag-borealis-home-ink-1) !important; box-shadow: var(--ag-borealis-home-shadow-e2) !important;
 }
 
-/* Home Single Ceramic Composer Card (unique r=24px, e2->e3 focus lift, yields cleanly to drag-over tint) */
+/* R12 Defect 2: Flatten nested span/div/button inside ws-bar chips (zero inner box inside branch chip) */
+html[data-ag-theme-id="borealis"][data-ag-borealis-home-active="1"][data-ag-borealis-preset]:not(#_):not(#_):not(#_):not(#_) body .agy-home[data-ag-br-home-ready="1"] [data-ag-br-home-ws-bar="1"] :is(button, select, [role="combobox"], [role="button"], [data-testid*="project-selector"], [data-testid*="workspace-selector"], [data-testid*="branch-selector"], [data-testid*="branch"]) :is(span, div, button, label, p, a, [class*="badge"], [class*="chip"]) {
+  height: auto !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important;
+  background: transparent !important; border: 0 !important; outline: 0 !important; border-radius: 0 !important; box-shadow: none !important;
+}
+
+/* Home Single Ceramic Composer Card (r=24px, e2->e3 lift, yields to drag-over) */
 html[data-ag-theme-id="borealis"][data-ag-borealis-preset]:not(#_):not(#_):not(#_) body .agy-home .surface-composer-card {
-  position: relative !important; border: 0 !important; border-color: transparent !important; outline: 0 !important;
-  border-radius: 24px !important; color: var(--ag-borealis-home-ink-1) !important;
-  background: var(--ag-borealis-home-composer) !important; background-color: var(--ag-borealis-home-composer) !important; background-image: none !important;
+  position: relative !important; border: 0 !important; outline: 0 !important; border-radius: 24px !important;
+  color: var(--ag-borealis-home-ink-1) !important; background: var(--ag-borealis-home-composer) !important;
   box-shadow: var(--ag-borealis-home-shadow-e2) !important; transform: scale(1);
   transition: transform 360ms var(--ag-borealis-spring-fast), box-shadow 260ms var(--ag-borealis-ease-out), background-color 240ms var(--ag-borealis-ease-out);
 }
@@ -242,7 +245,7 @@ html[data-ag-theme-id="borealis"][data-ag-borealis-preset]:not(#_):not(#_):not(#
 }
 
 html[data-ag-theme-id="borealis"][data-ag-borealis-preset]:not(#_):not(#_):not(#_) body .agy-home :is([data-testid="agent-input-box"]:is([data-ag-br-drag-over="1"], [data-drag-over="true"], .drag-over) .surface-composer-card, .surface-composer-card:is([data-ag-br-drag-over="1"], [data-drag-over="true"], .drag-over)) {
-  background: var(--ag-br-comp-drag-bg) !important; background-color: var(--ag-br-comp-drag-bg) !important;
+  background: var(--ag-br-comp-drag-bg) !important;
   box-shadow: var(--ag-borealis-home-shadow-e2), inset 0 0 0 1.5px var(--ag-br-comp-drag-dash) !important;
 }
 

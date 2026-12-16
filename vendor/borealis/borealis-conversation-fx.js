@@ -238,27 +238,35 @@
       }
     }
 
+    function hideEmptyIconWrapper(el, container) {
+      const p = el?.parentElement;
+      if (!p || p === container || p.closest?.(`[${OWNED_ATTR}="1"]`) || p.querySelector?.(`[${OWNED_ATTR}="1"]`)) return;
+      if ((p.tagName === 'SPAN' || p.tagName === 'DIV') && String(p.textContent || '').trim() === '' && (p.children?.length || 0) <= 1) {
+        if (p.getAttribute(HIDDEN_ICON_ATTR) !== '1') p.setAttribute(HIDDEN_ICON_ATTR, '1');
+        hiddenSvgs.add(p);
+      }
+    }
+
     function hideLeadingNativeSvg(container) {
       if (!container || typeof container.querySelectorAll !== 'function') return;
-      /* T-12: Also hide native <span> loading spinners inside claimed thinking/tool rows */
-      const spinners = container.querySelectorAll('[data-testid="status-loading-spinner"]');
-      for (let i = 0; i < spinners.length; i += 1) {
-        const sp = spinners[i];
-        if (sp.closest && sp.closest(`[${OWNED_ATTR}="1"]`)) continue;
-        if (sp.getAttribute(HIDDEN_ICON_ATTR) !== '1') sp.setAttribute(HIDDEN_ICON_ATTR, '1');
-        hiddenSvgs.add(sp);
+      /* T-12 & Defect 6: Hide native spinners & Prism thinking-spark wrappers so zero empty gap remains */
+      const natSlots = container.querySelectorAll('[data-testid="status-loading-spinner"], .ag-cs-thinking-spark');
+      for (let i = 0; i < natSlots.length; i += 1) {
+        const el = natSlots[i];
+        if (el.closest && el.closest(`[${OWNED_ATTR}="1"]`)) continue;
+        if (el.getAttribute(HIDDEN_ICON_ATTR) !== '1') el.setAttribute(HIDDEN_ICON_ATTR, '1');
+        hiddenSvgs.add(el);
+        hideEmptyIconWrapper(el, container);
       }
       const all = container.querySelectorAll('svg');
       const nativeSvgs = [];
       for (let i = 0; i < all.length; i += 1) {
         const s = all[i];
-        if (s.getAttribute(KIT_SVG_ATTR) === '1') continue;
-        if (s.closest && s.closest(`[${OWNED_ATTR}="1"]`)) continue;
+        if (s.getAttribute(KIT_SVG_ATTR) === '1' || s.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
         nativeSvgs.push(s);
       }
       if (nativeSvgs.length === 0) return;
 
-      /* Preserve trailing disclosure chevron; hide any leading/spark/cog non-chevron icon */
       const last = nativeSvgs[nativeSvgs.length - 1];
       const keepLast = isLikelyChevronSvg(last, container);
       if (nativeSvgs.length === 1 && keepLast) return;
@@ -267,11 +275,9 @@
         const svg = nativeSvgs[i];
         if (isLikelyChevronSvg(svg, container)) continue;
         if (svg.getAttribute(HIDDEN_ICON_ATTR) !== '1') svg.setAttribute(HIDDEN_ICON_ATTR, '1');
-        try {
-          svg.style?.setProperty?.('display', 'none', 'important');
-          svg.style?.setProperty?.('visibility', 'hidden', 'important');
-        } catch {}
+        try { svg.style?.setProperty?.('display', 'none', 'important'); svg.style?.setProperty?.('visibility', 'hidden', 'important'); } catch {}
         hiddenSvgs.add(svg);
+        hideEmptyIconWrapper(svg, container);
       }
     }
 

@@ -15,6 +15,7 @@
   const BRAND_SEL = `${T('app-logo-menu-trigger')},${T('app-icon-new-conversation-button')}`;
   const TOGGLE_SEL = `${T('sidebar-toggle')},${T('toggle-sidebar-button')}`;
   const SET_SEL = `${T('settings-button')},${T('open-settings-button')}`;
+  const EXCLUDED_HOST_SEL = `${T('app-logo-menu-trigger')},${T('borealis-action-orb')},${T('send-button')},${T('input-cancel-button')},${T('stop-button')},.ag-br-orb-btn,.ag-br-orb-slot,.ag-br-action-orb-slot,.ag-br-orb-wrap,[data-ag-br-native-send-hidden="1"],.ag-pe-ear,.ag-br-qs-popover,[${OWNED}="1"]`;
 
   // Dual-state SVG dictionary (24x24): [outline shapes, filled soft shapes, filled solid shapes]
   // Each shape: ['p', d] | ['c', cx, cy, r] | ['r', x, y, w, h, rx] | ['l', x1, y1, x2, y2]
@@ -328,6 +329,7 @@
     if (/file|explorer|文件/.test(sig)) return 'folder';
     if (/term|shell|终端/.test(sig)) return 'terminal';
     if (/browser|web|浏览器/.test(sig)) return 'globe';
+    if (/question|ask|旁路提问|提问/.test(sig)) return 'ask-bubble';
     if (/plugin|mcp|插件/.test(sig)) return 'plugins';
     if (/artifact|产物|工件/.test(sig)) return 'layers';
     if (/goal|task|目标/.test(sig)) return 'target';
@@ -401,8 +403,23 @@
       return null;
     }
 
+    const isExcludedHost = (host) => !host || Boolean(host.hidden) || Boolean(cl(host, EXCLUDED_HOST_SEL));
+
+    function unmountHost(host) {
+      const cur = mIcons.get(host);
+      if (!cur) return;
+      rm(cur.wrap);
+      if (cur.mode !== 2) ra(host, SWAPPED);
+      mIcons.delete(host);
+      for (const s of qsa(host, `[${HIDDEN_SVG}="1"]`)) {
+        ra(s, HIDDEN_SVG);
+        try { s.style?.removeProperty?.('display'); s.style?.removeProperty?.('visibility'); } catch {}
+        hidSvgs.delete(s);
+      }
+    }
+
     function mountOnHost(host, isMicro, key, size, mode) {
-      if (!host || cl(host, `${T('app-logo-menu-trigger')},.ag-pe-ear,.ag-br-orb-wrap,.ag-br-qs-popover,[${OWNED}="1"]`)) return;
+      if (isExcludedHost(host)) { if (host && mIcons.has(host)) unmountHost(host); return; }
       if (mode === 1) { sa(host, NAV_BTN, '1'); mNavs.add(host); }
       const specKey = `${isMicro}:${key}:${size}`;
       const cur = mIcons.get(host);
@@ -480,7 +497,10 @@
     function sync(nextPolarity) {
       if (destroyed || !doc?.querySelectorAll) return;
       polarity = nextPolarity === 'light' ? 'light' : 'dark';
-      for (const [k, v] of Array.from(mIcons.entries())) if (dead(k) || dead(v.wrap)) { rm(v.wrap); mIcons.delete(k); }
+      for (const [k, v] of Array.from(mIcons.entries())) {
+        if (dead(k) || dead(v.wrap)) { rm(v.wrap); mIcons.delete(k); }
+        else if (isExcludedHost(k)) unmountHost(k);
+      }
       for (const s of [mNavs, hidSvgs]) for (const el of Array.from(s)) if (dead(el)) s.delete(el);
 
       syncBrandMarks();
@@ -521,8 +541,8 @@
       // Model selector trailing chevron only (preserves @ws-craft's .ag-br-mp-trig-icon)
       syncModelChevron();
 
-      // Overview panel navigation rows (Review/Files/Terminal/Browser/Plugins/Artifacts/Goals)
-      for (const row of qsa(doc, `${T('overview-panel')} [data-testid^="overview-panel-row-"]`)) {
+      // Overview & expanded right-pane navigation rows (Review/Files/Terminal/Browser/Side-Question/Plugins/Artifacts/Goals)
+      for (const row of qsa(doc, `:is(${T('overview-panel')},[data-side-panel-body]) [data-testid^="overview-panel-row-"]`)) {
         const key = classifyOverviewRow(row);
         if (key) mountOnHost(row, 0, key, 14, 2);
       }

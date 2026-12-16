@@ -121,7 +121,7 @@ html[data-ag-theme-id="borealis"] .surface-composer:is(.is-br-send-ripple,.is-fl
 @keyframes ag-br-send-wave { 0% { opacity:0; clip-path:circle(118% at calc(100% - 34px) calc(100% - 27px)); } 22% { opacity:1; clip-path:circle(84% at calc(100% - 34px) calc(100% - 27px)); } 64% { opacity:0.92; clip-path:circle(32% at calc(100% - 34px) calc(100% - 27px)); } 100% { opacity:0; clip-path:circle(6px at calc(100% - 34px) calc(100% - 27px)); } }
 
 /* 3. Shared 7-State WebGL2 Fluid Action Orb (38x34 / 54x34, Magnetic Reach, Voice Bars, Launch-Out) */
-html[data-ag-theme-id="borealis"]:not(#_):not(#_) [data-ag-br-native-send-hidden="1"] { display:none!important; width:0!important; height:0!important; margin:0!important; padding:0!important; overflow:hidden!important; pointer-events:none!important; }
+html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_) [data-ag-br-native-send-hidden="1"] { display:none!important; width:0!important; height:0!important; margin:0!important; padding:0!important; overflow:hidden!important; pointer-events:none!important; }
 html[data-ag-theme-id="borealis"] .ag-br-orb-slot {
   position:relative; width:38px; height:34px; margin-left:4px; display:grid; place-items:center; overflow:visible; flex:none;
   transition:width 260ms var(--ag-borealis-spring-fast),margin-left 260ms var(--ag-borealis-spring-fast);

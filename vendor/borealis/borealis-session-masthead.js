@@ -408,21 +408,40 @@
       }
     }
 
+    const AUX_SUBAGENT_TXT_RE = /\b(swarm|worker|coordinator|orchestrator|subagent|explore|research|browser|coder|review|agent|eng-|ws-|home-|sidebar-|native-|craft)\b|\u5b50\u4ee3\u7406|\u5b50\u667a\u80fd\u4f53|\u5e2d\u4f4d/i;
+
     function collectSubagentGlyphTargets(sg) {
-      const ovNodes = Array.from(doc.querySelectorAll?.('[data-testid="overview-panel"] [data-testid="subagent-node"]') || []);
+      const directNodes = Array.from(doc.querySelectorAll?.('[data-testid="subagent-node"], [data-side-panel-body] [data-testid*="subagent"], [data-testid="aux-pane-split"] [data-testid*="subagent"]') || []);
       const convCands = Array.from(doc.querySelectorAll?.(CONV_SUBAGENT_CAND_SEL) || []);
+      const auxSpinners = Array.from(doc.querySelectorAll?.('[data-side-panel-body] [data-testid="status-loading-spinner"], [data-testid="aux-pane-split"] [data-testid="status-loading-spinner"]') || []);
       const matched = [];
       const seen = new Set();
-      for (let i = 0; i < ovNodes.length; i += 1) {
-        const n = ovNodes[i];
-        if (!n || seen.has(n) || n.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
+      const skipTid = (n) => {
+        const tid = String(n?.getAttribute?.('data-testid') || '').toLowerCase();
+        return tid === 'subagent-stop' || tid === 'subagent-group-collapsible';
+      };
+      for (let i = 0; i < directNodes.length; i += 1) {
+        const n = directNodes[i];
+        if (!n || seen.has(n) || skipTid(n) || n.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
         seen.add(n);
         matched.push(n);
+      }
+      /* Defect 5: Expanded aux-pane / side-panel-body Subagents rows (even when lacking subagent-node testid) */
+      for (let i = 0; i < auxSpinners.length; i += 1) {
+        const sp = auxSpinners[i];
+        if (!sp || sp.closest?.('[data-testid="conversation-view"], [data-testid="background-task-row"], [data-testid="step-plan"]')) continue;
+        const row = sp.closest?.('[data-testid="subagent-node"], [data-testid*="subagent"], button, [role="button"], [role="listitem"], li, a') || sp.parentElement;
+        if (!row || seen.has(row) || skipTid(row) || row.closest?.(`[${OWNED_ATTR}="1"]`)) continue;
+        const txt = extractCleanLabel(row);
+        if (txt.length >= 2 && txt.length <= 160 && (AUX_SUBAGENT_TXT_RE.test(txt) || row.getAttribute?.('data-testid')?.includes?.('subagent'))) {
+          seen.add(row);
+          matched.push(row);
+        }
       }
       const convMatches = [];
       for (let i = 0; i < convCands.length; i += 1) {
         const n = convCands[i];
-        if (!n || seen.has(n) || n.closest?.(`[${OWNED_ATTR}="1"]`) || n.closest?.('[data-testid="overview-panel"]')) continue;
+        if (!n || seen.has(n) || skipTid(n) || n.closest?.(`[${OWNED_ATTR}="1"]`) || n.closest?.('[data-testid="overview-panel"], [data-side-panel-body]')) continue;
         if (sg ? sg.isSubagentLaunchRow(n) : n.getAttribute?.('data-testid') === 'subagent-node') convMatches.push(n);
       }
       /* Keep innermost matching row so an outer container never steals glyph from its child row */
