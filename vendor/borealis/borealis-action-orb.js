@@ -108,14 +108,14 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
       if (typeof gl.createVertexArray === 'function') gl.bindVertexArray(gl.createVertexArray());
       const U = {};
       'uR,uP,uL,uDL,uD,uS,uAX,uW,uC,uSh,uI,uRm,uSp,uAb,uG,uSq,uRc,uRR,uRA'.split(',').forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
-      sharedGl = { canvas: c, gl, prog, U, lost: false, labByTheme: { light: packHexes(PALETTES.light), dark: packHexes(PALETTES.dark) } };
+      sharedGl = { c, gl, p: prog, U, lb: { light: packHexes(PALETTES.light), dark: packHexes(PALETTES.dark) } };
       return sharedGl;
     } catch { return null; }
   }
 
   function destroySharedGl() {
     if (!sharedGl) return;
-    try { sharedGl.gl.deleteProgram?.(sharedGl.prog); sharedGl.gl.getExtension?.('WEBGL_lose_context')?.loseContext?.(); } catch {}
+    try { sharedGl.gl.deleteProgram?.(sharedGl.p); sharedGl.gl.getExtension?.('WEBGL_lose_context')?.loseContext?.(); } catch {}
     sharedGl = null;
   }
 
@@ -176,48 +176,44 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
     return mkTr(-0.11 * s * k, 0, 1, 0, 0, clickRipple ? 1.02 + 0.4 * easeOutCubic(u) : 0, clickRipple ? 0.24 * s * k : 0);
   }
 
-  const APPROVAL_SEL = '[data-testid="interaction-takeover-card"], [data-testid="side-question-panel"], [data-testid="ask-question-option"], [data-testid="changed-files-card"] button[data-diff-action="accept"]';
-  const BLOCKING_APPROVAL_SEL = '[data-testid="interaction-takeover-card"], [data-testid="side-question-panel"], [data-testid="ask-question-option"]';
-  const ATTACHMENT_SEL = '[data-testid="attached-context-pill"], [data-testid="input-attachment"], [data-testid="user-message-document-chip"], [data-testid="quote-scope-pill"], [data-ag-attachment-chip="1"]';
-  const CANCEL_BTN_SEL = '[data-testid="input-cancel-button"], [data-testid="stop-button"], button[aria-label*="Stop generating" i], button[aria-label*="Stop generation" i]';
-  const LIVE_STREAM_SEL = '[data-ag-br-thinking-live="1"],[data-ag-cs-thought-streaming="1"],[data-op-thought-state="streaming"],[data-ag-cs-spark-streaming="1"],[data-testid="running-row"],[data-testid="step-plan"][data-ag-sp-running="1"],[data-testid="step-plan-card"][data-ag-sp-running="1"],[data-testid="step-plan-item"][data-status="in_progress"],[data-testid="tool-call-row"][aria-busy="true"]';
+  const BA_SEL = '[data-testid="interaction-takeover-card"],[data-testid="side-question-panel"],[data-testid="ask-question-option"]';
+  const APPROVAL_SEL = '[data-testid="interaction-takeover-card"],[data-testid="side-question-panel"],[data-testid="ask-question-option"],[data-testid="changed-files-card"] button[data-diff-action="accept"]';
+  const ATTACHMENT_SEL = '[data-testid="attached-context-pill"],[data-testid="input-attachment"],[data-testid="user-message-document-chip"],[data-testid="quote-scope-pill"],[data-ag-attachment-chip="1"]';
+  const CANCEL_BTN_SEL = '[data-testid="input-cancel-button"],[data-testid="stop-button"],button[aria-label*="Stop generating" i]:not([data-testid="borealis-action-orb"]),button[aria-label*="Stop generation" i]:not([data-testid="borealis-action-orb"])';
+  const LIVE_STREAM_SEL = '[data-ag-br-thinking-live="1"],[data-ag-cs-thought-streaming="1"],[data-op-thought-state="streaming"],[data-ag-cs-spark-streaming="1"],[data-testid="running-row"],[data-testid="step-plan"][data-ag-sp-running="1"],[data-testid="step-plan-card"][data-ag-sp-running="1"],[data-testid="tool-call-row"][aria-busy="true"]';
   const NATIVE_SPIN_SEL = '[data-testid="status-loading-spinner"],[data-testid="status-task-running"],[data-testid="task-running-spinner"],.animate-spin';
   const SELF_HIDE_SEL = '[data-ag-br-status-replaced="1"],[data-ag-br-swarm-hidden-native="1"],[data-ag-br-orig-icon-hidden="1"]';
-  const SCOPE_SEL = '[data-tiling-pane], [data-pane-id], [data-testid="conversation-view"], [data-testid="subagent-tab-conversation"]';
-  const COMP_SEL = '[data-testid="agent-input-box"], [data-testid="subagent-tab-composer"], #antigravity\\.agentSidePanelInputBox';
-  const SEND_SEL = '[data-testid="send-button"], button[type="submit"]';
-  const ED_SEL = '[contenteditable="true"], textarea';
-  const VOICE_PILL_SEL = '[data-testid="voice-live-pill"]';
-  const isSpin = (sp) => mods.swarmGlyphs?.isNativeSpinnerAlive ? mods.swarmGlyphs.isNativeSpinnerAlive(sp)
-    : Boolean(sp && sp.isConnected !== false && !sp.hidden && !sp.closest?.('[data-ag-prism-theme-pack-owned="1"]') && (sp.style?.display !== 'none' || sp.matches?.(SELF_HIDE_SEL) || sp.closest?.(SELF_HIDE_SEL)));
+  const SCOPE_SEL = '[data-tiling-pane],[data-pane-id],[data-testid="conversation-view"],[data-testid="subagent-tab-conversation"]';
+  const COMP_SEL = '[data-testid="agent-input-box"],[data-testid="subagent-tab-composer"],#antigravity\\.agentSidePanelInputBox';
+  const SEND_SEL = '[data-testid="send-button"],button[type="submit"]', ED_SEL = '[contenteditable="true"],textarea';
+  const VOICE_PILL_SEL = '[data-testid="voice-live-pill"]', VOICE_START_SEL = '[data-testid="voice-start-button"]';
+  const HID_ANC_OFF = '[data-ag-offscreen="1"],[hidden],[aria-expanded="false"],[data-ag-prism-theme-pack-owned="1"],[data-testid="borealis-action-orb"]';
+  const HID_ANC_AR = '[aria-hidden="true"],[hidden],[aria-expanded="false"],[data-ag-prism-theme-pack-owned="1"],[data-testid="borealis-action-orb"]';
+  const isDead = (e) => !e || e.isConnected === false, clOf = (e, s) => e?.closest?.(s), raf = (fn) => root.requestAnimationFrame?.(fn) || 0, ct = (t) => t && root.clearTimeout?.(t);
+  const chkVis = (el) => typeof el.checkVisibility !== 'function' || el.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
+  const isNodeVis = (el) => Boolean(!isDead(el) && !el.hidden && !ha(el, 'hidden') && el.style?.display !== 'none' && ga(el, 'aria-hidden') !== 'true' && !clOf(el, HID_ANC_OFF) && chkVis(el));
+  const isCancelLive = (el) => Boolean(!isDead(el) && !el.hidden && !ha(el, 'hidden') && el.style?.display !== 'none' && !clOf(el, HID_ANC_AR) && (ga(el, HIDE_ATTR) === '1' || chkVis(el)));
+  const isSpin = (sp) => Boolean(
+    isNodeVis(sp)
+    && !sp.matches?.('[data-ag-offscreen="1"]')
+    && !sp.matches?.(SELF_HIDE_SEL)
+    && !sp.closest?.(SELF_HIDE_SEL)
+    && (!mods.swarmGlyphs?.isNativeSpinnerAlive || mods.swarmGlyphs.isNativeSpinnerAlive(sp)),
+  );
 
   function isStreaming(box, doc) {
     const cancel = qs(box, CANCEL_BTN_SEL);
-    if (cancel && !cancel.hidden) return true;
-    const sc = box?.closest?.(SCOPE_SEL);
+    if (isCancelLive(cancel)) return true;
+    const sc = clOf(box, SCOPE_SEL);
     if (sc) {
-      const lv = qs(sc, LIVE_STREAM_SEL);
-      if (lv && !lv.closest?.('[data-testid="overview-panel"]')) return true;
-      const fSp = qs(sc, NATIVE_SPIN_SEL);
-      if (fSp) {
-        if (isSpin(fSp) && !fSp.closest?.('[data-testid="overview-panel"]')) return true;
-        const sps = qa(sc, NATIVE_SPIN_SEL);
-        for (let i = 0; i < sps.length; i += 1) if (sps[i] !== fSp && isSpin(sps[i]) && !sps[i].closest?.('[data-testid="overview-panel"]')) return true;
-      }
-    }
-    const selRow = qs(doc, '[data-testid="conversation-row-sidebar"][data-selected="true"]');
-    if (ga(selRow, 'data-ag-cs-row-running') === '1') {
-      const cvs = qa(doc, '[data-testid="conversation-view"]');
-      if (cvs.length <= 1) return true;
-      const pCid = ga(sc, 'data-cascade-id') || ga(qs(sc, '[data-cascade-id]'), 'data-cascade-id');
-      const rCid = ga(selRow, 'data-cascade-id');
-      if (pCid && rCid && pCid === rCid) return true;
+      for (const lv of qa(sc, LIVE_STREAM_SEL)) if (!clOf(lv, '[data-testid="overview-panel"]') && isNodeVis(lv)) return true;
+      for (const sp of qa(sc, NATIVE_SPIN_SEL)) if (isSpin(sp) && !clOf(sp, '[data-testid="overview-panel"]')) return true;
     }
     return false;
   }
 
   function findApproval(box, doc) {
-    const cd = qs(box?.closest?.(SCOPE_SEL) || doc, APPROVAL_SEL);
+    const cd = qs(clOf(box, SCOPE_SEL) || doc, APPROVAL_SEL);
     return cd && !cd.hidden ? cd : null;
   }
   function hasAttach(box) {
@@ -249,7 +245,7 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
 
   function createActionOrbController(ctx) {
     const doc = root.document, insts = new Map(), tms = new Set();
-    let rafId = 0, lastMs = 0, drawCount = 0, dead = false;
+    let rafId = 0, lastMs = 0, drawCount = 0, dead = false, lastRunChk = 0;
 
     function launchOut(s) {
       if (!s?.sl) return;
@@ -292,7 +288,17 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
         }
         s.pAt = nowMs();
         if (s.st === 'voice') {
-          const pl = qs(box, VOICE_PILL_SEL);
+          const vpNow = detectVoice(box), pl = qs(box, VOICE_PILL_SEL);
+          if (vpNow === 'idle') {
+            const vb = qs(box, VOICE_START_SEL) || pl;
+            if (vb && canClick(vb)) {
+              const hadH = ha(vb, HIDE_ATTR);
+              if (hadH) ra(vb, HIDE_ATTR);
+              try { vb.click(); } finally { if (hadH && detectVoice(box) === 'idle') sa1(vb, HIDE_ATTR, '1'); }
+              syncDom();
+            }
+            return;
+          }
           const sb = qs(pl, '[data-action="stop"], button[aria-label*="stop" i], button[aria-label*="\u505c\u6b62"], button[aria-label*="\u5b8c\u6210"], button:last-of-type') || pl;
           if (canClick(sb)) { sb.click(); ctx.triggerSendRipple?.(box); }
           return;
@@ -305,6 +311,7 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
         if (s.st === 'ready' || s.st === 'steer') {
           const sb = qs(box, SEND_SEL);
           if (sb && !canClick(sb)) return;
+          if (s.isH) try { root.__agBrTriggerHomeSend?.(box); } catch {}
           ctx.triggerSendRipple?.(box);
           if (sb) sb.click();
           else { const ed = qs(box, ED_SEL); if (ed && typeof KeyboardEvent === 'function') ed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); }
@@ -319,39 +326,46 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
       const evs = [['pointerenter', onEn], ['pointermove', onMv, { passive: true }], ['pointerleave', onLv], ['pointerdown', onDn], ['pointerup', onUp], ['click', onCk]];
       for (let i = 0; i < evs.length; i += 1) btn.addEventListener(evs[i][0], evs[i][1], evs[i][2]);
       s.cleanup = () => {
-        if (s.sTm) { root.clearTimeout?.(s.sTm); tms.delete(s.sTm); s.sTm = 0; }
+        if (s.sTm) { ct(s.sTm); tms.delete(s.sTm); s.sTm = 0; }
         for (let i = 0; i < evs.length; i += 1) btn.removeEventListener(evs[i][0], evs[i][1]);
-        if (s.nb) { ra(s.nb, HIDE_ATTR); s.nb.hidden = false; }
+        if (s.nb) ra(s.nb, HIDE_ATTR);
         for (let i = 0; i < s.hv.length; i += 1) ra(s.hv[i], HIDE_ATTR);
         s.hv = []; sl.remove();
       };
       return s;
     }
 
-    function setSt(s, nx, rsn) {
+    function setSt(s, nx, rsn, vPh) {
       if (rsn) s.sr = rsn;
       const pv = s.st;
-      if (pv === nx) return;
-      s.pKey = '';
-      const now = nowMs(), tk = transKindFor(pv, nx);
-      if (tk) { s.tk = tk; s.tAt = now; s.tCr = now - s.pAt < 450; }
-      s.st = nx;
-      if ((pv === 'ready' || pv === 'voice') && nx === 'running') launchOut(s);
-      else if (nx !== 'running') ra(s.sl, 'data-launch-out');
-      if (s.sTm) { root.clearTimeout?.(s.sTm); tms.delete(s.sTm); s.sTm = 0; }
-      if (nx === 'settling') {
-        s.saT = now; ra(s.sl, 'data-settle-anim'); sa1(s.sl, 'data-settle-reason', s.sr); sa1(s.sl, 'data-settle-anim', s.sr);
-        const id = root.setTimeout?.(() => { tms.delete(id); if (s.sTm === id) s.sTm = 0; if (!dead && s.st === 'settling') { setSt(s, 'idle'); detSt(s); } }, SETTLE_MS + 20);
-        if (id) { s.sTm = id; tms.add(id); }
-      } else { ra(s.sl, 'data-settle-anim'); ra(s.sl, 'data-settle-reason'); }
-      sa1(s.sl, 'data-orb-state', nx);
-      const ts = { idle: 'Type a message to send', ready: 'Send message (Enter)', voice: 'Stop voice recording and send', running: 'Stop generation', steer: 'Steer / queue follow-up (Enter)', waiting: 'Pending approval card', settling: s.sr === 'abort' ? 'Stopped' : 'Completed' };
+      if (pv !== nx) {
+        s.pKey = '';
+        const now = nowMs(), tk = transKindFor(pv, nx);
+        if (tk) { s.tk = tk; s.tAt = now; s.tCr = now - s.pAt < 450; }
+        s.st = nx;
+        if ((pv === 'ready' || (pv === 'voice' && vPh && vPh !== 'idle')) && nx === 'running') launchOut(s);
+        else if (nx !== 'running') ra(s.sl, 'data-launch-out');
+        if (s.sTm) { ct(s.sTm); tms.delete(s.sTm); s.sTm = 0; }
+        if (nx === 'settling') {
+          s.saT = now; ra(s.sl, 'data-settle-anim'); sa1(s.sl, 'data-settle-reason', s.sr); sa1(s.sl, 'data-settle-anim', s.sr);
+          const id = root.setTimeout?.(() => { tms.delete(id); if (s.sTm === id) s.sTm = 0; if (!dead && s.st === 'settling') { setSt(s, 'idle'); detSt(s); } }, SETTLE_MS + 20);
+          if (id) { s.sTm = id; tms.add(id); }
+        } else { ra(s.sl, 'data-settle-anim'); ra(s.sl, 'data-settle-reason'); }
+        sa1(s.sl, 'data-orb-state', nx);
+      }
+      const vLbl = nx === 'voice' ? ((!vPh || vPh === 'idle') ? 'Start Voice mode' : 'Stop voice recording and send') : '';
+      const ts = { idle: 'Type a message to send', ready: 'Send message (Enter)', voice: vLbl, running: 'Stop generation', steer: 'Steer / queue follow-up (Enter)', waiting: 'Pending approval card', settling: s.sr === 'abort' ? 'Stopped' : 'Completed' };
       const nt = ts[nx] || 'Send';
       if (s.btn.title !== nt) { s.btn.title = nt; sa1(s.btn, 'aria-label', nt); }
+      if (nx === 'voice') {
+        const np = vPh || 'idle';
+        if (ga(s.sl, 'data-voice-phase') !== np) sa1(s.sl, 'data-voice-phase', np);
+        if (np !== 'idle') sa1(s.sl, 'data-voice-live', '1'); else ra(s.sl, 'data-voice-live');
+      } else { ra(s.sl, 'data-voice-phase'); ra(s.sl, 'data-voice-live'); }
     }
 
     function detSt(s, vpA) {
-      const b = s.box, cancel = qs(b, CANCEL_BTN_SEL), hc = Boolean(cancel && !cancel.hidden);
+      const b = s.box, cancel = qs(b, CANCEL_BTN_SEL), hc = isCancelLive(cancel);
       const hd = getDraft(b).length > 0 || hasAttach(b), vp = vpA !== undefined ? vpA : detectVoice(b);
       s.isH = Boolean(b.closest?.('.agy-home')); s.pa = null;
       const str = hc || (!s.isH && isStreaming(b, doc));
@@ -359,14 +373,16 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
       if (str && hd) { setSt(s, 'steer'); return; }
       if (str) {
         const blk = findApproval(b, doc);
-        if (blk && blk.matches?.(BLOCKING_APPROVAL_SEL)) { s.pa = blk; setSt(s, 'waiting'); return; }
+        if (blk && blk.matches?.(BA_SEL)) { s.pa = blk; setSt(s, 'waiting'); return; }
         setSt(s, 'running'); return;
       }
       if (s.st === 'running' || s.st === 'steer') { setSt(s, 'settling', 'done'); return; }
-      if (vp === 'recording' || vp === 'paused' || vp === 'transcribing') { setSt(s, 'voice'); return; }
+      if (vp === 'recording' || vp === 'paused' || vp === 'transcribing') { setSt(s, 'voice', null, vp); return; }
       if (hd) { setSt(s, 'ready'); return; }
       const ac = !s.isH ? findApproval(b, doc) : null;
       if (ac) { s.pa = ac; setSt(s, 'waiting'); return; }
+      const vs = qs(b, VOICE_START_SEL) || qs(b, VOICE_PILL_SEL);
+      if (vs && canClick(vs)) { setSt(s, 'voice', null, 'idle'); return; }
       if (s.st !== 'settling') setSt(s, 'idle');
     }
 
@@ -377,14 +393,14 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
       const al = new Set(bxs);
       for (const [b, s] of insts) if (!al.has(b) || !b.isConnected) { s.cleanup(); insts.delete(b); }
       for (const b of bxs) {
-        const nb = qs(b, `[data-testid="input-cancel-button"], [data-testid="stop-button"], ${SEND_SEL}`);
-        const vp = qs(b, VOICE_PILL_SEL), vs = qs(b, '[data-testid="voice-start-button"]'), anc = nb || vp || vs;
+        const nb = qs(b, '[data-testid="input-cancel-button"],[data-testid="stop-button"],[data-testid="send-button"],button[type="submit"]');
+        const vp = qs(b, VOICE_PILL_SEL), vs = qs(b, VOICE_START_SEL), anc = nb || vp || vs;
         if (!anc?.parentElement) continue;
         let s = insts.get(b);
         if (!s) { s = mkSlot(b); insts.set(b, s); }
-        if (s.nb && s.nb !== nb) { if (ha(s.nb, HIDE_ATTR)) ra(s.nb, HIDE_ATTR); if (s.nb.hidden) s.nb.hidden = false; }
+        if (s.nb && s.nb !== nb) ra(s.nb, HIDE_ATTR);
         s.nb = nb || null;
-        if (nb) { if (ga(nb, HIDE_ATTR) !== '1') sa1(nb, HIDE_ATTR, '1'); if (!nb.hidden) nb.hidden = true; }
+        if (nb && ga(nb, HIDE_ATTR) !== '1') sa1(nb, HIDE_ATTR, '1');
         const vPh = detectVoice(b), wh = vPh === 'idle' ? [vp, vs].filter(Boolean) : [];
         for (let i = 0; i < s.hv.length; i += 1) { const pe = s.hv[i]; if (pe && !wh.includes(pe) && ha(pe, HIDE_ATTR)) ra(pe, HIDE_ATTR); }
         for (let i = 0; i < wh.length; i += 1) if (ga(wh[i], HIDE_ATTR) !== '1') sa1(wh[i], HIDE_ATTR, '1');
@@ -431,10 +447,10 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
         return;
       }
       const w = Math.max(2, Math.round(cw * dpr)), h = Math.max(2, Math.round(ch * dpr)), gl = sr.gl;
-      if (sr.canvas.width < w || sr.canvas.height < h) { sr.canvas.width = Math.max(sr.canvas.width, w); sr.canvas.height = Math.max(sr.canvas.height, h); }
+      if (sr.c.width < w || sr.c.height < h) { sr.c.width = Math.max(sr.c.width, w); sr.c.height = Math.max(sr.c.height, h); }
       const U = sr.U, u1 = (k, v) => gl.uniform1f(U[k], v);
-      gl.useProgram(sr.prog); gl.viewport(0, 0, w, h); gl.uniform2f(U.uR, w, h);
-      gl.uniform3fv(U.uL, sr.labByTheme[pol]); gl.uniform3fv(U.uDL, packHexes(dp));
+      gl.useProgram(sr.p); gl.viewport(0, 0, w, h); gl.uniform2f(U.uR, w, h);
+      gl.uniform3fv(U.uL, sr.lb[pol]); gl.uniform3fv(U.uDL, packHexes(dp));
       u1('uG', pol === 'dark' ? 0.18 : 0.12); u1('uD', c.dm); u1('uS', 1 / eSc); u1('uP', s.ph);
       u1('uAX', eAx); u1('uW', red ? 0 : c.wb); u1('uC', c.ch); u1('uSh', c.sh);
       u1('uI', c.inn); u1('uRm', c.rm); u1('uSp', c.sk); u1('uAb', c.ab); u1('uSq', eSq);
@@ -444,7 +460,7 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
       u1('uRA', tr.ra > 0.001 ? tr.ra : (rip ? 0.34 * Math.sin((pAge / 360) * Math.PI) : 0));
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
       if (s.cv.width !== w || s.cv.height !== h) { s.cv.width = w; s.cv.height = h; }
-      s.c2.clearRect(0, 0, w, h); s.c2.drawImage(sr.canvas, 0, sr.canvas.height - h, w, h, 0, 0, w, h);
+      s.c2.clearRect(0, 0, w, h); s.c2.drawImage(sr.c, 0, sr.c.height - h, w, h, 0, 0, w, h);
       s.pKey = ik; drawCount += 1;
     }
 
@@ -461,10 +477,14 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
     function tick(now) {
       rafId = 0; if (dead || ctx.isSuspended()) return;
       const dt = lastMs ? Math.min(100, Math.max(0, now - lastMs)) : 16; lastMs = now;
+      if (now - lastRunChk >= 180) {
+        lastRunChk = now;
+        for (const s of insts.values()) if (s.st === 'running' || s.st === 'steer') detSt(s);
+      }
       renderOnce(now, dt);
-      if (needsAnim() && typeof root.requestAnimationFrame === 'function') rafId = root.requestAnimationFrame(tick);
+      if (needsAnim() && typeof root.requestAnimationFrame === 'function') rafId = raf(tick);
     }
-    function eLp() { if (rafId || !needsAnim() || typeof root.requestAnimationFrame !== 'function') return; lastMs = nowMs(); rafId = root.requestAnimationFrame(tick); }
+    function eLp() { if (rafId || !needsAnim() || typeof root.requestAnimationFrame !== 'function') return; lastMs = nowMs(); rafId = raf(tick); }
     function pause() { if (rafId) { root.cancelAnimationFrame?.(rafId); rafId = 0; } }
 
     const onIn = () => syncDom();
@@ -479,12 +499,12 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
         return;
       }
       if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && String(ev.key || '').toLowerCase() === 'm') {
-        const tb = ev.target?.closest?.(COMP_SEL) || doc.activeElement?.closest?.(COMP_SEL) || insts.keys().next().value;
+        const tb = clOf(ev.target, COMP_SEL) || clOf(doc.activeElement, COMP_SEL) || insts.keys().next().value;
         if (!tb) return;
         const s = insts.get(tb), pl = qs(tb, VOICE_PILL_SEL);
         const ab = s?.st === 'voice'
           ? (qs(pl, '[data-action="pause"], [data-action="resume"], button[aria-label*="pause" i], button[aria-label*="resume" i], button[aria-label*="\u6682\u505c"], button[aria-label*="\u7ee7\u7eed"], button') || pl)
-          : (qs(tb, '[data-testid="voice-start-button"]') || pl);
+          : (qs(tb, VOICE_START_SEL) || pl);
         if (canClick(ab)) { ev.preventDefault?.(); ev.stopPropagation?.(); ra(pl, HIDE_ATTR); ra(ab, HIDE_ATTR); ab.click(); syncDom(); }
       }
     };
@@ -493,6 +513,7 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
 
     return {
       syncDom, pause, resume: () => { syncDom(); eLp(); },
+      hasActive: () => { for (const s of insts.values()) if (s.st === 'running' || s.st === 'steer') return true; return false; },
       getStateSummary() {
         const states = [];
         for (const s of insts.values()) states.push(s.st);
@@ -500,7 +521,7 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
       },
       destroy() {
         dead = true; pause();
-        for (const tid of tms) root.clearTimeout?.(tid);
+        for (const tid of tms) ct(tid);
         tms.clear();
         for (let i = 0; i < dEvs.length; i += 1) doc?.removeEventListener?.(dEvs[i][0], dEvs[i][1], true);
         for (const s of insts.values()) s.cleanup();

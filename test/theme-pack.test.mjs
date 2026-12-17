@@ -2124,3 +2124,248 @@ test('Perf isolation: subagent drawer zoneOf separates Z_CV/Z_CP from Z_OV, side
   assert.ok(s4.st > s3.st, 'settings tab change inside [data-base-ui-portal] must trigger Z_ST');
   win.__agPrismBorealis.destroy();
 });
+
+test('Round 2 fixes: R2-12a/12b Orb running-lock & Voice standby, R2-13 theme polLock zero-flash, R2-14 Z_CV homeLeave & ghost-exit', async () => {
+  const vm = await import('node:vm');
+  const { createThemeToggleController } = require(path.join(ROOT, 'src', 'runtime', 'theme-toggle.js'));
+
+  const mkEl = (tag = 'div', attrs = {}, rect = { left: 10, top: 20, width: 320, height: 80 }) => {
+    const _a = new Map(Object.entries(attrs).map(([k, v]) => [k, String(v)]));
+    const _ls = new Map();
+    const el = {
+      tagName: String(tag).toUpperCase(), nodeType: 1, _a, _kids: [], _ls, parentNode: null, parentElement: null,
+      isConnected: true, hidden: false, disabled: false, textContent: '', value: undefined,
+      style: { setProperty() {}, removeProperty() {}, getPropertyValue: () => '' },
+      classList: {
+        _set() { return new Set(String(_a.get('class') || '').split(/\s+/).filter(Boolean)); },
+        add(...cs) { const s = this._set(); cs.forEach((c) => c && s.add(c)); _a.set('class', [...s].join(' ')); },
+        remove(...cs) { const s = this._set(); cs.forEach((c) => s.delete(c)); _a.set('class', [...s].join(' ')); },
+        contains(c) { return this._set().has(c); },
+      },
+      get id() { return _a.get('id') || ''; },
+      set id(v) { _a.set('id', String(v)); },
+      get className() { return _a.get('class') || ''; },
+      set className(v) { _a.set('class', String(v)); },
+      get attributes() { return [..._a].map(([name, value]) => ({ name, value })); },
+      getAttribute(k) { return _a.get(k) ?? null; },
+      setAttribute(k, v) { _a.set(k, String(v)); if (k === 'hidden') this.hidden = true; },
+      removeAttribute(k) { _a.delete(k); if (k === 'hidden') this.hidden = false; },
+      hasAttribute(k) { return _a.has(k); },
+      appendChild(c) { c.parentNode = c.parentElement = this; this._kids.push(c); return c; },
+      insertBefore(c, r) { c.parentNode = c.parentElement = this; const i = this._kids.indexOf(r); if (i >= 0) this._kids.splice(i, 0, c); else this._kids.push(c); return c; },
+      remove() { if (this.parentNode) { const i = this.parentNode._kids.indexOf(this); if (i >= 0) this.parentNode._kids.splice(i, 1); } this.parentNode = this.parentElement = null; this.isConnected = false; },
+      cloneNode(deep) { const cl = mkEl(this.tagName, Object.fromEntries(_a), rect); cl.textContent = this.textContent; if (deep) for (const k of _kidsOf(this)) cl.appendChild(k.cloneNode(true)); return cl; },
+      addEventListener(n, f) { if (!_ls.has(n)) _ls.set(n, []); _ls.get(n).push(f); },
+      removeEventListener(n, f) { const arr = _ls.get(n) || []; const i = arr.indexOf(f); if (i >= 0) arr.splice(i, 1); },
+      dispatchEvent(ev) { for (const f of [...(_ls.get(ev.type) || [])]) f(ev); },
+      click() { this.clicked = (this.clicked || 0) + 1; this.dispatchEvent({ type: 'click', target: this, preventDefault() {}, stopPropagation() {} }); },
+      getBoundingClientRect: () => ({ ...rect, right: rect.left + rect.width, bottom: rect.top + rect.height }),
+      checkVisibility: () => !el.hidden && el.style.display !== 'none',
+      matches(sel) {
+        for (const raw of String(sel || '').split(',')) {
+          let s = raw.trim();
+          if (!s) continue;
+          const notMatches = [...s.matchAll(/:not\(([^)]+)\)/g)];
+          if (notMatches.length) {
+            s = s.replace(/:not\([^)]+\)/g, '').trim();
+            if (notMatches.some((m) => this.matches(m[1]))) continue;
+          }
+          if (s.startsWith('.') && this.className.split(/\s+/).includes(s.slice(1).split('.')[0])) return true;
+          if (/^button/i.test(s) && this.tagName !== 'BUTTON') continue;
+          const br = s.replace(/^button/i, '');
+          const am = br.match(/^\[([a-z0-9-]+)(?:(\*)?="([^"]*)"\s*(i)?)?\]$/i);
+          if (am) {
+            const val = this.getAttribute(am[1]);
+            if (val === null) continue;
+            if (am[3] === undefined) return true;
+            if (am[2] === '*') {
+              const hit = am[4] ? val.toLowerCase().includes(am[3].toLowerCase()) : val.includes(am[3]);
+              if (hit) return true;
+            } else if (am[4] ? val.toLowerCase() === am[3].toLowerCase() : val === am[3]) return true;
+          }
+        }
+        return false;
+      },
+      closest(sel) { for (let c = this; c; c = c.parentElement) if (c.matches(sel)) return c; return null; },
+      querySelectorAll(sel) { const o = []; const w = (n) => { for (const c of n._kids) { if (c.matches(sel)) o.push(c); w(c); } }; w(this); return o; },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+    };
+    const _kidsOf = (x) => x._kids;
+    return el;
+  };
+
+  // 1) R2-12a + R2-12b: Action Orb stops false running lock & renders Voice standby on empty composer
+  const orbSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-action-orb.js'), 'utf8');
+  const orbDoc = {
+    hidden: false, documentElement: mkEl('html'), body: mkEl('body'),
+    createElement: (t) => mkEl(t), createElementNS: (_n, t) => mkEl(t),
+    querySelectorAll: (s) => orbDoc.body.querySelectorAll(s), querySelector: (s) => orbDoc.body.querySelector(s),
+    addEventListener() {}, removeEventListener() {},
+  };
+  const convView = mkEl('div', { 'data-testid': 'conversation-view' });
+  const offSpin = mkEl('span', { 'data-testid': 'status-loading-spinner', 'data-ag-offscreen': '1' });
+  const repSpin = mkEl('span', { class: 'animate-spin', 'data-ag-br-status-replaced': '1' });
+  const selRow = mkEl('div', { 'data-testid': 'conversation-row-sidebar', 'data-selected': 'true', 'data-ag-cs-row-running': '1' });
+  const compBox = mkEl('div', { 'data-testid': 'agent-input-box' });
+  const footer = mkEl('div', { class: 'agy-composer-footer' });
+  const ed = mkEl('div', { contenteditable: 'true' });
+  const cancelBtn = mkEl('button', { 'data-testid': 'input-cancel-button', hidden: '' });
+  cancelBtn.hidden = true;
+  const voicePill = mkEl('span', { 'data-testid': 'voice-live-pill' });
+  const voiceStart = mkEl('button', { 'data-testid': 'voice-start-button', 'aria-label': 'Start Voice mode' });
+  voicePill.appendChild(voiceStart);
+  footer.appendChild(cancelBtn);
+  footer.appendChild(voicePill);
+  compBox.appendChild(ed);
+  compBox.appendChild(footer);
+  convView.appendChild(offSpin);
+  convView.appendChild(repSpin);
+  convView.appendChild(compBox);
+  orbDoc.body.appendChild(selRow);
+  orbDoc.body.appendChild(convView);
+
+  let homeSendCalls = 0;
+  const orbWin = {
+    document: orbDoc, __agPrismBorealisModules: {},
+    __agBrTriggerHomeSend: () => { homeSendCalls += 1; },
+    setTimeout, clearTimeout,
+  };
+  const orbCtx = vm.createContext({ window: orbWin, globalThis: orbWin, document: orbDoc, Object, Array, Set, Map, String, Number, Boolean, RegExp, Math, Date });
+  orbCtx.globalThis = orbWin;
+  vm.runInContext(orbSrc, orbCtx);
+  const orb = orbWin.__agPrismBorealisModules.createActionOrbController({
+    isReducedMotion: () => true, isSuspended: () => false, getPreset: () => 'terracotta', getPolarity: () => 'light', triggerSendRipple() {},
+  });
+  orb.syncDom();
+  const slot = compBox.querySelector('.ag-br-orb-slot');
+  const orbBtn = compBox.querySelector('[data-testid="borealis-action-orb"]');
+  assert.equal(slot.getAttribute('data-orb-state'), 'voice', 'empty idle composer with hidden cancel & stale spinners must enter voice standby, not running');
+  assert.equal(orbBtn.getAttribute('aria-label'), 'Start Voice mode');
+  assert.equal(slot.getAttribute('data-voice-live'), null);
+  assert.equal(orb.hasActive(), false);
+  orbBtn.click();
+  assert.equal(voiceStart.clicked, 1, 'clicking idle voice orb must forward click to native voice-start-button');
+
+  // Typing draft switches voice -> ready; clearing switches ready -> voice
+  ed.textContent = 'hello';
+  orb.syncDom();
+  assert.equal(slot.getAttribute('data-orb-state'), 'ready');
+  ed.textContent = '';
+  orb.syncDom();
+  assert.equal(slot.getAttribute('data-orb-state'), 'voice');
+
+  // Visible cancel button enters running -> hiding cancel immediately returns from running -> settling
+  cancelBtn.removeAttribute('hidden');
+  orb.syncDom();
+  assert.equal(slot.getAttribute('data-orb-state'), 'running');
+  assert.equal(orb.hasActive(), true);
+  cancelBtn.setAttribute('hidden', '');
+  orb.syncDom();
+  assert.equal(slot.getAttribute('data-orb-state'), 'settling', 'hiding input-cancel-button must settle orb immediately');
+  assert.equal(orb.hasActive(), false);
+
+  // Home send double-insurance triggers __agBrTriggerHomeSend
+  const homeWrap = mkEl('div', { class: 'agy-home' });
+  convView.remove();
+  homeWrap.appendChild(compBox);
+  orbDoc.body.appendChild(homeWrap);
+  ed.textContent = 'go';
+  orb.syncDom();
+  assert.equal(slot.getAttribute('data-orb-state'), 'ready');
+  orbBtn.click();
+  assert.equal(homeSendCalls, 1, 'clicking ready orb in Home must invoke __agBrTriggerHomeSend');
+  orb.destroy();
+
+  // 2) R2-13: theme-toggle persists eO synchronously inside ViewTransition commit & borealis-client polLock rejects stale echo
+  const tgDoc = mkEl('document');
+  tgDoc.documentElement = mkEl('html');
+  tgDoc.body = mkEl('body', { class: 'theme-dark' });
+  tgDoc.createElement = (t) => mkEl(t);
+  tgDoc.querySelector = () => null;
+  let resolveVt;
+  tgDoc.startViewTransition = (cb) => { cb(); return { ready: Promise.resolve(), finished: new Promise((r) => { resolveVt = r; }) }; };
+  const tgCfg = { themeOverride: 'dark', language: 'en', performanceMode: 'balanced' };
+  const eOCalls = [];
+  const tgWin = { innerWidth: 1280, innerHeight: 800, dispatchEvent() {} };
+  const tgCtl = createThemeToggleController({
+    W: tgWin, D: tgDoc, gC: () => tgCfg, sO: (v) => { tgCfg.themeOverride = v; }, gL: () => 'en',
+    isD: () => false, mR: () => false, aR: () => {}, eO: (v) => { eOCalls.push(v); tgCfg.themeOverride = v; },
+    oT: () => {}, gM: (fn) => fn(), sA: (e, k, v) => e.setAttribute(k, v),
+  });
+  tgWin.__agPrismToggleTheme('light');
+  assert.deepEqual(eOCalls, ['light'], 'theme-toggle must persist eO(nv) immediately in cm() BEFORE vt.finished resolves');
+  resolveVt();
+  await Promise.resolve();
+
+  const clSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-client.js'), 'utf8');
+  const clHtml = mkEl('html');
+  const clDoc = {
+    hidden: false, documentElement: clHtml, body: mkEl('body'),
+    getElementById: () => null, createElement: (t) => mkEl(t),
+    querySelectorAll: () => [], querySelector: () => null,
+    addEventListener() {}, removeEventListener() {},
+    startViewTransition: (cb) => { cb(); return { ready: Promise.resolve(), finished: Promise.resolve() }; },
+  };
+  let nowT = 20000;
+  const clWin = {
+    document: clDoc,
+    __agPrismSetting() {},
+    __agPrismToggleTheme: (p) => { clWin._lastPol = p; clWin._sw?.({ detail: { resolvedTheme: p } }); },
+    addEventListener: (ev, fn) => { if (ev === 'ag-prism-theme-switch') clWin._sw = fn; },
+    removeEventListener() {},
+    __agPrismBorealisCss: 'html{color:inherit}',
+    __agPrismBorealisModules: {},
+  };
+  const clCtx = vm.createContext({
+    window: clWin, globalThis: clWin, document: clDoc, MutationObserver: class { observe() {} disconnect() {} },
+    Date: { now: () => nowT }, JSON, Map, Set, Object, String, Boolean, Number, Math, setTimeout, clearTimeout,
+  });
+  clCtx.globalThis = clWin;
+  vm.runInContext(clSrc, clCtx);
+  clWin.__agPrismBorealis.syncConfig({ themeId: 'borealis', borealisHomePreset: 'terracotta', themeOverride: 'light' });
+  clWin.__agPrismBorealis.setHomePreset('deep_night', { syncPolarity: true });
+  assert.equal(clHtml.getAttribute('data-ag-borealis-polarity'), 'dark');
+  // Stale config push arrives while lock active -> MUST stay dark (no flash-back)
+  clWin.__agPrismBorealis.syncConfig({ themeId: 'borealis', borealisHomePreset: 'terracotta', themeOverride: 'light' });
+  assert.equal(clHtml.getAttribute('data-ag-borealis-polarity'), 'dark', 'polLock must block stale light config flash-back');
+  assert.equal(clHtml.getAttribute('data-ag-borealis-preset'), 'deep_night');
+  clWin.__agPrismBorealis.destroy();
+
+  // 3) R2-14: workspaceFx static exit ghost clone on card removal (0 innerHTML)
+  const fxSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-workspace-fx.js'), 'utf8');
+  let fxMoCb = null;
+  class FxSpyMO { constructor(cb) { fxMoCb = cb; } observe() {} disconnect() {} }
+  const fxDoc = {
+    documentElement: mkEl('html'), body: mkEl('body'),
+    getElementById: () => null, createElement: (t) => mkEl(t), createElementNS: (_n, t) => mkEl(t),
+    querySelectorAll: (s) => fxDoc.body.querySelectorAll(s), querySelector: (s) => fxDoc.body.querySelector(s),
+    addEventListener() {}, removeEventListener() {},
+  };
+  const qCard = mkEl('div', { id: 'q-orig', 'data-testid': 'queued-messages-card' }, { left: 100, top: 700, width: 420, height: 64 });
+  fxDoc.body.appendChild(qCard);
+  const fxTimers = [];
+  const fxST = (fn) => { fxTimers.push(fn); return fxTimers.length; };
+  const fxWin = {
+    document: fxDoc, MutationObserver: FxSpyMO, setTimeout: fxST, clearTimeout() {},
+    getComputedStyle: () => ({ backgroundColor: 'rgb(255, 255, 255)', color: 'rgb(24, 25, 28)', borderRadius: '16px', boxShadow: 'none', padding: '8px', fontFamily: 'sans-serif' }),
+    addEventListener() {}, removeEventListener() {},
+  };
+  const fxCtx = vm.createContext({
+    window: fxWin, globalThis: fxWin, document: fxDoc, MutationObserver: FxSpyMO,
+    setTimeout: fxST, clearTimeout() {},
+    Object, Array, Set, Map, WeakMap, String, Number, Boolean, Math, Date,
+  });
+  fxCtx.globalThis = fxWin;
+  vm.runInContext(fxSrc, fxCtx);
+  const fxCtl = fxWin.__agPrismBorealisModules.createWorkspaceFxController({ isSuspended: () => false });
+  fxCtl.sync();
+  qCard.remove();
+  fxMoCb([{ addedNodes: [], removedNodes: [qCard] }]);
+  const ghost = fxDoc.body.querySelector('.ag-br-ghost-exit');
+  assert.ok(ghost, 'removing queued-messages-card must spawn fixed .ag-br-ghost-exit clone');
+  assert.equal(ghost.getAttribute('id'), null, 'exit ghost must strip duplicate id');
+  assert.equal(ghost.style.width, '420px');
+  while (fxTimers.length) fxTimers.shift()();
+  assert.equal(fxDoc.body.querySelector('.ag-br-ghost-exit'), null, 'exit ghost must auto-remove after animation');
+  fxCtl.destroy();
+});

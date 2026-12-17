@@ -8,17 +8,17 @@
   const TL = 'data-br-top-last', HB = 'data-br-has-bot', BM = 'data-br-managed';
   const PC = 'data-br-primary-chip', CL = 'data-br-ctx-level', PP = 'data-br-pe-paused', PO = 'data-ag-br-pe-orig';
   const Q_CL = /claude|anthropic|gpt|openai/i, Q_GM = /gemini|google|neon|carbon|hydrogen|argon|orchestrator|wtu/i;
-  const run = (f) => { try { return f(); } catch {} };
-  const pos = (a, b) => { const n = Number(a ?? b); return Number.isFinite(n) && n > 0 ? n : 0; };
+  const run = (f) => { try { return f(); } catch {} }, fin = Number.isFinite, now = () => Date.now();
+  const pos = (a, b) => { const n = Number(a ?? b); return fin(n) && n > 0 ? n : 0; };
   const sumP = (o) => pos(o?.input, o?.inputTokens) + pos(o?.output, o?.outputTokens) + pos(o?.cacheRead, o?.cacheReadTokens) + pos(o?.cacheWrite, o?.cacheWriteTokens);
 
   const pMs = (r) => {
-    if (typeof r === 'number' && Number.isFinite(r)) return r > 1e11 ? r : r * 1e3;
-    if (typeof r === 'string' && r.trim()) { const m = Date.parse(r); return Number.isFinite(m) ? m : NaN; }
+    if (typeof r === 'number' && fin(r)) return r > 1e11 ? r : r * 1e3;
+    if (typeof r === 'string' && r.trim()) { const m = Date.parse(r); return fin(m) ? m : NaN; }
     return NaN;
   };
   const fmtEta = (r) => {
-    const ms = pMs(r), df = Number.isFinite(ms) ? ms - Date.now() : 0;
+    const ms = pMs(r), df = fin(ms) ? ms - now() : 0;
     if (df <= 0) return '';
     const sc = Math.max(1, Math.round(df / 1e3)), d = Math.floor(sc / 86400), h = Math.floor((sc % 86400) / 3600), m = Math.floor((sc % 3600) / 60);
     return d > 0 ? `${d}d${h}h` : h > 0 ? `${h}h${m}m` : `${Math.max(1, m)}m`;
@@ -26,11 +26,11 @@
   const pWin = (b) => {
     if (!b || typeof b !== 'object' || b.available === false || b.disabled) return null;
     const raw = b.resetAt ?? b.resetTime, rm = pMs(raw);
-    if (b.expired || (Number.isFinite(rm) && rm <= Date.now())) return { pct: 100, eta: '', resetMs: null };
+    if (b.expired || (fin(rm) && rm <= now())) return { pct: 100, eta: '', resetMs: null };
     const rf = Number(b.remaining ?? b.remainingFraction);
-    if (!Number.isFinite(rf)) return null;
+    if (!fin(rf)) return null;
     const f = Math.max(0, Math.min(1, rf > 1 && rf <= 100 ? rf / 100 : rf));
-    return { pct: Math.round(f * 100), eta: fmtEta(raw), resetMs: Number.isFinite(rm) ? rm : null };
+    return { pct: Math.round(f * 100), eta: fmtEta(raw), resetMs: fin(rm) ? rm : null };
   };
   const clsGrp = (g) => {
     if (!g || typeof g !== 'object') return 'other';
@@ -80,7 +80,7 @@
     return { gemini: sumPool(gm), partner: sumPool(pt) };
   };
   const formatCompactTokens = (n) => {
-    if (!Number.isFinite(n) || n <= 0) return '';
+    if (!fin(n) || n <= 0) return '';
     if (n >= 1e9) return `${(n / 1e9).toFixed(2).replace(/\.?0+$/, '')}B`;
     if (n >= 1e6) return `${(n / 1e6).toFixed(2).replace(/\.?0+$/, '')}M`;
     return n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n));
@@ -200,45 +200,46 @@
     Y: '[aria-pressed="true"]', Z: '[aria-selected="true"]', R: 'data-pe-state="running"',
     A: 'ag-br-pe-', C: 'data-ag-cs-', L: 'data-theme="light"', F: 'position:relative!important;',
     O: 'overflow:hidden!important;', I: 'data-layer-slice="', J: '[data-warn="', T: 'is-active',
+    u: '.bar>[data-card="context"]', i: '#context-card[data-pvl="1"]', B: '#context-card#context-card',
+    M: '#context-card .pv-qrow', W: ':host([data-ag-chat-minimal="1"])',
   };
   const imp = (p, s) => s.replace(/\$([!a-zA-Z])|\^([a-z0-9]{2})/g, (_, a, b) => (a ? M[a] : `${p[b]}!important`));
   const vars = (p, s, pr = '--') => s.split('|').map((e) => { const i = e.indexOf(':'), k = e.slice(0, i), v = e.slice(i + 1); return `${pr}${k}:${p[v] ?? v}$!;`; }).join('');
 
   function mkPulse(L) {
-    const p = pal(L), C = '$K[$U]', CC = '$K$K', B = '.bar>[data-card="context"]';
-    const Q = '$K $Qqrow', L2 = '$Vleg-dots $Vld:nth-child(3) i', CM = ':host([data-ag-chat-minimal="1"])', A = 'var(--used-angle,var(--capsule-fill,12%))';
-    const CP = `:is([data-card="context"],.chip[${PC}="1"])`;
+    const p = pal(L), L2 = '$Vleg-dots $Vld:nth-child(3) i', A = 'var(--used-angle,var(--capsule-fill,12%))';
+    const CP = ':is([data-card="context"],.chip[data-br-primary-chip="1"])';
     return imp(p,
       `:host,:host([data-pv-light="1"]){${vars(p, 'ch:i2|mu:i3|f:i1|lb:i2|card:sf|bg:sf|ct:wl|b:$t|d:$t|ac:bf|em:s1|pv-tint:bf|g0:bf')}font-family:"Google Sans Flex","Google Sans","Inter",sans-serif$!}` +
-      `:host([${CL}="warn"]){--pv-tint:^am;--g0:^am}:host([${CL}="crit"]){--pv-tint:^cr;--g0:^cr}` +
-      `.bar[${BM}="1"]>.chip:not([${PC}="1"]),.bar>.dot,:host $Qrail,:host $K $Qrail,$Qbtn,:is(.card,$K,${C})[hidden],${C} $xquota"][hidden]{$N}` +
+      ':host([data-br-ctx-level="warn"]){--pv-tint:^am;--g0:^am}:host([data-br-ctx-level="crit"]){--pv-tint:^cr;--g0:^cr}' +
+      `.bar[${BM}="1"]>.chip:not([${PC}="1"]),.bar>.dot,:host $Mrail,:host $K $Mrail,.pv-btn,:is(.card,$K,$i)[hidden],$i $xquota"][hidden]{$N}` +
       `.bar>${CP}::before{content:none$!;$N}.bar>${CP}{margin-left:0$!;$h28px$!;$p0 9px$!;gap:6px$!;$d$q$v$c^i2;$j560$!;$n}` +
-      `:host([data-t]) .bar>.chip[${PC}="1"]:not([data-card="context"]){max-width:168px$!;$o1$!;pointer-events:auto$!;$p0 9px$!;margin-left:0$!;$enone$!}:host([data-t~="5"]) ${B}{$p0$!;$d$v$n}` +
-      `.bar>${CP}:is(:hover,$X),:host([data-t~="5"]) ${B}:is(:hover,$X){$b^hv;$c^i1;$n}` +
-      `:host([${CL}="warn"]) ${B}{$c^am}:host([${CL}="crit"]) ${B}{$b^cs;$c^cr;$d$n}` +
-      `${B} #context-ring{display:inline-block$!;$F$w14px$!;$h14px$!;flex:none$!;$r50%$!;$O$n$anone$!;$bconic-gradient(${p.ri} ${A},${p.rt} 0)$!}` +
-      `:host([${CL}="warn"]) ${B} #context-ring{$bconic-gradient(${p.am} ${A},${p.rt} 0)$!}:host([${CL}="crit"]) ${B} #context-ring{$bconic-gradient(${p.cr} ${A},${p.rt} 0)$!}` +
-      `${B} #context-ring::after{content:""$!;position:absolute$!;inset:2.6px$!;$wauto$!;$hauto$!;$r50%$!;$b^sf;$n}` +
-      `${B}:is(:hover,$X) #context-ring::after{$b^hv}:host([${CL}="crit"]) ${B} #context-ring::after{$b^cs}` +
-      `:host :is(.card,#usage-dashboard,.ud-card,$Vleg-tip):not(#_):not(#_),:host ${CC}:not([$U]),${CM} .card:not(#_):not(#_),${CM} ${CC}:not([$U]){$b^sf;$f$doutline:0$!;$r20px$!;$s^e3;$c^i1}` +
-      `:host ${CC}:not([$U]),${CM} ${CC}:not([$U]){$p13px 15px$!;$wmin(300px,calc(100vw - 24px))$!;min-width:0$!;min-height:0$!;transition:opacity .12s ease,transform .12s ease$!}` +
-      `:host ${CC}[$U],:host ${CC}[$U][data-ag-pulse-vial-mode="vial"],:host ${CC}[$U][data-ag-pulse-vial-mode="bar"],${CM} ${CC}[$U]{display:flex$!;flex-direction:column$!;gap:0$!;$wmin(300px,calc(100vw - 24px))$!;min-width:0$!;max-width:calc(100vw - 24px)$!;min-height:0$!;$p0$!;$v$doutline:0$!;$r20px$!;$n$ffilter:^dd;$c^i1;transition:opacity .12s ease,transform .12s ease$!}` +
-      `:host ${CC}[hidden],:host ${CC}[$U][hidden]{$N}` +
-      `${C} $Vdeck{display:contents$!}${C} .heading{order:1$!;$m0$!;$p12px 14px 8px$!;$b^sf;$r20px 20px 0 0$!;$c^i1}` +
-      `${C} :is($xperf"],$xctx"]){$m0$!;$p0 14px 10px$!;$b^sf;$r0$!}${C} $xperf"]{order:2$!}${C} $xctx"]{order:3$!}` +
-      `${C} $Gsec{order:4$!;$m0$!;$p2px 14px 10px$!;$b^sf;$d$r0$!;$c^i2}${C} #context-note{order:5$!;$m0$!;$p0 14px 10px$!;$b^sf;$r0$!;$c^i3}` +
-      `${C}[${HB}="1"] [${TL}="1"]{$r0 0 10px 10px$!;padding-bottom:13px$!}${C}:not([${HB}="1"]) [${TL}="1"]{$r0 0 20px 20px$!;padding-bottom:14px$!}${C} $xquota"]{order:10$!;$m5px 0 0$!;$p12px 14px 13px$!;$b^sf;$r10px 10px 20px 20px$!}` +
-      `$Vkpis,$Qwell,.ud-kpi,$Qqsw,$Qqtask{$b^wl;$d$r12px$!;$n}$Vkpi~$Vkpi,$Vblk[data-sep="1"],$Qqt{$dborder-color:$t$!}` +
-      `:is($Vgear-btn,$Qqbtn,$Qcmp,.ud-tab){$b^wl;$d$r9px$!;$c^i2;$n}:is($Vgear-btn,$Qqbtn,$Qcmp,.ud-tab):hover,.ud-tab$Z{$b^hv;$c^i1}` +
-      `$Qqtabs{$b^wl;$d$q$p2px$!;$n}$Qqtabs :is(button,$Qqtab){$d$q$v$c^i2;$n}` +
-      `$Qqbtn:is($Y,$Z,[data-active="1"]),$Qqtabs :is(button,$Qqtab):is($Y,$Z,[data-active="1"],.$T),$Gseg $Y{$b^pk;$c^i1;$d$s^e1;$j600$!}` +
-      `$Vblk[data-pvl-drag="1"]{$b^sf;$d$s^e3;$r14px$!}.track,$Qtrk,$Qcb{$b^bt;$d$q$O$n}` +
-      `$Qqbar{$h7px$!;$b^qt;$d$q$O$n}${Q}$J1"] $Qqbar{$b^ms}${Q}$J2"] $Qqbar{$b^cs}$Qth{$b^rt}$Vmdot{$b^i2}$Vmodel[data-mismatch="1"] $Vmdot{$b^am}` +
-      `$Qseg[$I0"],$Vleg-dots $Vld:nth-child(1) i{$b^bf;$n}$Qseg[$I1"],$Vleg-dots $Vld:nth-child(2) i{$b^s1;$n}$Qseg[$I2"],${L2}{$b^s2;$n}` +
+      `:host([data-t]) .bar>.chip[${PC}="1"]:not([data-card="context"]){max-width:168px$!;$o1$!;pointer-events:auto$!;$p0 9px$!;margin-left:0$!;$enone$!}:host([data-t~="5"]) $u{$p0$!;$d$v$n}` +
+      `.bar>${CP}:is(:hover,$X),:host([data-t~="5"]) $u:is(:hover,$X){$b^hv;$c^i1;$n}` +
+      `:host([${CL}="warn"]) $u{$c^am}:host([${CL}="crit"]) $u{$b^cs;$c^cr;$d$n}` +
+      `$u #context-ring{display:inline-block$!;$F$w14px$!;$h14px$!;flex:none$!;$r50%$!;$O$n$anone$!;$bconic-gradient(${p.ri} ${A},${p.rt} 0)$!}` +
+      `:host([${CL}="warn"]) $u #context-ring{$bconic-gradient(${p.am} ${A},${p.rt} 0)$!}:host([${CL}="crit"]) $u #context-ring{$bconic-gradient(${p.cr} ${A},${p.rt} 0)$!}` +
+      '$u #context-ring::after{content:""$!;position:absolute$!;inset:2.6px$!;$wauto$!;$hauto$!;$r50%$!;$b^sf;$n}' +
+      `$u:is(:hover,$X) #context-ring::after{$b^hv}:host([${CL}="crit"]) $u #context-ring::after{$b^cs}` +
+      ':host :is(.card,#usage-dashboard,.ud-card,$Vleg-tip):not(#_):not(#_),:host $B:not([$U]),$W .card:not(#_):not(#_),$W $B:not([$U]){$b^sf;$f$doutline:0$!;$r20px$!;$s^e3;$c^i1}' +
+      ':host $B:not([$U]),$W $B:not([$U]){$p13px 15px$!;$wmin(300px,calc(100vw - 24px))$!;min-width:0$!;min-height:0$!;transition:opacity .12s ease,transform .12s ease$!}' +
+      ':host $B[$U],:host $B[$U][data-ag-pulse-vial-mode="vial"],:host $B[$U][data-ag-pulse-vial-mode="bar"],$W $B[$U]{display:flex$!;flex-direction:column$!;gap:0$!;$wmin(300px,calc(100vw - 24px))$!;min-width:0$!;max-width:calc(100vw - 24px)$!;min-height:0$!;$p0$!;$v$doutline:0$!;$r20px$!;$n$ffilter:^dd;$c^i1;transition:opacity .12s ease,transform .12s ease$!}' +
+      ':host $B[hidden],:host $B[$U][hidden]{$N}' +
+      '$i $Vdeck{display:contents$!}$i .heading{order:1$!;$m0$!;$p12px 14px 8px$!;$b^sf;$r20px 20px 0 0$!;$c^i1}' +
+      '$i :is($xperf"],$xctx"]){$m0$!;$p0 14px 10px$!;$b^sf;$r0$!}$i $xperf"]{order:2$!}$i $xctx"]{order:3$!}' +
+      '$i $Gsec{order:4$!;$m0$!;$p2px 14px 10px$!;$b^sf;$d$r0$!;$c^i2}$i #context-note{order:5$!;$m0$!;$p0 14px 10px$!;$b^sf;$r0$!;$c^i3}' +
+      `$i[${HB}="1"] [${TL}="1"]{$r0 0 10px 10px$!;padding-bottom:13px$!}$i:not([${HB}="1"]) [${TL}="1"]{$r0 0 20px 20px$!;padding-bottom:14px$!}$i $xquota"]{order:10$!;$m5px 0 0$!;$p12px 14px 13px$!;$b^sf;$r10px 10px 20px 20px$!}` +
+      '$Vkpis,$Qwell,.ud-kpi,$Qqsw,$Qqtask{$b^wl;$d$r12px$!;$n}$Vkpi~$Vkpi,$Vblk[data-sep="1"],$Qqt{$dborder-color:$t$!}' +
+      ':is($Vgear-btn,$Qqbtn,$Qcmp,.ud-tab){$b^wl;$d$r9px$!;$c^i2;$n}:is($Vgear-btn,$Qqbtn,$Qcmp,.ud-tab):hover,.ud-tab$Z{$b^hv;$c^i1}' +
+      '$Qqtabs{$b^wl;$d$q$p2px$!;$n}$Qqtabs :is(button,$Qqtab){$d$q$v$c^i2;$n}' +
+      '$Qqbtn:is($Y,$Z,[data-active="1"]),$Qqtabs :is(button,$Qqtab):is($Y,$Z,[data-active="1"],.$T),$Gseg $Y{$b^pk;$c^i1;$d$s^e1;$j600$!}' +
+      '$Vblk[data-pvl-drag="1"]{$b^sf;$d$s^e3;$r14px$!}.track,$Qtrk,$Qcb{$b^bt;$d$q$O$n}' +
+      '$Qqbar{$h7px$!;$b^qt;$d$q$O$n}$M$J1"] $Qqbar{$b^ms}$M$J2"] $Qqbar{$b^cs}$Qth{$b^rt}$Vmdot{$b^i2}$Vmodel[data-mismatch="1"] $Vmdot{$b^am}' +
+      `$Qseg[$I0"],${L2}{$b^bf;$n}$Qseg[$I1"],$Vleg-dots $Vld:nth-child(2) i{$b^s1;$n}$Qseg[$I2"],${L2}{$b^s2;$n}` +
       `:host([${CL}="warn"]) :is($Qseg[$I2"],${L2}),$Qbw$J1"] $Qseg[$I2"]{$b^am}:host([${CL}="crit"]) :is($Qseg[$I2"],${L2}),$Qbw$J2"] $Qseg[$I2"]{$b^cr}` +
-      `${Q} $Qqbar $Qqs{$h100%$!;$blinear-gradient(90deg,${p.q1},${p.q2})$!;$q$n$kwidth .32s $l$!}${Q}$J1"] $Qqbar $Qqs{$b^am}${Q}$J2"] $Qqbar $Qqs{$b^cr}$Qcb>i,.track>i{$blinear-gradient(90deg,${p.bf},${p.s1})$!;$q$n}` +
-      `$Qpace{$d$q$b^wl;$c^i2;$n}$Qpace[data-pace="ok"],$Gst[data-tone="ok"]{$b^ob;$c^oi}$Qpace[data-pace="tight"],$Gst[data-tone="warn"]{$b^ms;$c^am}$Qpace[data-pace="low"],$Gst[data-tone="err"]{$b^cs;$c^cr}` +
-      `$Glbl{$c^i1;$j600$!}$Gst{$b^wl;$c^i2;$d$r7px$!}$Gseg{$b^wl;$d$q$p3px$!;gap:2px$!}$Gbtn{$d$q$c^i2}$Gbtn:hover{$b^hv;$c^i1}$Gact-btn{$b^wl;$c^i1;$d$q$j550$!}$Gact-btn:hover:not(:disabled){$b^hv}`
+      `$M $Qqbar $Qqs{$h100%$!;$blinear-gradient(90deg,${p.q1},${p.q2})$!;$q$n$kwidth .32s $l$!}$M$J1"] $Qqbar $Qqs{$b^am}$M$J2"] $Qqbar $Qqs{$b^cr}$Qcb>i,.track>i{$blinear-gradient(90deg,${p.bf},${p.s1})$!;$q$n}` +
+      '$Qpace{$d$q$b^wl;$c^i2;$n}$Qpace[data-pace="ok"],$Gst[data-tone="ok"]{$b^ob;$c^oi}$Qpace[data-pace="tight"],$Gst[data-tone="warn"]{$b^ms;$c^am}$Qpace[data-pace="low"],$Gst[data-tone="err"]{$b^cs;$c^cr}' +
+      '$Glbl{$c^i1;$j600$!}$Gst{$b^wl;$c^i2;$d$r7px$!}$Gseg{$b^wl;$d$q$p3px$!;gap:2px$!}$Gbtn{$d$q$c^i2}$Gbtn:hover{$b^hv;$c^i1}$Gact-btn{$b^wl;$c^i1;$d$q$j550$!}$Gact-btn:hover:not(:disabled){$b^hv}'
     );
   }
 
@@ -252,15 +253,15 @@
       `:host,:host([data-pe-theme]),$Eroot,$Eroot[data-pe-theme]{${vars(p, 'bg:sf|bg2:hi|sfc:sf|sheen:none|hov:hv|sel:wl|bdr:$t|bds:$t|bdh:$t|crs:$t|shd:e2|csh:e1|txt:i1|sec:i2|mut:i3', '--ag-prism-pe-')}}` +
       `${R(`${E}-wrap`)}{left:calc(100% + 6px)$!;bottom:14px$!;$p0$!;gap:6px$!}${R('$Emenu')}{left:calc(100% + 46px)}` +
       `${R(E)}{$Foverflow:visible$!;$w34px$!;$h34px$!;min-height:34px$!;$p0$!;$d$q$b^sf;$s^is;$c^i3;$o.84$!;$ktransform .28s $l,border-radius .28s $l,background-color .18s,color .18s,box-shadow .22s,opacity .18s$!}` +
-      `${E}::before{content:""$!;position:absolute$!;inset:-2px$!;$rinherit$!;$b^pa;$o0$!;pointer-events:none$!;z-index:-1$!;$escale(.86);$kopacity .2s,transform .28s $l$!}` +
+      '$Eear::before{content:""$!;position:absolute$!;inset:-2px$!;$rinherit$!;$b^pa;$o0$!;pointer-events:none$!;z-index:-1$!;$escale(.86);$kopacity .2s,transform .28s $l$!}' +
       `${R(`${E}[data-pe-has-draft="1"][data-pe-state="idle"]`)}{$o1$!;$b^pb;$c^pi;$s^e1;$aagBrPeBreath 3.6s $g$!}` +
       `${R(`${E}:is(:hover,:focus-visible,$X)`)}{$o1$!;$b^pb;$c^pi;$r13px$!;$s^e2;$etranslate3d(2px,-1px,0) scale(1.07)$!;$anone$!}` +
-      `${E}:is(:hover,:focus-visible,$X)::before{$o.72$!;$escale(1.04)$!}` +
+      '$Eear:is(:hover,:focus-visible,$X)::before{$o.72$!;$escale(1.04)$!}' +
       `${R(`${E}:active`)}{$etranslate3d(1px,0,0) scale(.94)$!;$r16px$!;transition-duration:80ms$!}${R(`${E}[$R]`)}{$o1$!;$b^pb;$c^pi;$s^e2;$aagBrPeMorph 1.8s $g$!}` +
       `${E}[$R]::before{$o.78$!;$aagBrPeRing 1.8s $g$!}${T(E)}{$F$h28px$!;$p0 11px$!;$d$q$b^sf;$s^e1;$c^i2;$o.94$!}` +
       `${T(`${E}:is(:hover,[data-pe-has-draft="1"],[$R])`)}{$b^pb;$c^pi;$o1$!}$Eundo{$d$q$b^sf;$s^e1;$c^i2}` +
-      `.$Astar{$w17px$!;$h17px$!;fill:currentColor$!;stroke:none$!;display:block$!;flex:none$!;overflow:visible$!;$anone$!}.$As1{transform-origin:10px 10px;$ktransform .3s $l}.$As2{transform-origin:15.8px 4.6px;$o.58;$ktransform .34s $l,opacity .2s}` +
-      `${E}:hover .$As1{$erotate(14deg) scale(1.06)}${E}:hover .$As2{$escale(1.24) rotate(-18deg);$o1}${E}[$R] .$As1{$aagBrPeSpin 2.2s cubic-bezier(.45,0,.55,1) infinite$!}${E}[$R] .$As2{$aagBrPeTwinkle 1.1s $g$!;$o1$!}` +
+      '.$Astar{$w17px$!;$h17px$!;fill:currentColor$!;stroke:none$!;display:block$!;flex:none$!;overflow:visible$!;$anone$!}.$As1{transform-origin:10px 10px;$ktransform .3s $l}.$As2{transform-origin:15.8px 4.6px;$o.58;$ktransform .34s $l,opacity .2s}' +
+      '$Eear:hover .$As1{$erotate(14deg) scale(1.06)}$Eear:hover .$As2{$escale(1.24) rotate(-18deg);$o1}$Eear[$R] .$As1{$aagBrPeSpin 2.2s cubic-bezier(.45,0,.55,1) infinite$!}$Eear[$R] .$As2{$aagBrPeTwinkle 1.1s $g$!;$o1$!}' +
       `$Emenu,$Epanel,$Etoast{$doutline:0$!;$b^sf;$f$s^e2;$c^i1}$Emenu,$Epanel{$y}$Emi{$z$d}$Esep{$o.12$!}` +
       `$Esw{$d$b^hi}$Esw::after{$b^sf;$s0 1px 2px #00000038$!}$Emi[data-on="1"] $Esw{$b^i1}$Emi[data-on="1"] $Esw::after{$b^cv}` +
       `$Epreview,$Ebtn,$Enotice{$d$b^wl;$z$c^i1}$Eerr{$d$b^cs;$c^cr;$z}$Epri{$d$q$b^i1;$c^sf;$j600$!}` +
@@ -296,48 +297,52 @@
 
   const cCache = { light: null, dark: null };
   const getCss = (L) => { const k = L ? 'light' : 'dark'; return cCache[k] || (cCache[k] = { pulse: mkPulse(L), pe: mkPe(L), dock: mkDock(L) }); };
-  const setA = (el, k, v) => { if (!el || typeof el.getAttribute !== 'function') return; if (v) { if (el.getAttribute(k) !== v) el.setAttribute(k, v); } else if (el.getAttribute(k) !== null) el.removeAttribute(k); };
-  const isV = (e) => !(!e || e.hidden || e.getAttribute?.('hidden') !== null) && !(e.id === 'context-note' && !String(e.textContent || '').trim());
+  const qs = (e, s) => e?.querySelector?.(s) || null, qa = (e, s) => e?.querySelectorAll?.(s) || [];
+  const ga = (e, k) => e?.getAttribute?.(k), rmA = (e, k) => e?.removeAttribute?.(k), sa = (e, k, v) => e?.setAttribute?.(k, v);
+  const byId = (sr, id) => sr?.getElementById?.(id) || qs(sr, `#${id}`);
+  const deadN = (e) => !e || e.isConnected === false;
+  const setA = (el, k, v) => { if (!el || typeof el.getAttribute !== 'function') return; if (v) { if (ga(el, k) !== v) sa(el, k, v); } else if (ga(el, k) !== null) rmA(el, k); };
+  const isV = (e) => !(!e || e.hidden || ga(e, 'hidden') !== null) && !(e.id === 'context-note' && !String(e.textContent || '').trim());
   const starSvg = (doc) => (typeof doc?.createElementNS !== 'function' ? null : run(() => {
     const s = doc.createElementNS(SVG_NS, 'svg');
-    s.setAttribute('class', 'ag-br-pe-star'); s.setAttribute('viewBox', '0 0 20 20'); s.setAttribute('aria-hidden', 'true'); s.setAttribute(OWNED, '1');
+    sa(s, 'class', 'ag-br-pe-star'); sa(s, 'viewBox', '0 0 20 20'); sa(s, 'aria-hidden', 'true'); sa(s, OWNED, '1');
     for (const [c, d] of [['ag-br-pe-s1', 'M10 1.8 C10.9 6.6 13.4 9.1 18.2 10 C13.4 10.9 10.9 13.4 10 18.2 C9.1 13.4 6.6 10.9 1.8 10 C6.6 9.1 9.1 6.6 10 1.8 Z'], ['ag-br-pe-s2', 'M15.8 2.4 C16.05 3.65 16.75 4.35 18 4.6 C16.75 4.85 16.05 5.55 15.8 6.8 C15.55 5.55 14.85 4.85 13.6 4.6 C14.85 4.35 15.55 3.65 15.8 2.4 Z']]) {
-      const p = doc.createElementNS(SVG_NS, 'path'); p.setAttribute('class', c); p.setAttribute('d', d); s.appendChild(p);
+      const p = doc.createElementNS(SVG_NS, 'path'); sa(p, 'class', c); sa(p, 'd', d); s.appendChild(p);
     }
     return s;
   }) || null);
 
   function syncDual(h, sr) {
     if (!sr) return;
-    const bar = sr.querySelector?.('.bar');
+    const bar = qs(sr, '.bar');
     if (typeof bar?.querySelectorAll === 'function') {
-      const cs = Array.from(bar.querySelectorAll('button.chip[data-card], .chip[data-card]')), vis = (c) => !c.hidden && c.getAttribute?.('hidden') === null;
-      const pri = cs.find((c) => c.getAttribute?.('data-card') === 'context' && vis(c)) || cs.find(vis) || null;
+      const cs = Array.from(qa(bar, 'button.chip[data-card], .chip[data-card]')), vis = (c) => !c.hidden && ga(c, 'hidden') === null;
+      const pri = cs.find((c) => ga(c, 'data-card') === 'context' && vis(c)) || cs.find(vis) || null;
       setA(bar, BM, pri ? '1' : ''); for (const c of cs) setA(c, PC, c === pri ? '1' : '');
     }
     if (h) {
-      const pct = parseFloat(String((sr.getElementById?.('context-percent') || sr.querySelector?.('#context-percent'))?.textContent || '').replace(/[^\d.]/g, ''));
-      const crit = h.getAttribute?.('data-pv-crit') === '1' || Boolean(sr.querySelector?.('.pv-bw[data-warn="2"]')) || (Number.isFinite(pct) && pct >= 85);
-      const warn = !crit && (Boolean(sr.querySelector?.('.pv-bw[data-warn="1"]')) || (Number.isFinite(pct) && pct >= 70));
+      const pct = parseFloat(String(byId(sr, 'context-percent')?.textContent || '').replace(/[^\d.]/g, ''));
+      const crit = ga(h, 'data-pv-crit') === '1' || Boolean(qs(sr, '.pv-bw[data-warn="2"]')) || (fin(pct) && pct >= 85);
+      const warn = !crit && (Boolean(qs(sr, '.pv-bw[data-warn="1"]')) || (fin(pct) && pct >= 70));
       setA(h, CL, crit ? 'crit' : warn ? 'warn' : '');
     }
-    const card = sr.getElementById?.('context-card') || sr.querySelector?.('#context-card');
+    const card = byId(sr, 'context-card');
     if (!card) return;
-    setA(card, HB, isV(card.querySelector?.('.pvl-blk[data-pvl-blk="quota"]')) ? '1' : '');
-    const cands = ['#context-note', '.ag-pcg-sec', '.pvl-blk[data-pvl-blk="ctx"]', '.pvl-blk[data-pvl-blk="perf"]', '.heading'].map((s) => card.querySelector?.(s)).filter(Boolean);
+    setA(card, HB, isV(qs(card, '.pvl-blk[data-pvl-blk="quota"]')) ? '1' : '');
+    const cands = ['#context-note', '.ag-pcg-sec', '.pvl-blk[data-pvl-blk="ctx"]', '.pvl-blk[data-pvl-blk="perf"]', '.heading'].map((s) => qs(card, s)).filter(Boolean);
     const last = cands.find(isV) || null;
     for (const n of cands) setA(n, TL, n === last ? '1' : '');
   }
   const clrDual = (h, sr) => run(() => {
-    h?.removeAttribute?.(CL); sr?.querySelector?.('.bar')?.removeAttribute?.(BM);
-    sr?.querySelectorAll?.(`[${PC}]`)?.forEach?.((n) => n.removeAttribute(PC));
-    (sr?.getElementById?.('context-card') || sr?.querySelector?.('#context-card'))?.removeAttribute?.(HB);
-    sr?.querySelectorAll?.(`[${TL}]`)?.forEach?.((n) => n.removeAttribute(TL));
+    rmA(h, CL); rmA(qs(sr, '.bar'), BM);
+    qa(sr, '[data-br-primary-chip]')?.forEach?.((n) => rmA(n, PC));
+    rmA(byId(sr, 'context-card'), HB);
+    qa(sr, '[data-br-top-last]')?.forEach?.((n) => rmA(n, TL));
   });
   const pePaused = (doc, f) => {
     if (f === true || doc?.hidden) return true;
     const h = doc?.documentElement;
-    return typeof h?.getAttribute === 'function' && (h.getAttribute('data-ag-cs-win-blur') === '1' || h.getAttribute('data-ag-borealis-motion') === 'off' || h.getAttribute('data-ag-cs-motion') === 'off' || h.getAttribute('data-ag-cs-perf-mode') === 'performance');
+    return typeof h?.getAttribute === 'function' && (ga(h, 'data-ag-cs-win-blur') === '1' || ga(h, 'data-ag-borealis-motion') === 'off' || ga(h, 'data-ag-cs-motion') === 'off' || ga(h, 'data-ag-cs-perf-mode') === 'performance');
   };
 
   function createPrismCompatController(doc) {
@@ -346,33 +351,33 @@
     let lPol = '', susp = false, pN = 0, eN = 0, dN = 0;
     const clrT = (h) => { const t = pTm.get(h); if (t) { run(() => root.clearTimeout?.(t)); pTm.delete(h); } };
     function prune() {
-      for (const [h, o] of Array.from(pObs.entries())) if (!h || h.isConnected === false) { run(() => o.disconnect()); pObs.delete(h); clrT(h); }
-      for (const [h, sr] of Array.from(rts.entries())) if (!h || h.isConnected === false || h.shadowRoot !== sr) rts.delete(h);
-      for (const [h, r] of Array.from(peR.entries())) if (!h || h.isConnected === false) { run(() => r.star?.remove?.()); peR.delete(h); }
-      for (const s of Array.from(sts)) if (!s || s.isConnected === false) sts.delete(s);
+      for (const [h, o] of pObs) if (deadN(h)) { run(() => o.disconnect()); pObs.delete(h); clrT(h); }
+      for (const [h, sr] of rts) if (deadN(h) || h.shadowRoot !== sr) rts.delete(h);
+      for (const [h, r] of peR) if (deadN(h)) { run(() => r.star?.remove?.()); peR.delete(h); }
+      for (const s of sts) if (deadN(s)) sts.delete(s);
     }
     function upsert(bx, id, css) {
       if (!bx || typeof doc?.createElement !== 'function') return;
-      let s = bx.getElementById?.(id) || bx.querySelector?.(`#${id}`);
-      if (!s) { s = doc.createElement('style'); s.id = id; s.setAttribute(OWNED, '1'); bx.appendChild(s); }
+      let s = byId(bx, id);
+      if (!s) { s = doc.createElement('style'); s.id = id; sa(s, OWNED, '1'); bx.appendChild(s); }
       else if (bx.lastChild !== s) bx.appendChild(s);
       if (s.__agCssRef !== css) { if (s.textContent !== css) s.textContent = css; s.__agCssRef = css; }
       sts.add(s);
     }
     function upPe(h, tg) {
-      const btn = tg?.querySelector?.('.ag-pe-ear');
+      const btn = qs(tg, '.ag-pe-ear');
       if (!btn) return;
-      const cur = btn.querySelector?.('.ag-br-pe-star');
+      const cur = qs(btn, '.ag-br-pe-star');
       if (cur) { const r = peR.get(h); if (r) r.star = cur; return; }
-      const og = btn.querySelector?.('svg:not(.ag-br-pe-star)'), st = starSvg(doc);
+      const og = qs(btn, 'svg:not(.ag-br-pe-star)'), st = starSvg(doc);
       if (!st) return;
-      if (og) { og.setAttribute(PO, '1'); if (og.style) og.style.display = 'none'; }
+      if (og) { sa(og, PO, '1'); if (og.style) og.style.display = 'none'; }
       run(() => { if (btn.firstChild) btn.insertBefore(st, btn.firstChild); else btn.appendChild(st); peR.set(h, { star: st, orig: og }); });
     }
     function watchP(h, sr) {
       if (!sr || pObs.has(h) || typeof root.MutationObserver !== 'function') return;
       let b = false;
-      const fl = () => { pTm.delete(h); if (dead || b || h.isConnected === false) return; b = true; try { syncDual(h, sr); } finally { b = false; } };
+      const fl = () => { pTm.delete(h); if (dead || b || deadN(h)) return; b = true; try { syncDual(h, sr); } finally { b = false; } };
       const o = new root.MutationObserver(() => {
         if (dead || b) return;
         if (typeof root.setTimeout !== 'function') { fl(); return; }
@@ -388,18 +393,18 @@
       const L = pol === 'light'; lPol = L ? 'light' : 'dark';
       const css = getCss(L);
       pN = 0;
-      for (const h of doc.querySelectorAll('#ag-prism-pulse-bar, [data-ag-prism-pulse-bar], [data-ag-pulse-bar="true"]')) {
-        const sr = h?.shadowRoot; if (!sr || h.isConnected === false) continue;
+      for (const h of qa(doc, '#ag-prism-pulse-bar, [data-ag-prism-pulse-bar], [data-ag-pulse-bar="true"]')) {
+        const sr = h?.shadowRoot; if (!sr || deadN(h)) continue;
         upsert(sr, P_ID, css.pulse); syncDual(h, sr); watchP(h, sr); rts.set(h, sr); pN += 1;
       }
       const pP = pePaused(doc, susp); eN = 0;
-      for (const h of doc.querySelectorAll('[data-testid="prism-prompt-enhancer-suite"]')) {
-        const tg = h?.shadowRoot || h; if (!tg || h?.isConnected === false) continue;
+      for (const h of qa(doc, '[data-testid="prism-prompt-enhancer-suite"]')) {
+        const tg = h?.shadowRoot || h; if (!tg || deadN(h)) continue;
         setA(h, PP, pP ? '1' : ''); upsert(tg, E_ID, css.pe); upPe(h, tg); eN += 1;
       }
       dN = 0;
-      for (const h of doc.querySelectorAll('[data-testid="ag-prism-dock-host"]')) {
-        const sr = h?.shadowRoot; if (!sr || h.isConnected === false) continue;
+      for (const h of qa(doc, '[data-testid="ag-prism-dock-host"]')) {
+        const sr = h?.shadowRoot; if (!sr || deadN(h)) continue;
         upsert(sr, D_ID, css.dock); dN += 1;
       }
       prune();
@@ -408,10 +413,10 @@
       dead = true; uBusy = false;
       for (const t of pTm.values()) run(() => root.clearTimeout?.(t)); pTm.clear();
       for (const o of pObs.values()) run(() => o.disconnect()); pObs.clear();
-      for (const [h, sr] of rts.entries()) clrDual(h, sr); rts.clear();
-      for (const [h, r] of peR.entries()) {
-        run(() => h?.removeAttribute?.(PP)); run(() => r.star?.remove?.());
-        run(() => { if (r.orig) { r.orig.removeAttribute?.(PO); if (r.orig.style) r.orig.style.display = ''; } });
+      for (const [h, sr] of rts) clrDual(h, sr); rts.clear();
+      for (const [h, r] of peR) {
+        run(() => rmA(h, PP)); run(() => r.star?.remove?.());
+        run(() => { if (r.orig) { rmA(r.orig, PO); if (r.orig.style) r.orig.style.display = ''; } });
       }
       peR.clear();
       for (const s of sts) run(() => s?.remove?.()); sts.clear();

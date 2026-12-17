@@ -7,17 +7,15 @@
   const SPR = 'cubic-bezier(0.22, 1.04, 0.36, 1)', FST = 'cubic-bezier(0.31, 0.94, 0.34, 1)';
   const FB_SPIN = '[data-testid="status-loading-spinner"],[data-testid="status-task-running"],[data-testid="task-running-spinner"],.animate-spin';
   const SH_SEL = '[data-ag-br-status-replaced="1"],[data-ag-br-swarm-hidden-native="1"],[data-ag-br-orig-icon-hidden="1"]';
-    const CV_SEL = '[data-testid="conversation-view"]', BOX_SEL = '[data-testid="agent-input-box"],[data-testid="subagent-tab-composer"],#antigravity\\.agentSidePanelInputBox';
+  const CV_SEL = '[data-testid="conversation-view"]', BOX_SEL = '[data-testid="agent-input-box"],[data-testid="subagent-tab-composer"],#antigravity\\.agentSidePanelInputBox';
   const OVERLAY_IGN_SEL = '#ag-prism-pulse-bar,[data-ag-prism-pulse-bar],#ag-prism-pe-root,.ag-br-mp-pop,.ag-br-mp-portal,.ag-br-qs-popover,[data-ag-prism-owned="1"],[data-ag-prism-theme-pack-owned="1"],[data-testid="model-selector-trigger"],[role="menu"],[role="listbox"]';
+  const EXIT_SEL = '[data-testid="queued-messages-card"],[data-testid="interaction-takeover-card"],.agy-takeover-frame,[data-testid="ask-question-card"],[data-testid="side-question-panel"],[data-testid="inline-permission-card"],[data-testid="computer-confirmation-card"],[data-testid="computer-permissions-card"]';
   const ED_FOCUS_SEL = 'textarea,[contenteditable="true"],input[type="text"],[role="textbox"]';
-  const qs = (r, s) => r?.querySelector?.(s) || null;
-  const qa = (r, s) => r?.querySelectorAll?.(s) || [];
-  const ga = (e, k) => e?.getAttribute?.(k);
-  const sa1 = (e, k, v) => e?.setAttribute?.(k, String(v));
-  const ra = (e, k) => e?.removeAttribute?.(k);
-  const ap = (p, ...cs) => { for (let i = 0; i < cs.length; i += 1) if (cs[i]) p.appendChild(cs[i]); return p; };
-  const rm = (e) => { try { e?.remove?.(); } catch {} };
-  const sa = (e, a) => { for (const k in a) e.setAttribute(k, String(a[k])); return e; };
+  const qs = (r, s) => r?.querySelector?.(s) || null, qa = (r, s) => r?.querySelectorAll?.(s) || [];
+  const ga = (e, k) => e?.getAttribute?.(k), sa1 = (e, k, v) => e?.setAttribute?.(k, String(v)), ra = (e, k) => e?.removeAttribute?.(k);
+  const clOf = (e, s) => e?.closest?.(s), isDead = (e) => !e || e.isConnected === false, rnd = (v) => Math.round(v * 10) / 10;
+  const ap = (p, ...cs) => { for (const c of cs) if (c) p.appendChild(c); return p; };
+  const rm = (e) => { try { e?.remove?.(); } catch {} }, sa = (e, a) => { for (const k in a) e.setAttribute(k, String(a[k])); return e; };
   const sn = (d, t, a) => sa(d.createElementNS(SVG_NS, t), a);
   const mk = (d, t, c, a, x) => { const e = d.createElement(t); if (c) e.className = c; if (a) sa(e, a); if (x != null) e.textContent = x; return e; };
 
@@ -31,8 +29,51 @@
     const tms = new Set(), ripSc = new WeakSet();
     let dead = false, lKey = qs(doc, '.agy-home') ? 'home' : '', lHome = lKey === 'home', lSend = 0, lBloom = 0;
     if (lHome) root.__agPrismBorealisLastHomeActiveAt = Date.now();
-    let tCnt = 0, lMode = 'none', sPill = null, sLbl = null;
-    let dDep = 0, aVeil = null, toast = null, tHide = 0, tMorph = 0;
+    let tCnt = 0, lMode = 'none', sPill = null, sLbl = null, exitCnt = 0;
+    let dDep = 0, aVeil = null, toast = null, tHide = 0, tMorph = 0, gObs = null;
+    const rcMap = new WeakMap(), trackedCards = new Set(), activeGhosts = new Set();
+
+    const clrT = (t) => { if (t) { clearTimeout(t); tms.delete(t); } return 0; };
+    const snapCard = (el) => {
+      if (isDead(el) || typeof el.getBoundingClientRect !== 'function') return;
+      const r = el.getBoundingClientRect();
+      if (!r || r.width <= 20 || r.height <= 20) return;
+      const cs = typeof root.getComputedStyle === 'function' ? root.getComputedStyle(el) : null;
+      const st = { left: `${rnd(r.left)}px`, top: `${rnd(r.top)}px`, width: `${rnd(r.width)}px`, height: `${rnd(r.height)}px` };
+      if (cs) {
+        if (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)') st.background = cs.backgroundColor;
+        if (cs.color) st.color = cs.color;
+        if (cs.borderRadius) st.borderRadius = cs.borderRadius;
+        if (cs.boxShadow && cs.boxShadow !== 'none') st.boxShadow = cs.boxShadow;
+        if (cs.padding) st.padding = cs.padding;
+        if (cs.fontFamily) st.fontFamily = cs.fontFamily;
+      }
+      rcMap.set(el, st);
+      trackedCards.add(el);
+    };
+    const scanExitCards = () => {
+      if (dead || !doc?.querySelectorAll) return;
+      for (const el of trackedCards) if (isDead(el)) trackedCards.delete(el);
+      for (const el of qa(doc, EXIT_SEL)) snapCard(el);
+    };
+    const spawnExitGhost = (card) => {
+      const m = rcMap.get(card);
+      rcMap.delete(card); trackedCards.delete(card);
+      if (!m || dead || isSusp() || !doc?.body || typeof card.cloneNode !== 'function') return;
+      let g;
+      try { g = card.cloneNode(true); } catch { return; }
+      if (!g) return;
+      ra(g, 'id');
+      for (const n of qa(g, '[id]')) ra(n, 'id');
+      sa(g, { [OW]: '1', 'aria-hidden': 'true' });
+      if (g.classList?.add) g.classList.add('ag-br-ghost-exit');
+      else g.className = `${g.className ? g.className + ' ' : ''}ag-br-ghost-exit`;
+      if (g.style) Object.assign(g.style, { position: 'fixed', margin: '0', pointerEvents: 'none', zIndex: '2147482890' }, m);
+      ap(doc.body, g);
+      activeGhosts.add(g); exitCnt += 1;
+      const tid = setTimeout(() => { tms.delete(tid); activeGhosts.delete(g); rm(g); }, 170);
+      tms.add(tid);
+    };
 
     const dropSvg = () => ap(sn(doc, 'svg', { width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' }),
       sn(doc, 'path', { d: 'M8 10.5V3M8 3L5.2 5.8M8 3L10.8 5.8', stroke: 'currentColor', 'stroke-width': 1.45, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
@@ -67,8 +108,8 @@
       if (dead || !doc?.body) return;
       const tone = opts.tone === 'success' || opts.tone === 'warn' ? opts.tone : 'info', msg = String(opts.message || '').trim();
       if (!msg) return;
-      if (tHide) { clearTimeout(tHide); tms.delete(tHide); tHide = 0; }
-      if (tMorph) { clearTimeout(tMorph); tms.delete(tMorph); tMorph = 0; }
+      if (tHide) tHide = clrT(tHide);
+      if (tMorph) tMorph = clrT(tMorph);
       const shown = Boolean(toast && toast.isConnected);
       if (!toast) {
         toast = ap(mk(doc, 'div', 'ag-br-toast', { [OW]: '1', 'data-testid': 'borealis-toast', role: 'status', 'aria-live': 'polite' }),
@@ -108,7 +149,7 @@
       if (qs(n, '.ag-br-status-slot[data-state="thinking"],.ag-br-status-slot[data-state="task"],.ag-br-status-slot[data-state="tool"],[data-ag-br-status="thinking"],[data-ag-br-status="task"],[data-ag-br-status="tool"]')) return true;
       if (mods.swarmGlyphs?.hasLiveNativeSpinner) return mods.swarmGlyphs.hasLiveNativeSpinner(n);
       if (typeof n.querySelector === 'function' && !qs(n, FB_SPIN)) return false;
-      return Array.from(qa(n, FB_SPIN)).some((sp) => sp && sp.isConnected !== false && !sp.hidden && !sp.closest?.(`[${OW}="1"]`) && (sp.style?.display !== 'none' || sp.matches?.(SH_SEL) || sp.closest?.(SH_SEL)));
+      return Array.from(qa(n, FB_SPIN)).some((sp) => !isDead(sp) && !sp.hidden && !clOf(sp, `[${OW}="1"]`) && (sp.style?.display !== 'none' || sp.matches?.(SH_SEL) || clOf(sp, SH_SEL)));
     }
 
     function swarmStats(cEl) {
@@ -164,15 +205,16 @@
       if (h) return { k: 'home', el: h, vp: null, h: true };
       const c = cEl === undefined ? qs(doc, CV_SEL) : cEl;
       if (!c) return { k: '', el: null, vp: null, h: false };
-      const cid = ga(c, 'data-cascade-id') || ga(c.closest?.('[data-cascade-id]'), 'data-cascade-id')
+      const cid = ga(c, 'data-cascade-id') || ga(clOf(c, '[data-cascade-id]'), 'data-cascade-id')
         || ga(qs(doc, '[data-testid="conversation-row-sidebar"][data-selected="true"]'), 'data-cascade-id') || 'active';
-      return { k: `conv:${cid}`, el: c.closest?.('div.agy-sheet[data-sheet-inset]') || c, vp: qs(c, '[data-testid="autoscroll-viewport"]') || c, h: false };
+      return { k: `conv:${cid}`, el: clOf(c, 'div.agy-sheet[data-sheet-inset]') || c, vp: qs(c, '[data-testid="autoscroll-viewport"]') || c, h: false };
     }
 
     const anim = (el, tf, opt, cnt) => {
       if (typeof el?.animate !== 'function') return;
       try { el.animate([{ opacity: 0.01, transform: tf }, { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }], opt); if (cnt) tCnt += 1; } catch {}
     };
+    const spO = (duration, delay = 0) => ({ duration, ...(delay ? { delay } : {}), easing: SPR, fill: 'backwards' });
 
     function syncTrans(hEl, cEl) {
       if (dead) return;
@@ -195,22 +237,22 @@
       if (v.h) {
         lMode = 'return-home'; fireBloom(); veil('return-home', 260);
         try { onRet?.(); } catch {}
-        anim(v.el, 'translate3d(0, 10px, 0) scale(0.985)', { duration: 320, delay: 40, easing: SPR, fill: 'backwards' }, true);
+        anim(v.el, 'translate3d(0, 10px, 0) scale(0.985)', spO(320, 40), true);
         return;
       }
       const ls = Math.max(lSend, Number(root.__agPrismBorealisLastHomeSendAt) || 0);
       const surgeLive = Boolean(mods.homeSurge?.getDebugState?.()?.active);
       if (fromH && (surgeLive || Date.now() - ls < 2200)) {
         lMode = 'breakthrough'; if (!surgeLive) veil('breakthrough', 580);
-        anim(v.el, 'translate3d(0, 14px, 0) scale(0.955)', { duration: 340, delay: 70, easing: SPR, fill: 'backwards' }, true);
-        anim(qs(v.el, '[data-testid="borealis-session-masthead"]'), 'translate3d(0, 10px, 0)', { duration: 280, delay: 140, easing: SPR, fill: 'backwards' });
-        if (v.vp && v.vp !== v.el) anim(v.vp, 'translate3d(0, 12px, 0)', { duration: 320, delay: 220, easing: SPR, fill: 'backwards' });
+        anim(v.el, 'translate3d(0, 14px, 0) scale(0.955)', spO(340, 70), true);
+        anim(qs(v.el, '[data-testid="borealis-session-masthead"]'), 'translate3d(0, 10px, 0)', spO(280, 140));
+        if (v.vp && v.vp !== v.el) anim(v.vp, 'translate3d(0, 12px, 0)', spO(320, 220));
         return;
       }
       if (fromH) {
         lMode = 'thread-enter'; veil('thread-enter', 280);
-        anim(v.el, 'translate3d(34px, 0, 0) scale(0.972)', { duration: 300, delay: 30, easing: SPR, fill: 'backwards' }, true);
-        anim(qs(v.el, '[data-testid="borealis-session-masthead"]'), 'translate3d(12px, 0, 0)', { duration: 260, delay: 90, easing: SPR, fill: 'backwards' });
+        anim(v.el, 'translate3d(34px, 0, 0) scale(0.972)', spO(300, 30), true);
+        anim(qs(v.el, '[data-testid="borealis-session-masthead"]'), 'translate3d(12px, 0, 0)', spO(260, 90));
         return;
       }
       lMode = 'thread-swap';
@@ -219,7 +261,7 @@
 
     function triggerSendRipple(box) {
       if (dead || !box) return;
-      if (box.closest?.('.agy-home')) lSend = Date.now();
+      if (clOf(box, '.agy-home')) lSend = Date.now();
       const sc = qs(box, '.surface-composer');
       if (!sc) return;
       ensureRip(); sc.classList.remove('is-br-send-ripple'); void sc.offsetWidth; sc.classList.add('is-br-send-ripple');
@@ -227,17 +269,17 @@
       tms.add(tid);
     }
 
-    const boxOf = (ev) => (typeof ev?.target?.closest === 'function' ? ev.target.closest(BOX_SEL) : null);
+    const boxOf = (ev) => clOf(ev?.target, BOX_SEL) || null;
     const isComposerTextTarget = (t, b) => {
-      if (!t || !b || t.closest?.(OVERLAY_IGN_SEL)) return false;
-      const ed = t.matches?.(ED_FOCUS_SEL) ? t : t.closest?.(ED_FOCUS_SEL);
-      return Boolean(ed && b.contains?.(ed) && !ed.closest?.(OVERLAY_IGN_SEL));
+      if (!t || !b || clOf(t, OVERLAY_IGN_SEL)) return false;
+      const ed = t.matches?.(ED_FOCUS_SEL) ? t : clOf(t, ED_FOCUS_SEL);
+      return Boolean(ed && b.contains?.(ed) && !clOf(ed, OVERLAY_IGN_SEL));
     };
     const onFi = (ev) => {
       const b = boxOf(ev);
       if (!b) return;
       if (isComposerTextTarget(ev.target, b)) sa1(b, 'data-ag-borealis-focused', '1');
-      else if (ev?.target?.closest?.(OVERLAY_IGN_SEL)) ra(b, 'data-ag-borealis-focused');
+      else if (clOf(ev?.target, OVERLAY_IGN_SEL)) ra(b, 'data-ag-borealis-focused');
     };
     const onFo = (ev) => {
       const b = boxOf(ev);
@@ -258,28 +300,55 @@
     const onNav = (ev) => {
       if (dead || isSusp()) return;
       const t = typeof ev?.target?.closest === 'function' ? ev.target : ev?.target?.parentNode;
-      if (t?.closest?.('[data-testid="new-conversation-button"], [data-testid="home-button"], [aria-label="New conversation"], [aria-label*="\u65b0\u5efa\u5bf9\u8bdd"]') && !qs(doc, '.agy-home') && qs(doc, CV_SEL)) fireBloom();
+      const ec = clOf(t, EXIT_SEL);
+      if (ec) snapCard(ec);
+      if (clOf(t, '[data-testid="new-conversation-button"], [data-testid="home-button"], [aria-label="New conversation"], [aria-label*="\u65b0\u5efa\u5bf9\u8bdd"]') && !qs(doc, '.agy-home') && qs(doc, CV_SEL)) fireBloom();
+    };
+    const onPd = (ev) => {
+      if (dead) return;
+      const t = typeof ev?.target?.closest === 'function' ? ev.target : ev?.target?.parentNode;
+      const ec = clOf(t, EXIT_SEL);
+      if (ec) snapCard(ec);
     };
 
-    const evs = [['focusin', onFi], ['focusout', onFo], ['dragenter', onDe], ['dragover', onDo], ['dragleave', onDl], ['drop', clrDrag], ['dragend', clrDrag], ['click', onNav]];
+    const walkMut = (ns, fn) => {
+      for (const n of ns || []) {
+        if (!n || n.nodeType !== 1 || ga(n, OW) === '1' || n.classList?.contains?.('ag-br-ghost-exit')) continue;
+        if (n.matches?.(EXIT_SEL)) fn(n);
+        else if (typeof n.querySelectorAll === 'function') for (const x of qa(n, EXIT_SEL)) fn(x);
+      }
+    };
+    const evs = [['focusin', onFi], ['focusout', onFo], ['dragenter', onDe], ['dragover', onDo], ['dragleave', onDl], ['drop', clrDrag], ['dragend', clrDrag], ['pointerdown', onPd], ['click', onNav]];
     const bind = (add) => {
       const fn = add ? 'addEventListener' : 'removeEventListener';
-      for (let i = 0; i < evs.length; i += 1) doc?.[fn]?.(evs[i][0], evs[i][1], true);
+      for (const [e, h] of evs) doc?.[fn]?.(e, h, true);
       root[fn]?.('dragend', clrDrag, true); root[fn]?.('blur', clrDrag); root[fn]?.('ag-borealis-home-send', onHs);
+      if (add && !gObs && doc?.body && typeof root.MutationObserver === 'function') {
+        gObs = new root.MutationObserver((muts) => {
+          if (dead) return;
+          for (const mt of muts) {
+            if (mt.addedNodes?.length) walkMut(mt.addedNodes, snapCard);
+            if (!isSusp() && mt.removedNodes?.length) walkMut(mt.removedNodes, spawnExitGhost);
+          }
+        });
+        try { gObs.observe(doc.body, { childList: true, subtree: true }); } catch {}
+      } else if (!add && gObs) { try { gObs.disconnect(); } catch {} gObs = null; }
     };
     bind(true);
 
     return {
       sync() {
         const h = qs(doc, '.agy-home'), c = h ? null : qs(doc, CV_SEL);
-        ensureRip(); syncTopbarSwarmPill(h, c); syncTrans(h, c);
+        ensureRip(); scanExitCards(); syncTopbarSwarmPill(h, c); syncTrans(h, c);
       },
       triggerSendRipple, showToast: showBorealisToast,
-      getDebugState: () => ({ lastViewKey: lKey, lastTransitionMode: lMode, transitionCount: tCnt, swarmPillMounted: Boolean(sPill && sPill.isConnected) }),
+      getDebugState: () => ({ lastViewKey: lKey, lastTransitionMode: lMode, transitionCount: tCnt, swarmPillMounted: Boolean(sPill && sPill.isConnected), exitGhostCount: exitCnt }),
       destroy() {
         dead = true; bind(false);
         for (const tid of tms) clearTimeout(tid);
         tms.clear();
+        for (const g of activeGhosts) rm(g);
+        activeGhosts.clear(); trackedCards.clear();
         rm(aVeil); rm(toast); rm(sPill);
         aVeil = toast = sPill = sLbl = null;
         if (mods.showBorealisToast === showBorealisToast) delete mods.showBorealisToast;

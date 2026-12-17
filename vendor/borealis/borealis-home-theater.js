@@ -4,10 +4,9 @@
   const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
   const hh = mods.homeHelpers || {}, u = hh.u || {};
   const SVG_NS = 'http://www.w3.org/2000/svg', OWNED = u.OWNED || 'data-ag-prism-theme-pack-owned', fin = u.fin || Number.isFinite;
-  const T = u.T || ((s) => `[data-testid="${s}"]`), qs = u.qs, qsa = u.qsa, sa = u.sa, ga = u.ga, ra = u.ra, sp = u.sp, rect = u.rect, clamp = u.clamp, pnow = u.pnow, addAll = u.addAll, mkNode = u.mkNode;
-  const rAF = (fn) => (typeof root.requestAnimationFrame === 'function' ? root.requestAnimationFrame(fn) : 0), cAF = (id) => { if (id) root.cancelAnimationFrame?.(id); };
-  const isOff = (h) => Boolean(h?.isReduced?.() || h?.isSuspended?.());
-  const clearT = (id) => { if (id) root.clearTimeout?.(id); return 0; };
+  const T = u.T || ((s) => `[data-testid="${s}"]`), qs = u.qs, qsa = u.qsa, sa = u.sa, ga = u.ga, ra = u.ra, sp = u.sp, rect = u.rect, clamp = u.clamp, pnow = u.pnow, rAF = u.rAF, cAF = u.cAF, fx = u.fx, addAll = u.addAll, mkNode = u.mkNode;
+  const isOff = (h) => Boolean(h?.isReduced?.() || h?.isSuspended?.()), clearT = (id) => { if (id) root.clearTimeout?.(id); return 0; };
+  const hasR = () => typeof root.requestAnimationFrame === 'function', par = (n) => n?.parentElement || null, has = (a, b) => Boolean(a?.contains?.(b)), ap = (p, c) => p.appendChild(c);
   const WEEKDAYS_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   const DEFAULT_SUBTITLE = '把想法丢给我，一起造出来', FOCUS_SUBTITLE = '键入 / 唤起技能、@ 引用文件，或直接回车跃入工作台';
   const CLOCK_SHAPE_KEY = 'borealis:v4:home-clock-shape', CLOCK_MODE_KEY = 'borealis:v4:home-clock-mode', SKIN_STORAGE_KEY = 'borealis:v4:skin', USAGE_CACHE_KEY = 'ag_br_last_real_usage_v1';
@@ -46,16 +45,31 @@
     const sig = `${s}:${t}`; if (prev !== sig) writeSt(USAGE_CACHE_KEY, JSON.stringify({ sessions: s, totalTokens: t, ts: Date.now() })); return sig;
   }
   const findComposerEditor = (box) => qs(box, ED_SEL);
+  const ZW_RE = /[\u200B-\u200D\u2060\uFEFF]/g;
   function readComposerText(box) {
     const ed = findComposerEditor(box); if (!ed) return '';
     let raw = '';
     try { const h = root.__agPrismComposerDraftsDom; raw = typeof h?.readEditorPlainText === 'function' ? h.readEditorPlainText(ed) : (typeof ed.value === 'string' ? ed.value : String(ed.innerText ?? ed.textContent ?? '')); }
     catch { raw = String(ed.textContent || ''); }
-    return String(raw || '').replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').trim();
+    return String(raw || '').replace(ZW_RE, '').trim();
   }
   const hasComposerPayload = (box) => Boolean(box && (readComposerText(box).length > 0 || qs(box, CHIP_SEL)));
   function isCandidateMenuOpen(doc) {
-    for (const m of qsa(doc, MENU_SEL)) { if (!m || m.hidden || m.isConnected === false || m.style?.display === 'none' || m.style?.visibility === 'hidden') continue; const rs = m.getClientRects?.(); if (!rs || rs.length > 0) return true; }
+    const cs = typeof root.getComputedStyle === 'function' ? (n) => { try { return root.getComputedStyle(n); } catch { return null; } } : null;
+    for (const m of qsa(doc, MENU_SEL)) {
+      if (!m || m.hidden || m.isConnected === false || ga(m, 'aria-hidden') === 'true' || m.style?.display === 'none' || m.style?.visibility === 'hidden') continue;
+      const st = cs ? cs(m) : null;
+      if (st && (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0')) continue;
+      const rs = m.getClientRects?.(), r = rect(m);
+      if ((rs && !rs.length) || (r && (r.width <= 4 || r.height <= 4))) continue;
+      const rl = ga(m, 'role');
+      if (rl === 'listbox' || rl === 'menu') {
+        const opt = qs(m, '[role="option"]:not([hidden]),[role="menuitem"]:not([hidden])'), oSt = opt && cs ? cs(opt) : null, oR = opt ? rect(opt) : null;
+        const hasOpt = Boolean(opt && ga(opt, 'aria-hidden') !== 'true' && opt.style?.display !== 'none' && opt.style?.visibility !== 'hidden' && !(oSt && (oSt.display === 'none' || oSt.visibility === 'hidden')) && (!oR || (oR.width > 0 && oR.height > 0)));
+        if (!hasOpt && !String(m.textContent || '').replace(ZW_RE, '').trim()) continue;
+      }
+      return true;
+    }
     return false;
   }
   const isValidHomeEnter = (doc, box, ev) => Boolean(ev && box && ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.isComposing && ev.keyCode !== 229 && !isCandidateMenuOpen(doc) && (ev.target?.closest?.(ED_SEL) || box.contains?.(ev.target)));
@@ -93,8 +107,8 @@
     const addL = typeof opts.listen === 'function' ? opts.listen : (t, ev, fn, o) => t.addEventListener(ev, fn, o);
     addL(node, 'pointermove', (ev) => {
       if (dis()) return; const r = rect(node); if (!r || !r.width || !r.height) return;
-      sp(node, '--mag-x', `${clamp(((ev.clientX - (r.left + r.width * 0.5)) / (r.width * 0.5)) * mx, -mx, mx).toFixed(1)}px`);
-      sp(node, '--mag-y', `${clamp(((ev.clientY - (r.top + r.height * 0.5)) / (r.height * 0.5)) * mx, -mx, mx).toFixed(1)}px`);
+      sp(node, '--mag-x', `${fx(clamp(((ev.clientX - (r.left + r.width * 0.5)) / (r.width * 0.5)) * mx, -mx, mx), 1)}px`);
+      sp(node, '--mag-y', `${fx(clamp(((ev.clientY - (r.top + r.height * 0.5)) / (r.height * 0.5)) * mx, -mx, mx), 1)}px`);
     }, { passive: true });
     addL(node, 'pointerleave', () => { sp(node, '--mag-x', '0px'); sp(node, '--mag-y', '0px'); }, { passive: true });
   }
@@ -115,8 +129,8 @@
       syncPosition(stg, box, bar) {
         if (!stg || !row.isConnected) return; const sr = rect(stg); if (!sr || sr.height < 120) return;
         const br = rect(box), bR = rect(bar), maxT = bR && bR.top > sr.top ? Math.max(24, bR.top - sr.top - 42) : Math.max(24, sr.height - 96), s = row.style;
-        if (br && br.height > 10) { s.top = `${Math.min(br.bottom - sr.top + 10, maxT).toFixed(1)}px`; s.left = `${(br.left + br.width * 0.5 - sr.left).toFixed(1)}px`; s.width = `${Math.min(692, Math.max(260, Math.round(br.width)))}px`; }
-        else { s.top = `${maxT.toFixed(1)}px`; s.left = '50%'; s.width = 'min(692px, calc(100% - 48px))'; }
+        if (br && br.height > 10) { s.top = `${fx(Math.min(br.bottom - sr.top + 10, maxT), 1)}px`; s.left = `${fx(br.left + br.width * 0.5 - sr.left, 1)}px`; s.width = `${Math.min(692, Math.max(260, Math.round(br.width)))}px`; }
+        else { s.top = `${fx(maxT, 1)}px`; s.left = '50%'; s.width = 'min(692px, calc(100% - 48px))'; }
       },
       syncBloom({ introReady, islandOpen, hasPayload, focused } = {}) { sa(row, 'data-bloom', Boolean(introReady && !islandOpen && !hasPayload)); sa(row, 'data-composer-focused', Boolean(focused)); },
       destroy() { row.remove?.(); },
@@ -142,16 +156,16 @@
       if (od?.style) {
         const uO = clamp((t - 150) / 380, 0, 1);
         if (uO <= 0) { od.style.opacity = '0'; od.style.transform = 'translate3d(0,-84px,0) scale(0.72)'; }
-        else { const oe = eBack(uO, 1.55); od.style.opacity = Math.min(1, uO / 0.24).toFixed(3); od.style.transform = `translate3d(0,${(-84 * (1 - oe)).toFixed(2)}px,0) scale(${(0.72 + 0.28 * oe).toFixed(4)})`; }
+        else { const oe = eBack(uO, 1.55); od.style.opacity = fx(Math.min(1, uO / 0.24), 3); od.style.transform = `translate3d(0,${fx(-84 * (1 - oe))}px,0) scale(${fx(0.72 + 0.28 * oe, 4)})`; }
       }
       h.setPianoIntro?.(t, eCub); const eC = eCub((t - 420) / 340);
-      for (const el of h.getComposerEls?.() || []) if (el?.style) { el.style.opacity = eC.toFixed(3); el.style.transform = `translate3d(0,${(18 * (1 - eC)).toFixed(2)}px,0)`; }
+      for (const el of h.getComposerEls?.() || []) if (el?.style) { el.style.opacity = fx(eC, 3); el.style.transform = `translate3d(0,${fx(18 * (1 - eC))}px,0)`; }
       if (!cRdy && t >= 480) { cRdy = true; h.onComposerReady?.(); }
-      const cOp = eCub((t - 480) / 320).toFixed(3); for (const el of h.getChromeEls?.() || []) if (el?.style) el.style.opacity = cOp;
+      const cOp = fx(eCub((t - 480) / 320), 3); for (const el of h.getChromeEls?.() || []) if (el?.style) el.style.opacity = cOp;
     }
     function start() {
       if (dead) return; stop(); done = cRdy = false;
-      if (isOff(h) || doc?.hidden || typeof root.requestAnimationFrame !== 'function') return finish();
+      if (isOff(h) || doc?.hidden || !hasR()) return finish();
       t0 = pnow(); applyAt(0);
       const tick = (now) => { raf = 0; if (dead) return; if (doc?.hidden || isOff(h)) return finish(); applyAt(now - t0); if (!done) raf = rAF(tick); };
       raf = rAF(tick);
@@ -160,8 +174,8 @@
   }
 
   function createHomeRailJellyController(doc, h = {}) {
-    const svg = doc.createElementNS(SVG_NS, 'svg'), pe = doc.createElementNS(SVG_NS, 'path'), f2 = (n) => n.toFixed(2);
-    sa(svg, 'class', 'ag-br-rail-jelly-svg'); sa(svg, OWNED, '1'); sa(svg, 'aria-hidden', 'true'); sa(pe, 'class', 'ag-br-rail-jelly-path'); svg.appendChild(pe);
+    const svg = doc.createElementNS(SVG_NS, 'svg'), pe = doc.createElementNS(SVG_NS, 'path'), f2 = (n) => fx(n);
+    sa(svg, 'class', 'ag-br-rail-jelly-svg'); sa(svg, OWNED, '1'); sa(svg, 'aria-hidden', 'true'); sa(pe, 'class', 'ag-br-rail-jelly-path'); ap(svg, pe);
     const ms = (p, w, z) => ({ p, v: 0, t: p, w, z }), tS = ms(56, 11.4, 0.64), mS = ms(56, 15, 0.61), bS = ms(56, 10.6, 0.66), rS = ms(24, 12.6, 0.7), sS = ms(0, 9.8, 0.68), cS = ms(0, 14.2, 0.68);
     let raf = 0, pMs = 0, t0 = 0, exp = false, dead = false, sbEl = null, lB = 0, mEB = 0, mCB = 0, mBr = 1;
     const st = (s, dt) => { s.v += (-s.w * s.w * (s.p - s.t) - 2 * s.z * s.w * s.v) * dt; s.p += s.v * dt; if (Math.abs(s.p - s.t) < 0.32 && Math.abs(s.v) < 0.85) { s.p = s.t; s.v = 0; return 0; } return 1; };
@@ -181,7 +195,7 @@
       [tS, mS, bS].forEach((s, i) => { s.p = sW; s.v = 0; s.t = tW; [s.w, s.z] = cfg[i]; });
       rS.p = exp ? 24 : 22; rS.v = 0; rS.t = exp ? 22 : 24;
       sS.p = exp ? -16 : 16; sS.v = exp ? 190 : -190; sS.t = 0; cS.p = exp ? -20 : 20; cS.v = exp ? 220 : -220; cS.t = 0;
-      mBr = 1; t0 = pMs = pnow(); sbEl = sb; if (typeof root.requestAnimationFrame !== 'function') return stop(); cAF(raf);
+      mBr = 1; t0 = pMs = pnow(); sbEl = sb; if (!hasR()) return stop(); cAF(raf);
       const tick = (now) => {
         raf = 0; if (dead || doc?.hidden || isOff(h) || now - t0 > 860) return stop();
         const dt = clamp((now - pMs) / 1000, 0.001, 0.04); pMs = now;
@@ -190,15 +204,15 @@
         lB = mS.p - 0.5 * (tS.p + bS.p); if (lB > mEB) mEB = lB; if (lB < mCB) mCB = lB;
         const sr = rect(stg), sbr = rect(sbEl), ht = Math.max(160, sbr?.height || sr?.height || 720), d = mkP(tS.p, mS.p, bS.p, rS.p, ht);
         sa(svg, 'viewBox', `0 0 360 ${Math.round(ht)}`); sa(pe, 'd', d);
-        if (sr && sbr) { svg.style.left = `${(sbr.left - sr.left).toFixed(1)}px`; svg.style.top = `${(sbr.top - sr.top).toFixed(1)}px`; svg.style.height = `${ht.toFixed(1)}px`; }
+        if (sr && sbr) { svg.style.left = `${fx(sbr.left - sr.left, 1)}px`; svg.style.top = `${fx(sbr.top - sr.top, 1)}px`; svg.style.height = `${fx(ht, 1)}px`; }
         sa(svg, 'data-active', exp); if (sbEl?.style) { try { sbEl.style.clipPath = exp ? '' : `path("${d}")`; } catch {} }
         const br = 1 - 0.008 * Math.min(1, Math.abs(sS.v) / 360); if (br < mBr) mBr = br;
-        setV(stg, `${f2(sS.p)}px`, br.toFixed(5), `${f2(cS.p)}px`);
+        setV(stg, `${f2(sS.p)}px`, fx(br, 5), `${f2(cS.p)}px`);
         h.onStep?.(); if (mv) raf = rAF(tick); else clr();
       };
       raf = rAF(tick);
     }
-    return { el: svg, trigger, stop, getStats: () => ({ active: Boolean(raf), lastBulgePx: Number(f2(lB)), maxExpandBulgePx: Number(f2(mEB)), minCollapseBulgePx: Number(f2(mCB)), minBreathScale: Number(mBr.toFixed(5)) }), destroy() { dead = true; stop(); svg.remove?.(); } };
+    return { el: svg, trigger, stop, getStats: () => ({ active: Boolean(raf), lastBulgePx: Number(f2(lB)), maxExpandBulgePx: Number(f2(mEB)), minCollapseBulgePx: Number(f2(mCB)), minBreathScale: Number(fx(mBr, 5)) }), destroy() { dead = true; stop(); svg.remove?.(); } };
   }
 
   function createOrbGazeController(hooks = {}) {
@@ -297,11 +311,11 @@
     const hG = rotG(0, ms('rect', { class: 'ag-br-clock-analog-hour-rect', x: 46.2, y: 28.8, width: 7.6, height: 25, rx: 3.8, ry: 3.8 }));
     const mG = rotG(0, ms('rect', { class: 'ag-br-clock-analog-minute-rect', x: 47.3, y: 17.5, width: 5.4, height: 35.2, rx: 2.7, ry: 2.7 }));
     addAll(btn, [sEl, face, mkSvg('ag-br-clock-analog', [dG, hG, mG, ms('circle', { class: 'ag-br-clock-analog-pivot', cx: 50, cy: 50, r: 3.1 })])]);
-    const pad2 = (n) => String(n).padStart(2, '0'), r50 = (el, deg) => sa(el, 'transform', `rotate(${deg.toFixed(2)} 50 50)`);
+    const pad2 = (n) => String(n).padStart(2, '0'), r50 = (el, deg) => sa(el, 'transform', `rotate(${fx(deg)} 50 50)`);
     function roll(el, txt, force) {
       if (!el) return; const prev = ga(el, 'data-val') || el.textContent || ''; if (prev === txt && !force) return; sa(el, 'data-val', txt);
       if (isOff(h) || (!prev && !force)) { el.textContent = txt; return; }
-      el.replaceChildren(); el.appendChild(addAll(mk('span', 'hv4-roll-slot'), [mk('span', 'hv4-roll-out', null, prev || txt), mk('span', 'hv4-roll-in', null, txt)]));
+      el.replaceChildren(); ap(el, addAll(mk('span', 'hv4-roll-slot'), [mk('span', 'hv4-roll-out', null, prev || txt), mk('span', 'hv4-roll-in', null, txt)]));
       h.after?.(() => { if (ga(el, 'data-val') === txt) el.textContent = txt; }, 340);
     }
     function sync(force) {
@@ -314,13 +328,13 @@
     function morphTo(ti, inst) {
       const from = sh[idx]; idx = ((ti % sh.length) + sh.length) % sh.length; const to = sh[idx];
       sa(btn, 'data-clock-shape', to); stopRaf(); if (!buildClockPath) return to;
-      if (inst || from === to || isOff(h) || typeof interpolateClockPath !== 'function' || typeof root.requestAnimationFrame !== 'function') { sa(pEl, 'd', buildClockPath(to)); sEl.style.transform = ''; return to; }
+      if (inst || from === to || isOff(h) || typeof interpolateClockPath !== 'function' || !hasR()) { sa(pEl, 'd', buildClockPath(to)); sEl.style.transform = ''; return to; }
       const t0 = pnow(); dir = -dir; const sgn = dir;
       const step = (now) => {
         if (dead) { raf = 0; return; } const u0 = clamp((now - t0) / 440, 0, 1);
         sa(pEl, 'd', interpolateClockPath(from, to, 1 - Math.pow(1 - u0, 3)));
         const b = Math.sin(u0 * Math.PI) * Math.exp(-u0 * 1.65), rot = Math.sin(u0 * Math.PI) * 18 * sgn * (1 - u0 * 0.42);
-        sEl.style.transform = `scale(${(1 + b * 0.12).toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
+        sEl.style.transform = `scale(${fx(1 + b * 0.12, 4)}) rotate(${fx(rot)}deg)`;
         if (u0 < 1) raf = rAF(step); else { raf = 0; sa(pEl, 'd', buildClockPath(to)); sEl.style.transform = ''; }
       };
       raf = rAF(step); return to;
@@ -379,24 +393,24 @@
     const nSh = new Set(), nHd = new Set(), ib = qs(homeEl, T('agent-input-box'));
     const card = qs(homeEl, '.surface-composer-card') || qs(ib, '.surface-composer-card'), anc = card || ib, gr = qs(homeEl, T('home-greeting'));
     if (gr && anc) {
-      let w = gr; while (w.parentElement && w.parentElement !== homeEl && !w.parentElement.contains(anc)) w = w.parentElement;
+      let w = gr, p; while ((p = par(w)) && p !== homeEl && !has(p, anc)) w = p;
       if (ui.greetWrap && ui.greetWrap !== w) ra(ui.greetWrap, 'data-ag-br-home-greeting-wrap');
       setIf(w, 'data-ag-br-home-greeting-wrap'); ui.greetWrap = w;
     }
     let wsBar = null, cur = anc;
     for (let d = 0; cur && cur !== homeEl && d < 8; d += 1) {
-      if (cur !== card && cur !== ui.stage && cur.parentElement !== homeEl) nSh.add(cur);
+      if (cur !== card && cur !== ui.stage && par(cur) !== homeEl) nSh.add(cur);
       if (!wsBar) for (let s = cur.previousElementSibling; s; s = s.previousElementSibling) {
         if (s === ui.stage || s === ui.greetWrap || s.classList?.contains?.('ag-cs-home-panel-seat') || qs(s, `${T('home-greeting')},${T('agent-input-box')},.surface-composer-card`)) continue;
         if (isWS(s)) { wsBar = s; break; }
       }
-      cur = cur.parentElement;
+      cur = par(cur);
     }
     if (!wsBar) {
       const tr = qs(homeEl, WS_TRIG_SEL);
       if (tr && !tr.closest?.(`.agy-composer-footer,${T('input-box-bottom-toolbar')}`)) {
-        let row = tr.parentElement || tr;
-        for (let h = 0, p; h < 3 && (p = row?.parentElement) && p !== homeEl && p !== card && p !== ib && p.parentElement !== homeEl && !qs(p, ED_SEL); h += 1) row = p;
+        let row = par(tr) || tr;
+        for (let h = 0, p; h < 3 && (p = par(row)) && p !== homeEl && p !== card && p !== ib && par(p) !== homeEl && !qs(p, ED_SEL); h += 1) row = p;
         if (row && row !== homeEl && row !== card && !qs(row, ED_SEL)) wsBar = row;
       }
     }
@@ -412,20 +426,21 @@
     ui.shells = syncAttrSet(ui.shells, nSh, 'data-ag-br-home-composer-shell');
 
     const list = qs(doc, T('conversation-list-sidebar')), nav = qs(doc, T('sidebar-navigation-items'));
-    const skip = (el) => !el || el.matches?.(RAIL_KEEP_SEL) || el.matches?.(RIGHT_GUARD_SEL) || list?.contains?.(el) || nav?.contains?.(el) || homeEl.contains?.(el);
-    const addH = (el) => { if (el && !el.matches?.(RAIL_KEEP_SEL) && !el.matches?.(RIGHT_GUARD_SEL)) nHd.add(el); };
+    const m = (el, s) => Boolean(el?.matches?.(s));
+    const skip = (el) => !el || m(el, RAIL_KEEP_SEL) || m(el, RIGHT_GUARD_SEL) || has(list, el) || has(nav, el) || has(homeEl, el);
+    const addH = (el) => { if (el && !m(el, RAIL_KEEP_SEL) && !m(el, RIGHT_GUARD_SEL)) nHd.add(el); };
     const brand = qs(doc, `${T('app-logo-menu-trigger')},${T('app-icon-new-conversation-button')}`), toggle = qs(doc, `${T('sidebar-toggle')},${T('toggle-sidebar-button')}`);
-    let topRow = null, lca = (toggle || brand)?.parentElement || null;
-    if (brand && toggle) while (lca && lca !== doc.body && lca !== doc.documentElement && !lca.contains?.(brand)) lca = lca.parentElement;
+    let topRow = null, lca = par(toggle || brand);
+    if (brand && toggle) while (lca && lca !== doc.body && lca !== doc.documentElement && !has(lca, brand)) lca = par(lca);
     if (lca && lca !== doc.body && lca !== doc.documentElement) {
-      if (!qs(lca, RIGHT_GUARD_SEL) && !lca.matches?.(`${T('sidebar-split')},.agy-home`)) {
+      if (!qs(lca, RIGHT_GUARD_SEL) && !m(lca, `${T('sidebar-split')},.agy-home`)) {
         let cl = lca;
-        for (let h = 0, p; h < 3 && (p = cl.parentElement) && p !== doc.body && p !== rail; h += 1) {
-          if (qs(p, RIGHT_GUARD_SEL) || p.matches?.(`${T('sidebar-split')},.agy-home`) || qsa(p, 'button').length > 8) break; cl = p;
+        for (let h = 0, p; h < 3 && (p = par(cl)) && p !== doc.body && p !== rail; h += 1) {
+          if (qs(p, RIGHT_GUARD_SEL) || m(p, `${T('sidebar-split')},.agy-home`) || qsa(p, 'button').length > 8) break; cl = p;
         }
-        for (const b of qsa(cl, B_SEL)) if (b !== brand && b !== toggle && !skip(b) && !b.contains?.(brand) && !b.contains?.(toggle) && !brand?.contains?.(b) && !toggle?.contains?.(b)) addH(b);
+        for (const b of qsa(cl, B_SEL)) if (b !== brand && b !== toggle && !skip(b) && !has(b, brand) && !has(b, toggle) && !has(brand, b) && !has(toggle, b)) addH(b);
         for (const h of cl === lca ? [lca] : [lca, cl]) for (const ch of h.children || []) {
-          if (ch === brand || ch === toggle || ch === lca || ch.contains?.(brand) || ch.contains?.(toggle)) continue;
+          if (ch === brand || ch === toggle || ch === lca || has(ch, brand) || has(ch, toggle)) continue;
           const bs = Array.from(qsa(ch, B_SEL)); if (bs.length && bs.every((x) => nHd.has(x))) addH(ch);
         }
         topRow = lca;
@@ -444,8 +459,21 @@
     ui.railTop = topRow; syncRailWidth(doc, ui, sr ? rw : 0);
   }
 
+  const SEND_SEL = `${T('send-button')},${T('input-send-button')},${T('borealis-action-orb')},.ag-br-orb-btn,.ag-br-action-orb-btn,button[type="submit"]`;
+  const QUICK_SEL = '[data-testid*="prompt-card"],[data-testid*="starter"],[data-testid*="quick-start"],[data-testid*="suggestion-card"],[data-testid*="example-prompt"],[data-testid*="template-card"]';
+  const PROPS_UI_SEL = 'button, a, input, select, [role="combobox"], [contenteditable="true"], .ag-br-home-bar, .ag-br-clock, .ag-br-home-orb-slot, .ag-br-inspire-row, .hv4-island-stack, .surface-composer, [data-testid="agent-input-box"], [data-ag-br-home-ws-bar="1"]';
+  const HOME_ATTRS = ['data-ag-br-home-ready', 'data-island-open', 'data-retreating', 'data-prop-hover', 'data-prop-dragging'];
+  function isHomeVis(el) {
+    if (!el || el.isConnected === false || el.hidden || el.style?.display === 'none' || el.style?.visibility === 'hidden' || ga(el, 'aria-hidden') === 'true') return false;
+    const r = rect(el); if (r && (r.width <= 0 || r.height <= 0)) return false;
+    const cs = typeof root.getComputedStyle === 'function' ? root.getComputedStyle(el) : null;
+    if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+    return !('offsetParent' in el && el.offsetParent === null && (!cs || cs.position !== 'fixed'));
+  }
+
   mods.homeTheater = {
     DEFAULT_SUBTITLE, FOCUS_SUBTITLE, USAGE_CACHE_KEY, ORB_RETRY_MS, PROP_HINTS, INSPIRATION_BUBBLES, SKIN_SW,
+    SEND_SEL, QUICK_SEL, PROPS_UI_SEL, HOME_ATTRS, isHomeVis,
     resolveWhipTintRgb, readClockPrefs, writeClockShape, writeClockMode, readSavedSkin, writeSavedSkin,
     readCachedUsage, writeCachedUsage, findComposerEditor, readComposerText, hasComposerPayload,
     isCandidateMenuOpen, isValidHomeEnter, writeComposerDraft, attachMagnetic6px, fillRuler,

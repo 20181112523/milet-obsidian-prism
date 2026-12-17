@@ -153,10 +153,13 @@
       const ok = () => !isD() && g === gn;
       pd = ed; CT(gT); h.classList?.add?.(NT);
 
+      let pDone = 0;
+      const persistNow = () => { if (!pDone && ok()) { pDone = 1; try { eO(nv); } catch {} } };
       const cm = () => {
         if (!ok()) return;
         dom(nv, h);
         sO(nv); aR();
+        persistNow();
         try { W.dispatchEvent?.(new CustomEvent('ag-prism-theme-switch', { detail: { ...d, forceSlotSync: true } })); } catch {}
       };
 
@@ -166,7 +169,7 @@
         dn = 1;
         if (g !== gn) return;
         clrTr();
-        if (!isD()) rAF(() => ST(() => { if (ok()) { eO(nv); try { oT(); } catch {} } }, 0));
+        if (!isD()) rAF(() => ST(() => { if (ok()) { persistNow(); try { oT(); } catch {} } }, 0));
       };
 
       if (typeof D.startViewTransition === 'function' && !mR() && gC().performanceMode !== 'performance') {

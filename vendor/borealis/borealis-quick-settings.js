@@ -24,7 +24,8 @@ let svgSeq = 0;
 const mk = (doc, tag, cls, txt, attrs) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; if (attrs) for (const [k, v] of Object.entries(attrs)) { if (k === 'id') n.id = v; else if (k === 'type') n.type = v; else sa(n, k, v); } return n; };
 const mkSvg = (doc, tag, attrs) => { const n = isFn(doc.createElementNS) ? doc.createElementNS(SVG_NS, tag) : doc.createElement(tag); if (attrs) for (const [k, v] of Object.entries(attrs)) sa(n, k, v); return n; };
 const baseSvg = (doc, sz, vb, sw) => mkSvg(doc, 'svg', { width: sz, height: sz, viewBox: vb || '0 0 20 20', fill: 'none', stroke: 'currentColor', 'stroke-width': sw || 1.55, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
-const isZh = (doc) => String(ga(doc?.documentElement, 'data-ag-cs-lang') || doc?.documentElement?.lang || '').toLowerCase().startsWith('zh') || /[\u4e00-\u9fff]/.test(String(qs(doc, '[data-testid="new-conversation-button"]')?.textContent || ''));
+const de = (d) => d?.documentElement, txSet = (e, v) => { if (e) e.textContent = v; }, isDead = (e) => e?.isConnected === false;
+const isZh = (doc) => String(ga(de(doc), 'data-ag-cs-lang') || de(doc)?.lang || '').toLowerCase().startsWith('zh') || /[\u4e00-\u9fff]/.test(String(qs(doc, '[data-testid="new-conversation-button"]')?.textContent || ''));
 
 function createTileIcon(doc, key) {
  const wrap = mk(doc, 'span', 'qs-ic', null, { 'aria-hidden': 'true' }), o = baseSvg(doc, 18), f = baseSvg(doc, 18), F = { fill: 'currentColor', stroke: 'none' };
@@ -65,7 +66,7 @@ function createQuickSettingsController(doc, opts) {
  const clrNav = () => { for (const id of navT) ok(() => root.clearTimeout?.(id)); navT.clear(); };
 
  const readProf = (zh) => {
-  const upA = mods.userProfile, pr = ga(doc?.documentElement, 'data-ag-borealis-preset') || 'terracotta';
+  const upA = mods.userProfile, pr = ga(de(doc), 'data-ag-borealis-preset') || 'terracotta';
   const pm = zh ? { terracotta: '暖陶画室', porcelain: '薄荷画室', lilac_mint: '丁香画室', deep_night: '深海夜' } : { terracotta: 'Terracotta', porcelain: 'Mint Studio', lilac_mint: 'Lilac Studio', deep_night: 'Deep Night' };
   const fbSub = pm[pr] ? `Borealis · ${pm[pr]}` : 'Borealis';
   if (isFn(upA?.getProfile)) {
@@ -80,10 +81,10 @@ function createQuickSettingsController(doc, opts) {
   return { name: name || 'Antigravity', sub: fbSub, avatarUrl: '', initial: (name || 'A').slice(0, 1).toUpperCase(), bg: '', hidden: false };
  };
 
- const applyScale = (sc) => { const h = doc?.documentElement; if (!h) return; sp(h, '--v4-reading-scale', String(sc / 100)); sa(h, SCALE_ATTR, sc); };
+ const applyScale = (sc) => { const h = de(doc); if (!h) return; sp(h, '--v4-reading-scale', String(sc / 100)); sa(h, SCALE_ATTR, sc); };
  const setReadingScale = (nx) => { scVal = SCALES.includes(Number(nx)) ? Number(nx) : 100; applyScale(scVal); ok(() => root.localStorage?.setItem?.(SCALE_KEY, String(scVal))); renderState(); };
  const readFlags = () => {
-  const h = doc?.documentElement;
+  const h = de(doc);
   let telemetry = telOvr !== null ? telOvr : true;
   if (telOvr !== null && Date.now() < telUntil) telemetry = telOvr;
   else if (qs(doc, '#ag-prism-pulse-bar,[data-ag-prism-pulse-bar],[data-ag-pulse-bar="true"]')) telemetry = true;
@@ -92,10 +93,10 @@ function createQuickSettingsController(doc, opts) {
  };
  const ensureStyle = () => {
   if (dead || !doc) return;
-  if (!stEl || stEl.isConnected === false) {
+  if (!stEl || isDead(stEl)) {
    stEl = doc.getElementById?.(STYLE_ID) || mk(doc, 'style', '', null, { id: STYLE_ID, [OWNED]: '1' });
-   stEl.textContent = QS_CSS;
-   if (stEl.isConnected === false) (doc.head || doc.documentElement)?.appendChild?.(stEl);
+   txSet(stEl, QS_CSS);
+   if (isDead(stEl)) app(doc.head || de(doc), stEl);
   }
  };
  const applySlider = (ratio, idx) => {
@@ -129,12 +130,11 @@ function createQuickSettingsController(doc, opts) {
   if (key === 'themeDark') {
    const np = pol === 'dark' ? 'light' : 'dark', tp = np === 'dark' ? 'deep_night' : readSavedLightPreset();
    const r = btn?.getBoundingClientRect?.(), cx = r ? Math.round(r.left + r.width / 2) : undefined, cy = r ? Math.round(r.top + r.height / 2) : undefined;
-   pol = np; sa(doc?.documentElement, 'data-ag-borealis-polarity', np);
    if (isFn(root.__agPrismBorealis?.setHomePreset)) root.__agPrismBorealis.setHomePreset(tp, { originX: cx, originY: cy, syncPolarity: true });
-   else { opts?.toggleTheme?.(np, cx, cy); persist({ themeOverride: np, borealisHomePreset: tp }); }
+   else { pol = np; sa(de(doc), 'data-ag-borealis-polarity', np); opts?.toggleTheme?.(np, cx, cy); persist({ themeOverride: np, borealisHomePreset: tp }); }
    return renderState();
   }
-  const nx = !readFlags()[key], h = doc?.documentElement;
+  const nx = !readFlags()[key], h = de(doc);
   if (key === 'compact') { sa(h, 'data-ag-cs-sidebar-compact', nx ? 'on' : 'off'); persist({ sidebarCompact: nx }); }
   else if (key === 'silentPower') { sa(h, 'data-ag-borealis-motion', nx ? 'off' : 'full'); persist({ motionLevel: nx ? 'off' : 'standard' }); }
   else if (key === 'telemetry') { telOvr = nx; telUntil = Date.now() + 1800; persist({ telemetryModule: nx ? 'auto' : 'off' }); }
@@ -144,7 +144,7 @@ function createQuickSettingsController(doc, opts) {
  const p = (s) => 'ag-br-qs-' + s, b = (s) => 'borealis-qs-' + s;
  const ensureDom = () => {
   if (dead || !doc?.body) return;
-  ensureStyle(); if (popEl && popEl.isConnected !== false) return;
+  ensureStyle(); if (popEl && !isDead(popEl)) return;
   const zh = isZh(doc), tx = (a, c) => (zh ? a : c), hid = { 'aria-hidden': 'true' };
   const el = (t, c, x, a) => mk(doc, t, c, x, a), on = (n, e, f) => n.addEventListener(e, f);
   const chev = (sz, sw) => app(el('span', 'qs-ch', null, hid), app(baseSvg(doc, sz, '0 0 24 24', sw), mkSvg(doc, 'path', { d: 'M9 6l6 6-6 6' })));
@@ -169,9 +169,9 @@ function createQuickSettingsController(doc, opts) {
   const sLbl = app(el('span', 'qs-sl'), slLblT, el('span', 'qs-sp', '·', hid), slLvl), stops = el('div', 'qs-sts');
   stopBtns.clear();
   SCALES.forEach((sc, idx) => {
-   if (idx > 0) stops.appendChild(el('span', 'qs-sep', '/', hid));
+   if (idx > 0) app(stops, el('span', 'qs-sep', '/', hid));
    const sb = el('button', p('stop'), `${sc}%`, { type: 'button', 'data-scale': sc, 'aria-label': `${scLbl} ${sc}%` });
-   on(sb, 'click', () => setReadingScale(sc)); stopBtns.set(sc, sb); stops.appendChild(sb);
+   on(sb, 'click', () => setReadingScale(sc)); stopBtns.set(sc, sb); app(stops, sb);
   });
 
   slEl = el('div', p('slider'), null, { role: 'slider', tabindex: '0', 'aria-valuemin': '90', 'aria-valuemax': '120', 'data-dragging': 'false' });
@@ -190,9 +190,9 @@ function createQuickSettingsController(doc, opts) {
     const tb = el('button', p('tile'), null, { type: 'button', 'data-qs-key': key, 'aria-pressed': 'false', 'data-flex': 'equal' });
     const tEl = el('span', 'qs-tt', ''), sEl = el('span', 'qs-su', '');
     app(tb, createTileIcon(doc, key), app(el('span', 'qs-tx'), tEl, sEl));
-    on(tb, 'click', () => onTile(key, tb)); tileRefs.set(key, { btn: tb, tEl, sEl }); rowEl.appendChild(tb);
+    on(tb, 'click', () => onTile(key, tb)); tileRefs.set(key, { btn: tb, tEl, sEl }); app(rowEl, tb);
    }
-   grid.appendChild(rowEl);
+   app(grid, rowEl);
   }
   app(mid, app(el('div', 'qs-sb'), app(el('div', 'qs-sh'), sLbl, stops), slEl), grid);
 
@@ -203,30 +203,27 @@ function createQuickSettingsController(doc, opts) {
   on(fullBtn, 'click', () => openNative(ancEl, null));
 
   app(popEl, top, mid, app(el('div', p('sheet-bot')), fullBtn));
-  doc.body.appendChild(popEl);
+  app(doc.body, popEl);
  };
 
  const renderState = () => {
   if (!popEl || dead) return;
   const zh = isZh(doc), tx = (a, c) => (zh ? a : c), prof = readProf(zh);
-  if (accCore) { accCore.textContent = prof.initial; sp(accCore, '--qs-av-bg', prof.bg || null); sp(accCore, '--qs-av-fg', prof.bg ? '#ffffff' : null); }
+  if (accCore) { txSet(accCore, prof.initial); sp(accCore, '--qs-av-bg', prof.bg || null); sp(accCore, '--qs-av-fg', prof.bg ? '#ffffff' : null); }
   if (accAv && accImg) {
    sa(accAv, 'data-priv', prof.hidden ? '1' : '0');
    if (prof.avatarUrl) { if (ga(accImg, 'src') !== prof.avatarUrl) sa(accImg, 'src', prof.avatarUrl); sa(accAv, 'data-has-img', '1'); }
    else { ra(accAv, 'data-has-img'); ra(accImg, 'src'); }
   }
-  if (accName) accName.textContent = prof.name;
-  if (accSub) accSub.textContent = prof.sub;
-  if (accBd) accBd.textContent = tx('账户', 'Account');
-  if (slLblT) slLblT.textContent = tx('阅读缩放', 'Reading scale');
-  if (fullLbl) fullLbl.textContent = tx('打开完整设置…', 'All settings...');
+  txSet(accName, prof.name); txSet(accSub, prof.sub); txSet(accBd, tx('账户', 'Account'));
+  txSet(slLblT, tx('阅读缩放', 'Reading scale')); txSet(fullLbl, tx('打开完整设置…', 'All settings...'));
   sa(popEl, 'aria-label', tx('快捷设置', 'Quick settings')); sa(slEl, 'aria-label', tx('阅读缩放', 'Reading scale'));
   sa(popEl, 'data-open', isOpen ? 'true' : 'false'); sa(popEl, 'aria-hidden', isOpen ? 'false' : 'true');
   if (!drag) { const i = Math.max(0, SCALES.indexOf(scVal)); applySlider(i / 3, i); }
 
   const flags = readFlags();
   const dict = zh ? { themeDark: ['外观主题', '纯净石墨', '清透净瓷'], compact: ['紧凑排布', '紧凑', '舒展'], silentPower: ['静默省电', '已开启', '关闭'], telemetry: ['遥测水位', '显示', '隐藏'] } : { themeDark: ['Appearance', 'Graphite', 'Porcelain'], compact: ['Density', 'Compact', 'Roomy'], silentPower: ['Silent power', 'On', 'Off'], telemetry: ['Telemetry', 'Shown', 'Hidden'] };
-  for (const [k, ref] of tileRefs) { const on = !!flags[k]; sa(ref.btn, 'aria-pressed', on ? 'true' : 'false'); ref.tEl.textContent = dict[k][0]; ref.sEl.textContent = on ? dict[k][1] : dict[k][2]; }
+  for (const [k, ref] of tileRefs) { const on = !!flags[k]; sa(ref.btn, 'aria-pressed', on ? 'true' : 'false'); txSet(ref.tEl, dict[k][0]); txSet(ref.sEl, on ? dict[k][1] : dict[k][2]); }
   for (const [lk, rk] of [['themeDark', 'compact'], ['silentPower', 'telemetry']]) {
    const lOn = !!flags[lk], rOn = !!flags[rk], lR = tileRefs.get(lk), rR = tileRefs.get(rk);
    if (!lR || !rR) continue;
@@ -238,7 +235,7 @@ function createQuickSettingsController(doc, opts) {
  const reposition = () => {
   if (!popEl || dead) return;
   const vw = root.innerWidth || 1280, vh = root.innerHeight || 800, pw = Math.min(296, Math.max(200, vw - 20)), ph = Math.min(popEl.offsetHeight || 296, Math.max(140, vh - 20));
-  const anc = ancEl && ancEl.isConnected !== false ? ancEl : qs(doc, TRIGGER_SEL), r = anc?.getBoundingClientRect?.();
+  const anc = ancEl && !isDead(ancEl) ? ancEl : qs(doc, TRIGGER_SEL), r = anc?.getBoundingClientRect?.();
   const vis = !!(r && r.width > 0 && r.height > 0 && r.right > 0 && r.left < vw && r.bottom > 0 && r.top < vh);
   const left = clamp(10, vis ? Math.max(10, r.left) : 14, Math.max(10, vw - pw - 10));
   let bot = vis ? Math.max(10, vh - r.top + 10) : Math.min(54, Math.max(10, vh - ph - 10));
@@ -246,7 +243,7 @@ function createQuickSettingsController(doc, opts) {
   popEl.style.left = `${Math.round(left)}px`; popEl.style.bottom = `${Math.round(bot)}px`;
  };
 
- const syncTrig = () => { const b = ancEl && ancEl.isConnected !== false ? ancEl : qs(doc, TRIGGER_SEL); if (b) { if (isOpen) sa(b, SETTINGS_OPEN, '1'); else ra(b, SETTINGS_OPEN); } };
+ const syncTrig = () => { const b = ancEl && !isDead(ancEl) ? ancEl : qs(doc, TRIGGER_SEL); if (b) { if (isOpen) sa(b, SETTINGS_OPEN, '1'); else ra(b, SETTINGS_OPEN); } };
  const open = (tr) => { if (!dead) { if (tr) ancEl = tr; ensureDom(); isOpen = true; renderState(); reposition(); syncTrig(); } };
  const close = () => { if (!isOpen && !popEl) return; isOpen = false; drag = false; ptr = null; if (popEl) { sa(popEl, 'data-open', 'false'); sa(popEl, 'aria-hidden', 'true'); } syncTrig(); };
  const toggle = (tr) => { if (isOpen) close(); else open(tr); };
@@ -273,7 +270,7 @@ function createQuickSettingsController(doc, opts) {
   lsns.length = 0; rm(popEl); rm(stEl);
   popEl = stEl = ancEl = accAv = accImg = accCore = accName = accSub = accBd = slEl = slLvl = fullLbl = slLblT = null;
   stopBtns.clear(); tileRefs.clear();
-  sp(doc?.documentElement, '--v4-reading-scale', null); ra(doc?.documentElement, SCALE_ATTR);
+  sp(de(doc), '--v4-reading-scale', null); ra(de(doc), SCALE_ATTR);
  };
 
  applyScale(scVal); setupListeners(); ensureStyle();

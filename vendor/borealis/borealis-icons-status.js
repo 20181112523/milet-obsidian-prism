@@ -104,6 +104,7 @@ function createIconsStatusController(doc, opts) {
  const Tms = {}, mCar = new Map(), mAv = new Map(), slots = new Map(), pIds = new Set();
  const repSp = new Set(), mRows = new Set(), mTms = new Set(), rowIds = new WeakMap(), slotTid = new WeakMap(), lsns = [];
 
+ const brOf = (n) => n?.getBoundingClientRect?.() || null, raf = (fn) => (isFn(root.requestAnimationFrame) ? root.requestAnimationFrame(fn) : 0), pn = (n) => n?.parentNode || null;
  const kitOf = () => root.__agPrismBorealisKitEngine || null, de = () => doc?.documentElement;
  const gL = () => qs(doc, LIST_SEL), gTb = () => qs(doc, TOGGLE_SEL), gSb = () => qs(doc, SB_ROOT) || doc, wide = () => (root.innerWidth || 0) >= 1080;
  const isHome = () => g1(de(), BR_HOME), isRed = () => isRedDoc(de(), deadF, sus, isSuspFn);
@@ -113,6 +114,7 @@ function createIconsStatusController(doc, opts) {
  const hideSp = (el) => { if (!el) return; s1(el, REP_SP, 1); sp(el, 'display', 'none', 'important'); repSp.add(el); };
  const setT = (k, fn, ms, f) => { if (deadF || (!f && Tms[k])) return; if (Tms[k]) root.clearTimeout?.(Tms[k]); Tms[k] = isFn(root.setTimeout) ? root.setTimeout(() => { Tms[k] = 0; if (!deadF) fn(); }, ms) : (fn(), 0); };
  const clk = (n) => { gClk = true; ok(() => n.click()); gClk = false; };
+ const tx = (e, v) => { if (e) e.textContent = v; };
 
  const pruneRefs = () => {
   for (const [k, v] of [...mCar]) if (dead(k) || dead(v)) { rm(v); mCar.delete(k); }
@@ -145,14 +147,14 @@ function createIconsStatusController(doc, opts) {
     for (const s of qsa(btn, 'svg')) if (!g1(s, KIT_SVG) && !cl(s, OWN_S)) hideSp(s);
     r.n = chN(btn);
    }
-   if (r.ch !== ch) { r.core.textContent = ch; r.ch = ch; }
+   if (r.ch !== ch) { tx(r.core, ch); r.ch = ch; }
    if (r.tone !== tone) { sp(r.core, '--av-bg', tone || null); sp(r.core, '--av-fg', tone ? '#fff' : null); r.tone = tone; }
    if (r.url !== url) { if (url) { sa(r.img, 'src', url); sa(r.wrap, 'data-has-img', '1'); } else { ra(r.wrap, 'data-has-img'); ra(r.img, 'src'); } r.url = url; }
    if (carets && !mCar.has(btn)) {
     const cSvg = ok(() => kit?.iconChevronDown?.(12)) || app(ns('svg', { width: 12, height: 12, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }), ns('path', { d: 'M6 9l6 6 6-6' }));
     tagKit(cSvg);
     const caret = app(mk(doc, 'span', 'ag-br-settings-caret', { [AHID]: 'true' }, 1), cSvg);
-    btn.appendChild(caret); mCar.set(btn, caret);
+    app(btn, caret); mCar.set(btn, caret);
    }
   }
  };
@@ -221,9 +223,9 @@ function createIconsStatusController(doc, opts) {
    rec = { host, slot, state: 'idle', t0: nowMs() };
    slots.set(tid, rec); slotTid.set(slot, tid); e.registerThread(tid, slot, 'idle');
   }
-  const anc = spEl?.parentNode ? spEl : (wn?.[0]?.parentNode ? wn[0] : null);
-  if (anc) { hideSp(anc); hideNat(host, anc, wn); if (rec.slot.parentNode !== anc.parentNode) anc.parentNode.insertBefore(rec.slot, anc); }
-  else { hideNat(host, null, wn); const last = host.lastElementChild, tg = qs(host, `.${PP}conv-meta`) || (last && S(last.className).includes('shrink-0') ? last : host); if (rec.slot.parentNode !== tg) tg.appendChild(rec.slot); }
+  const anc = pn(spEl) ? spEl : (pn(wn?.[0]) ? wn[0] : null);
+  if (anc) { hideSp(anc); hideNat(host, anc, wn); if (pn(rec.slot) !== pn(anc)) pn(anc).insertBefore(rec.slot, anc); }
+  else { hideNat(host, null, wn); const last = host.lastElementChild, tg = qs(host, `.${PP}conv-meta`) || (last && S(last.className).includes('shrink-0') ? last : host); if (pn(rec.slot) !== tg) app(tg, rec.slot); }
   return rec;
  };
 
@@ -313,7 +315,7 @@ function createIconsStatusController(doc, opts) {
   if (mode === 'rail' && !tipSv && anc.hasAttribute?.('title')) { const t = ga(anc, 'title'); if (t !== null) { tipSv = [anc, t]; ra(anc, 'title'); } }
   if (!tipEl || !tipEl.isConnected) { tipTxt = mk(doc, 'span'); tipEl = app(mk(doc, 'div', 'ag-br-status-tooltip', { role: 'tooltip', [VIS]: '0' }, 1), mk(doc, 'span', 'ag-br-status-tooltip-dot'), tipTxt); doc.body.appendChild(tipEl); }
   tipAnc = anc; tipM = mode || 'status'; updTip(); if (!tipAnc) return;
-  const r = anc.getBoundingClientRect(), tw = tipEl.offsetWidth || 112, th = tipEl.offsetHeight || 26, vw = root.innerWidth || 1280, vh = root.innerHeight || 800;
+  const r = brOf(anc), tw = tipEl.offsetWidth || 112, th = tipEl.offsetHeight || 26, vw = root.innerWidth || 1280, vh = root.innerHeight || 800;
   let lf = r.right + 10; if (lf + tw + 10 > vw) lf = Math.max(8, r.left - tw - 10);
   tipEl.style.left = `${Math.round(lf)}px`; tipEl.style.top = `${Math.round(Math.max(8, Math.min(vh - th - 8, r.top + (r.height - th) / 2)))}px`;
   sa(tipEl, VIS, '1'); if (tipT) { root.clearInterval?.(tipT); tipT = 0; }
@@ -325,7 +327,7 @@ function createIconsStatusController(doc, opts) {
  const schedPRaf = () => {
   if (deadF) return; pDirty = true;
   if (!isFn(root.requestAnimationFrame)) return syncPill(true);
-  if (!pRaf) pRaf = root.requestAnimationFrame(() => { pRaf = 0; if (!deadF) syncPill(true); });
+  if (!pRaf) pRaf = raf(() => { pRaf = 0; if (!deadF) syncPill(true); });
  };
 
  const obsList = (list) => {
@@ -362,8 +364,8 @@ function createIconsStatusController(doc, opts) {
   if (!list?.getBoundingClientRect) return { m: 0 };
   const row = c || h ? null : qs(list, ACT_ROW);
   if (!row?.getBoundingClientRect) return { m: 1, clr: 1 };
-  if (!f && !pDirty && isNatMo && lRo && lObs && list === mList && row === lRow && mPill?.parentNode === list && g1(mPill, VIS) && pKey) return { m: 2 };
-  const lr = list.getBoundingClientRect(), rr = row.getBoundingClientRect();
+  if (!f && !pDirty && isNatMo && lRo && lObs && list === mList && row === lRow && pn(mPill) === list && g1(mPill, VIS) && pKey) return { m: 2 };
+  const lr = brOf(list), rr = brOf(row);
   if (rr.width < 8 || rr.height < 8 || lr.width < 20) return { m: 1, clr: 0 };
   return { m: 3, row, px: Math.round(rr.left - lr.left + (list.scrollLeft || 0)), py: Math.round(rr.top - lr.top + (list.scrollTop || 0)), pw: Math.round(rr.width), ph: Math.round(rr.height) };
  };
@@ -373,8 +375,8 @@ function createIconsStatusController(doc, opts) {
   if (!list) { if (mList) { ra(mList, M_RDY); mList = null; } pKey = ''; return detachL(); }
   obsList(list);
   if (!list.getBoundingClientRect) { if (mList) { ra(mList, M_RDY); mList = null; } return; }
-  if (mList !== list) { if (mList) ra(mList, M_RDY); if (mPill && mPill.parentNode !== list) { rm(mPill); mPill = null; } mList = list; pKey = ''; }
-  if (!mPill || mPill.parentNode !== list) { mPill = mk(doc, 'div', 'ag-br-side-pill-indicator', { [AHID]: 'true', [VIS]: '0' }, 1); ins0(list, mPill); }
+  if (mList !== list) { if (mList) ra(mList, M_RDY); if (mPill && pn(mPill) !== list) { rm(mPill); mPill = null; } mList = list; pKey = ''; }
+  if (!mPill || pn(mPill) !== list) { mPill = mk(doc, 'div', 'ag-br-side-pill-indicator', { [AHID]: 'true', [VIS]: '0' }, 1); ins0(list, mPill); }
   pDirty = false; if (!s || s.m === 2) return;
   if (s.m !== 3) { sa(mPill, VIS, '0'); ra(list, M_RDY); if (s.clr) lRow = null; pKey = ''; return; }
   const { row, px, py, pw, ph } = s, pk = `${pw}:${ph}:${px}:${py}:${row === lRow ? 1 : 0}`;
@@ -384,7 +386,7 @@ function createIconsStatusController(doc, opts) {
   s1(mPill, DINST, sn);
   mPill.style.width = `${pw}px`; mPill.style.height = `${ph}px`; mPill.style.transform = `translate3d(${px}px,${py}px,0)`;
   sa(mPill, VIS, '1'); sa(list, M_RDY, '1'); lRow = row;
-  if (sn && isFn(root.requestAnimationFrame)) { if (mRaf) root.cancelAnimationFrame?.(mRaf); mRaf = root.requestAnimationFrame(() => { mRaf = 0; if (!deadF && mPill) ra(mPill, DINST); }); }
+  if (sn && isFn(root.requestAnimationFrame)) { if (mRaf) root.cancelAnimationFrame?.(mRaf); mRaf = raf(() => { mRaf = 0; if (!deadF && mPill) ra(mPill, DINST); }); }
  };
 
  const syncPill = (f) => { if (!deadF && doc) { const l = gL(); applyPill(l, readPill(l, col, isHome(), f), f); } };
@@ -474,23 +476,23 @@ function createIconsStatusController(doc, opts) {
    ok(() => { if (isFn(root.CustomEvent)) root.dispatchEvent?.(new root.CustomEvent('ag-borealis-sidebar-toggle', { detail: dt })); root.__agPrismBorealis?.onSidebarToggle?.(dt); });
   }
   const list = la !== undefined ? la : gL(); if (!list) return;
-  if (!rBox || rBox.parentNode !== list) { rm(rBox); rBox = mk(doc, 'div', `${RL}monograms`, { role: 'list' }, 1); list.appendChild(rBox); rSig = ''; }
+  if (!rBox || pn(rBox) !== list) { rm(rBox); rBox = mk(doc, 'div', `${RL}monograms`, { role: 'list' }, 1); app(list, rBox); rSig = ''; }
   if (!next) return;
   const wsList = collectWs(list), sig = wsList.map((w) => `${w.id || w.norm}:${w.name}:${w.active ? 1 : 0}:${w.tier}`).join('|');
   if (sig === rSig) return;
   rSig = sig;
   while (rBox.firstChild) rBox.removeChild(rBox.firstChild);
   if (!wsList.length) return;
-  rBox.appendChild(mk(doc, 'div', `${RL}divider`, { [AHID]: 'true' }));
+  app(rBox, mk(doc, 'div', `${RL}divider`, { [AHID]: 'true' }));
   const kit = kitOf();
   for (const ws of wsList) {
    const btn = mk(doc, 'button', `${RL}mono-btn`, { role: 'listitem', [R_TIP]: ws.name, [R_TIER]: ws.tier, [AL]: ws.name });
    btn.type = 'button'; if (ws.id) sa(btn, 'data-project-id', ws.id); if (ws.active) sa(btn, DACT, '1');
    const f = ok(() => kit?.iconWorkspaceFolder?.(16));
-   if (f) { tagKit(f); btn.appendChild(f); } else btn.textContent = ws.name.slice(0, 1).toUpperCase();
-   if (ws.tier !== 'none') btn.appendChild(mk(doc, 'span', `${RL}status-dot`, { 'data-tier': ws.tier, [AHID]: 'true' }));
+   if (f) { tagKit(f); app(btn, f); } else tx(btn, ws.name.slice(0, 1).toUpperCase());
+   if (ws.tier !== 'none') app(btn, mk(doc, 'span', `${RL}status-dot`, { 'data-tier': ws.tier, [AHID]: 'true' }));
    btn.addEventListener('click', () => { hideTip(); expandWs(ws.id, ws.norm); });
-   rBox.appendChild(btn);
+   app(rBox, btn);
   }
  };
 

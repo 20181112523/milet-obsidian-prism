@@ -8,6 +8,8 @@
   const sa = (n, k, v) => n?.setAttribute?.(k, String(v)), ga = (n, k) => n?.getAttribute?.(k) || '', ra = (n, k) => n?.removeAttribute?.(k);
   const sp = (n, k, v) => n?.style?.setProperty?.(k, String(v)), rect = (n) => n?.getBoundingClientRect?.() || null;
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v), pnow = () => root.performance?.now?.() ?? Date.now();
+  const rAF = (fn) => (typeof root.requestAnimationFrame === 'function' ? root.requestAnimationFrame(fn) : 0), cAF = (id) => { if (id) root.cancelAnimationFrame?.(id); };
+  const fx = (v, d = 2) => Number(v).toFixed(d), sT = (n, v) => { if (n) n.textContent = v; return n; };
   const addAll = (p, ks) => { for (const k of ks) p.appendChild(k); return p; };
   const mkNode = (doc, t, c, a, txt) => { const n = doc.createElement(t); if (c) n.className = c; sa(n, OWNED, '1'); if (a) for (const [k, v] of Object.entries(a)) sa(n, k, v); if (txt != null) n.textContent = txt; return n; };
   const hasH = (n) => ga(n, 'data-has-browser-hole') === 'true' || ga(n, 'data-has-drawer-browser-hole') === 'true';
@@ -21,7 +23,7 @@
       tp.triggerHomeSurge = (m, x, y, p, o) => { const pr = p || getP?.(); return m === 'return' ? mods.homeSurge?.playReturnBloom?.(pr, { x, y, ...(o || {}) }) : mods.homeSurge?.triggerSendBreakthrough?.(x, y, pr, o); };
     }
   };
-  const u = { OWNED, fin, T, qs, qsa, sa, ga, ra, sp, rect, clamp, pnow, addAll, mkNode, hasH, hasHole, hasMainHole, isMOff, bindTpSurge };
+  const u = { OWNED, fin, T, qs, qsa, sa, ga, ra, sp, rect, clamp, pnow, rAF, cAF, fx, sT, addAll, mkNode, hasH, hasHole, hasMainHole, isMOff, bindTpSurge };
 
   const PERIOD_LABELS = { '7d': '近 7 天', '30d': '近 30 天', '26w': '近 26 周' }, WEEKDAY_SHORT = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
   const WINDOW_5H_MS = 18e6, Q_CLAUDE_RE = /claude|anthropic|gpt|openai/i, Q_GEMINI_RE = /gemini|google|neon|carbon|hydrogen|argon|orchestrator|wtu/i;
@@ -94,27 +96,26 @@
 
     function showTip(title, sub, x, y) {
       if (!tipEl || destroyed) return;
-      if (tipT) tipT.textContent = title || ''; if (tipS) tipS.textContent = sub || '';
-      sa(tipEl, 'data-visible', 'true');
+      sT(tipT, title || ''); sT(tipS, sub || ''); sa(tipEl, 'data-visible', 'true');
       const ew = Math.max(Number(tipEl.offsetWidth) || 168, 148), eh = Number(tipEl.offsetHeight) || 42;
-      tipEl.style.left = `${clamp(x, ew * 0.5 + 12, vw() - ew * 0.5 - 12).toFixed(1)}px`;
-      tipEl.style.top = `${Math.max(eh + 14, y - 12).toFixed(1)}px`;
+      tipEl.style.left = `${fx(clamp(x, ew * 0.5 + 12, vw() - ew * 0.5 - 12), 1)}px`;
+      tipEl.style.top = `${fx(Math.max(eh + 14, y - 12), 1)}px`;
     }
     const hideTip = () => sa(tipEl, 'data-visible', 'false');
 
     function bindTip(dockEl) {
       if (!dockEl) return;
-      const hit = (t) => t?.closest?.('.hv4-m3e-wavy-bar, .hv4-pixel-dot') || null;
+      const hit = (t) => t?.closest?.('.hv4-m3e-wavy-bar, .hv4-pixel-dot') || null, stopE = (ev) => { ev.stopImmediatePropagation?.(); ev.stopPropagation?.(); };
       const onShow = (ev, click) => {
         const el = hit(ev?.target); if (!el) return;
-        ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
+        stopE(ev);
         const title = ga(el, 'data-real-tip-title'), sub = ga(el, 'data-real-tip-sub');
         if (!title && !sub) return hideTip();
         const r = rect(el), cx = ev && typeof ev.clientX === 'number' && ev.clientX > 0 ? ev.clientX : (r ? r.left + r.width * 0.5 : vw() * 0.5);
         showTip(title, sub, cx, r ? r.top : (ev?.clientY || 200));
         if (click && el.classList?.contains?.('hv4-m3e-wavy-bar')) { sa(el, 'data-tapped', 'true'); later(() => ra(el, 'data-tapped'), 240); }
       };
-      const onOut = (ev) => { if (!hit(ev?.target)) return; ev.stopImmediatePropagation?.(); ev.stopPropagation?.(); hideTip(); };
+      const onOut = (ev) => { if (!hit(ev?.target)) return; stopE(ev); hideTip(); };
       for (const e of 'pointerenter pointerover pointermove focus focusin'.split(' ')) addL(dockEl, e, (ev) => onShow(ev, false), true);
       addL(dockEl, 'click', (ev) => onShow(ev, true), true);
       for (const e of 'pointerleave pointerout blur focusout'.split(' ')) addL(dockEl, e, onOut, true);
@@ -125,7 +126,7 @@
       if (destroyed) return;
       raw.syncPosition?.();
       const sr = rect(opts.hostEl); if (!sr || sr.width < 120) return;
-      const cx = `${(sr.left + sr.width * 0.5).toFixed(1)}px`, w = `${Math.min(692, Math.max(280, Math.floor(sr.width - 28)))}px`;
+      const cx = `${fx(sr.left + sr.width * 0.5, 1)}px`, w = `${Math.min(692, Math.max(280, Math.floor(sr.width - 28)))}px`;
       for (const d of [qDock, oDock]) if (d) { d.style.left = cx; d.style.width = w; }
     }
     const toPct = (v) => (v != null && fin(Number(v)) ? `${clamp(Number(v), 0, 100)}%` : '0%');
@@ -147,8 +148,8 @@
         setT('.hv4-pool-win-tag', h5 != null ? '5h 滑动窗剩余' : (wk != null ? '5h 窗暂不可用' : '5h 滑动窗剩余'));
         const rf = qs(card, '.hv4-ring-fill'), rh = qs(card, '.hv4-ring-hand');
         const r = Number(ga(rf, 'r')) || 10.5, cx = Number(ga(rf, 'cx')) || 14, cy = Number(ga(rf, 'cy')) || 14, circ = 2 * Math.PI * r, cd = resolve5hCountdownRatio(key, q, h5);
-        if (rf) { sa(rf, 'stroke-dasharray', circ.toFixed(2)); sa(rf, 'stroke-dashoffset', (circ * (1 - cd.r)).toFixed(2)); }
-        if (rh) sa(rh, 'transform', `rotate(${(cd.ok ? (1 - cd.r) * 360 : 0).toFixed(1)} ${cx} ${cy})`);
+        if (rf) { sa(rf, 'stroke-dasharray', fx(circ)); sa(rf, 'stroke-dashoffset', fx(circ * (1 - cd.r))); }
+        if (rh) sa(rh, 'transform', `rotate(${fx(cd.ok ? (1 - cd.r) * 360 : 0, 1)} ${cx} ${cy})`);
         const pctTxt = h5 != null ? `${h5}%` : '—', pctEl = setT('.hv4-pool-hero-pct', pctTxt);
         if (pctEl?.dataset) pctEl.dataset.rollVal = pctTxt;
         sp(qs(card, '.hv4-wavy-fill'), '--pct', toPct(h5));
@@ -255,7 +256,7 @@
     }
 
     const hydrateAll = () => { hydrateQuotas(); hydrateOverview(); };
-    if (oDock) addL(oDock, 'click', (ev) => { if (!ev?.target?.closest?.('.hv4-period-btn')) return; hydrateOverview(); root.requestAnimationFrame?.(() => hydrateOverview()); }, false);
+    if (oDock) addL(oDock, 'click', (ev) => { if (!ev?.target?.closest?.('.hv4-period-btn')) return; hydrateOverview(); rAF(hydrateOverview); }, false);
     function open(kind) {
       if (destroyed) return;
       activeKind = kind === activeKind ? null : kind;
@@ -333,7 +334,7 @@
       titleEl.appendChild(ch);
       cs.push({ el: ch, i: cs.length, a: 0, sl: -1, op: 1, ly: 0, cx: 0, cy: 0, hr: false, st: false });
     }
-    const stop = () => { if (raf) { root.cancelAnimationFrame?.(raf); raf = 0; } pMs = 0; };
+    const stop = () => { cAF(raf); raf = 0; pMs = 0; };
     function measure() {
       dirty = false;
       for (const c of cs) {
@@ -373,18 +374,18 @@
         if (rest && c.st && !snap) continue;
         c.st = rest;
         const a = rest ? 0 : clamp(c.a, 0, 1), dye = Math.pow(a, 0.85), s = c.el.style;
-        s.fontVariationSettings = `"wght" ${(620 + a * 52).toFixed(1)}, "ROND" ${(20 + a * 76).toFixed(1)}, "slnt" ${(a * 6 * c.sl).toFixed(2)}, "wdth" 99, "GRAD" ${(a * 128).toFixed(1)}, "opsz" 144`;
-        s.transform = `translate3d(0,${(-a * 6 + c.ly).toFixed(2)}px,0)`;
-        s.color = `rgba(${Math.round(rr + (dr - rr) * dye)},${Math.round(rg + (dg - rg) * dye)},${Math.round(rb + (db - rb) * dye)},${(ra0 + (1 - ra0) * dye).toFixed(3)})`;
-        if (c.op < 0.999) s.opacity = c.op.toFixed(3); else if (s.opacity) s.opacity = '';
+        s.fontVariationSettings = `"wght" ${fx(620 + a * 52, 1)}, "ROND" ${fx(20 + a * 76, 1)}, "slnt" ${fx(a * 6 * c.sl)}, "wdth" 99, "GRAD" ${fx(a * 128, 1)}, "opsz" 144`;
+        s.transform = `translate3d(0,${fx(-a * 6 + c.ly)}px,0)`;
+        s.color = `rgba(${Math.round(rr + (dr - rr) * dye)},${Math.round(rg + (dg - rg) * dye)},${Math.round(rb + (db - rb) * dye)},${fx(ra0 + (1 - ra0) * dye, 3)})`;
+        if (c.op < 0.999) s.opacity = fx(c.op, 3); else if (s.opacity) s.opacity = '';
       }
       return live;
     }
     function loop() {
       if (dead || hooks.isSuspended() || hooks.isReduced() || raf) return;
       if (typeof root.requestAnimationFrame !== 'function') return void step(Date.now(), false);
-      const tick = (ts) => { raf = 0; if (dead || hooks.isSuspended() || hooks.isReduced()) return; if (step(ts, false)) raf = root.requestAnimationFrame(tick); else pMs = 0; };
-      raf = root.requestAnimationFrame(tick);
+      const tick = (ts) => { raf = 0; if (dead || hooks.isSuspended() || hooks.isReduced()) return; if (step(ts, false)) raf = rAF(tick); else pMs = 0; };
+      raf = rAF(tick);
     }
     return {
       getCount: () => cs.length,
@@ -460,8 +461,7 @@
       }
     }
     function clear() {
-      if (raf) { root.cancelAnimationFrame?.(raf); raf = 0; }
-      anim = null;
+      cAF(raf); raf = 0; anim = null;
       if (ctx && cv) { try { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); } catch {} }
       if (cv?.style) cv.style.display = 'none';
       const d = docRef(); if (d?.documentElement) ra(d.documentElement, 'data-ag-br-surge');
@@ -480,8 +480,8 @@
           paintPetals(ctx, t, anim.cols, anim.finalBg, anim.ox, anim.oy, cl, true);
         } else if (t < 0.58) {
           const bU = clamp(t / 0.58, 0, 1);
-          if (bU > 0.25) { ctx.globalAlpha = clamp((bU - 0.25) / 0.45, 0, 1) * 0.96; ctx.fillStyle = anim.finalBg; ctx.fillRect?.(cl.x, cl.y, cl.w, cl.h); }
-          ctx.globalAlpha = 1; paintPetals(ctx, bU, anim.cols, anim.finalBg, anim.ox, anim.oy, cl, false);
+          ctx.globalAlpha = 0.72 + 0.28 * clamp(bU / 0.35, 0, 1); ctx.fillStyle = anim.finalBg; ctx.fillRect?.(cl.x, cl.y, cl.w, cl.h);
+          ctx.globalAlpha = 1; paintPetals(ctx, Math.max(0.16, bU), anim.cols, anim.finalBg, anim.ox, anim.oy, cl, false);
         } else {
           ctx.globalAlpha = 1 - ease(clamp((t - 0.58) / 0.42, 0, 1));
           ctx.fillStyle = anim.finalBg; ctx.fillRect?.(cl.x, cl.y, cl.w, cl.h);
@@ -493,20 +493,19 @@
     }
     function kick(rev, ox, oy, preset, opts) {
       const o = preset && typeof preset === 'object' ? preset : (opts || {}), pIn = typeof preset === 'string' ? preset : o.preset;
-      const d = docRef(), isDark = ga(d?.documentElement, 'data-ag-borealis-polarity') === 'dark';
-      const pid = isDark ? 'deep_night' : normalizePresetId(pIn || ga(d?.documentElement, 'data-ag-borealis-preset') || lastPreset);
+      const d = docRef(), h = d?.documentElement, isDark = ga(h, 'data-ag-borealis-polarity') === 'dark';
+      const pid = isDark ? 'deep_night' : normalizePresetId(pIn || ga(h, 'data-ag-borealis-preset') || lastPreset);
       lastPreset = pid;
       if (blocked(d)) { o.onComplete?.(); return false; }
       const dim = prep(d); if (!dim) { o.onComplete?.(); return false; }
       const cl = (lastClip = dim.clip), s = resolveStudio(pid);
       const cx = fin(ox) ? ox : (fin(o.x) ? o.x : cl.x + cl.w * 0.56), cy = fin(oy) ? oy : (fin(o.y) ? o.y : cl.y + cl.h * 0.34);
       lastOrigin = { x: Math.round(cx), y: Math.round(cy) }; triggers += 1; lastSurgeAt = Date.now();
-      if (raf) { root.cancelAnimationFrame?.(raf); raf = 0; }
-      cv.style.display = 'block'; sa(d?.documentElement, 'data-ag-br-surge', rev ? 'return' : 'send');
+      cAF(raf); raf = 0; cv.style.display = 'block'; sa(h, 'data-ag-br-surge', rev ? 'return' : 'send');
       const finalBg = o.finalBg || (isDark || pid === 'deep_night' ? '#0e111a' : '#faf9f7');
       anim = { rev, ox: cx, oy: cy, t0: pnow(), dur: Math.max(200, Number(o.durationMs) || (rev ? 440 : 580)), cols: rev ? [s.fluid.leftArch, s.fluid.podiumColor, s.fluid.baseBg] : s.fluid.surgeM3E, finalBg, cb: typeof o.onComplete === 'function' ? o.onComplete : null };
       draw(anim.t0, rev ? 0.02 : 0.08);
-      if (typeof root.requestAnimationFrame === 'function') { const tick = (ts) => { raf = 0; if (draw(ts)) raf = root.requestAnimationFrame(tick); }; raf = root.requestAnimationFrame(tick); }
+      if (typeof root.requestAnimationFrame === 'function') { const tick = (ts) => { raf = 0; if (draw(ts)) raf = rAF(tick); }; raf = rAF(tick); }
       else { clear(); o.onComplete?.(); }
       return true;
     }
