@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { DEFAULT_CONFIG, reconcileConfigAliases } = require('../config/schema.cjs');
-const { minifyCss } = require('../compiler/css-pack.cjs');
+const { minifyCss, packLzssJsExpr } = require('../compiler/css-pack.cjs');
 const { minifySingleSource } = require('../compiler/js-string-pool.cjs');
 const { computeHash, getFileSig, serializeJsonForEval } = require('../utils/fs-safe.cjs');
 const { CHANNEL_MAIN_FRAME_HOST_GUARD } = require('./host-guard.cjs');
@@ -21,12 +21,14 @@ const BOREALIS_FILES = Object.freeze([
   'vendor/borealis/borealis-styles-home.css',
   'vendor/borealis/borealis-styles-islands.css',
   'vendor/borealis/borealis-styles-prism-addons.css',
+  'vendor/borealis/borealis-styles-motion.css',
   'vendor/borealis/borealis-asset-bridge.js',
   'vendor/borealis/engines/borealis-orb-v7.bundle.js',
   'vendor/borealis/engines/borealis-props-3d.bundle.js',
   'vendor/borealis/engines/borealis-kit-status.bundle.js',
   'vendor/borealis/engines/borealis-fluid-stage.bundle.js',
   'vendor/borealis/borealis-prism-compat.js',
+  'vendor/borealis/borealis-ceramic-audio.js',
   'vendor/borealis/borealis-user-profile.js',
   'vendor/borealis/borealis-icon-kit.js',
   'vendor/borealis/borealis-icons-status.js',
@@ -123,7 +125,7 @@ const THEME_PACK_REMOVE_EXPRESSION = `(() => {
       'data-ag-br-proj-open', 'data-ag-br-drag-over', 'data-ag-br-settings-open', 'data-ag-br-view',
       'data-ag-br-tool-capsule', 'data-ag-br-subagent-bar', 'data-ag-br-step-pos', 'data-ag-br-step-state',
       'data-ag-br-mercury-ready', 'data-ag-br-orb-slot', 'data-ag-br-chip-kind', 'data-ag-br-chip-enter',
-      'data-ag-br-chip-armed', 'data-br-managed', 'data-br-top-last', 'data-br-has-bot',
+      'data-ag-br-chip-armed', 'data-ag-br-ai-beat', 'data-flex', 'data-push', 'data-br-managed', 'data-br-top-last', 'data-br-has-bot',
       'data-br-primary-chip', 'data-br-ctx-level', 'data-br-pe-paused',
     ].forEach((attr) => {
       document.querySelectorAll?.('[' + attr + ']')?.forEach?.((el) => el.removeAttribute?.(attr));
@@ -132,6 +134,12 @@ const THEME_PACK_REMOVE_EXPRESSION = `(() => {
   const root = document.documentElement;
   if (root) {
     root.removeAttribute?.('data-ag-theme-id');
+    try {
+      root.classList?.remove?.('ag-th-sw');
+      root.style?.removeProperty?.('--vt-x');
+      root.style?.removeProperty?.('--vt-y');
+      root.style?.removeProperty?.('--vt-r');
+    } catch {}
     if (root.attributes) {
       for (const attr of Array.from(root.attributes)) {
         if (attr && typeof attr.name === 'string' && (attr.name.startsWith('data-ag-borealis-') || attr.name.startsWith('data-ag-br-'))) {
@@ -153,6 +161,8 @@ const THEME_PACK_REMOVE_EXPRESSION = `(() => {
     '__agPrismBorealisFluidEngine',
     '__agPrismBorealisCss',
     '__agPrismThemeAssetResolve',
+    '__agBrAnchorReveal',
+    '__agBrAudio',
   ]) {
     try { delete window[key]; } catch {}
     try { delete globalThis[key]; } catch {}
@@ -463,7 +473,7 @@ function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
       const expression = compiled.minRuntime
         .replace('__BC__', () => bootJson)
         .replace('__TH__', () => hashJson)
-        .replace('__CSS__', () => serializeJsonForEval(theme.cssText))
+        .replace('__CSS__', () => packLzssJsExpr(theme.cssText) || serializeJsonForEval(theme.cssText))
         .replace('__ASSETS__', () => serializeJsonForEval(theme.assets || []));
       return tagChannelExpressionHash(expression, compiled.codeHash);
     } catch {

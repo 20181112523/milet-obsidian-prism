@@ -138,7 +138,14 @@ test('classic themePack stays zero bytes and Borealis registers in Ch30 within b
   const expression = ch30.buildThemePackChannel(config, { rootDir: ROOT, noCache: true });
   assert.ok(expression);
   assert.ok(Buffer.byteLength(expression, 'utf8') <= spec.budgetBytes);
-  assert.match(expression, /data-ag-borealis-preset/);
+  const runtime = runExpression(expression);
+  try {
+    const styleEl = runtime.document.getElementById('ag-prism-theme-pack-css');
+    assert.ok(styleEl, 'Ch30 runtime must inject #ag-prism-theme-pack-css');
+    assert.match(styleEl.textContent, /data-ag-borealis-preset/);
+  } finally {
+    runtime.root.__agPrismThemePack?.destroy?.();
+  }
 });
 
 test('Borealis mounts its preset, loads assets through the binding, and removes styles, globals, and blob URLs', async () => {
@@ -341,8 +348,15 @@ test('offline Workbench injects Ch30, serves Borealis assets, and rejects traver
     const bundle = await fetch(`${base}/api/prism-inject.js?themeId=borealis&borealisHomePreset=porcelain`);
     assert.equal(bundle.status, 200);
     const expression = await bundle.text();
-    assert.match(expression, /data-ag-borealis-preset/);
     assert.match(expression, /porcelain/);
+    const runtime = runExpression(expression);
+    try {
+      const styleEl = runtime.document.getElementById('ag-prism-theme-pack-css');
+      assert.ok(styleEl, 'Workbench Ch30 bundle must inject #ag-prism-theme-pack-css');
+      assert.match(styleEl.textContent, /data-ag-borealis-preset/);
+    } finally {
+      runtime.root.__agPrismThemePack?.destroy?.();
+    }
 
     const asset = await fetch(`${base}/api/theme-asset?themeId=borealis&path=velvet_micro_pile_2k.webp`);
     assert.equal(asset.status, 200);
@@ -1218,10 +1232,10 @@ test('R21 Final-P2-2 regression lock: CSS universal_rules_ <= 4, overlay isolati
     return hits;
   };
   const cssFiles = fs.readdirSync(path.join(ROOT, 'vendor', 'borealis')).filter((f) => f.endsWith('.css')).sort();
-  assert.equal(cssFiles.length, 8, 'Expected all 8 Borealis CSS modules');
+  assert.equal(cssFiles.length, 9, 'Expected all 9 Borealis CSS modules (including borealis-styles-motion.css)');
   let totalUniversal = 0;
   for (const f of cssFiles) totalUniversal += countUniversalBucket(readBorealis(f)).length;
-  assert.ok(totalUniversal <= 4, `Expected total rightmost :is / multi-parent kPseudoParent across 8 CSS files <= 4, got ${totalUniversal}`);
+  assert.ok(totalUniversal <= 4, `Expected total rightmost :is / multi-parent kPseudoParent across 9 CSS files <= 4, got ${totalUniversal}`);
   assert.equal(countUniversalBucket(readBorealis('borealis-styles-workspace.css')).length, 0);
 
   // 2) Third-party plugin overlay & dialog isolation (:not([data-ag-ext-plugin="1"]))
@@ -2830,4 +2844,76 @@ test('Stage 2 Material You 4x2: Quick Settings 4 swatches, Shadow DOM compat & S
   cfx.sync('light', false);
   assert.equal(thHost.getAttribute('data-ag-br-thinking-live'), null, 'done phase must clear data-ag-br-thinking-live');
   cfx.destroy();
+});
+
+test('Stage 2 Wave 1 regression locks: ceramic audio default-off & teardown, Fiber bridge, Update exemption, 0.001ms motion & scoped portal MO', () => {
+  // 1) BOREALIS_FILES registration + motion CSS & ceramic audio module present
+  assert.ok(ch30.BOREALIS_FILES.includes('vendor/borealis/borealis-styles-motion.css'));
+  assert.ok(ch30.BOREALIS_FILES.includes('vendor/borealis/borealis-ceramic-audio.js'));
+
+  // 2) borealis-ceramic-audio default OFF, toggle persistence, reduced-motion silence & clean destroy
+  const audioSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-ceramic-audio.js'), 'utf8');
+  const store = new Map();
+  const aHtml = {
+    _attrs: new Map([['data-ag-borealis-motion', 'full']]),
+    getAttribute(k) { return this._attrs.get(k) ?? null; },
+    setAttribute(k, v) { this._attrs.set(k, String(v)); },
+    removeAttribute(k) { this._attrs.delete(k); },
+  };
+  let closedCtx = 0;
+  class FakeAudioCtx {
+    constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
+    createBiquadFilter() { return { type: '', frequency: { value: 0 }, Q: { value: 0 }, connect() {} }; }
+    createOscillator() { return { type: '', frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {}, start() {}, stop() {} }; }
+    createGain() { return { gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; }
+    close() { closedCtx += 1; return Promise.resolve(); }
+  }
+  const aWin = {
+    document: { documentElement: aHtml, hidden: false },
+    localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
+    AudioContext: FakeAudioCtx,
+    __agPrismBorealisModules: {},
+  };
+  const aCtx = vm.createContext({ window: aWin, globalThis: aWin, Math, Date, Promise, Object, String, Boolean });
+  aCtx.globalThis = aWin;
+  vm.runInContext(audioSrc, aCtx);
+  const ctl = aWin.__agPrismBorealisModules.createCeramicAudioController({});
+  assert.equal(ctl.isEnabled(), false, 'ceramic audio must default to OFF');
+  assert.equal(aHtml.getAttribute('data-ag-br-audio'), 'off');
+  assert.equal(aWin.__agBrAudio.play('tap'), false, 'must stay silent while OFF');
+  assert.equal(aWin.__agBrAudio.setEnabled(true), true);
+  assert.equal(store.get('ag-br-ceramic-audio'), 'on');
+  assert.equal(aHtml.getAttribute('data-ag-br-audio'), 'on');
+  assert.equal(aWin.__agBrAudio.play('tap'), true);
+  aHtml.setAttribute('data-ag-borealis-motion', 'reduced');
+  assert.equal(aWin.__agBrAudio.play('tap'), false, 'reduced motion must silence audio');
+  ctl.destroy();
+  assert.equal(closedCtx, 1, 'destroy must close AudioContext');
+  assert.equal(aHtml.getAttribute('data-ag-br-audio'), null);
+  assert.equal(aWin.__agBrAudio, undefined);
+
+  // 3) host-workbench-enhancer exposes read-only Fiber subagent bridge under Borealis
+  const hweSrc = fs.readFileSync(path.join(ROOT, 'host-workbench-enhancer.js'), 'utf8');
+  assert.ok(hweSrc.includes('getActiveFiberSubagents'), 'host-workbench-enhancer must expose getActiveFiberSubagents');
+  assert.ok(hweSrc.includes('hasActiveFiberSubagents'));
+
+  // 4) CSS guards: Update/Restart exemption, 0 :has(, 0 -webkit-text-stroke, 0.001ms reduced-motion keepalive
+  const wsCss = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-styles-workspace.css'), 'utf8');
+  const motCss = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-styles-motion.css'), 'utf8');
+  const tokCss = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-styles-tokens.css'), 'utf8');
+  assert.match(wsCss, /\[data-testid\*="update" i\]/);
+  assert.match(wsCss, /aria-label\*="Restart" i/i);
+  assert.match(wsCss, /-webkit-app-region:no-drag/);
+  for (const [fn, src] of [['motion.css', motCss], ['tokens.css', tokCss], ['workspace.css', wsCss]]) {
+    assert.equal(src.includes(':has('), false, `${fn} must have 0 :has(`);
+    assert.equal(src.includes('-webkit-text-stroke'), false, `${fn} must have 0 -webkit-text-stroke`);
+  }
+  assert.match(motCss, /0?\.001ms/);
+  assert.match(tokCss, /0?\.001ms/);
+
+  // 5) borealis-workspace-fx.js must NOT observe doc.body with subtree:true
+  const wfxSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-workspace-fx.js'), 'utf8');
+  assert.equal(/observe\(\s*doc\.body\s*,\s*\{[^}]*subtree\s*:\s*true/.test(wfxSrc), false, 'workspace-fx must never observe doc.body with subtree:true');
+  assert.ok(wfxSrc.includes('data-ag-br-ai-beat'));
+  assert.ok(wfxSrc.includes('data-base-ui-portal'));
 });
