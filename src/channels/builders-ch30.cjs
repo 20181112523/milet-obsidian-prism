@@ -61,13 +61,82 @@ const THEME_PACK_REMOVE_EXPRESSION = `(() => {
   try { window.__agPrismBorealisAssetBridge?.revokeAll?.(); } catch {}
   try { window.__agPrismThemePackPending?.(); } catch {}
   try { document.getElementById?.('ag-prism-theme-pack-css')?.remove?.(); } catch {}
-  try { document.querySelectorAll?.('[data-ag-prism-theme-pack-owned="1"]')?.forEach?.((node) => node.remove?.()); } catch {}
+  try { document.getElementById?.('ag-prism-theme-pack-runtime')?.remove?.(); } catch {}
+  try {
+    document.querySelectorAll?.('[data-ag-prism-theme-pack-owned="1"]')?.forEach?.((node) => node.remove?.());
+    document.querySelectorAll?.('[id]')?.forEach?.((node) => {
+      if (String(node?.id || '').startsWith('ag-br-')) node.remove?.();
+    });
+    document.querySelectorAll?.('[class]')?.forEach?.((node) => {
+      const cls = String(node?.getAttribute?.('class') ?? node?.className ?? '');
+      if (/(?:^|\s)ag-br-/.test(cls)) node.remove?.();
+    });
+  } catch {}
+  try {
+    ['#ag-prism-pulse-bar', '#ag-prism-pe-root', '#ag-prism-dock-root', '[data-ag-prism-owned="1"]'].forEach((sel) => {
+      document.querySelectorAll?.(sel)?.forEach?.((host) => {
+        try {
+          const sr = host.shadowRoot;
+          if (sr) {
+            ['ag-br-pulse-ceramic-css', 'ag-br-pe-ceramic-css', 'ag-br-dock-ceramic-css'].forEach((sid) => {
+              sr.getElementById?.(sid)?.remove?.();
+            });
+          }
+          if (host.attributes) {
+            for (const a of Array.from(host.attributes)) {
+              if (a && typeof a.name === 'string' && (a.name.startsWith('data-br-') || a.name.startsWith('data-ag-br-'))) {
+                host.removeAttribute(a.name);
+              }
+            }
+          }
+        } catch {}
+      });
+    });
+  } catch {}
+  try {
+    [
+      'data-ag-br-orig-icon-hidden',
+      'data-ag-br-status-replaced',
+      'data-ag-br-swarm-hidden-native',
+      'data-ag-br-native-send-hidden',
+      'data-ag-br-sp-orig',
+      'data-ag-br-pe-orig',
+      'data-ag-br-home-hide',
+    ].forEach((attr) => {
+      document.querySelectorAll?.('[' + attr + ']')?.forEach?.((el) => {
+        try {
+          el.hidden = false;
+          el.removeAttribute?.('hidden');
+          el.style?.removeProperty?.('display');
+          el.removeAttribute?.(attr);
+        } catch {}
+      });
+    });
+  } catch {}
+  try {
+    [
+      'data-ag-br-orig-trig-icon', 'data-ag-br-icon-swapped', 'data-ag-br-icon-lead', 'data-ag-br-brand-swapped',
+      'data-ag-br-nav-btn', 'data-ag-br-status', 'data-ag-br-swarm-glyph', 'data-ag-br-member-kind',
+      'data-ag-br-subagent-role', 'data-ag-br-voice-phase', 'data-ag-br-settings-avatar', 'data-ag-br-settings-profile',
+      'data-ag-br-account-card', 'data-ag-br-signout', 'data-ag-br-home-rail-top', 'data-ag-br-home-greeting-wrap',
+      'data-ag-br-home-ws-bar', 'data-ag-br-home-composer-shell', 'data-ag-br-thinking-live', 'data-ag-br-msg-footer',
+      'data-ag-br-proj-open', 'data-ag-br-drag-over', 'data-ag-br-settings-open', 'data-ag-br-view',
+      'data-ag-br-tool-capsule', 'data-ag-br-subagent-bar', 'data-ag-br-step-pos', 'data-ag-br-step-state',
+      'data-ag-br-mercury-ready', 'data-ag-br-orb-slot', 'data-ag-br-chip-kind', 'data-ag-br-chip-enter',
+      'data-ag-br-chip-armed', 'data-br-managed', 'data-br-top-last', 'data-br-has-bot',
+      'data-br-primary-chip', 'data-br-ctx-level', 'data-br-pe-paused',
+    ].forEach((attr) => {
+      document.querySelectorAll?.('[' + attr + ']')?.forEach?.((el) => el.removeAttribute?.(attr));
+    });
+  } catch {}
   const root = document.documentElement;
   if (root) {
     root.removeAttribute?.('data-ag-theme-id');
     if (root.attributes) {
       for (const attr of Array.from(root.attributes)) {
-        if (attr.name.startsWith('data-ag-borealis-')) root.removeAttribute(attr.name);
+        if (attr && typeof attr.name === 'string' && (attr.name.startsWith('data-ag-borealis-') || attr.name.startsWith('data-ag-br-'))) {
+          root.removeAttribute(attr.name);
+        }
       }
     }
   }

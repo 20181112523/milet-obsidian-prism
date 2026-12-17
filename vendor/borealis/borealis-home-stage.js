@@ -10,14 +10,14 @@
     const hh = mods.homeHelpers || {}, ht = mods.homeTheater || {}, u = hh.u || {};
     const PRESET_IDS = hh.PRESET_IDS || ['terracotta', 'lilac_mint', 'porcelain', 'deep_night'], PRESET_SPECS = hh.PRESET_SPECS || {};
     const normPreset = hh.normalizePresetId || ((id) => (PRESET_SPECS[id] ? id : 'terracotta')), resolveStudio = hh.resolveStudio;
-    const { T, qs, sa, ga, ra, rect, addAll, hasHole, isMOff } = u;
+    const { T, qs, sa, ga, ra, rect, addAll, hasHole, isMOff, bindTpSurge } = u;
     const mk = (t, c, a, txt) => u.mkNode(doc, t, c, a, txt), vw = () => Number(root.innerWidth) || 1280;
 
     const ui = {}, e = { f: null, o: null, p: null, pop: null, pi: null, cl: null, th: null, as: null, it: null, is: null, jl: null, gz: null };
     const st = {
       presetId: 'terracotta', appPr: '', polarity: ga(doc?.documentElement, 'data-ag-borealis-polarity') === 'dark' ? 'dark' : 'light', skinId: ht.readSavedSkin?.() || 'classic', whip: [0.32, 0.59, 1.0],
       susp: false, extSusp: false, visSusp: false, red: false, extRed: false, pHid: !!doc?.hidden, dead: false,
-      cFoc: false, compF: false, navOut: false, cRdy: false,
+      cFoc: false, compF: false, navOut: false, cRdy: false, wasAct: false, lOrb: null, lConv: false, lSbClick: 0,
       gen: 0, homeW: 0, uReqAt: 0, sAt: 0, uSig: '', subIdle: 0, subSwap: 0,
       ro: null, tx: -999, ty: -999, vReq: { pile: false, normal: false },
     };
@@ -53,7 +53,7 @@
       if (holdMs > 0) st.subIdle = after(() => { st.subIdle = 0; sa(ui.sw, 'data-idle', 'true'); }, holdMs);
     }
     const restSub = () => { if (st.cFoc && ht.FOCUS_SUBTITLE) setSub(ht.FOCUS_SUBTITLE, 0); else if (ht.DEFAULT_SUBTITLE) setSub(ht.DEFAULT_SUBTITLE, 3400); };
-    const getOrbC = () => { const r = rect(ui.os); if (r && r.width > 10) return { cx: r.left + r.width * 0.5, cy: r.top + r.height * 0.5, r: r.width * 0.5 }; const sr = rect(ui.stage); return { cx: (sr?.left || 0) + (sr?.width || 1180) * 0.62, cy: (sr?.top || 0) + (sr?.height || 860) * 0.34, r: 68 }; };
+    const getOrbC = () => { const r = rect(ui.os); if (r && r.width > 10) return (st.lOrb = { cx: r.left + r.width * 0.5, cy: r.top + r.height * 0.5, r: r.width * 0.5 }); const sr = rect(ui.stage); return (st.lOrb = { cx: (sr?.left || 0) + (sr?.width || 1180) * 0.62, cy: (sr?.top || 0) + (sr?.height || 860) * 0.34, r: 68 }); };
     const syncExcl = () => { if (!e.f?.setExclusionZone || !ui.oc) return; const r = rect(ui.oc); if (r && r.width > 0 && r.height > 0) e.f.setExclusionZone({ cx: r.left + r.width * 0.5, cy: r.top + r.height * 0.5, halfW: r.width * 0.5, halfH: r.height * 0.5 }); };
     const syncInsp = () => { if (!e.is || !ui.stage) return; const b = getIB(); e.is.syncPosition(ui.stage, b, ui.br); e.is.syncBloom({ introReady: st.cRdy, islandOpen: !!e.pop?.getActive?.(), hasPayload: ht.hasComposerPayload ? ht.hasComposerPayload(b) : false, focused: st.cFoc }); };
     const syncLay = () => { e.pi?.invalidateLayout?.(); syncExcl(); syncInsp(); };
@@ -155,6 +155,7 @@
       const pa = ga(doc?.documentElement, 'data-ag-borealis-polarity'); if (pa === 'dark' || pa === 'light') st.polarity = pa;
       const gen = ++st.gen, spec = curStudio(), railOpen = isRailExp();
       st.appPr = effPreset(); st.pHid = !!doc?.hidden; st.red = isRed(); ui.hh = homeEl;
+      bindTpSurge?.(effPreset);
       sa(homeEl, 'data-ag-br-home-ready', '1'); sa(doc?.documentElement, 'data-ag-borealis-home-active', '1'); sa(doc?.documentElement, 'data-ag-borealis-preset', st.presetId);
       ui.stage = mk('section', 'ag-br-home-stage-layer', { 'data-testid': 'borealis-home-stage', 'data-env': spec.studioId, 'data-drawer': railOpen ? 'open' : 'closed' });
       ui.bg = mk('canvas', 'ag-br-home-bg-canvas', { id: 'fluidBgCanvas' });
@@ -262,7 +263,7 @@
         e.pi?.triggerSweep?.(0.92, 0.72); e.p?.gentleLiftAll?.(1.6); e.f?.triggerSendMorph?.();
         const orb = getOrbC();
         if (mods.homeSurge?.triggerSendBreakthrough) mods.homeSurge.triggerSendBreakthrough(orb.cx, orb.cy, effPreset());
-        else if (e.f?.triggerSendBreakthrough) e.f.triggerSendBreakthrough((curStudio()?.polarity || st.polarity) === 'dark' ? '#1a1a1d' : '#fafafc', orb.cx, orb.cy, () => { e.f?.clearSurge?.(); }, 430);
+        else if (e.f?.triggerSendBreakthrough) e.f.triggerSendBreakthrough((curStudio()?.polarity || st.polarity) === 'dark' ? '#0e111a' : '#faf9f7', orb.cx, orb.cy, () => { e.f?.clearSurge?.(); }, 580);
       };
       const fireRail = (exp) => {
         pushRailWave(exp);
@@ -292,22 +293,40 @@
         if (!st.navOut) { e.o?.setAiMode?.('idle'); if (ht.DEFAULT_SUBTITLE) setSub(ht.DEFAULT_SUBTITLE, 3400); }
         syncInsp();
       }, true);
-      listen(homeEl, 'keydown', (ev) => {
-        if (st.dead || st.susp) return; e.th?.yieldActivity?.();
-        const b = ev?.target?.closest?.(T('agent-input-box')); if (!b || !ht.isValidHomeEnter?.(doc, b, ev)) return;
+      const onEnter = (ev) => {
+        if (st.dead || st.susp || !ui.hh || !ui.hh.isConnected) return;
+        const t = ev?.target; if (!t || (t !== ui.hh && !ui.hh.contains?.(t))) return;
+        e.th?.yieldActivity?.();
+        const b = t.closest?.(T('agent-input-box')) || getIB(); if (!b || !ht.isValidHomeEnter?.(doc, b, ev)) return;
         if (!ht.hasComposerPayload?.(b)) return void e.o?.triggerWhip?.('eye_sweep', 1);
         fireSend(b);
-      }, true);
-      listen(homeEl, 'click', (ev) => {
+      };
+      const SEND_SEL = `${T('send-button')},${T('input-send-button')},${T('borealis-action-orb')},.ag-br-orb-btn,.ag-br-action-orb-btn,button[type="submit"]`;
+      const QUICK_SEL = '[data-testid*="prompt-card"],[data-testid*="starter"],[data-testid*="quick-start"],[data-testid*="suggestion-card"],[data-testid*="example-prompt"],[data-testid*="template-card"]';
+      const onHomeClick = (ev) => {
+        if (st.dead || st.susp || !ui.hh || !ui.hh.isConnected) return;
+        const t = ev?.target; if (!t || !ui.hh.contains?.(t)) return;
+        const btn = t.closest?.(SEND_SEL);
+        if (btn) {
+          if (btn.disabled || ga(btn, 'aria-disabled') === 'true') return;
+          const oSt = ga(btn.closest?.('[data-orb-state]'), 'data-orb-state');
+          if (oSt === 'idle' || oSt === 'running' || oSt === 'waiting' || oSt === 'settling') return;
+          const b = btn.closest?.(T('agent-input-box')) || getIB();
+          if (b && (oSt === 'voice' || ht.hasComposerPayload?.(b))) fireSend(b);
+          return;
+        }
+        const qk = t.closest?.(QUICK_SEL);
+        if (qk && !qk.closest?.('.ag-br-home-stage-layer')) fireSend(getIB());
+      };
+      const addTop = (ev, fn) => { listen(root, ev, fn, true); listen(doc, ev, fn, true); };
+      addTop('keydown', (ev) => { if (!ev._agBrHkd) { ev._agBrHkd = 1; onEnter(ev); } });
+      addTop('click', (ev) => { if (!ev._agBrHcl) { ev._agBrHcl = 1; onHomeClick(ev); } });
+      listen(doc, 'click', (ev) => {
         if (st.dead || st.susp) return;
-        const btn = ev?.target?.closest?.(`${T('send-button')},${T('input-send-button')},${T('borealis-action-orb')},.ag-br-orb-btn,.ag-br-action-orb-btn`);
-        if (!btn || btn.disabled || ga(btn, 'aria-disabled') === 'true') return;
-        const oSt = ga(btn.closest?.('[data-orb-state]'), 'data-orb-state');
-        if (oSt === 'idle' || oSt === 'running' || oSt === 'waiting' || oSt === 'settling') return;
-        const b = btn.closest?.(T('agent-input-box')) || getIB();
-        if (b && (oSt === 'voice' || ht.hasComposerPayload?.(b))) fireSend(b);
+        const t = ev?.target;
+        if (t?.closest?.(T('conversation-row-sidebar'))) { st.lSbClick = Date.now(); return; }
+        const tb = t?.closest?.(`${T('sidebar-toggle')},${T('toggle-sidebar-button')}`); if (tb) fireRail(ga(tb, 'aria-expanded') !== 'true');
       }, true);
-      listen(doc, 'click', (ev) => { const tb = !st.dead && !st.susp && ev?.target?.closest?.(`${T('sidebar-toggle')},${T('toggle-sidebar-button')}`); if (tb) fireRail(ga(tb, 'aria-expanded') !== 'true'); }, true);
       listen(root, 'ag-borealis-sidebar-toggle', (ev) => { if (!st.dead && !st.susp) fireRail(!!ev?.detail?.expanded); }, false);
       listen(doc, 'pointerdown', (ev) => { const t = ev?.target; if (e.pop?.getActive?.() && !e.pop.contains(t) && !ui.qb?.contains?.(t) && !ui.ob?.contains?.(t)) e.pop.close(); }, true);
       listen(doc, 'keydown', (ev) => { if (ev?.key === 'Escape' && e.pop?.getActive?.()) e.pop.close(); }, true);
@@ -397,24 +416,41 @@
       if (st.susp) { stopAnims(); e.pi?.stop?.(); e.cl?.stopRaf?.(); if (clearSurge) mods.homeSurge?.clear?.(); }
       else pushRed();
     }
+    function fireLeaveFallback() {
+      const now = Date.now(), hasCv = !!qs(doc, T('conversation-view'));
+      if (!st.wasAct || !hasCv || st.red || st.extSusp || now - st.sAt < 1800 || now - st.lSbClick < 1500 || mods.homeSurge?.isActive?.()) return;
+      st.sAt = now; root.__agPrismBorealisLastHomeSendAt = now;
+      const o = st.lOrb || getOrbC();
+      mods.homeSurge?.triggerSendBreakthrough?.(o.cx, o.cy, effPreset());
+    }
+    const maybeBloom = (fromConv) => {
+      if (fromConv && !st.red && !st.susp && !mods.homeSurge?.isActive?.()) { const o = getOrbC(); mods.homeSurge?.playReturnBloom?.(effPreset(), { x: o.cx, y: o.cy }); }
+    };
     function syncVisibility() {
       if (st.dead) return;
+      bindTpSurge?.(effPreset);
       const html = doc.documentElement, homeEl = qs(doc, '.agy-home');
-      if (!homeEl) { if (!ui.stage && !st.visSusp) return; st.visSusp = false; if (ui.stage) unmount(); applySusp(false); return; }
-      if (hasHole(doc)) { st.visSusp = false; if (ui.stage) unmount(); applySusp(false); return; }
+      if (!homeEl) {
+        fireLeaveFallback(); st.wasAct = false; st.lConv = !!qs(doc, T('conversation-view'));
+        if (!ui.stage && !st.visSusp) return;
+        st.visSusp = false; if (ui.stage) unmount(); applySusp(false); return;
+      }
+      if (hasHole(doc)) { st.wasAct = false; st.visSusp = false; if (ui.stage) unmount(); applySusp(false); return; }
       if (!isHomeVis(homeEl)) {
+        fireLeaveFallback(); st.wasAct = false; st.lConv = !!qs(doc, T('conversation-view'));
         if (!st.visSusp || ga(html, 'data-ag-borealis-home-active') === '1') { st.visSusp = true; ra(html, 'data-ag-borealis-home-active'); ht.clearHomeAuxDom?.(ui); }
         applySusp(false); return;
       }
-      const wasV = st.visSusp; st.visSusp = false;
-      if (ui.hh !== homeEl || !ui.stage) { applySusp(false); mount(homeEl); }
+      const wasV = st.visSusp, fromConv = st.lConv; st.visSusp = false; st.lConv = false;
+      if (ui.hh !== homeEl || !ui.stage) { applySusp(false); mount(homeEl); maybeBloom(fromConv); }
       else {
         if (ga(html, 'data-ag-borealis-home-active') !== '1') sa(html, 'data-ag-borealis-home-active', '1');
         pushRed();
         const r = getRail(); if (r && r !== ui.rr && st.ro) { try { st.ro.observe(r); ui.rr = r; } catch {} }
-        if (wasV) { applySusp(false); e.cl?.sync?.(false); syncLay(); e.p?.syncLayout?.(); }
+        if (wasV) { applySusp(false); e.cl?.sync?.(false); syncLay(); e.p?.syncLayout?.(); maybeBloom(fromConv); }
         ht.tagHomeAuxDom?.(doc, homeEl, ui); refreshStats(); syncInsp();
       }
+      st.wasAct = true; root.__agPrismBorealisLastHomeActiveAt = Date.now(); getOrbC();
     }
     function setReducedMotion(f) { st.extRed = !!f; pushRed(); if (st.red) { stopAnims(); e.pi?.snapRest?.(); mods.homeSurge?.clear?.(); } }
     function setSuspended(f) { st.extSusp = !!f; applySusp(!!f); }
@@ -452,7 +488,7 @@
           props: e.p ? { engine: 'r21-three-verbatim', webgl2: true, glError: e.p.getGlError?.() ?? 0, drawCount: e.p.getDrawCount?.() ?? 0, suspended: !!e.p.isSuspended?.(), sculptures: e.p.getSnapshots?.() || [] } : null,
         };
       },
-      destroy() { if (st.dead) return; st.dead = true; unmount(); mods.homeSurge?.destroy?.(); },
+      destroy() { if (st.dead) return; st.dead = true; unmount(); mods.homeSurge?.destroy?.(); try { delete root.__agPrismBorealisHomeSurge; delete root.__agPrismBorealisLastHomeActiveAt; } catch {} },
     };
   }
 

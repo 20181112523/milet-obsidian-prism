@@ -138,13 +138,14 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
     return layer;
   }
 
-  const ORB_TRANSIENT_MS = { wake: 360, press: 400, steer: 380, settle: 320 };
+  const ORB_TRANSIENT_MS = { wake: 360, press: 400, steer: 380, unsteer: 340, settle: 320 };
   const easeOutCubic = (u) => 1 - (1 - u) ** 3;
   const smoothTail = (u) => { const t = Math.min(1, Math.max(0, (u - 0.84) / 0.16)); return 1 - t * t * (3 - 2 * t); };
   function transKindFor(p, n) {
     if ((p === 'idle' || p === 'waiting') && (n === 'ready' || n === 'voice')) return 'wake';
     if ((p === 'ready' || p === 'voice') && n === 'running') return 'press';
     if (p === 'running' && n === 'steer') return 'steer';
+    if (p === 'steer' && n === 'running') return 'unsteer';
     if ((p === 'running' || p === 'steer' || p === 'voice') && n === 'settling') return 'settle';
     return null;
   }
@@ -167,6 +168,10 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
       const s = Math.sin(u * Math.PI), tl = smoothTail(u), rM = 0.14 * s * Math.exp(-1.5 * u);
       return mkTr(0, 0.2 * Math.sin(u * Math.PI * 1.25) * Math.exp(-2.2 * u) * tl, 1 - 0.14 * s * Math.exp(-1.8 * u), -rM, 0);
     }
+    if (kind === 'unsteer') {
+      const s = Math.sin(u * Math.PI), tl = smoothTail(u), rM = 0.12 * s * Math.exp(-1.7 * u);
+      return mkTr(0, -0.14 * Math.sin(u * Math.PI) * Math.exp(-2.0 * u) * tl, 1 + 0.08 * s * Math.exp(-1.8 * u), rM, 0);
+    }
     const s = Math.sin(u * Math.PI), k = 1 - u * 0.3;
     return mkTr(-0.11 * s * k, 0, 1, 0, 0, clickRipple ? 1.02 + 0.4 * easeOutCubic(u) : 0, clickRipple ? 0.24 * s * k : 0);
   }
@@ -178,7 +183,9 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
   const LIVE_STREAM_SEL = '[data-ag-br-thinking-live="1"],[data-ag-cs-thought-streaming="1"],[data-op-thought-state="streaming"],[data-ag-cs-spark-streaming="1"],[data-testid="running-row"],[data-testid="step-plan"][data-ag-sp-running="1"],[data-testid="step-plan-card"][data-ag-sp-running="1"],[data-testid="step-plan-item"][data-status="in_progress"],[data-testid="tool-call-row"][aria-busy="true"]';
   const NATIVE_SPIN_SEL = '[data-testid="status-loading-spinner"],[data-testid="status-task-running"],[data-testid="task-running-spinner"],.animate-spin';
   const SELF_HIDE_SEL = '[data-ag-br-status-replaced="1"],[data-ag-br-swarm-hidden-native="1"],[data-ag-br-orig-icon-hidden="1"]';
-  const SCOPE_SEL = '[data-tiling-pane], [data-pane-id], [data-testid="conversation-view"]';
+  const SCOPE_SEL = '[data-tiling-pane], [data-pane-id], [data-testid="conversation-view"], [data-testid="subagent-tab-conversation"]';
+  const COMP_SEL = '[data-testid="agent-input-box"], [data-testid="subagent-tab-composer"], #antigravity\\.agentSidePanelInputBox';
+  const SEND_SEL = '[data-testid="send-button"], button[type="submit"]';
   const ED_SEL = '[contenteditable="true"], textarea';
   const VOICE_PILL_SEL = '[data-testid="voice-live-pill"]';
   const isSpin = (sp) => mods.swarmGlyphs?.isNativeSpinnerAlive ? mods.swarmGlyphs.isNativeSpinnerAlive(sp)
@@ -296,7 +303,7 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
           s.sr = 'abort'; cb.click(); setSt(s, 'settling', 'abort'); return;
         }
         if (s.st === 'ready' || s.st === 'steer') {
-          const sb = qs(box, '[data-testid="send-button"]');
+          const sb = qs(box, SEND_SEL);
           if (sb && !canClick(sb)) return;
           ctx.triggerSendRipple?.(box);
           if (sb) sb.click();
@@ -365,10 +372,12 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
 
     function syncDom() {
       if (dead || !doc?.querySelectorAll) return;
-      const bxs = Array.from(qa(doc, '[data-testid="agent-input-box"]')), al = new Set(bxs);
+      const rawBxs = Array.from(qa(doc, COMP_SEL));
+      const bxs = rawBxs.filter((b, i) => !rawBxs.some((o, j) => j !== i && b.contains?.(o)));
+      const al = new Set(bxs);
       for (const [b, s] of insts) if (!al.has(b) || !b.isConnected) { s.cleanup(); insts.delete(b); }
       for (const b of bxs) {
-        const nb = qs(b, '[data-testid="input-cancel-button"], [data-testid="stop-button"], [data-testid="send-button"]');
+        const nb = qs(b, `[data-testid="input-cancel-button"], [data-testid="stop-button"], ${SEND_SEL}`);
         const vp = qs(b, VOICE_PILL_SEL), vs = qs(b, '[data-testid="voice-start-button"]'), anc = nb || vp || vs;
         if (!anc?.parentElement) continue;
         let s = insts.get(b);
@@ -397,13 +406,14 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
       if (!red && !tr.on && pAge >= 0 && pAge < 280) { const u = pAge / 280; pls = -0.16 * Math.sin(u * Math.PI) * (1 - u * 0.35); }
       const br = !red && s.st === 'waiting' ? 0.028 * Math.sin(now * 0.0022) : (!red && s.st === 'voice' ? 0.022 * Math.sin(now * 0.0068) : 0);
       const eSc = Math.max(0.2, c.sc + tr.so + pls + br), eAx = Math.max(0.8, c.ax + tr.ao), eSq = Math.max(0.7, tr.sq);
-      const isW = s.st === 'steer' || eAx > 1.04, wv = isW ? '1' : '0';
+      const dpr = Math.min(Number(root.devicePixelRatio) || 1, 2);
+      const wideNow = s.st === 'steer' || eAx > 1.008 || (s.cv.width > Math.round(38 * dpr) && (c.ax > 1.008 || tr.on));
+      const wv = wideNow ? '1' : '0';
       if (ga(s.sl, 'data-orb-wide') !== wv) sa1(s.sl, 'data-orb-wide', wv);
-      const cw = isW ? 54 : 38, ch = 38, pr = ctx.getPreset(), pol = s.isH && pr === 'deep_night' ? 'dark' : ctx.getPolarity();
+      const cw = wideNow ? 54 : 38, ch = 38, pr = ctx.getPreset(), pol = s.isH && pr === 'deep_night' ? 'dark' : ctx.getPolarity();
       const hm = DORMANT_HOME[pol] || DORMANT_HOME.dark, dp = s.isH ? (hm[pr] || hm.terracotta) : (DORMANT_WS[pol] || DORMANT_WS.dark);
       const rA = red || dt <= 0 ? 1 : 1 - Math.exp(-dt / 110);
       s.rx += (s.tx - s.rx) * rA; s.ry += (s.ty - s.ry) * rA;
-      const dpr = Math.min(Number(root.devicePixelRatio) || 1, 2);
       const stIdl = s.st === 'idle' && !tr.on && !(pAge >= 0 && pAge < 360)
         && Math.abs(c.dm - 1) <= 0.005 && Math.abs(c.ax - 1) <= 0.005
         && Math.abs(s.rx) <= 0.002 && Math.abs(s.ry) <= 0.002 && Math.abs(s.tx) <= 0.002 && Math.abs(s.ty) <= 0.002;
@@ -469,7 +479,7 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
         return;
       }
       if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && String(ev.key || '').toLowerCase() === 'm') {
-        const tb = ev.target?.closest?.('[data-testid="agent-input-box"]') || doc.activeElement?.closest?.('[data-testid="agent-input-box"]') || insts.keys().next().value;
+        const tb = ev.target?.closest?.(COMP_SEL) || doc.activeElement?.closest?.(COMP_SEL) || insts.keys().next().value;
         if (!tb) return;
         const s = insts.get(tb), pl = qs(tb, VOICE_PILL_SEL);
         const ab = s?.st === 'voice'

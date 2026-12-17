@@ -3,7 +3,7 @@
   if (!root) return;
   const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
 
-  const OWNED = 'data-ag-prism-theme-pack-owned', HOLE_SEL = '[data-has-browser-hole="true"],[data-has-drawer-browser-hole="true"]', fin = Number.isFinite;
+  const OWNED = 'data-ag-prism-theme-pack-owned', HOLE_SEL = '[data-has-browser-hole="true"],[data-has-drawer-browser-hole="true"]', MAIN_HOLE_SEL = '[data-has-browser-hole="true"]', fin = Number.isFinite;
   const T = (s) => `[data-testid="${s}"]`, qs = (n, s) => n?.querySelector?.(s) || null, qsa = (n, s) => n?.querySelectorAll?.(s) || [];
   const sa = (n, k, v) => n?.setAttribute?.(k, String(v)), ga = (n, k) => n?.getAttribute?.(k) || '', ra = (n, k) => n?.removeAttribute?.(k);
   const sp = (n, k, v) => n?.style?.setProperty?.(k, String(v)), rect = (n) => n?.getBoundingClientRect?.() || null;
@@ -12,8 +12,16 @@
   const mkNode = (doc, t, c, a, txt) => { const n = doc.createElement(t); if (c) n.className = c; sa(n, OWNED, '1'); if (a) for (const [k, v] of Object.entries(a)) sa(n, k, v); if (txt != null) n.textContent = txt; return n; };
   const hasH = (n) => ga(n, 'data-has-browser-hole') === 'true' || ga(n, 'data-has-drawer-browser-hole') === 'true';
   const hasHole = (d) => Boolean(d && (hasH(d.documentElement) || hasH(d.body) || qs(d, HOLE_SEL)));
+  const hasMainHole = (d) => Boolean(d && (ga(d.documentElement, 'data-has-browser-hole') === 'true' || ga(d.body, 'data-has-browser-hole') === 'true' || qs(d, MAIN_HOLE_SEL)));
   const isMOff = (d) => { const h = d?.documentElement; return Boolean(h && (ga(h, 'data-ag-borealis-motion') === 'off' || ga(h, 'data-ag-cs-motion') === 'off' || ga(h, 'data-ag-cs-perf-mode') === 'performance')); };
-  const u = { OWNED, fin, T, qs, qsa, sa, ga, ra, sp, rect, clamp, pnow, addAll, mkNode, hasH, hasHole, isMOff };
+  const bindTpSurge = (getP) => {
+    const tp = root.__agPrismThemePack;
+    if (tp && !tp.getHomeSurgeState) {
+      tp.getHomeSurgeState = () => mods.homeSurge?.getDebugState?.() || null;
+      tp.triggerHomeSurge = (m, x, y, p, o) => { const pr = p || getP?.(); return m === 'return' ? mods.homeSurge?.playReturnBloom?.(pr, { x, y, ...(o || {}) }) : mods.homeSurge?.triggerSendBreakthrough?.(x, y, pr, o); };
+    }
+  };
+  const u = { OWNED, fin, T, qs, qsa, sa, ga, ra, sp, rect, clamp, pnow, addAll, mkNode, hasH, hasHole, hasMainHole, isMOff, bindTpSurge };
 
   const PERIOD_LABELS = { '7d': '近 7 天', '30d': '近 30 天', '26w': '近 26 周' }, WEEKDAY_SHORT = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
   const WINDOW_5H_MS = 18e6, Q_CLAUDE_RE = /claude|anthropic|gpt|openai/i, Q_GEMINI_RE = /gemini|google|neon|carbon|hydrogen|argon|orchestrator|wtu/i;
@@ -396,14 +404,28 @@
     };
   }
 
-  /* T-02: Persistent document.body Fullscreen M3E 3-Layer Giant Petals Surge (0fps idle, survives .agy-home unmount) */
+  /* T-02 / F-18: Persistent document.body Right-Stage M3E 3-Layer Giant Petals + finalBg Breakthrough & Return Surge */
   function createHomeSurgeController(getDoc) {
     const docRef = () => (typeof getDoc === 'function' ? getDoc() : root.document);
     const LY = [[0, 8, 0.095, 0.2], [0.14, 6, 0.088, 1.1], [0.28, 10, 0.072, 2.0]];
     const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-    let cv = null, ctx = null, raf = 0, anim = null, lastPreset = 'terracotta', lastOrigin = null, triggers = 0;
+    let cv = null, ctx = null, raf = 0, anim = null, lastPreset = 'terracotta', lastOrigin = null, triggers = 0, lastSurgeAt = 0, lastClip = null;
 
-    const blocked = (d) => !d?.body || d.hidden || isMOff(d) || hasHole(d);
+    const blocked = (d) => !d?.body || d.hidden || isMOff(d) || hasMainHole(d);
+    function stageClip(d, vw, vh) {
+      let lx = 0, ty = 46;
+      const sr = rect(qs(d, `${T('sidebar-split')} > div:first-child`));
+      if (sr && sr.width > 12 && sr.width < vw * 0.6) lx = Math.max(0, Math.round(sr.right > 0 ? sr.right : sr.width));
+      const tr = rect(qs(d, `${T('sidebar-split')} > div:last-child div.shrink-0[style*="height: 46px"]`) || qs(d, T('pane-titlebar-toolbar')) || qs(d, T('title-menu-bar')));
+      if (tr && tr.height >= 24 && tr.height <= 64) ty = Math.round(tr.bottom > 0 ? tr.bottom : tr.height);
+      const hr = rect(qs(d, '.agy-home') || qs(d, T('conversation-view')));
+      if (hr && hr.width > 160 && hr.height > 160) {
+        if (!lx && hr.left > 12 && hr.left < vw * 0.6) lx = Math.round(hr.left);
+        if (hr.top >= 24 && hr.top <= 64) ty = Math.round(hr.top);
+      }
+      if (vw <= 820 && lx > 72) lx = 0;
+      return { x: lx, y: ty, w: Math.max(120, vw - lx), h: Math.max(120, vh - ty) };
+    }
     function prep(d) {
       if (!d?.body) return null;
       if (!cv || cv.ownerDocument !== d) {
@@ -415,20 +437,21 @@
       const vw = Math.max(320, Number(root.innerWidth) || 1280), vh = Math.max(240, Number(root.innerHeight) || 800), dpr = Math.min(Number(root.devicePixelRatio) || 1, 2);
       const pw = Math.round(vw * dpr), ph = Math.round(vh * dpr);
       if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
-      return { vw, vh, dpr };
+      return { vw, vh, dpr, clip: stageClip(d, vw, vh) };
     }
-    function paintPetals(c, t, cols, cx, cy, vw, vh, rev) {
-      const maxR = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy)) + 160;
-      for (let li = 0; li < 3; li += 1) {
-        const [dl, pet, amp, rot] = LY[li], raw = clamp((t - dl) / (1 - dl), 0, 1), lu = rev ? 1 - raw : raw;
+    function paintPetals(c, t, cols, finalBg, cx, cy, cl, rev) {
+      const maxR = Math.hypot(Math.max(cx - cl.x, cl.x + cl.w - cx), Math.max(cy - cl.y, cl.y + cl.h - cy)) + 160;
+      const lys = rev ? LY : [...LY, [0.42, 8, 0.052, 2.9]];
+      for (let li = 0; li < lys.length; li += 1) {
+        const [dl, pet, amp, rot] = lys[li], raw = clamp((t - dl) / (1 - dl), 0, 1), lu = rev ? 1 - raw : raw;
         if (lu <= 0.005) continue;
-        const rad = (rev ? 0.14 + 0.86 * ease(lu) : ease(lu)) * maxR, aS = (1 - lu * 0.62) * amp, pts = [];
+        const rad = (rev ? 0.14 + 0.86 * ease(lu) : ease(lu)) * maxR, aS = (1 - lu * 0.62) * amp, ph = rev ? -raw * 1.2 : lu * 1.4, pts = [];
         for (let i = 0; i < 48; i += 1) {
-          const a = (i / 48) * Math.PI * 2, pw = Math.pow(Math.abs(Math.cos(a * pet * 0.5 + rot + (rev ? -raw * 1.2 : lu * 1.4))), 0.65);
+          const a = (i / 48) * Math.PI * 2, pw = Math.pow(Math.abs(Math.cos(a * pet * 0.5 + rot + ph)), 0.65);
           const r = rad * (1 - aS * 0.55 + aS * 1.25 * pw);
           pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
         }
-        c.fillStyle = cols[li] || cols[0]; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+        c.fillStyle = li < 3 ? (cols[li] || cols[0]) : finalBg; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
         for (let i = 0; i < 48; i += 1) {
           const p0 = pts[(i + 47) % 48], p1 = pts[i], p2 = pts[(i + 1) % 48], p3 = pts[(i + 2) % 48];
           c.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
@@ -441,34 +464,48 @@
       anim = null;
       if (ctx && cv) { try { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); } catch {} }
       if (cv?.style) cv.style.display = 'none';
+      const d = docRef(); if (d?.documentElement) ra(d.documentElement, 'data-ag-br-surge');
     }
     const finish = () => { const cb = anim?.cb; clear(); cb?.(); return false; };
     function draw(nowMs, forceU) {
       if (!anim) return false;
       const d = docRef(); if (blocked(d)) return finish();
       const dim = prep(d); if (!dim) { clear(); return false; }
-      const t = typeof forceU === 'number' ? forceU : clamp((nowMs - anim.t0) / anim.dur, 0, 1);
+      const t = typeof forceU === 'number' ? forceU : clamp((nowMs - anim.t0) / anim.dur, 0, 1), cl = (lastClip = dim.clip);
       if (ctx) {
         ctx.save(); ctx.setTransform(dim.dpr, 0, 0, dim.dpr, 0, 0); ctx.clearRect(0, 0, dim.vw, dim.vh);
-        if (anim.rev) { ctx.globalAlpha = (1 - ease(t)) * 0.92; paintPetals(ctx, t, anim.cols, anim.ox, anim.oy, dim.vw, dim.vh, true); }
-        else if (t < 0.54) { ctx.globalAlpha = 1; paintPetals(ctx, clamp(t / 0.54, 0, 1), anim.cols, anim.ox, anim.oy, dim.vw, dim.vh, false); }
-        else { ctx.globalAlpha = 1 - ease(clamp((t - 0.54) / 0.46, 0, 1)); paintPetals(ctx, 1, anim.cols, anim.ox, anim.oy, dim.vw, dim.vh, false); }
+        if (ctx.rect && ctx.clip) { ctx.beginPath(); ctx.rect(cl.x, cl.y, cl.w, cl.h); ctx.clip(); }
+        if (anim.rev) {
+          ctx.globalAlpha = (1 - ease(t)) * 0.94;
+          paintPetals(ctx, t, anim.cols, anim.finalBg, anim.ox, anim.oy, cl, true);
+        } else if (t < 0.58) {
+          const bU = clamp(t / 0.58, 0, 1);
+          if (bU > 0.25) { ctx.globalAlpha = clamp((bU - 0.25) / 0.45, 0, 1) * 0.96; ctx.fillStyle = anim.finalBg; ctx.fillRect?.(cl.x, cl.y, cl.w, cl.h); }
+          ctx.globalAlpha = 1; paintPetals(ctx, bU, anim.cols, anim.finalBg, anim.ox, anim.oy, cl, false);
+        } else {
+          ctx.globalAlpha = 1 - ease(clamp((t - 0.58) / 0.42, 0, 1));
+          ctx.fillStyle = anim.finalBg; ctx.fillRect?.(cl.x, cl.y, cl.w, cl.h);
+          paintPetals(ctx, 1, anim.cols, anim.finalBg, anim.ox, anim.oy, cl, false);
+        }
         ctx.restore();
       }
       return t >= 1 ? finish() : true;
     }
     function kick(rev, ox, oy, preset, opts) {
       const o = preset && typeof preset === 'object' ? preset : (opts || {}), pIn = typeof preset === 'string' ? preset : o.preset;
-      const d = docRef(), pid = ga(d?.documentElement, 'data-ag-borealis-polarity') === 'dark' ? 'deep_night' : normalizePresetId(pIn || ga(d?.documentElement, 'data-ag-borealis-preset') || lastPreset);
+      const d = docRef(), isDark = ga(d?.documentElement, 'data-ag-borealis-polarity') === 'dark';
+      const pid = isDark ? 'deep_night' : normalizePresetId(pIn || ga(d?.documentElement, 'data-ag-borealis-preset') || lastPreset);
       lastPreset = pid;
       if (blocked(d)) { o.onComplete?.(); return false; }
       const dim = prep(d); if (!dim) { o.onComplete?.(); return false; }
-      const s = resolveStudio(pid), cx = fin(ox) ? ox : (fin(o.x) ? o.x : dim.vw * 0.6), cy = fin(oy) ? oy : (fin(o.y) ? o.y : dim.vh * 0.34);
-      lastOrigin = { x: Math.round(cx), y: Math.round(cy) }; triggers += 1;
+      const cl = (lastClip = dim.clip), s = resolveStudio(pid);
+      const cx = fin(ox) ? ox : (fin(o.x) ? o.x : cl.x + cl.w * 0.56), cy = fin(oy) ? oy : (fin(o.y) ? o.y : cl.y + cl.h * 0.34);
+      lastOrigin = { x: Math.round(cx), y: Math.round(cy) }; triggers += 1; lastSurgeAt = Date.now();
       if (raf) { root.cancelAnimationFrame?.(raf); raf = 0; }
-      cv.style.display = 'block';
-      anim = { rev, ox: cx, oy: cy, t0: pnow(), dur: Math.max(200, Number(o.durationMs) || (rev ? 420 : 540)), cols: rev ? [s.fluid.leftArch, s.fluid.podiumColor, s.fluid.baseBg] : s.fluid.surgeM3E, cb: typeof o.onComplete === 'function' ? o.onComplete : null };
-      draw(anim.t0, rev ? 0.02 : 0.06);
+      cv.style.display = 'block'; sa(d?.documentElement, 'data-ag-br-surge', rev ? 'return' : 'send');
+      const finalBg = o.finalBg || (isDark || pid === 'deep_night' ? '#0e111a' : '#faf9f7');
+      anim = { rev, ox: cx, oy: cy, t0: pnow(), dur: Math.max(200, Number(o.durationMs) || (rev ? 440 : 580)), cols: rev ? [s.fluid.leftArch, s.fluid.podiumColor, s.fluid.baseBg] : s.fluid.surgeM3E, finalBg, cb: typeof o.onComplete === 'function' ? o.onComplete : null };
+      draw(anim.t0, rev ? 0.02 : 0.08);
       if (typeof root.requestAnimationFrame === 'function') { const tick = (ts) => { raf = 0; if (draw(ts)) raf = root.requestAnimationFrame(tick); }; raf = root.requestAnimationFrame(tick); }
       else { clear(); o.onComplete?.(); }
       return true;
@@ -477,7 +514,7 @@
       triggerSendBreakthrough: (x, y, preset, opts) => kick(false, x, y, preset, opts),
       playReturnBloom: (preset, opts) => kick(true, opts?.x, opts?.y, preset, opts),
       clear, isActive: () => Boolean(anim),
-      getDebugState: () => ({ active: Boolean(anim), mode: anim ? (anim.rev ? 'return' : 'send') : null, lastPreset, lastOrigin, triggerCount: triggers, canvasMounted: Boolean(cv && cv.isConnected) }),
+      getDebugState: () => ({ active: Boolean(anim), mode: anim ? (anim.rev ? 'return' : 'send') : null, lastPreset, lastOrigin, lastClip, triggerCount: triggers, surgeCount: triggers, lastSurgeAt, canvasMounted: Boolean(cv && cv.isConnected) }),
       destroy() { clear(); cv?.remove?.(); cv = null; ctx = null; },
     };
   }
@@ -485,4 +522,6 @@
   mods.homeHelpers = { u, PRESET_IDS, PRESET_SPECS, CLOCK_SHAPES, CLOCK_SHAPE_LABELS, SKIN_LIGHT_WHIP_RGB, normalizePresetId, normalizeClockShape, resolveStudio, buildClockPath, interpolateClockPath, computeAnalogDotAvoidDeg, createWingPianoController, createHomeSurgeController };
   mods.homeSurge = mods.homeSurge || createHomeSurgeController();
   mods.createHomeStatsPopoversController = createHomeStatsPopoversController;
+  root.__agPrismBorealisHomeSurge = mods.homeSurge;
+  bindTpSurge();
 })(typeof window !== 'undefined' ? window : globalThis);

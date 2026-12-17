@@ -58,7 +58,7 @@
     for (const m of qsa(doc, MENU_SEL)) { if (!m || m.hidden || m.isConnected === false || m.style?.display === 'none' || m.style?.visibility === 'hidden') continue; const rs = m.getClientRects?.(); if (!rs || rs.length > 0) return true; }
     return false;
   }
-  const isValidHomeEnter = (doc, box, ev) => Boolean(ev && box && ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.isComposing && ev.keyCode !== 229 && !ev.defaultPrevented && !isCandidateMenuOpen(doc) && ev.target?.closest?.(ED_SEL));
+  const isValidHomeEnter = (doc, box, ev) => Boolean(ev && box && ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.isComposing && ev.keyCode !== 229 && !isCandidateMenuOpen(doc) && (ev.target?.closest?.(ED_SEL) || box.contains?.(ev.target)));
   function writeComposerDraft(doc, box, text) {
     const ed = findComposerEditor(box); if (!ed || typeof text !== 'string' || !text) return false;
     const foc = () => { try { ed.focus?.({ preventScroll: true }); } catch { try { ed.focus?.(); } catch {} } };

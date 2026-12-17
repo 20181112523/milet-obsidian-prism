@@ -11,6 +11,8 @@ html[data-ag-theme-id="borealis"]{
       --ag-borealis-home-bg:#f6efe7;--ag-borealis-home-ink-1:#221a17;--ag-borealis-home-ink-2:#221a17b3;--ag-borealis-home-ink-3:#221a1780;
       --ag-borealis-home-composer:#fff;--ag-borealis-home-pill:#f9f4ee;--ag-borealis-home-pill-hover:#fff;--ag-borealis-home-hover:#221a170f;--ag-borealis-home-track:#221a1717;
       --ag-borealis-home-rail-bg:#faf6f1;--ag-borealis-home-rail-pill:#f1e6da;--ag-borealis-home-rail-hover:#3d261d0e;
+      --hrp:#e7d7c5;--hrc:#f2e9df;--hrch:#fdfaf6;--hrcs:inset 0 0 0 1px #3d261d14;--hrcsh:inset 0 0 0 1px #3d261d1c,0 2px 6px #3824180f;
+      --wsn:#f2e5d7;--wsnh:#ebd9c6;--wsni:#2b1d16;--wsns:inset 0 0 0 1px #6e3d2014;
       --ag-borealis-home-clock-bg:#f0d5bc;--ag-borealis-home-clock-ink:#2d1d17;--ag-borealis-home-clock-accent:#3a6fe6;--ag-borealis-home-accent:#3a6fe6;
       --ag-borealis-home-shadow-e1:0 6px 16px -8px #3824181a,0 1px 3px #3824180a;
       --ag-borealis-home-shadow-e2:0 16px 38px -16px #3824181f,0 2px 7px #3824180b;
@@ -24,6 +26,8 @@ html[data-ag-theme-id="borealis"]{
       --ag-borealis-home-bg:#ecf7f2;--ag-borealis-home-ink-1:#132b25;--ag-borealis-home-ink-2:#132b25b3;--ag-borealis-home-ink-3:#132b2580;
       --ag-borealis-home-composer:#fff;--ag-borealis-home-pill:#f3faf7;--ag-borealis-home-pill-hover:#fff;--ag-borealis-home-hover:#132b250f;--ag-borealis-home-track:#132b2517;
       --ag-borealis-home-rail-bg:#f5fbf8;--ag-borealis-home-rail-pill:#e0f2ea;--ag-borealis-home-rail-hover:#132b250e;
+      --hrp:#cfe9dd;--hrc:#e6f3ed;--hrch:#f9fdfb;--hrcs:inset 0 0 0 1px #132b2514;--hrcsh:inset 0 0 0 1px #132b251c,0 2px 6px #18342e0f;
+      --wsn:#dff1ea;--wsnh:#d1eae0;--wsni:#132c25;--wsns:inset 0 0 0 1px #134a3a14;
       --ag-borealis-home-clock-bg:#c6ebdd;--ag-borealis-home-clock-ink:#14352b;--ag-borealis-home-clock-accent:#1d8f78;--ag-borealis-home-accent:#24967b;
       --ag-borealis-home-shadow-e1:0 6px 16px -8px #18342e1a,0 1px 3px #18342e0a;
       --ag-borealis-home-shadow-e2:0 16px 38px -16px #18342e1f,0 2px 7px #18342e0b;
@@ -37,6 +41,8 @@ html[data-ag-theme-id="borealis"]{
       --ag-borealis-home-bg:#f3eefa;--ag-borealis-home-ink-1:#1e1733;--ag-borealis-home-ink-2:#1e1733c7;--ag-borealis-home-ink-3:#1e17338f;
       --ag-borealis-home-composer:#fff;--ag-borealis-home-pill:#f8f4fc;--ag-borealis-home-pill-hover:#fff;--ag-borealis-home-hover:#1e17330f;--ag-borealis-home-track:#1e173317;
       --ag-borealis-home-rail-bg:#f9f6fd;--ag-borealis-home-rail-pill:#ece4f8;--ag-borealis-home-rail-hover:#2d24580e;
+      --hrp:#e0d3f4;--hrc:#efe8f9;--hrch:#fcfaff;--hrcs:inset 0 0 0 1px #2d245814;--hrcsh:inset 0 0 0 1px #2d24581c,0 2px 6px #2d24580f;
+      --wsn:#eae2f8;--wsnh:#e0d5f5;--wsni:#211838;--wsns:inset 0 0 0 1px #3e277814;
       --ag-borealis-home-clock-bg:#dfd1fa;--ag-borealis-home-clock-ink:#24193d;--ag-borealis-home-clock-accent:#6d4de8;--ag-borealis-home-accent:#7c5ee2;
       --ag-borealis-home-shadow-e1:0 6px 16px -8px #2d24581a,0 1px 3px #2d24580a;
       --ag-borealis-home-shadow-e2:0 16px 38px -16px #2d24581f,0 2px 7px #2d24580b;
@@ -51,6 +57,7 @@ html[data-ag-theme-id="borealis"]{
     --ag-borealis-home-bg:#060810;--ag-borealis-home-ink-1:#f4f7ff;--ag-borealis-home-ink-2:#f4f7ffb8;--ag-borealis-home-ink-3:#f4f7ff80;
     --ag-borealis-home-composer:#141b30;--ag-borealis-home-pill:#101627;--ag-borealis-home-pill-hover:#18213b;--ag-borealis-home-hover:#f4f7ff14;--ag-borealis-home-track:#f4f7ff1c;
     --ag-borealis-home-rail-bg:#0f1424;--ag-borealis-home-rail-pill:#19223d;--ag-borealis-home-rail-hover:#f4f7ff14;
+    --hrp:#222e52;--hrc:#161e34;--hrch:#1f2a47;--hrcs:inset 0 0 0 1px #f4f7ff16;--hrcsh:inset 0 0 0 1px #f4f7ff22,0 2px 6px #02061447;
     --ag-borealis-home-clock-bg:#16244a;--ag-borealis-home-clock-ink:#eef3ff;--ag-borealis-home-clock-accent:#5ce1f6;--ag-borealis-home-accent:#1ec2d6;
     --ag-borealis-home-shadow-e1:0 8px 20px -6px #02061470,0 1px 4px #0206143d;
     --ag-borealis-home-shadow-e2:0 18px 44px -10px #02061494,0 2px 8px #0206144d;
@@ -87,7 +94,8 @@ html[data-ag-theme-id="borealis"]{
         &>span:not(.truncate),&>span:not(.truncate)>span:not(.truncate){display:inline-flex!important;align-items:center!important;justify-content:center!important;opacity:1!important;visibility:visible!important;color:var(--h1)!important}
       }
     }
-    & [data-testid="sidebar-split"]>div:first-child [data-testid="new-conversation-button"]{background-color:var(--ag-borealis-home-rail-pill)!important;color:var(--h1)!important}
+    & [data-testid="sidebar-split"]>div:first-child [data-testid="new-conversation-button"]{background-color:var(--ag-borealis-home-rail-pill)!important;color:var(--h1)!important;box-shadow:none!important;margin-bottom:0!important}
+    & [data-testid="sidebar-split"]>div:first-child [data-testid="new-conversation-button"]:hover{background-color:var(--hrp)!important}
     &:not(#_):not(#_):not(#_):not(#_){
       &[data-has-browser-hole="true"],&[data-has-drawer-browser-hole="true"],&>body[data-has-browser-hole="true"],&>body[data-has-drawer-browser-hole="true"]{background:0 0!important}
       &:is([data-has-browser-hole="true"],[data-has-drawer-browser-hole="true"]),&>body:is([data-has-browser-hole="true"],[data-has-drawer-browser-hole="true"]){

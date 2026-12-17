@@ -789,11 +789,12 @@ test('Round 13 Phase A: userProfile contract, borealis-client Dirty-Zone Router,
     assert.ok(idxProfile < list.indexOf('vendor/borealis/borealis-account-hero.js'));
   }
 
-  // 1) userProfile singleton store cache, custom avatar storage + privacy gate
+  // 1) userProfile singleton store cache, official avatar + privacy gate (0 custom avatar)
   const profileSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-user-profile.js'), 'utf8');
   assert.ok(Buffer.byteLength(profileSrc, 'utf8') <= 10240);
   const storeMap = new Map();
   let getStateCalls = 0;
+  const officialAv = 'https://lh3.googleusercontent.com/a/official-avatar';
   const fakeStore = {
     getState: () => {
       getStateCalls += 1;
@@ -801,6 +802,7 @@ test('Round 13 Phase A: userProfile contract, borealis-client Dirty-Zone Router,
         userStatus: {
           name: 'Lorina Nakasone',
           email: 'lorinanakasone@gmail.com',
+          avatarUrl: officialAv,
           hideNameAndEmail: false,
           userTier: { name: 'Google AI Ultra' },
         },
@@ -831,19 +833,19 @@ test('Round 13 Phase A: userProfile contract, borealis-client Dirty-Zone Router,
   assert.equal(p1.initial1, 'L');
   assert.equal(p1.plans[0], 'Google AI Ultra');
   assert.equal(p1.privacyHidden, false);
-  // Store stays cached across calls even when DOM query returns empty
+  assert.equal(p1.avatarUrl, officialAv);
+  assert.equal(p1.effectiveAvatarUrl, officialAv);
+  assert.equal(up.pickCustomAvatar, undefined);
+  assert.equal(up.clearCustomAvatar, undefined);
+  assert.equal(up.getCustomAvatar, undefined);
+  assert.equal(up.onAvatarChange, undefined);
+  assert.equal(up.STORAGE_KEY, undefined);
+  // Store stays cached across calls even when DOM query returns empty; stale custom storage is ignored
   doc.querySelectorAll = () => [];
-  const fakeDataUrl = 'data:image/webp;base64,' + 'A'.repeat(32);
-  storeMap.set(up.STORAGE_KEY, fakeDataUrl);
-  const eventsSeen = [];
-  const unsub = up.onAvatarChange((u) => eventsSeen.push(u));
+  storeMap.set('ag_br_custom_avatar_v1', 'data:image/webp;base64,' + 'A'.repeat(32));
   const p2 = up.getProfile(doc);
-  assert.equal(p2.effectiveAvatarUrl, fakeDataUrl);
+  assert.equal(p2.effectiveAvatarUrl, officialAv);
   assert.ok(getStateCalls >= 2);
-  up.clearCustomAvatar(doc);
-  assert.equal(up.getCustomAvatar(), '');
-  assert.deepEqual(eventsSeen, ['']);
-  unsub();
 
   // 2) borealis-client Dirty-Zone Router: body MO drops 'style', conversation mutation skips sidebar/home/settings/actionOrb
   const clientSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-client.js'), 'utf8');
@@ -1551,4 +1553,574 @@ test('R22 regression lock: Model Picker 4th effort tier is XHigh, every hand-wri
   const expr = ch30.buildThemePackChannel({ ...cdp.DEFAULT_CONFIG, themeId: 'borealis', borealisHomePreset: 'terracotta' }, { rootDir: ROOT, noCache: true });
   const bytes = Buffer.byteLength(expr, 'utf8');
   assert.ok(bytes < 1920000, `Ch30 themePack must stay < 1,920,000 B, got ${bytes} B`);
+});
+
+test('F-03/F-04/F-05 JS fixes: 0 custom avatar, menu/hover dual icons preserve chevron-right, and scrollbar scroll MO zero-churn', async () => {
+  // F-05: no custom avatar upload/storage/reset artifacts across Borealis JS
+  for (const rel of ['vendor/borealis/borealis-user-profile.js', 'vendor/borealis/borealis-account-hero.js', 'vendor/borealis/borealis-quick-settings.js', 'vendor/borealis/borealis-icons-status.js']) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.equal(/ag_br_custom_avatar|pickCustomAvatar|clearCustomAvatar|onAvatarChange|ag-br-avatar-change|borealis-avatar-upload|borealis-avatar-reset|borealis-qs-avatar/.test(src), false, `${rel} must not contain custom avatar code`);
+  }
+
+  // Minimal DOM helper to exercise borealis-icon-kit menu + hover action behavior
+  const mkNode = (tag, attrs = {}, text = '') => {
+    const stMap = new Map();
+    const el = {
+      nodeType: 1, tagName: tag.toUpperCase(), _attrs: new Map(Object.entries(attrs).map(([k, v]) => [k, String(v)])),
+      _kids: [], parentNode: null, parentElement: null, isConnected: true, hidden: false,
+      textContent: text,
+      style: {
+        setProperty(k, v, p) { stMap.set(k, p ? `${v}!${p}` : String(v)); },
+        removeProperty(k) { stMap.delete(k); },
+        getPropertyValue(k) { return stMap.get(k) || ''; },
+      },
+      get children() { return this._kids; },
+      get firstChild() { return this._kids[0] || null; },
+      get lastElementChild() { return this._kids[this._kids.length - 1] || null; },
+      get className() { return this._attrs.get('class') || ''; },
+      set className(v) { this._attrs.set('class', String(v)); },
+      getAttribute(k) { return k === 'class' ? this.className || null : (this._attrs.get(k) ?? null); },
+      setAttribute(k, v) { this._attrs.set(k, String(v)); },
+      removeAttribute(k) { this._attrs.delete(k); },
+      hasAttribute(k) { return this._attrs.has(k); },
+      appendChild(c) { c.parentNode = c.parentElement = this; this._kids.push(c); return c; },
+      insertBefore(c, ref) {
+        c.parentNode = c.parentElement = this;
+        const i = ref ? this._kids.indexOf(ref) : -1;
+        if (i >= 0) this._kids.splice(i, 0, c); else this._kids.push(c);
+        return c;
+      },
+      remove() {
+        if (!this.parentNode) return;
+        const i = this.parentNode._kids.indexOf(this);
+        if (i >= 0) this.parentNode._kids.splice(i, 1);
+        this.parentNode = this.parentElement = null;
+      },
+      matches(sel) {
+        const parts = sel.split(',');
+        for (const raw of parts) {
+          const s = raw.trim();
+          if (!s) continue;
+          if (s === 'svg' && this.tagName === 'SVG') return true;
+          if (s === 'button' && this.tagName === 'BUTTON') return true;
+          if (s === '[role="menuitem"]' && this.getAttribute('role') === 'menuitem') return true;
+          if (s === '[data-testid="conversation-row-sidebar"] button' && this.tagName === 'BUTTON' && this.closest('[data-testid="conversation-row-sidebar"]')) return true;
+          if (s === '[role="menu"] [role="menuitem"]' && this.getAttribute('role') === 'menuitem' && this.closest('[role="menu"]')) return true;
+          if (s === '[data-base-ui-portal] [role="menuitem"]' && this.getAttribute('role') === 'menuitem' && this.closest('[data-base-ui-portal]')) return true;
+          if (s === '[data-testid*="overlay-scrollbar"]' && (this.getAttribute('data-testid') || '').includes('overlay-scrollbar')) return true;
+          if (s.startsWith('.') && this.className.split(/\s+/).includes(s.slice(1).split('.')[0])) return true;
+          const am = s.match(/^\[([a-z0-9-]+)(?:="([^"]*)")?\]$/i);
+          if (am && (am[2] === undefined ? this.hasAttribute(am[1]) : this.getAttribute(am[1]) === am[2])) return true;
+        }
+        return false;
+      },
+      closest(sel) {
+        for (let cur = this; cur; cur = cur.parentElement) if (cur.matches(sel)) return cur;
+        return null;
+      },
+      querySelectorAll(sel) {
+        const out = [];
+        const walk = (n) => {
+          for (const c of n._kids) {
+            if (c.matches(sel)) out.push(c);
+            walk(c);
+          }
+        };
+        walk(this);
+        return out;
+      },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+    };
+    return el;
+  };
+
+  // F-04: Menu items get Borealis dual glyphs while preserving trailing submenu chevron SVG
+  const ikSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-icon-kit.js'), 'utf8');
+  const rootEl = mkNode('html');
+  const bodyEl = mkNode('body');
+  const portal = mkNode('div', { 'data-base-ui-portal': '' });
+  const menu = mkNode('div', { role: 'menu' });
+  const copyLead = mkNode('svg', { width: '16', height: '16', class: 'shrink-0' });
+  const copyChev = mkNode('svg', { width: '14', height: '14', class: 'lucide-chevron-right' });
+  const copyItem = mkNode('div', { role: 'menuitem', 'data-testid': 'conversation-copy-submenu' }, 'Copy');
+  copyItem.appendChild(copyLead); copyItem.appendChild(copyChev);
+  const archSvg = mkNode('svg', { width: '16', height: '16' });
+  const archItem = mkNode('div', { role: 'menuitem', 'data-testid': 'conversation-archive-menu-item' }, 'Archive');
+  archItem.appendChild(archSvg);
+  const pinProjSvg = mkNode('svg', { width: '16', height: '16' });
+  const pinProjItem = mkNode('div', { role: 'menuitem' }, 'Pin Entire Project');
+  pinProjItem.appendChild(pinProjSvg);
+  menu.appendChild(copyItem); menu.appendChild(archItem); menu.appendChild(pinProjItem);
+  portal.appendChild(menu); bodyEl.appendChild(portal);
+
+  const row = mkNode('div', { 'data-testid': 'conversation-row-sidebar' });
+  const rowTitleBtn = mkNode('button', {}, 'Fix archive pipeline');
+  const rowHoverArch = mkNode('button', { 'aria-label': 'Archive' });
+  rowHoverArch.appendChild(mkNode('svg', { width: '14', height: '14' }));
+  row.appendChild(rowTitleBtn); row.appendChild(rowHoverArch);
+  bodyEl.appendChild(row);
+
+  const ikDoc = {
+    documentElement: rootEl,
+    body: bodyEl,
+    createElement: (t) => mkNode(t),
+    createElementNS: (_ns, t) => mkNode(t),
+    querySelectorAll: (s) => bodyEl.querySelectorAll(s),
+    querySelector: (s) => bodyEl.querySelector(s),
+  };
+  const ikWin = { document: ikDoc, __agPrismBorealisModules: {} };
+  const ikCtx = vm.createContext({ window: ikWin, globalThis: ikWin, document: ikDoc, Object, Array, Set, Map, String, Boolean, Number, RegExp });
+  ikCtx.globalThis = ikWin;
+  vm.runInContext(ikSrc, ikCtx);
+  const ikCtrl = ikWin.__agPrismBorealisModules.createIconKitController(ikDoc);
+  ikCtrl.sync('light', portal);
+  ikCtrl.sync('light', row);
+  assert.equal(copyLead.getAttribute('data-ag-br-orig-icon-hidden'), '1', 'leading action svg must be hidden');
+  assert.equal(copyChev.getAttribute('data-ag-br-orig-icon-hidden'), null, 'trailing submenu chevron must remain visible');
+  assert.equal(copyItem.querySelector('[data-micro-dual]')?.getAttribute('data-micro-dual'), 'copy');
+  assert.equal(archItem.querySelector('[data-micro-dual]')?.getAttribute('data-micro-dual'), 'archive');
+  assert.equal(pinProjItem.querySelector('[data-micro-dual]')?.getAttribute('data-micro-dual'), 'folder-pin');
+  assert.equal(rowHoverArch.querySelector('[data-micro-dual]')?.getAttribute('data-micro-dual'), 'archive');
+  assert.equal(rowTitleBtn.querySelector('[data-micro-dual]'), null, 'conversation title button must not match action icon');
+  ikCtrl.destroy();
+
+  // F-03: borealis-client MO skips overlay-scrollbar & wrapper class churn while fast-routing portal menus
+  const clientSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-client.js'), 'utf8');
+  let moFn = null;
+  class SpyMO {
+    constructor(cb) { moFn = cb; }
+    observe() {}
+    disconnect() {}
+  }
+  const sbRoot = mkNode('div', { 'data-testid': 'conversation-list-sidebar' });
+  const sbRow = mkNode('div', { 'data-testid': 'conversation-row-sidebar' });
+  const sbWrap = mkNode('div', { class: 'w-full relative' });
+  const sbBar = mkNode('div', { 'data-testid': 'overlay-scrollbar' });
+  sbWrap.appendChild(sbRow);
+  sbRoot.appendChild(sbWrap);
+  sbRoot.appendChild(sbBar);
+  bodyEl.appendChild(sbRoot);
+
+  const timers = [];
+  const calls = { ik: [], sb: 0 };
+  const clDoc = {
+    hidden: false,
+    documentElement: { ...rootEl, setAttribute() {}, getAttribute: () => null, removeAttribute() {}, attributes: [] },
+    body: { ...bodyEl, getAttribute: () => null },
+    getElementById: () => null,
+    createElement: (t) => mkNode(t),
+    querySelectorAll: (s) => bodyEl.querySelectorAll(s),
+    querySelector: (s) => bodyEl.querySelector(s),
+  };
+  const clWin = {
+    document: clDoc,
+    MutationObserver: SpyMO,
+    requestAnimationFrame: (fn) => { timers.push(fn); return timers.length; },
+    cancelAnimationFrame() {},
+    setTimeout: (fn) => { timers.push(fn); return timers.length; },
+    clearTimeout() {},
+    __agPrismBorealisModules: {
+      createIconKitController: () => ({ sync: (_p, sc) => calls.ik.push(sc || null), setSuspended() {}, destroy() {} }),
+      createIconsStatusController: () => ({ sync: () => { calls.sb += 1; }, setSuspended() {}, destroy() {} }),
+    },
+  };
+  const clCtx = vm.createContext({ window: clWin, globalThis: clWin, document: clDoc, Object, Array, Set, Map, String, Number, Boolean, RegExp, Date });
+  clCtx.globalThis = clWin;
+  vm.runInContext(clientSrc, clCtx);
+  clWin.__agPrismBorealis.init({ borealisHomePreset: 'terracotta' });
+  while (timers.length) timers.shift()();
+  const baseIk = calls.ik.length, baseSb = calls.sb;
+  moFn([
+    { type: 'attributes', attributeName: 'class', target: sbBar },
+    { type: 'attributes', attributeName: 'class', target: sbWrap },
+    { type: 'childList', target: sbWrap, addedNodes: [sbBar], removedNodes: [] },
+  ]);
+  while (timers.length) timers.shift()();
+  assert.equal(calls.ik.length, baseIk, 'overlay-scrollbar and wrapper class noise must not trigger iconKit');
+  assert.equal(calls.sb, baseSb, 'overlay-scrollbar and wrapper class noise must not trigger iconsStatus');
+  moFn([{ type: 'childList', target: clDoc.body, addedNodes: [portal], removedNodes: [] }]);
+  await Promise.resolve();
+  while (timers.length) timers.shift()();
+  await Promise.resolve();
+  assert.ok(calls.ik.includes(portal), 'portal menu mount must fast-route to iconKit with portal scope');
+  assert.equal(calls.sb, baseSb, 'portal menu fast-path must not unnecessarily run iconsStatus');
+  clWin.__agPrismBorealis.destroy();
+});
+
+test('F-15 deadlock guard: shutdown/disable cleans DOM via stop(true), detachAll(true) never hangs on dead CDP, and REMOVE_EXPRESSION purges all Borealis artifacts', async () => {
+  const { pathToFileURL } = await import('node:url');
+  const { SessionRegistry } = await import(pathToFileURL(path.join(ROOT, 'src', 'daemon', 'session-registry.mjs')).href);
+  const { DaemonLoop } = await import(pathToFileURL(path.join(ROOT, 'src', 'daemon', 'daemon-loop.mjs')).href);
+  const { configureManagedDaemon } = await import(pathToFileURL(path.join(ROOT, 'scripts', 'agy-dock-entry.mjs')).href);
+
+  // 1) agy-dock-entry shutdown path must call daemon.stop(true)
+  const dockEntrySrc = fs.readFileSync(path.join(ROOT, 'scripts', 'agy-dock-entry.mjs'), 'utf8');
+  assert.match(dockEntrySrc, /daemon\.stop\(\s*true\b/);
+
+  // 2) SessionRegistry.detachAll(true) evaluates REMOVE_EXPRESSION concurrently and enforces bounded timeout on hung CDP
+  const evalExprs = [];
+  let closedHealthy = false;
+  let closedHung = false;
+  const reg = new SessionRegistry({
+    getCdp: () => cdp,
+    onDetachAllSwarmSessions: async () => {},
+    onTeardownEntry: async () => {},
+    onCleanupSwarmSubFrames: async () => {},
+    onSyncIsolatedHostI18n: async () => {},
+    log: () => {},
+    redact: (s) => s,
+  });
+  reg.sessions.set('ws://healthy', {
+    targetId: 't-ok',
+    session: {
+      closed: false,
+      evaluate: async (expr) => { evalExprs.push(expr); return { ok: true }; },
+      close() { closedHealthy = true; this.closed = true; },
+    },
+  });
+  reg.sessions.set('ws://hung', {
+    targetId: 't-hung',
+    session: {
+      closed: false,
+      evaluate: () => new Promise(() => {}),
+      close() { closedHung = true; this.closed = true; },
+    },
+  });
+  const t0 = Date.now();
+  await reg.detachAll(true);
+  const elapsedMs = Date.now() - t0;
+  assert.equal(evalExprs.length, 1, 'healthy session must run REMOVE_EXPRESSION');
+  assert.equal(evalExprs[0], cdp.REMOVE_EXPRESSION);
+  assert.equal(closedHealthy, true);
+  assert.equal(closedHung, true);
+  assert.equal(reg.sessions.size, 0);
+  assert.ok(elapsedMs < 3200, `detachAll(true) must stay bounded when a session hangs (got ${elapsedMs}ms)`);
+
+  // 3) configureManagedDaemon detects explicit host disable and DaemonLoop.tick runs _detachAll(true)
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-f15-cfg-'));
+  const hostConfigPath = path.join(tmpDir, 'config.json');
+  try {
+    fs.writeFileSync(hostConfigPath, JSON.stringify({ plugins: { 'obsidian-prism': { enabled: false } } }), 'utf8');
+    let detachedCleanFlag = null;
+    const fakeLoop = new DaemonLoop({
+      getCdp: () => cdp,
+      sessionRegistry: {
+        sessions: new Map([['ws://1', {}]]),
+        browserSession: null,
+        hostFsmState: 'IDLE',
+      },
+      channelOrchestrator: { swarmManager: { swarmSessions: new Map() } },
+      relaunchGuard: { _noPortSinceMs: 0, _hasActiveCdpPort: false },
+      invokeIsCurrentOwner: () => true,
+      invokeDetachAll: async (clean) => { detachedCleanFlag = clean; },
+      invokeStop: async () => {},
+    });
+    const fakeDaemon = { daemonLoop: fakeLoop, enabledCheck: () => true };
+    configureManagedDaemon(fakeDaemon, '1.0.8', { hostConfigPath });
+    assert.equal(fakeDaemon.enabledCheck(), false);
+    fakeLoop.running = true;
+    const tickRes = await fakeLoop.tick();
+    assert.equal(tickRes.disabled, true);
+    assert.equal(detachedCleanFlag, true, 'explicit disable must invoke _detachAll(true)');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  // 4) REMOVE_EXPRESSION thoroughly purges ThemePack + Borealis CSS, runtime, attributes, owned/ag-br-* nodes, shadow styles & restores hidden native icons
+  let tpDestroyed = 0;
+  let brDestroyed = 0;
+  let revoked = 0;
+  const makeFakeEl = (id = '', cls = '', attrs = {}, sr = null) => {
+    const aMap = new Map(Object.entries(attrs).map(([k, v]) => [k, String(v)]));
+    if (id) aMap.set('id', id);
+    if (cls) aMap.set('class', cls);
+    return {
+      removed: false,
+      hidden: Boolean(aMap.has('hidden')),
+      shadowRoot: sr,
+      style: { removeProperty() {} },
+      get id() { return aMap.get('id') || ''; },
+      get className() { return aMap.get('class') || ''; },
+      get attributes() { return [...aMap.entries()].map(([name, value]) => ({ name, value })); },
+      getAttribute(k) { return aMap.get(k) ?? null; },
+      hasAttribute(k) { return aMap.has(k); },
+      removeAttribute(k) { aMap.delete(k); },
+      remove() { this.removed = true; },
+    };
+  };
+  const cssEl = makeFakeEl('ag-prism-theme-pack-css', '', { 'data-ag-prism-theme-pack-owned': '1' });
+  const rtEl = makeFakeEl('ag-prism-theme-pack-runtime');
+  const brHero = makeFakeEl('ag-br-account-hero', 'ag-br-account-hero', { 'data-ag-prism-theme-pack-owned': '1' });
+  const brStray = makeFakeEl('', 'ag-br-status-slot');
+  const nativeSvg = makeFakeEl('', '', { hidden: '', 'data-ag-br-orig-icon-hidden': '1' });
+  const pulseStyle = makeFakeEl('ag-br-pulse-ceramic-css');
+  const pulseHost = makeFakeEl('ag-prism-pulse-bar', '', { 'data-br-managed': '1' }, { getElementById: (id) => (id === 'ag-br-pulse-ceramic-css' ? pulseStyle : null) });
+  const htmlAttrs = new Map([
+    ['data-ag-theme-id', 'borealis'],
+    ['data-ag-borealis-preset', 'terracotta'],
+    ['data-ag-borealis-polarity', 'light'],
+    ['data-ag-br-view', 'workspace'],
+  ]);
+  const rootEl = {
+    style: { removeProperty() {} },
+    get attributes() { return [...htmlAttrs.entries()].map(([name, value]) => ({ name, value })); },
+    getAttribute(k) { return htmlAttrs.get(k) ?? null; },
+    removeAttribute(k) { htmlAttrs.delete(k); },
+  };
+  const allEls = [cssEl, rtEl, brHero, brStray, nativeSvg, pulseHost];
+  const docMock = {
+    documentElement: rootEl,
+    body: null,
+    head: null,
+    getElementById(id) { return allEls.find((e) => !e.removed && e.id === id) || null; },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+    querySelectorAll(sel) {
+      const parts = sel.split(',').map((s) => s.trim());
+      return allEls.filter((e) => !e.removed && parts.some((p) => {
+        if (p === '[data-ag-prism-theme-pack-owned="1"]') return e.getAttribute('data-ag-prism-theme-pack-owned') === '1';
+        if (p === '[id^="ag-br-"]') return e.id.startsWith('ag-br-');
+        if (p === '[class^="ag-br-"]') return e.className.startsWith('ag-br-');
+        if (p === '[class*=" ag-br-"]') return e.className.includes(' ag-br-');
+        if (p === '#ag-prism-pulse-bar') return e.id === 'ag-prism-pulse-bar';
+        const am = p.match(/^\[([a-z0-9-]+)\]$/i);
+        return Boolean(am && e.hasAttribute(am[1]));
+      }));
+    },
+  };
+  const sbWin = {
+    document: docMock,
+    __agPrismThemePack: { destroy() { tpDestroyed += 1; } },
+    __agPrismBorealis: { destroy() { brDestroyed += 1; } },
+    __agPrismBorealisAssetBridge: { revokeAll() { revoked += 1; } },
+  };
+  const sbCtx = vm.createContext({ window: sbWin, globalThis: sbWin, document: docMock, CSS: undefined, Array, Set, Map, Object, String, Boolean });
+  sbCtx.globalThis = sbWin;
+  vm.runInContext(cdp.REMOVE_EXPRESSION, sbCtx);
+  assert.equal(tpDestroyed, 1);
+  assert.equal(brDestroyed, 1);
+  assert.equal(revoked, 1);
+  assert.equal(cssEl.removed, true, '#ag-prism-theme-pack-css must be removed');
+  assert.equal(rtEl.removed, true, '#ag-prism-theme-pack-runtime must be removed');
+  assert.equal(brHero.removed, true, '#ag-br-account-hero must be removed');
+  assert.equal(brStray.removed, true, 'stray .ag-br-* node must be removed');
+  assert.equal(pulseStyle.removed, true, 'shadow #ag-br-pulse-ceramic-css must be removed');
+  assert.equal(pulseHost.hasAttribute('data-br-managed'), false, 'data-br-managed must be stripped');
+  assert.equal(nativeSvg.hidden, false, 'hidden native svg must be restored');
+  assert.equal(nativeSvg.hasAttribute('data-ag-br-orig-icon-hidden'), false);
+  assert.equal(htmlAttrs.size, 0, 'all html[data-ag-theme-id], data-ag-borealis-*, data-ag-br-* must be stripped');
+  assert.equal(sbWin.__agPrismThemePack, undefined);
+  assert.equal(sbWin.__agPrismBorealis, undefined);
+});
+
+test('Stage 1 Batch 2 JS fixes: F-12 unsteer, F-14 pulse focus/hide, F-15 watchdog, F-16/21 subagent & icons, F-17 drawer composer, F-20 wavy collapse', async () => {
+  const readB = (f) => fs.readFileSync(path.join(ROOT, 'vendor', 'borealis', f), 'utf8');
+
+  // 1) F-14b & F-22a in borealis-prism-compat.js
+  const compatSrc = readB('borealis-prism-compat.js');
+  assert.match(compatSrc, /PingFang SC.*Microsoft YaHei UI.*Noto Sans SC/);
+  assert.equal(compatSrc.includes(':host #context-card[data-pvl="1"]:not([hidden])'), false, '#context-card layout must not drop on [hidden] toggle');
+  assert.ok(compatSrc.includes('transition:opacity .12s ease,transform .12s ease!important') || compatSrc.includes('transition:opacity .12s ease,transform .12s ease$!'));
+
+  // 2) F-12 & F-17 in borealis-action-orb.js
+  const orbSrc = readB('borealis-action-orb.js');
+  assert.match(orbSrc, /p === 'steer' && n === 'running'\)\s*return 'unsteer'/);
+  assert.match(orbSrc, /subagent-tab-composer/);
+  assert.match(orbSrc, /button\[type="submit"\]/);
+
+  // 3) F-16 & F-21 in borealis-swarm-glyphs.js + borealis-session-masthead.js
+  const sgWin = { __agPrismBorealisModules: {} };
+  const sgCtx = vm.createContext({ window: sgWin, globalThis: sgWin, Math, Object, Array, String, Number, Boolean, RegExp });
+  sgCtx.globalThis = sgWin;
+  vm.runInContext(readB('borealis-swarm-glyphs.js'), sgCtx);
+  const mkSimpleEl = (ns, tag) => {
+    const attrs = new Map();
+    return {
+      tagName: tag.toUpperCase(), _attrs: attrs, _kids: [],
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.get(k) ?? null; },
+      appendChild(c) { this._kids.push(c); return c; },
+      querySelectorAll(sel) { return this._kids.filter((k) => k.tagName.toLowerCase() === sel); },
+    };
+  };
+  const sgDoc = { createElementNS: mkSimpleEl };
+  const subDoneSvg = sgWin.__agPrismBorealisModules.swarmGlyphs.createStaticSubagentSvg(sgDoc, 'subagent', 'coder', 18);
+  assert.equal(subDoneSvg.getAttribute('width'), '18');
+  const circles = subDoneSvg.querySelectorAll('circle');
+  assert.equal(circles.length, 1, 'completed subagent must render centered optical ring');
+  assert.equal(circles[0].getAttribute('cx'), '9');
+  assert.equal(circles[0].getAttribute('cy'), '9');
+  const paths = subDoneSvg.querySelectorAll('path');
+  assert.equal(paths.length, 1);
+  assert.equal(paths[0].getAttribute('d'), 'M5.65 9.25L7.95 11.55L12.55 6.45');
+
+  const mhSrc = readB('borealis-session-masthead.js');
+  assert.match(mhSrc, /const run = isSubRun\(n\), sz = 18;/);
+  assert.match(mhSrc, /subagent-tab-/);
+  assert.match(mhSrc, /\.agy-scroll-bottom/);
+
+  // 4) F-14a in borealis-workspace-fx.js
+  const wfSrc = readB('borealis-workspace-fx.js');
+  assert.match(wfSrc, /isComposerTextTarget/);
+  assert.match(wfSrc, /ag-prism-pulse-bar/);
+
+  // 5) F-15 watchdog & F-17 zoneOf in borealis-client.js
+  const clSrc = readB('borealis-client.js');
+  assert.match(clSrc, /subagent-tab-composer/);
+  assert.match(clSrc, /subagent-tab-conversation/);
+  assert.match(clSrc, /missBind >= 2/);
+
+  // 6) F-20 & F-10b in borealis-conversation-fx.js
+  const cfSrc = readB('borealis-conversation-fx.js');
+  assert.match(cfSrc, /subagent-tab-conversation/);
+  assert.match(cfSrc, /sa\(wr, 'data-active', 'false'\)/);
+  assert.match(cfSrc, /const gk = r\.parentNode \|\| doc\.body;/);
+});
+
+test('Perf isolation: subagent drawer zoneOf separates Z_CV/Z_CP from Z_OV, sidebar childList scroll skips duplicate zonedScan, and portal dialog routes to Z_ST', async () => {
+  const vm = await import('node:vm');
+  const mkNode = (tag, attrs = {}) => {
+    const _attrs = new Map(Object.entries(attrs).map(([k, v]) => [k, String(v)]));
+    const el = {
+      tagName: String(tag || 'div').toUpperCase(), nodeType: 1, _attrs, _kids: [], parentNode: null, parentElement: null, isConnected: true, hidden: false,
+      style: { setProperty() {}, removeProperty() {}, getPropertyValue: () => '' },
+      get children() { return this._kids; },
+      get className() { return this._attrs.get('class') || ''; },
+      set className(v) { this._attrs.set('class', String(v)); },
+      getAttribute(k) { return k === 'class' ? (this.className || null) : (this._attrs.get(k) ?? null); },
+      setAttribute(k, v) { this._attrs.set(k, String(v)); },
+      removeAttribute(k) { this._attrs.delete(k); },
+      hasAttribute(k) { return this._attrs.has(k); },
+      appendChild(c) { c.parentNode = c.parentElement = this; this._kids.push(c); return c; },
+      matches(sel) {
+        for (const raw of String(sel || '').split(',')) {
+          const s = raw.trim();
+          if (!s) continue;
+          if (s.startsWith('.') && this.className.split(/\s+/).includes(s.slice(1).split('.')[0])) return true;
+          const am = s.match(/^\[([a-z0-9-]+)(?:="([^"]*)")?\]$/i);
+          if (am && (am[2] === undefined ? this.hasAttribute(am[1]) : this.getAttribute(am[1]) === am[2])) return true;
+        }
+        return false;
+      },
+      closest(sel) { for (let c = this; c; c = c.parentElement) if (c.matches(sel)) return c; return null; },
+      querySelectorAll(sel) { const o = []; const w = (n) => { for (const c of n._kids) { if (c.matches(sel)) o.push(c); w(c); } }; w(this); return o; },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+    };
+    return el;
+  };
+  const clientSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-client.js'), 'utf8');
+  let moFn = null;
+  class SpyMO {
+    constructor(cb) { moFn = cb; }
+    observe() {}
+    disconnect() {}
+  }
+  const htmlEl = mkNode('html');
+  const bodyEl = mkNode('body');
+  htmlEl.appendChild(bodyEl);
+  const spBody = mkNode('div', { 'data-side-panel-body': '1' });
+  const subConv = mkNode('div', { 'data-testid': 'subagent-tab-conversation' });
+  const subConvInner = mkNode('div');
+  subConv.appendChild(subConvInner);
+  const subComp = mkNode('div', { 'data-testid': 'subagent-tab-composer' });
+  const subCompInner = mkNode('div');
+  subComp.appendChild(subCompInner);
+  spBody.appendChild(subConv);
+  spBody.appendChild(subComp);
+  const sbList = mkNode('div', { 'data-testid': 'conversation-list-sidebar' });
+  const sbCanvas = mkNode('div');
+  const sbRow1 = mkNode('div', { 'data-testid': 'conversation-row-sidebar' });
+  const sbRow2 = mkNode('div', { 'data-testid': 'conversation-row-sidebar' });
+  sbList.appendChild(sbCanvas);
+  bodyEl.appendChild(spBody);
+  bodyEl.appendChild(sbList);
+
+  const portalDlg = mkNode('div', { 'data-base-ui-portal': '1' });
+  const dlg = mkNode('div', { role: 'dialog' });
+  const dlgTab = mkNode('div', { 'data-testid': 'settings-main-scroller' });
+  dlg.appendChild(dlgTab);
+  portalDlg.appendChild(dlg);
+  bodyEl.appendChild(portalDlg);
+
+  const timers = [];
+  const calls = { ov: 0, cv: 0, cp: 0, pc: 0, ik: [], sb: 0, hsVis: 0, st: 0 };
+  const doc = {
+    hidden: false,
+    documentElement: htmlEl,
+    body: bodyEl,
+    getElementById: () => null,
+    createElement: (t) => mkNode(t),
+    querySelectorAll: (s) => htmlEl.querySelectorAll(s),
+    querySelector: (s) => htmlEl.querySelector(s),
+  };
+  const win = {
+    document: doc,
+    MutationObserver: SpyMO,
+    requestAnimationFrame: (fn) => { timers.push(fn); return timers.length; },
+    cancelAnimationFrame() {},
+    setTimeout: (fn) => { timers.push(fn); return timers.length; },
+    clearTimeout() {},
+    __agPrismBorealisModules: {
+      createWorkspaceFxController: () => ({ sync: () => { calls.ov += 1; }, setSuspended() {}, destroy() {} }),
+      createConversationFxController: () => ({ sync: () => { calls.cv += 1; }, setSuspended() {}, destroy() {} }),
+      createActionOrbController: () => ({ syncDom: () => { calls.cp += 1; }, destroy() {} }),
+      createPrismCompatController: () => ({ sync: () => { calls.pc += 1; }, setSuspended() {}, destroy() {} }),
+      createHomeStageController: undefined,
+      homeStage: { createHomeStageController: () => ({ syncVisibility: () => { calls.hsVis += 1; }, setPolarity() {}, setPreset() {}, setReducedMotion() {}, destroy() {} }) },
+      createIconKitController: () => ({ sync: (_p, sc) => calls.ik.push(sc || null), setSuspended() {}, destroy() {} }),
+      createIconsStatusController: () => ({ sync: () => { calls.sb += 1; }, setSuspended() {}, destroy() {} }),
+      createAccountHeroController: () => ({ sync: () => { calls.st += 1; }, destroy() {} }),
+    },
+  };
+  const ctx = vm.createContext({ window: win, globalThis: win, document: doc, Object, Array, Set, Map, String, Number, Boolean, RegExp, Date });
+  ctx.globalThis = win;
+  vm.runInContext(clientSrc, ctx);
+  win.__agPrismBorealis.init({ borealisHomePreset: 'terracotta' });
+  while (timers.length) timers.shift()();
+  await Promise.resolve();
+  const snap = () => ({
+    ov: calls.ov, cv: calls.cv, cp: calls.cp, pc: calls.pc, ik: calls.ik.length, sb: calls.sb, st: calls.st,
+    rt: { ...win.__agPrismBorealis.getDebugState().routeTelemetry },
+  });
+
+  // 1) Subagent conversation streaming inside [data-side-panel-body] -> ONLY Z_CV (never Z_OV iconsStatus or Z_CP actionOrb/prismCompat)
+  const s0 = snap();
+  moFn([{ type: 'childList', target: subConvInner, addedNodes: [mkNode('span')], removedNodes: [] }]);
+  while (timers.length) timers.shift()();
+  await Promise.resolve();
+  const s1 = snap();
+  assert.ok(s1.cv > s0.cv, 'subagent conversation mutation must trigger conversationFx');
+  assert.equal(s1.sb, s0.sb, 'subagent conversation streaming must NOT trigger Z_OV iconsStatus');
+  assert.equal(s1.cp, s0.cp, 'subagent conversation streaming must NOT trigger Z_CP actionOrb');
+  assert.equal(s1.pc, s0.pc, 'subagent conversation streaming must NOT trigger Z_CP prismCompat');
+
+  // 2) Subagent composer typing inside [data-side-panel-body] -> ONLY Z_CP (never Z_OV iconsStatus or Z_CV conversationFx)
+  moFn([{ type: 'childList', target: subCompInner, addedNodes: [mkNode('span')], removedNodes: [] }]);
+  while (timers.length) timers.shift()();
+  await Promise.resolve();
+  const s2 = snap();
+  assert.ok(s2.cp > s1.cp, 'subagent composer mutation must trigger actionOrb');
+  assert.equal(s2.sb, s1.sb, 'subagent composer mutation must NOT trigger Z_OV iconsStatus');
+  assert.equal(s2.cv, s1.cv, 'subagent composer mutation must NOT trigger Z_CV conversationFx');
+
+  // 3) Sidebar virtualizer scroll row insertion -> fastFlush per-row scopes with 0 duplicate zonedScan
+  const ikBefore = calls.ik.length;
+  sbCanvas.appendChild(sbRow1);
+  sbCanvas.appendChild(sbRow2);
+  moFn([{ type: 'childList', target: sbCanvas, addedNodes: [sbRow1, sbRow2], removedNodes: [] }]);
+  await Promise.resolve();
+  while (timers.length) timers.shift()();
+  await Promise.resolve();
+  const s3 = snap();
+  assert.equal(s3.rt.fastFlushes, s2.rt.fastFlushes + 1, 'sidebar virtual scroll must use single fastFlush');
+  assert.equal(s3.rt.zonedScans, s2.rt.zonedScans, 'sidebar virtual scroll must NOT duplicate with 80ms zonedScan');
+  assert.deepEqual(calls.ik.slice(ikBefore), [sbRow1, sbRow2], 'iconKit fastFlush must scope strictly to newly added rows');
+  assert.equal(s3.sb, s2.sb + 1, 'iconsStatus must sync once per fastFlush batch');
+
+  // 4) Settings dialog inside [data-base-ui-portal] must NOT be swallowed by S_MENU -> must reach Z_ST accountHero
+  moFn([{ type: 'childList', target: dlgTab, addedNodes: [mkNode('div')], removedNodes: [] }]);
+  while (timers.length) timers.shift()();
+  await Promise.resolve();
+  const s4 = snap();
+  assert.ok(s4.st > s3.st, 'settings tab change inside [data-base-ui-portal] must trigger Z_ST');
+  win.__agPrismBorealis.destroy();
 });

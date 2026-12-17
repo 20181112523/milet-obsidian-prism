@@ -2,7 +2,7 @@
 html[data-ag-theme-id="borealis"]:not(#_):not(#_){
   color-scheme:dark!important;
   --ag-borealis-sans:"Google Sans Flex","Google Sans","Inter","Noto Sans SC","PingFang SC","Microsoft YaHei UI",sans-serif;
-  --ag-borealis-mono:"Google Sans Code","JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;
+  --ag-borealis-mono:"Google Sans Code","JetBrains Mono","Cascadia Code",ui-monospace,SFMono-Regular,"PingFang SC","Microsoft YaHei UI","Noto Sans SC",monospace;
   --ag-borealis-spring-fast:linear(0,.0553,.1888,.3594,.5365,.6995,.8366,.9427,1.0176,1.0645,1.0884,1.0948,1.0892,1.0763,1.0601,1.0433,1.0279,1.015,1.0051,.9981,.9938,.9916,.991,.9916,.9928,.9944,.996,.9974,.9986,.9995,1);
   --ag-borealis-spring-default:linear(0,.0424,.1447,.2772,.4184,.5541,.6755,.7782,.8611,.9247,.9711,1.0029,1.0229,1.0338,1.0381,1.0378,1.0346,1.0299,1.0245,1.0192,1.0143,1.01,1.0065,1.0038,1.0018,1.0003,.9994,.9988,.9986,.9985,1);
   --ag-borealis-spring-soft:var(--ag-borealis-spring-default);
@@ -56,7 +56,7 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_){
   --ag-prism-status-success:var(--b-sg);--ag-prism-status-warning:var(--b-am);--ag-prism-status-error:var(--L);
   --ag-prism-font-sans:var(--ag-prism-ui-font-resolved,var(--ag-prism-ui-font,var(--b-fn)));--ag-prism-font-mono:var(--ag-cs-mono-stack,var(--b-mn));
   --ag-prism-rim-gradient:linear-gradient(90deg,var(--b-ac),var(--b-ai));--ag-prism-rim-opacity:0;--ag-prism-rim-glow:none;
-  --font-sans:var(--ag-prism-font-sans)!important;--ag-cs-mono-stack:var(--b-mn);--ag-m1:var(--b-mn);
+  --font-sans:var(--ag-prism-font-sans)!important;--font-mono:var(--ag-prism-font-mono)!important;--editor-font-family:var(--ag-prism-font-mono)!important;--ag-cs-mono-stack:var(--b-mn);--ag-m1:var(--b-mn);
   --content:var(--6)!important;--body-background:var(--6)!important;--color-background:var(--6)!important;
   --sidebar:var(--b-sh)!important;--color-sidebar:var(--b-sh)!important;--shell:var(--b-sh)!important;--shell-canvas:var(--b-sh)!important;--ag-cs-sidebar:var(--b-sh)!important;--ag-prism-winbar-bg:var(--b-sh)!important;
   --color-card:var(--3)!important;--onyx-well:var(--4)!important;--onyx-key:var(--b-ok)!important;

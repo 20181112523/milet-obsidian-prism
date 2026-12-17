@@ -852,3 +852,79 @@ test('P4: onPointerMove coalesces multiple events into 1 rAF with reads strictly
     ctl.destroy();
   }
 });
+
+test('F-03 scroll perf: vCanvasMo coalesces bursts into 1 rAF and performs 0 offsetHeight reads on non-header rows', () => {
+  const { doc, win, flushRaf } = createMiniDom();
+  const moInstances = [];
+  win.MutationObserver = class SpyMO {
+    constructor(cb) { this.cb = cb; this.targets = []; moInstances.push(this); }
+    observe(t, o) { this.targets.push({ t, o }); }
+    disconnect() { this.disconnected = true; }
+  };
+
+  const listEl = doc.createElement('div');
+  listEl.setAttribute('data-testid', 'conversation-list-sidebar');
+  const canvas = doc.createElement('div');
+  let shiftWrites = 0;
+  canvas.style.setProperty = function (k, v) {
+    if (k === '--ag-pp-shift-y') shiftWrites += 1;
+    this[k] = String(v);
+  };
+  canvas.style.removeProperty = function (k) { delete this[k]; };
+
+  const projHdrWrap = doc.createElement('div');
+  projHdrWrap.setAttribute('data-sidebar-section-drop-id', 'main-section-header');
+  projHdrWrap.setAttribute('style', 'transform: translateY(37px)');
+  projHdrWrap.offsetHeight = 23;
+  canvas.appendChild(projHdrWrap);
+
+  let rowOffsetReads = 0;
+  const rows = [];
+  for (let i = 0; i < 6; i += 1) {
+    const r = doc.createElement('div');
+    r.setAttribute('style', `transform: translateY(${80 + i * 28}px)`);
+    Object.defineProperty(r, 'offsetHeight', {
+      get() { rowOffsetReads += 1; return 28; },
+      configurable: true,
+    });
+    canvas.appendChild(r);
+    rows.push(r);
+  }
+  listEl.appendChild(canvas);
+  doc.body.appendChild(listEl);
+
+  const rootEl = doc.createElement('div');
+  rootEl.className = 'ag-prism-partitions-root';
+  rootEl.offsetHeight = 96;
+
+  const dnd = dndMod.attach(win, doc, () => 'en', () => ({ partitions: [{ id: 'p1', name: 'Work' }], expandedProjects: {} }), () => [], (x) => x, () => {}, () => {}, () => {}, () => {});
+  try {
+    dnd.m(listEl, rootEl);
+    assert.equal(rowOffsetReads, 0, 'mountPartitionsRoot must not read offsetHeight on ordinary virtual rows');
+    assert.equal(shiftWrites, 1);
+
+    const canvasMo = moInstances.find((m) => m.targets.some((t) => t.t === canvas));
+    assert.ok(canvasMo, 'vCanvasMo must observe virtual canvas');
+
+    // Burst 3 scroll mutations before rAF: coalesced into 1 flush, 0 row offsetHeight reads, 0 redundant shift writes
+    const newRow = doc.createElement('div');
+    newRow.setAttribute('style', 'transform: translateY(300px)');
+    Object.defineProperty(newRow, 'offsetHeight', {
+      get() { rowOffsetReads += 1; return 28; },
+      configurable: true,
+    });
+    canvas.appendChild(newRow);
+
+    canvasMo.cb([{ type: 'childList', target: canvas }]);
+    canvasMo.cb([{ type: 'attributes', target: canvas, attributeName: 'style' }]);
+    canvasMo.cb([{ type: 'childList', target: canvas }]);
+    assert.equal(newRow.getAttribute('data-ag-pp-shift-item'), null, 'vCanvasMo must defer shift sync until rAF');
+
+    flushRaf();
+    assert.equal(newRow.getAttribute('data-ag-pp-shift-item'), '1', 'rAF flush must shift newly mounted row below anchor');
+    assert.equal(rowOffsetReads, 0, 'vCanvasMo flush must perform 0 offsetHeight reads on non-header rows');
+    assert.equal(shiftWrites, 1, 'unchanged --ag-pp-shift-y must not perform redundant style.setProperty writes');
+  } finally {
+    dnd.e();
+  }
+});

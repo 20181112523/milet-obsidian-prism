@@ -5,9 +5,11 @@
 
   const SVG_NS = 'http://www.w3.org/2000/svg', OWNED = 'data-ag-prism-theme-pack-owned', AH = 'ag-br-ah-';
   const STYLE_ID = 'ag-br-account-hero-css', HERO_ID = 'ag-br-account-hero';
-  const SO_A = 'data-ag-br-signout', CD_A = 'data-ag-br-account-card', PR_A = 'data-ag-br-settings-profile', SP_A = 'data-ag-br-sp-orig';
+  const SO_A = 'data-ag-br-signout', CD_A = 'data-ag-br-account-card', PR_A = 'data-ag-br-settings-profile', SP_A = 'data-ag-br-sp-orig', HD_A = 'data-ag-br-ah-hide-hd', HS_A = 'data-ag-br-ah-host';
   const EMAIL_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
-  const ACC_RE = /^\s*(account|账户|账号|帳號|帐户)\s*$/i;
+  const ACC_RE = /^\s*(?:account|账户|账号|帳戶|帳號|帐户|アカウント|계정|cuenta|compte|konto|hesap|tài\s+khoản|conta)\s*$/i;
+  const PAD_CLS_RE = /\b(?:p-[5-8]|pt-[5-8]|py-[5-8])\b/;
+  const DOC_TRIG_SEL = '[data-testid="settings-button"],[data-testid="open-settings-button"],[data-testid="borealis-qs-account-card"],[data-testid="borealis-open-full-settings"],[data-testid^="settings-nav-item-"],[data-ag-br-settings-profile="1"],[data-testid="settings-sidebar"] button';
   const SO_RE = /^\s*(sign\s*out|log\s*out|退出登录|退出账号|登出|注销)\s*$/i;
   const PRIV_RE = /(hide\s+name|hide\s+email|name\s+and\s+email|隐藏姓名|隐藏名称|隐藏邮箱|隐私模式)/i;
   const PLAN_RE = /(google\s+ai\s+(?:ultra|pro|standard|enterprise)|google\s+one\s+ai\s+premium|ai\s+ultra|ai\s+pro|team\s+(?:standard|premium)|enterprise|free\s+plan)/i;
@@ -38,17 +40,13 @@
     '@keyframes agBrAhFloatB{0%,100%{$t0,0,0) scale(.95) rotate(0deg)}50%{$t5px,-10px,0) scale(1.1) rotate(16deg)}}' +
     '@keyframes agBrAhFloatC{0%,100%{$t0,0,0) rotate(0deg)}50%{$t-5px,9px,0) rotate(22deg)}}' +
     '@keyframes agBrAhFloatD{0%,100%{$t0,0,0) rotate(10deg)}50%{$t6px,-12px,0) rotate(22deg)}}' +
-    '$F $X.ag-br-account-hero{--ah-c1:#2b4470;--ah-c2:#5c4329;--ah-c3:#254d3d;--ah-c4:#413569;--ah-c5:#5e303b;--ah-c6:#2d4775;--ah-pb:#5b9bff29;--ah-pi:#9cc4ff;$Rdisplay:flex;flex-direction:column;align-items:center;text-align:center;margin:4px 0 18px;padding:30px 24px 26px;$d$r24px$!;$bsf)$!;$s$V$ci1)$!;$Obox-sizing:border-box;font-family:var(--b-fn)$!}' +
+    '$F $X.ag-br-account-hero{--ah-c1:#2b4470;--ah-c2:#5c4329;--ah-c3:#254d3d;--ah-c4:#413569;--ah-c5:#5e303b;--ah-c6:#2d4775;--ah-pb:#5b9bff29;--ah-pi:#9cc4ff;$Rdisplay:flex;flex-direction:column;align-items:center;text-align:center;width:100%;margin:0 0 20px;padding:22px 24px 20px;$d$r20px$!;$bsf)$!;$s$V$ci1)$!;$Obox-sizing:border-box;font-family:var(--b-fn)$!}' +
     '$F:is([$Mpolarity="light"],[$Gtheme="light"],.theme-light) $X.ag-br-account-hero{--ah-c1:#c7dcff;--ah-c2:#f7d3ae;--ah-c3:#bce8ce;--ah-c4:#ddd2fb;--ah-c5:#f9ccd4;--ah-c6:#cfe2ff;--ah-pb:#e6efff;--ah-pi:#1e50d6}' +
     '$B*{box-sizing:border-box}$B$pstage{$Rwidth:320px;max-width:100%;height:112px;$f}' +
     '$H$pring{$Rz-index:2;width:88px;height:88px;padding:4px;$q;$bcv);$svar(--b-e1);$f;$aRingIn 460ms $C both$!}' +
-    '$B$pav-btn{$Rwidth:80px;height:80px;padding:0;margin:0;$d$q;background:transparent$!;$ncursor:pointer;$D;$Ooutline:0;transition:transform 220ms var(--b-sp)}' +
-    '$B$pav-btn:hover:not(:disabled){transform:scale(1.03)}$B$pav-btn:active:not(:disabled){transform:scale(.97)}$B$pav-btn:focus-visible{$s0 0 0 2.5px var(--b-ac)$!}$B$pav-btn:disabled{cursor:default}' +
     '$B$pav{width:80px;height:80px;$q;$O$f;font-size:30px;font-weight:600;letter-spacing:-.02em;color:#fff;user-select:none}' +
     '$B$pav[data-privacy="1"]{$bwl)$!;$ci2)$!}' +
-    '$B$pcam{position:absolute;inset:0;$q;background:#1012187a;color:#fff;$f;opacity:0;pointer-events:none;transition:opacity 180ms ease}' +
-    '$B$pav-btn:is(:hover,:focus-visible):not(:disabled) $pcam{opacity:1}$B$pav-btn[data-privacy="1"] $pcam{display:none$!}' +
-    '$B:is($pcam-ic,$pmask-ic){fill:none;stroke:currentColor;$L$D}$B$pcam-ic{width:22px;height:22px;stroke-width:1.8}$B$pmask-ic{width:34px;height:34px;stroke-width:1.7}$B$pimg{$W$q}$B$pgeo{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible}' +
+    '$B$pmask-ic{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.7;$L$D}$B$pimg{$W$q}$B$pgeo{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible}' +
     '$H$pg{$T;$aBloom 540ms $C var(--bd,60ms) both$!;transition:translate 380ms $C,scale 380ms $C}' +
     '$B$pg1{--bx:88px;--by:22px;--br:-24deg;--bd:60ms;--hx:-9px;--hy:-6px}$B$pg2{--bx:72px;--by:-16px;--br:22deg;--bd:110ms;--hx:-8px;--hy:5px}$B$pg3{--bx:56px;--by:24px;--br:-18deg;--bd:160ms;--hx:-6px;--hy:-8px}' +
     '$B$pg4{--bx:-76px;--by:18px;--br:26deg;--bd:85ms;--hx:9px;--hy:-6px}$B$pg5{--bx:-90px;--by:-18px;--br:-22deg;--bd:145ms;--hx:8px;--hy:6px}$B$pg6{--bx:-58px;--by:-22px;--br:18deg;--bd:205ms;--hx:7px;--hy:8px}' +
@@ -61,13 +59,14 @@
     '$H$pemail{margin-top:3px;font-size:13px;line-height:1.4;font-weight:450;$ci2);$aRise 420ms $K 165ms both$!}' +
     '$H$pmeta{margin-top:12px;$i;justify-content:center;flex-wrap:wrap;gap:8px;$aRise 440ms $K 220ms both$!}' +
     '$B$pplan{$i;gap:6px;padding:5px 13px;$q;background:var(--ah-pb);color:var(--ah-pi);font-size:12px;line-height:1.2;font-weight:580;letter-spacing:.005em}' +
-    '$B$preset{$i;gap:4px;padding:5px 11px;$d$q$!;$bwl)$!;$ci2)$!;$nfont-size:11.5px;line-height:1.2;font-weight:540;cursor:pointer;transition:background 140ms,color 140ms}' +
-    '$B$preset:hover{$bhv)$!;$ci1)$!}$B:is($pplan,$preset,$pmeta)[hidden]{display:none$!}$B$ppstar{width:12px;height:12px;fill:currentColor;$D;flex:none}' +
+    '$B:is($pplan,$pmeta)[hidden]{display:none$!}$B$ppstar{width:12px;height:12px;fill:currentColor;$D;flex:none}' +
     `$F $X[data-suspended="1"] ${AN},$F:is([$Gwin-blur="1"],[$Mmotion="off"],[$Gmotion="off"],[$Gperf-mode="performance"]) $X ${AN}{$N}` +
-    `$F [${CD_A}="1"]{$bsf)$!;$d$r16px$!;$s$Vpadding:14px 16px$!;$ci1)$!}` +
+    `$F [${CD_A}="1"]{$bsf)$!;$d$r16px$!;$s$Vpadding:14px 16px$!;$ci1)$!;box-sizing:border-box;width:100%}` +
+    `$F [${HD_A}="1"]{display:none$!}$F [${HS_A}="1"]{padding-top:0$!}` +
     `$F button[${SO_A}="1"]{$bcs)$!;$d$q$!;$n$ccr)$!;padding:7px 18px$!;font-weight:560$!;transition:background .15s,color .15s,transform .16s var(--b-sp)$!}` +
     `$F button[${SO_A}="1"]:hover{$bcr)$!;$csf)$!}$F button[${SO_A}="1"]:active{transform:scale(.97)$!}` +
-    `$F $S [${PR_A}="1"]{$bsf)$!;$d$r14px$!;$s$Vpadding:8px 10px$!;margin:6px 0 2px$!;height:auto$!;min-height:46px$!;transition:background 140ms,box-shadow 160ms$!}` +
+    `$F $S [${PR_A}="1"]{width:100%$!;max-width:100%$!;min-width:0$!;box-sizing:border-box$!;$Odisplay:flex;align-items:center;gap:10px;$bsf)$!;$d$r14px$!;$s$Vpadding:8px 10px$!;margin:6px 0 2px$!;height:auto$!;min-height:46px$!;transition:background 140ms,box-shadow 160ms$!}` +
+    `$F $S [${PR_A}="1"]>div,$F $S [${PR_A}="1"] span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}` +
     `$F $S [${PR_A}="1"]:hover{$bhv)$!}` +
     `$U [${PR_A}="1"] .ag-br-kit-lead,$U [${SP_A}="1"]{display:none$!}` +
     '$U .ag-br-sp-av{width:30px;height:30px;min-width:30px;$q;$O$i;justify-content:center;flex:none;font-size:12.5px;font-weight:600;color:#fff;user-select:none}' +
@@ -125,29 +124,46 @@
   const findHost = (d) => {
     const sc = qs(d, '[data-testid="settings-main-scroller"]');
     const sb = qs(d, '[data-testid="settings-sidebar"], div[role="dialog"][data-ag-cs-settings-dlg="1"] [data-ag-cs-settings-nav="1"]');
-    const dl = sc?.closest?.('div[role="dialog"]') || sb?.closest?.('div[role="dialog"]') || qs(d, 'div[role="dialog"][data-ag-cs-settings-dlg="1"]');
-    return { dl, sb, mn: sc || (dl ? (qs(dl, '[data-testid="settings-main-scroller"]') || dl) : null) };
+    const dl = sc?.closest?.('[role="dialog"]') || sb?.closest?.('[role="dialog"]') || qs(d, 'div[role="dialog"][data-ag-cs-settings-dlg="1"]');
+    return { dl, sb, mn: sc || (dl ? (qs(dl, '[data-testid="settings-main-scroller"]') || qs(dl, 'main') || qs(dl, 'div.p-6') || (sb ? null : dl)) : null) };
   };
-  const findSo = (sc) => (sc ? qsa(sc, 'button').find((b) => !b.closest?.(ID) && SO_RE.test(String(b.textContent || ga(b, 'aria-label') || '').trim())) || null : null);
-
-  function isAccTab(sb, mn) {
-    if (!mn) return false;
-    if (sb) {
-      const ni = qsa(sb, '[data-testid^="settings-nav-item-"]'), its = ni.length ? ni : qsa(sb, 'nav button, nav a, [role="tab"]');
-      let oth = false;
-      for (const it of its) {
-        const act = ['page', 'true'].includes(ga(it, 'aria-current')) || ga(it, 'aria-selected') === 'true'
-          || ga(it, 'data-active') === 'true' || ga(it, 'data-selected') === 'true' || ga(it, 'data-state') === 'active'
-          || ga(it, 'data-ag-cs-nav-active') === '1' || /\b(?:bg-sidebar-secondary|bg-secondary|bg-accent|is-active|active)\b/.test(String(it.className || ''));
-        if (!act) continue;
-        const tid = ga(it, 'data-testid'), txt = String(it.textContent || '').trim();
-        if (/account/i.test(tid) || ACC_RE.test(txt)) return true;
-        if (tid || txt) oth = true;
-      }
-      if (oth) return false;
+  const isVis = (el) => {
+    if (!el || el.nodeType !== 1 || el.isConnected === false) return false;
+    if (el.closest?.(`[${HD_A}="1"]`)) return true;
+    if (el.hidden || el.closest?.('[hidden], [aria-hidden="true"]')) return false;
+    if (typeof root.getComputedStyle === 'function') {
+      const cs = safe(() => root.getComputedStyle(el));
+      if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
     }
-    if (qsa(mn, 'h1, h2').some((h) => !h.closest?.(ID) && ACC_RE.test(String(h.textContent || '').trim()))) return true;
-    return Boolean(findSo(mn) && (findPriv(mn).found || PROW_RE.test(String(mn.textContent || ''))));
+    return true;
+  };
+  const findSo = (sc) => (sc ? qsa(sc, 'button').find((b) => !b.closest?.(ID) && isVis(b) && SO_RE.test(String(b.textContent || ga(b, 'aria-label') || '').trim())) || null : null);
+  const headText = (el) => {
+    if (!el) return '';
+    let t = '';
+    for (const n of Array.from(el.childNodes || [])) {
+      if (n.nodeType === 3) t += n.nodeValue || '';
+      else if (n.nodeType === 1 && n.tagName !== 'BUTTON' && n.tagName !== 'SVG') t += n.textContent || '';
+    }
+    return (t || String(el.textContent || '')).replace(/\s+/g, ' ').trim();
+  };
+  const findPageHead = (mn) => {
+    if (!mn) return null;
+    const ok = (h) => !h.closest?.(ID) && !h.closest?.('.agy-card') && isVis(h);
+    const h1 = qsa(mn, 'h1').find(ok);
+    if (h1) return h1;
+    return qsa(mn, 'h2, [role="heading"]').find(ok) || null;
+  };
+
+  function isAccTab(_sb, mn) {
+    if (!mn) return false;
+    const ph = findPageHead(mn), pt = headText(ph);
+    const hasBody = Boolean(findSo(mn) && (findPriv(mn).found || PROW_RE.test(String(mn.textContent || ''))));
+    if (ph && pt) {
+      if (ACC_RE.test(pt)) return hasBody || Boolean(findSo(mn) || findPriv(mn).found || PROW_RE.test(String(mn.textContent || '')));
+      return false;
+    }
+    return hasBody;
   }
 
   function domPlan(mn) {
@@ -210,18 +226,44 @@
     ['path', { d: 'M12 3.5L5.5 6.2V11.4C5.5 15.6 8.3 19.2 12 20.5C15.7 19.2 18.5 15.6 18.5 11.4V6.2L12 3.5Z' }],
     ['circle', { cx: 12, cy: 10.2, r: 2.1 }], ['path', { d: 'M8.8 15.4C9.5 14 10.7 13.3 12 13.3C13.3 13.3 14.5 14 15.2 15.4' }],
   ]);
-  const camSvg = (d) => mkIcon(d, `${AH}cam-ic`, '0 0 24 24', [
-    ['path', { d: 'M4 8.5C4 7.4 4.9 6.5 6 6.5H8.1L9.4 4.8C9.8 4.3 10.4 4 11 4H13C13.6 4 14.2 4.3 14.6 4.8L15.9 6.5H18C19.1 6.5 20 7.4 20 8.5V17.5C20 18.6 19.1 19.5 18 19.5H6C4.9 19.5 4 18.6 4 17.5V8.5Z' }],
-    ['circle', { cx: 12, cy: 13, r: 3.3 }],
-  ]);
   const starSvg = (d) => mkIcon(d, `${AH}pstar`, '0 0 16 16', [['path', { d: 'M8 1.5C8.7 5.2 10.8 7.3 14.5 8C10.8 8.7 8.7 10.8 8 14.5C7.3 10.8 5.2 8.7 1.5 8C5.2 7.3 7.3 5.2 8 1.5Z' }]]);
-  const boxOf = (mn) => { const f = mn?.firstElementChild; return f && f.id !== HERO_ID && f.tagName === 'DIV' && f.children?.length > 0 ? f : mn; };
+  const boxOf = (mn) => {
+    if (!mn) return mn;
+    const hA = findPageHead(mn), bA = qs(mn, '.agy-card') || findSo(mn);
+    if (hA && bA) {
+      let cur = mn;
+      for (let d = 0; d < 8 && cur; d += 1) {
+        const nxt = Array.from(cur.children || []).find((c) => c && c.nodeType === 1 && c.id !== HERO_ID
+          && c.tagName === 'DIV' && !/\b(?:agy-card|bg-card)\b/.test(String(c.className || ''))
+          && typeof c.contains === 'function' && c.contains(hA) && c.contains(bA));
+        if (!nxt) break;
+        cur = nxt;
+      }
+      if (cur && cur !== mn) return cur;
+    }
+    let cur = mn;
+    for (let d = 0; d < 6 && cur; d += 1) {
+      const kids = Array.from(cur.children || []).filter((c) => c && c.id !== HERO_ID && c.nodeType === 1 && c.tagName !== 'BUTTON');
+      if (kids.length === 1 && kids[0].tagName === 'DIV' && kids[0].children?.length > 0 && !/\b(?:agy-card|bg-card)\b/.test(String(kids[0].className || ''))) {
+        cur = kids[0];
+        continue;
+      }
+      break;
+    }
+    return cur || mn;
+  };
+  const padHostOf = (mn, bx) => {
+    for (let cur = bx; cur && cur !== mn; cur = cur.parentElement) {
+      if (PAD_CLS_RE.test(String(cur.className || ''))) return cur;
+    }
+    return null;
+  };
 
   function createAccountHeroController(doc, opts = {}) {
-    let dead = false, stEl = null, hEl = null, avBtn = null, avBox = null, nmEl = null, emEl = null, mtEl = null, plEl = null, plTxt = null, rsBtn = null;
-    let badUrl = '', lKey = '', lSp = '', lPol = 'dark', susp = false, obs = null, oRoot = null, moT = 0, dfT = 0, spAv = null, spOg = null, unsub = null, evFn = null;
-    const tSo = new Set(), tCd = new Set(), tPr = new Set(), lsns = [];
-    const dbg = { active: false, mounted: false, hiddenPrivacy: false, hasAvatarImg: false, hasCustomAvatar: false, nameMasked: false, planLabel: '', signOutTagged: false, profileCardTagged: false, observerActive: false };
+    let dead = false, stEl = null, hEl = null, avBox = null, nmEl = null, emEl = null, mtEl = null, plEl = null, plTxt = null;
+    let badUrl = '', lKey = '', lSp = '', lPol = 'dark', susp = false, obs = null, oRoot = null, moT = 0, dfT = 0, dfT2 = 0, spAv = null, spOg = null;
+    const tSo = new Set(), tCd = new Set(), tPr = new Set(), tHd = new Set(), tHs = new Set(), lsns = [], gLsns = [], gTs = new Set();
+    const dbg = { active: false, mounted: false, hiddenPrivacy: false, hasAvatarImg: false, nameMasked: false, planLabel: '', signOutTagged: false, profileCardTagged: false, observerActive: false };
 
     const syncT = (set, attr, nodes) => {
       const nx = new Set(nodes);
@@ -234,11 +276,6 @@
       const h = doc?.documentElement;
       return ga(h, 'data-ag-cs-win-blur') === '1' || ga(h, 'data-ag-borealis-motion') === 'off' || ga(h, 'data-ag-cs-motion') === 'off' || ga(h, 'data-ag-cs-perf-mode') === 'performance';
     };
-    const onAv = () => { if (dead) return; badUrl = ''; lKey = ''; lSp = ''; sync(lPol, susp); };
-    const subAv = () => { if (!unsub && typeof mods.userProfile?.onAvatarChange === 'function') unsub = mods.userProfile.onAvatarChange(onAv); };
-    subAv();
-    const evN = mods.userProfile?.EVENT_NAME || 'ag-br-avatar-change';
-    if (typeof root.addEventListener === 'function') { evFn = onAv; safe(() => root.addEventListener(evN, evFn, false)); }
 
     function ensStyle() {
       if (dead || !doc?.head) return;
@@ -254,26 +291,48 @@
     function ensHero() {
       if (hEl) return hEl;
       hEl = mk(doc, 'section', 'ag-br-account-hero'); hEl.id = HERO_ID; sa(hEl, OWNED, '1'); sa(hEl, 'data-testid', 'borealis-account-hero');
-      const st = mkA('div', 'stage'), rg = mkA('div', 'ring'), cm = mkA('span', 'cam');
-      avBtn = mkA('button', 'av-btn'); avBtn.type = 'button'; sa(avBtn, 'data-testid', 'borealis-avatar-upload-btn');
-      avBox = mkA('div', 'av'); sa(cm, 'aria-hidden', 'true'); cm.appendChild(camSvg(doc));
-      avBtn.appendChild(avBox); avBtn.appendChild(cm);
-      avBtn.addEventListener?.('click', (e) => { safe(() => e?.stopPropagation?.()); if (!dead && !avBtn.disabled && !dbg.hiddenPrivacy) safe(() => mods.userProfile?.pickCustomAvatar?.(doc)); });
-      rg.appendChild(avBtn); st.appendChild(geoSvg(doc)); st.appendChild(rg);
+      const st = mkA('div', 'stage'), rg = mkA('div', 'ring');
+      avBox = mkA('div', 'av');
+      rg.appendChild(avBox); st.appendChild(geoSvg(doc)); st.appendChild(rg);
       nmEl = mkA('div', 'name'); emEl = mkA('div', 'email'); mtEl = mkA('div', 'meta');
       plEl = mkA('div', 'plan'); plTxt = mkA('span', 'plan-txt');
       plEl.appendChild(starSvg(doc)); plEl.appendChild(plTxt); hid(plEl, true);
-      rsBtn = mkA('button', 'reset'); rsBtn.type = 'button'; sa(rsBtn, 'data-testid', 'borealis-avatar-reset-btn'); hid(rsBtn, true);
-      rsBtn.addEventListener?.('click', (e) => { safe(() => e?.stopPropagation?.()); if (!dead) safe(() => mods.userProfile?.clearCustomAvatar?.(doc)); });
-      mtEl.appendChild(plEl); mtEl.appendChild(rsBtn); hid(mtEl, true);
+      mtEl.appendChild(plEl); hid(mtEl, true);
       hEl.appendChild(st); hEl.appendChild(nmEl); hEl.appendChild(emEl); hEl.appendChild(mtEl);
       return hEl;
+    }
+
+    const clrGT = () => { for (const id of gTs) safe(() => root.clearTimeout?.(id)); gTs.clear(); };
+    const schedG = (ms) => {
+      if (dead || typeof root.setTimeout !== 'function') return;
+      const id = root.setTimeout(() => { gTs.delete(id); if (!dead) sync(lPol, susp); }, ms);
+      safe(() => id?.unref?.());
+      gTs.add(id);
+    };
+    function ensGlobal() {
+      if (dead || gLsns.length || typeof doc?.addEventListener !== 'function') return;
+      const onClk = (ev) => {
+        if (dead) return;
+        const t = ev?.target;
+        if (!t || typeof t.closest !== 'function') return;
+        if (t.closest(DOC_TRIG_SEL) || (oRoot && t.closest('[role="dialog"]') === oRoot)) {
+          schedG(24); schedG(120); schedG(320);
+        }
+      };
+      const onKey = (ev) => {
+        if (dead) return;
+        if ((ev?.ctrlKey || ev?.metaKey) && ev?.key === ',') { schedG(80); schedG(260); }
+        else if (oRoot && ev?.key === 'Escape') { schedG(60); schedG(220); }
+      };
+      doc.addEventListener('click', onClk, true); gLsns.push([doc, 'click', onClk, true]);
+      doc.addEventListener('keydown', onKey, true); gLsns.push([doc, 'keydown', onKey, true]);
     }
 
     const unmount = () => { if (hEl?.parentNode) safe(() => hEl.remove()); dbg.active = false; dbg.mounted = false; };
     const unbind = () => {
       if (moT) { safe(() => root.clearTimeout?.(moT)); moT = 0; }
       if (dfT) { safe(() => root.clearTimeout?.(dfT)); dfT = 0; }
+      if (dfT2) { safe(() => root.clearTimeout?.(dfT2)); dfT2 = 0; }
       if (obs) { safe(() => obs.disconnect()); obs = null; }
       oRoot = null;
       while (lsns.length) { const [t, ev, fn, c] = lsns.pop(); safe(() => t.removeEventListener(ev, fn, c)); }
@@ -339,47 +398,99 @@
       if (k !== lSp) { lSp = k; putAv(spAv, pf, priv, '', ''); }
     }
 
-    function tagCtrl(mn) {
-      const so = findSo(mn);
-      syncT(tSo, SO_A, so ? [so] : []); dbg.signOutTagged = Boolean(so);
-      const nc = [], bx = boxOf(mn);
-      if (bx) {
-        for (const ch of Array.from(bx.children || [])) {
-          if (!ch || ch.id === HERO_ID || ch.nodeType !== 1 || ['H1', 'H2', 'HEADER'].includes(ch.tagName)) continue;
-          if (!/\b(?:agy-card|bg-card|border)\b/.test(String(ch.className || '')) && (PROW_RE.test(String(ch.textContent || '')) || findSo(ch) || findPriv(ch).found)) nc.push(ch);
+    function findNativeHeaders(mn, bx) {
+      const nh = [], ph = findPageHead(mn);
+      if (ph && ACC_RE.test(headText(ph))) {
+        const isH2Sec = ph.tagName !== 'H1' && Boolean(ph.nextElementSibling && (/\bagy-card\b/.test(String(ph.nextElementSibling.className || '')) || qs(ph.nextElementSibling, '.agy-card')));
+        if (!isH2Sec) {
+          let hd = ph;
+          for (let hop = 0; hop < 4; hop += 1) {
+            const p = hd.parentElement;
+            if (!p || p === mn || p === bx || p.tagName === 'MAIN' || p.tagName === 'SECTION') break;
+            if (hEl && typeof p.contains === 'function' && p.contains(hEl)) break;
+            if (qsa(p, 'h1, h2, h3').some((x) => x !== ph)) break;
+            if (qs(p, '.agy-card, .bg-card, [role="switch"], input, textarea, select, [data-testid*="close" i], [aria-label*="close" i], [aria-label*="关闭"], [aria-label*="關閉"]') || findSo(p)) break;
+            if (qsa(p, 'button').length > 1) break;
+            if (String(p.textContent || '').trim().length > 160) break;
+            hd = p;
+          }
+          nh.push(hd);
+          const nx = hd.nextElementSibling;
+          if (nx && nx.nodeType === 1 && nx.id !== HERO_ID && (nx.tagName === 'P' || nx.tagName === 'DIV')
+            && !/\b(?:agy-card|bg-card)\b/.test(String(nx.className || ''))
+            && !qs(nx, 'h1, h2, h3, .agy-card, .bg-card, button, [role="switch"], input, a')
+            && String(nx.textContent || '').trim().length > 0 && String(nx.textContent || '').trim().length <= 140) {
+            nh.push(nx);
+          }
         }
       }
+      return nh;
+    }
+
+    function alignHero(h, mn, bx) {
+      if (!h || !mn || !bx) return;
+      const card = qs(mn, '.agy-card');
+      if (!card || typeof card.getBoundingClientRect !== 'function' || typeof bx.getBoundingClientRect !== 'function') {
+        h.style.maxWidth = ''; h.style.marginLeft = ''; h.style.marginRight = '';
+        return;
+      }
+      const cr = safe(() => card.getBoundingClientRect()), br = safe(() => bx.getBoundingClientRect());
+      const cs = typeof root.getComputedStyle === 'function' ? safe(() => root.getComputedStyle(bx)) : null;
+      const pl = parseFloat(cs?.paddingLeft || '0') || 0, pr = parseFloat(cs?.paddingRight || '0') || 0;
+      const bw = br ? br.width - pl - pr : 0;
+      if (cr && cr.width >= 300 && bw - cr.width > 4) {
+        const lOff = Math.round(cr.left - (br.left + pl)), rOff = Math.round((br.right - pr) - cr.right);
+        h.style.maxWidth = `${Math.round(cr.width)}px`;
+        if (Math.abs(lOff - rOff) <= 8) { h.style.marginLeft = 'auto'; h.style.marginRight = 'auto'; }
+        else { h.style.marginLeft = `${Math.max(0, lOff)}px`; h.style.marginRight = ''; }
+      } else {
+        h.style.maxWidth = ''; h.style.marginLeft = ''; h.style.marginRight = '';
+      }
+    }
+
+    function tagCtrl(mn, bx) {
+      const so = findSo(mn);
+      syncT(tSo, SO_A, so ? [so] : []); dbg.signOutTagged = Boolean(so);
+      const nh = findNativeHeaders(mn, bx), nhSet = new Set(nh), nc = [];
+      if (bx) {
+        for (const ch of Array.from(bx.children || [])) {
+          if (!ch || ch.id === HERO_ID || ch.nodeType !== 1 || nhSet.has(ch)) continue;
+          if (['H1', 'H2', 'H3', 'HEADER'].includes(ch.tagName)) continue;
+          if (/\b(?:agy-card|bg-card|border)\b/.test(String(ch.className || ''))) continue;
+          if (qs(ch, '.agy-card, .bg-card, h1, h2, h3')) continue;
+          const txt = String(ch.textContent || '').trim();
+          if (txt.length <= 260 && (PROW_RE.test(txt) || findSo(ch) || findPriv(ch).found)) nc.push(ch);
+        }
+      }
+      syncT(tHd, HD_A, nh);
       syncT(tCd, CD_A, nc);
+      const phost = padHostOf(mn, bx);
+      syncT(tHs, HS_A, phost ? [phost] : []);
     }
 
     function unify(mn, sb) {
       const up = safe(() => mods.userProfile?.getProfile?.(doc)) || null, dm = readDom(mn, sb), dp = findPriv(mn);
       const priv = dp.found ? dp.checked : Boolean(up?.privacyHidden);
-      const name = up?.name || dm.name || '', email = up?.email || dm.email || '', cust = up?.customAvatarUrl || '';
-      const eff = priv ? '' : (cust || up?.avatarUrl || dm.av || '');
+      const name = up?.name || dm.name || '', email = up?.email || dm.email || '';
+      const eff = priv ? '' : (up?.effectiveAvatarUrl || up?.avatarUrl || dm.av || '');
       const ini = (up && (up.name || up.email)) ? up.initial1 : initOf(name, email);
       const tone = (up && (up.name || up.email)) ? up.tone : toneOf(email || name || ini);
-      return { name, email, ini, tone, cust, eff, plan: bestPlan(dm.plan, up?.plans), priv };
+      return { name, email, ini, tone, eff, plan: bestPlan(dm.plan, up?.plans), priv };
     }
 
     function drawHero(pf) {
       const zh = isZh(doc), priv = pf.priv;
       const dn = priv ? (zh ? '已隐藏姓名' : 'Name hidden') : (pf.name || (zh ? 'Google 账户' : 'Google Account'));
       const de = priv ? '••••••@••••' : (pf.email || ''), pl = pf.plan || '';
-      const hasC = !priv && Boolean(pf.cust), useI = !priv && Boolean(pf.eff) && pf.eff !== badUrl;
-      const k = `${zh ? 1 : 0}|${priv ? 1 : 0}|${dn}|${de}|${pl}|${hasC ? 1 : 0}|${pf.tone}|${pf.ini}|${useI ? pf.eff : ''}`;
+      const useI = !priv && Boolean(pf.eff) && pf.eff !== badUrl;
+      const k = `${zh ? 1 : 0}|${priv ? 1 : 0}|${dn}|${de}|${pl}|${pf.tone}|${pf.ini}|${useI ? pf.eff : ''}`;
       sa(hEl, 'data-suspended', paused() ? '1' : '0');
-      dbg.hiddenPrivacy = priv; dbg.nameMasked = priv; dbg.hasAvatarImg = useI; dbg.hasCustomAvatar = hasC; dbg.planLabel = pl;
+      dbg.hiddenPrivacy = priv; dbg.nameMasked = priv; dbg.hasAvatarImg = useI; dbg.planLabel = pl;
       if (k === lKey) return;
       lKey = k;
-      avBtn.disabled = priv;
-      if (priv) sa(avBtn, 'data-privacy', '1'); else ra(avBtn, 'data-privacy');
-      sa(avBtn, 'aria-label', priv ? (zh ? '隐私模式已隐藏头像' : 'Avatar hidden in privacy mode') : (zh ? '点击上传自定义头像' : 'Click to upload custom avatar'));
-      sa(avBtn, 'title', priv ? '' : (zh ? '点击更换自定义头像' : 'Click to change avatar'));
       putAv(avBox, pf, priv, `${AH}img`, `${AH}mask-ic`);
       nmEl.textContent = dn; emEl.textContent = de; hid(emEl, !de);
-      plTxt.textContent = pl; hid(plEl, !pl);
-      rsBtn.textContent = zh ? '恢复默认' : 'Reset photo'; hid(rsBtn, !hasC); hid(mtEl, !pl && !hasC);
+      plTxt.textContent = pl; hid(plEl, !pl); hid(mtEl, !pl);
     }
 
     function watch(tg) {
@@ -388,19 +499,32 @@
       const imm = () => {
         if (dead) return;
         sync(lPol, susp);
-        if (!dfT && typeof root.setTimeout === 'function') { dfT = root.setTimeout(() => { dfT = 0; if (!dead) sync(lPol, susp); }, 16); safe(() => dfT?.unref?.()); }
+        if (typeof root.setTimeout === 'function') {
+          if (!dfT) { dfT = root.setTimeout(() => { dfT = 0; if (!dead) sync(lPol, susp); }, 24); safe(() => dfT?.unref?.()); }
+          if (!dfT2) { dfT2 = root.setTimeout(() => { dfT2 = 0; if (!dead) sync(lPol, susp); }, 140); safe(() => dfT2?.unref?.()); }
+        }
       };
       if (typeof tg.addEventListener === 'function') {
-        for (const ev of ['click', 'change']) { tg.addEventListener(ev, imm, false); lsns.push([tg, ev, imm, false]); }
+        tg.addEventListener('click', imm, true); lsns.push([tg, 'click', imm, true]);
+        tg.addEventListener('change', imm, false); lsns.push([tg, 'change', imm, false]);
       }
       if (typeof root.MutationObserver === 'function') {
         let busy = false;
+        const isOwnN = (n) => Boolean(n && n.nodeType === 1 && (n.id === HERO_ID || n.className === 'ag-br-sp-av' || ga(n, OWNED) === '1'));
+        const isExtM = (m) => {
+          if (m.target?.closest?.(ID) || m.target?.closest?.('.ag-br-sp-av')) return false;
+          if (m.type === 'childList') {
+            const ns = [...Array.from(m.addedNodes || []), ...Array.from(m.removedNodes || [])];
+            if (ns.length && ns.every(isOwnN)) return false;
+          }
+          return true;
+        };
         const fl = () => { moT = 0; if (dead || busy) return; busy = true; try { sync(lPol, susp); } finally { busy = false; } };
         obs = new root.MutationObserver((ms) => {
-          if (dead || busy || !ms.some((m) => !m.target?.closest?.(ID) && !m.target?.closest?.('.ag-br-sp-av'))) return;
+          if (dead || busy || !ms.some(isExtM)) return;
           if (typeof root.setTimeout !== 'function') { fl(); return; }
           if (moT) safe(() => root.clearTimeout?.(moT));
-          moT = root.setTimeout(fl, 80); safe(() => moT?.unref?.());
+          moT = root.setTimeout(fl, 40); safe(() => moT?.unref?.());
         });
         safe(() => { obs.observe(tg, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-checked', 'data-state', 'data-checked', 'aria-current', 'aria-selected', 'data-active', 'class'] }); dbg.observerActive = true; });
       }
@@ -410,41 +534,41 @@
 
     function sync(pol, nxS) {
       if (dead || !doc?.body) return;
-      subAv();
+      ensGlobal();
       if (pol === 'light' || pol === 'dark') lPol = pol;
       else if (typeof opts.getPolarity === 'function') lPol = opts.getPolarity() === 'light' ? 'light' : 'dark';
       if (typeof nxS === 'boolean') susp = nxS;
       const { dl, sb, mn } = findHost(doc);
       if (!dl && !sb && !mn) {
-        unbind(); clrSp(); syncT(tSo, SO_A, []); syncT(tCd, CD_A, []); syncT(tPr, PR_A, []);
+        unbind(); clrSp(); syncT(tSo, SO_A, []); syncT(tCd, CD_A, []); syncT(tPr, PR_A, []); syncT(tHd, HD_A, []); syncT(tHs, HS_A, []);
         dbg.signOutTagged = false; dbg.profileCardTagged = false; unmount();
         return;
       }
       ensStyle();
+      watch(dl || mn);
       const pf = unify(mn, sb);
       syncSp(sb, pf, pf.priv);
       if (!mn || !isAccTab(sb, mn)) {
-        unbind(); syncT(tSo, SO_A, []); syncT(tCd, CD_A, []); dbg.signOutTagged = false; unmount();
+        syncT(tSo, SO_A, []); syncT(tCd, CD_A, []); syncT(tHd, HD_A, []); syncT(tHs, HS_A, []); dbg.signOutTagged = false; unmount();
         return;
       }
-      watch(dl || mn);
       const h = ensHero(), bx = boxOf(mn);
       if (bx && h.parentNode !== bx) { if (bx.firstChild) bx.insertBefore(h, bx.firstChild); else bx.appendChild(h); }
-      drawHero(pf); tagCtrl(mn); dbg.active = true; dbg.mounted = Boolean(h.parentNode);
+      drawHero(pf); tagCtrl(mn, bx); alignHero(h, mn, bx); dbg.active = true; dbg.mounted = Boolean(h.parentNode);
     }
 
     function destroy() {
       if (dead) return;
       dead = true;
-      if (typeof unsub === 'function') { safe(() => unsub()); unsub = null; }
-      if (evFn && typeof root.removeEventListener === 'function') { safe(() => root.removeEventListener(evN, evFn, false)); evFn = null; }
-      unbind(); clrSp(); syncT(tSo, SO_A, []); syncT(tCd, CD_A, []); syncT(tPr, PR_A, []);
+      clrGT();
+      while (gLsns.length) { const [t, ev, fn, c] = gLsns.pop(); safe(() => t.removeEventListener(ev, fn, c)); }
+      unbind(); clrSp(); syncT(tSo, SO_A, []); syncT(tCd, CD_A, []); syncT(tPr, PR_A, []); syncT(tHd, HD_A, []); syncT(tHs, HS_A, []);
       dbg.signOutTagged = false; dbg.profileCardTagged = false; unmount();
       if (stEl) { safe(() => stEl.remove()); stEl = null; }
-      hEl = avBtn = avBox = nmEl = emEl = mtEl = plEl = plTxt = rsBtn = null; lKey = '';
+      hEl = avBox = nmEl = emEl = mtEl = plEl = plTxt = null; lKey = '';
     }
 
-    return { sync, setSuspended, destroy, getDebugState: () => ({ polarity: lPol, suspended: paused(), ...dbg }) };
+    return { sync, setSuspended, destroy, getDebugState: () => ({ polarity: lPol, suspended: paused(), hiddenNativeHeaders: tHd.size, ...dbg }) };
   }
 
   mods.createAccountHeroController = createAccountHeroController;

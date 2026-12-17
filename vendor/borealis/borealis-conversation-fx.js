@@ -49,7 +49,7 @@
   return s;
  }
 
- const CV_SEL = '[data-testid="conversation-view"]';
+ const CV_SEL = '[data-testid="conversation-view"], [data-testid="subagent-tab-conversation"]';
  const TH_IN = '[data-testid="worked-for-collapsible"], [data-testid="thinking-collapsible-trigger"]';
  const TL_IN = [
   '[data-testid="tool-call-row"]', '[data-testid="tool-group-collapsible"]', '[data-testid="running-row"]',
@@ -70,10 +70,10 @@
  const SUB_RE = /\b\d+\s+subagents?\s+running\b|\d+\s*\u4e2a\u5b50(?:\u4ee3\u7406|\u667a\u80fd\u4f53)|\u6b63\u5728\u7b49\u5f85|\bwaiting\s+for\b/i;
 
  function qCvs(cvs, sel) {
-  const out = [];
+  const out = [], seen = new Set();
   for (let i = 0; i < cvs.length; i += 1) {
    const ls = cvs[i]?.querySelectorAll?.(sel);
-   if (ls) for (let j = 0; j < ls.length; j += 1) out.push(ls[j]);
+   if (ls) for (let j = 0; j < ls.length; j += 1) if (ls[j] && !seen.has(ls[j])) { seen.add(ls[j]); out.push(ls[j]); }
   }
   return out;
  }
@@ -229,8 +229,17 @@
 
   function toDone(h, r) {
    try { r.th?.destroy?.(); } catch {}
-   rm(r.pw); rm(r.wr);
-   const nx = mtDone(h); ths.set(h, nx); return nx;
+   rm(r.pw);
+   const wr = r.wr;
+   const nx = mtDone(h);
+   if (wr && wr.parentNode === h) {
+    sa(wr, 'data-active', 'false');
+    nx.wr = wr;
+    const tid = root.setTimeout?.(() => { tms.delete(tid); if (nx.wr === wr) { rm(wr); nx.wr = null; } }, 260);
+    if (tid) tms.add(tid);
+   } else rm(wr);
+   ths.set(h, nx);
+   return nx;
   }
 
   function mtLive(h, fe) {
@@ -288,12 +297,12 @@
    if (!doc?.querySelectorAll) return;
    const cvs = cvsA || qa(doc, CV_SEL), fe = root.__agPrismBorealisFluidEngine;
    const str = strA !== undefined ? strA : Boolean(qs(doc, STR_SEL));
-   const tgts = [], lSet = new Set();
+   const tgts = [], tSeen = new Set(), lSet = new Set();
    for (let c = 0; c < cvs.length; c += 1) {
     const raw = cvs[c]?.querySelectorAll?.(TH_IN);
     if (!raw || !raw.length) continue;
     const cl = [];
-    for (let i = 0; i < raw.length; i += 1) if (raw[i] && !raw[i].closest?.(`[${OW}="1"]`)) { tgts.push(raw[i]); cl.push(raw[i]); }
+    for (let i = 0; i < raw.length; i += 1) if (raw[i] && !tSeen.has(raw[i]) && !raw[i].closest?.(`[${OW}="1"]`)) { tSeen.add(raw[i]); tgts.push(raw[i]); cl.push(raw[i]); }
     const elg = [];
     for (let i = 0; i < cl.length; i += 1) {
      const e = cl[i], iw = ga(e, 'data-testid') === 'worked-for-collapsible';
@@ -313,7 +322,7 @@
     sa(h, 'data-ag-br-thinking-live', lv ? '1' : null);
     if (!r) { ths.set(h, (lv && mtLive(h, fe)) || mtDone(h)); continue; }
     if (r.lw) {
-     if (lv) { const lr = mtLive(h, fe); if (lr) { try { r.pw?.remove?.(); } catch {} ths.set(h, lr); continue; } }
+     if (lv) { const lr = mtLive(h, fe); if (lr) { try { r.pw?.remove?.(); r.wr?.remove?.(); } catch {} ths.set(h, lr); continue; } }
      hideNat(h);
      if (r.pw.parentNode === h && h.firstChild !== r.pw) h.insertBefore(r.pw, h.firstChild);
      r.hk = kl(h); continue;
@@ -373,9 +382,11 @@
     if (r.matches?.('[data-testid="worked-for-collapsible"], [data-testid="thinking-collapsible-trigger"], [data-testid="step-plan-item"], [data-testid="subagent-node"]')) continue;
     if (ga(r, 'data-ag-br-swarm-glyph') === '1' || (!tls.has(r) && mods.swarmGlyphs?.isSubagentLaunchRow?.(r))) continue;
     seen.add(r); rows.push(r);
-    const gk = r.parentNode?.parentNode || r.parentNode || doc.body;
-    if (!byG.has(gk)) byG.set(gk, []);
-    byG.get(gk).push(r);
+    if (!r.matches?.('[data-testid="tool-group-collapsible"]') && !r.parentNode?.matches?.('[data-testid="thinking-collapsible-trigger"] + div')) {
+     const gk = r.parentNode || doc.body;
+     if (!byG.has(gk)) byG.set(gk, []);
+     byG.get(gk).push(r);
+    }
     const ex = tls.get(r);
     if (force || !ex) nk.set(r, toolKind(r));
     else if (ex.k === 'generic') {

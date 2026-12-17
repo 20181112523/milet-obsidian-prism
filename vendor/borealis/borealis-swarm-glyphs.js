@@ -257,11 +257,14 @@
       for (let i = 0; i < 2; i += 1) { const ang = ((thetaDeg - 90 + i * 180) * Math.PI) / 180; c.beginPath(); c.arc(cx, cy, r, ang - half, ang + half, false); c.stroke(); }
       c.restore(); drawRoleCore(c, sz, role, true, tSec, pal, red); return;
     }
-    drawRoleCore(c, sz, role, false, 0, pal, true);
     const sc = sz / 18;
-    c.save(); c.scale(sc, sc); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(13.65, 13.65, 3.3, 0, TWO_PI); c.fillStyle = '#000'; c.fill(); c.restore();
-    c.save(); c.scale(sc, sc); c.beginPath(); c.moveTo(11.65, 13.75); c.lineTo(13.15, 15.25); c.lineTo(15.95, 12.05);
-    c.lineWidth = 1.45; c.lineCap = c.lineJoin = 'round'; c.strokeStyle = pal.sage; c.stroke(); c.restore();
+    c.save(); c.scale(sc, sc);
+    c.beginPath(); c.arc(9, 9, 6.75, 0, TWO_PI);
+    c.globalAlpha = 0.14; c.fillStyle = pal.sage; c.fill();
+    c.globalAlpha = 0.38; c.lineWidth = 1.3; c.strokeStyle = pal.sage; c.stroke();
+    c.globalAlpha = 1; c.beginPath(); c.moveTo(5.65, 9.25); c.lineTo(7.95, 11.55); c.lineTo(12.55, 6.45);
+    c.lineWidth = 1.7; c.lineCap = c.lineJoin = 'round'; c.strokeStyle = pal.sage; c.stroke();
+    c.restore();
   }
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -298,12 +301,9 @@
     const p = pal || PALETTE.dark, isSub = kind === 'subagent';
     const svg = sv(doc, 'svg', { class: 'ag-br-swarm-glyph-svg', width: sz, height: sz, viewBox: isSub ? '0 0 18 18' : '0 0 20 20', fill: 'none', 'aria-hidden': 'true', 'data-ag-prism-theme-pack-owned': '1' });
     if (isSub) {
-      const id = `ag-br-sgm-${++staticMaskSeq}`;
-      const g = sv(doc, 'g', { mask: `url(#${id})`, transform: 'translate(9 9)', stroke: p.dormantInk, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-      const items = STATIC_ROLE_NODES[role] || STATIC_ROLE_NODES.self;
-      for (let i = 0; i < items.length; i += 1) ap(g, sv(doc, items[i][0], items[i][1].fill === '$' ? { ...items[i][1], fill: p.dormantInk } : items[i][1]));
-      return ap(svg, ap(sv(doc, 'defs'), ap(sv(doc, 'mask', { id }), sv(doc, 'rect', { width: 18, height: 18, fill: '#fff' }), sv(doc, 'circle', { cx: 13.65, cy: 13.65, r: 3.3, fill: '#000' }))), g,
-        sv(doc, 'path', { d: 'M11.65 13.75L13.15 15.25L15.95 12.05', stroke: p.sage, 'stroke-width': 1.45, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+      return ap(svg,
+        sv(doc, 'circle', { cx: 9, cy: 9, r: 6.75, fill: p.sage, 'fill-opacity': 0.14, stroke: p.sage, 'stroke-opacity': 0.38, 'stroke-width': 1.3 }),
+        sv(doc, 'path', { d: 'M5.65 9.25L7.95 11.55L12.55 6.45', stroke: p.sage, 'stroke-width': 1.7, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
     }
     ap(svg, sv(doc, 'path', { d: HEX20_SVG_D, stroke: p.hexDormant, 'stroke-width': 1, 'stroke-linejoin': 'round' }));
     if (kind === 'coordinator') return ap(svg, sv(doc, 'path', { transform: 'translate(10 10)', d: STAR_COORD_D, fill: p.dormantInk }));

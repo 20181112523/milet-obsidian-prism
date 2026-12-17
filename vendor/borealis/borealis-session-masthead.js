@@ -303,26 +303,37 @@
   }
 
   function collectGls(sg, cvs, glOnly) {
-   const dir = Array.from(doc.querySelectorAll?.('[data-testid="subagent-node"], [data-side-panel-body] [data-testid*="subagent"], [data-testid="aux-pane-split"] [data-testid*="subagent"]') || []);
+   const dir = Array.from(doc.querySelectorAll?.('[data-testid="subagent-node"], [data-side-panel-body] [data-testid="subagent-row"], [data-testid="aux-pane-split"] [data-testid="subagent-row"]') || []);
    const aSp = Array.from(doc.querySelectorAll?.('[data-side-panel-body] [data-testid="status-loading-spinner"], [data-side-panel-body] [data-testid="status-task-running"], [data-testid="aux-pane-split"] [data-testid="status-loading-spinner"], [data-testid="aux-pane-split"] [data-testid="status-task-running"]') || []);
-   const out = [], seen = new Set();
+   const rawCand = [], seen = new Set();
    const skip = (n) => {
     const tid = String(ga(n, 'data-testid') || '').toLowerCase();
+    if (tid.startsWith('subagent-tab-') || tid === 'subagent-conversation' || tid === 'subagent-sidebar' || tid === 'subagent-header' || tid === 'subagent-composer') return true;
     if (tid === 'subagent-stop' || tid === 'subagent-group-collapsible' || tid === 'worked-for-collapsible' || tid === 'thinking-collapsible-trigger' || tid === 'step-plan-item') return true;
-    return Boolean(sg?.isExpandMoreButton?.(cleanLbl(n)));
+    if (tid.includes('scroll-to-bottom') || n.matches?.('.agy-scroll-bottom')) return true;
+    const lbl = cleanLbl(n);
+    if (tid !== 'subagent-node' && tid !== 'subagent-row' && /^(?:full\s*view|working|completed|scroll\s*to\s*bottom|close\s*review|review)$/i.test(lbl)) return true;
+    return Boolean(sg?.isExpandMoreButton?.(lbl));
    };
    for (let i = 0; i < dir.length; i += 1) {
     const n = dir[i];
     if (!n || seen.has(n) || skip(n) || n.closest?.(`[${OW}="1"]`)) continue;
-    seen.add(n); out.push(n);
+    seen.add(n); rawCand.push(n);
    }
    for (let i = 0; i < aSp.length; i += 1) {
     const sp = aSp[i];
-    if (!sp || sp.closest?.('[data-testid="conversation-view"], [data-testid="background-task-row"], [data-testid="step-plan"], [data-testid="step-plan-card"]')) continue;
-    const r = sp.closest?.('[data-testid="subagent-node"], [data-testid*="subagent"], button, [role="button"], [role="listitem"], li, a') || sp.parentElement;
+    if (!sp || sp.closest?.('[data-testid="conversation-view"], [data-testid="subagent-tab-conversation"], [data-testid="background-task-row"], [data-testid="step-plan"], [data-testid="step-plan-card"], .agy-scroll-bottom')) continue;
+    const r = sp.closest?.('[data-testid="subagent-node"], [data-testid="subagent-row"], [role="listitem"], li') || null;
     if (!r || seen.has(r) || skip(r) || r.closest?.(`[${OW}="1"]`)) continue;
-    const tx = cleanLbl(r);
-    if (tx.length >= 2 && tx.length <= 160 && (AUX_RE.test(tx) || ga(r, 'data-testid')?.includes?.('subagent'))) { seen.add(r); out.push(r); }
+    const tid = String(ga(r, 'data-testid') || '').toLowerCase(), tx = cleanLbl(r);
+    if (tid === 'subagent-node' || tid === 'subagent-row' || (tx.length >= 2 && tx.length <= 160 && AUX_RE.test(tx))) { seen.add(r); rawCand.push(r); }
+   }
+   const out = [];
+   for (let i = 0; i < rawCand.length; i += 1) {
+    const n = rawCand[i];
+    let hasChild = false;
+    if (rawCand.length > 1) for (let j = 0; j < rawCand.length; j += 1) if (i !== j && n.contains?.(rawCand[j])) { hasChild = true; break; }
+    if (!hasChild) out.push(n);
    }
    const cv0 = cvs[0] || null;
    if (glOnly && cSeed && cv0 === lCv) {
@@ -363,7 +374,7 @@
     const n = ns[i], rec = gls.get(n);
     const k = rec && ga(n, 'data-ag-br-member-kind') ? rec.k : (sg ? sg.classifyMemberKind(n) : 'subagent');
     const rl = k === 'subagent' ? (rec && rec.k === 'subagent' && rec.rl ? rec.rl : (sg ? sg.resolveSubagentRole(ga(n, 'data-subagent-role') || `${cleanLbl(n)} ${ga(n, 'aria-label') || ''}`) : 'self')) : '';
-    const run = isSubRun(n), sz = k === 'subagent' ? 18 : 20;
+    const run = isSubRun(n), sz = 18;
     if (run) aCnt += 1;
     pl.push([n, k, rl, run, sz, run || typeof sg?.createStaticSubagentSvg !== 'function' ? 'canvas' : 'svg']);
    }

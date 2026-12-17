@@ -7,7 +7,9 @@
   const SPR = 'cubic-bezier(0.22, 1.04, 0.36, 1)', FST = 'cubic-bezier(0.31, 0.94, 0.34, 1)';
   const FB_SPIN = '[data-testid="status-loading-spinner"],[data-testid="status-task-running"],[data-testid="task-running-spinner"],.animate-spin';
   const SH_SEL = '[data-ag-br-status-replaced="1"],[data-ag-br-swarm-hidden-native="1"],[data-ag-br-orig-icon-hidden="1"]';
-  const CV_SEL = '[data-testid="conversation-view"]', BOX_SEL = '[data-testid="agent-input-box"]';
+    const CV_SEL = '[data-testid="conversation-view"]', BOX_SEL = '[data-testid="agent-input-box"],[data-testid="subagent-tab-composer"],#antigravity\\.agentSidePanelInputBox';
+  const OVERLAY_IGN_SEL = '#ag-prism-pulse-bar,[data-ag-prism-pulse-bar],#ag-prism-pe-root,.ag-br-mp-pop,.ag-br-mp-portal,.ag-br-qs-popover,[data-ag-prism-owned="1"],[data-ag-prism-theme-pack-owned="1"],[data-testid="model-selector-trigger"],[role="menu"],[role="listbox"]';
+  const ED_FOCUS_SEL = 'textarea,[contenteditable="true"],input[type="text"],[role="textbox"]';
   const qs = (r, s) => r?.querySelector?.(s) || null;
   const qa = (r, s) => r?.querySelectorAll?.(s) || [];
   const ga = (e, k) => e?.getAttribute?.(k);
@@ -27,7 +29,8 @@
     const isSusp = typeof hooks.isSuspended === 'function' ? hooks.isSuspended : () => false;
     const onRet = typeof hooks.onHomeReturn === 'function' ? hooks.onHomeReturn : null;
     const tms = new Set(), ripSc = new WeakSet();
-    let dead = false, lKey = '', lHome = false, lSend = 0, lBloom = 0;
+    let dead = false, lKey = qs(doc, '.agy-home') ? 'home' : '', lHome = lKey === 'home', lSend = 0, lBloom = 0;
+    if (lHome) root.__agPrismBorealisLastHomeActiveAt = Date.now();
     let tCnt = 0, lMode = 'none', sPill = null, sLbl = null;
     let dDep = 0, aVeil = null, toast = null, tHide = 0, tMorph = 0;
 
@@ -180,7 +183,12 @@
         else if (ht.hasAttribute?.('data-ag-br-view')) ra(ht, 'data-ag-br-view');
       }
       if (!v.k || !v.el) return;
-      if (!lKey) { lKey = v.k; lHome = v.h; return; }
+      if (v.h) root.__agPrismBorealisLastHomeActiveAt = Date.now();
+      if (!lKey) {
+        const recentH = !v.h && (Date.now() - (Number(root.__agPrismBorealisLastHomeActiveAt) || 0) < 2200 || Date.now() - (Number(root.__agPrismBorealisLastHomeSendAt) || 0) < 2200);
+        if (!recentH) { lKey = v.k; lHome = v.h; return; }
+        lHome = true;
+      }
       if (v.k === lKey) return;
       const fromH = lHome; lKey = v.k; lHome = v.h;
       if (isSusp()) return;
@@ -191,8 +199,9 @@
         return;
       }
       const ls = Math.max(lSend, Number(root.__agPrismBorealisLastHomeSendAt) || 0);
-      if (fromH && Date.now() - ls < 1800) {
-        lMode = 'breakthrough'; veil('breakthrough', 580);
+      const surgeLive = Boolean(mods.homeSurge?.getDebugState?.()?.active);
+      if (fromH && (surgeLive || Date.now() - ls < 2200)) {
+        lMode = 'breakthrough'; if (!surgeLive) veil('breakthrough', 580);
         anim(v.el, 'translate3d(0, 14px, 0) scale(0.955)', { duration: 340, delay: 70, easing: SPR, fill: 'backwards' }, true);
         anim(qs(v.el, '[data-testid="borealis-session-masthead"]'), 'translate3d(0, 10px, 0)', { duration: 280, delay: 140, easing: SPR, fill: 'backwards' });
         if (v.vp && v.vp !== v.el) anim(v.vp, 'translate3d(0, 12px, 0)', { duration: 320, delay: 220, easing: SPR, fill: 'backwards' });
@@ -219,8 +228,21 @@
     }
 
     const boxOf = (ev) => (typeof ev?.target?.closest === 'function' ? ev.target.closest(BOX_SEL) : null);
-    const onFi = (ev) => { const b = boxOf(ev); if (b) sa1(b, 'data-ag-borealis-focused', '1'); };
-    const onFo = (ev) => { const b = boxOf(ev); if (b && !(ev.relatedTarget && b.contains(ev.relatedTarget))) ra(b, 'data-ag-borealis-focused'); };
+    const isComposerTextTarget = (t, b) => {
+      if (!t || !b || t.closest?.(OVERLAY_IGN_SEL)) return false;
+      const ed = t.matches?.(ED_FOCUS_SEL) ? t : t.closest?.(ED_FOCUS_SEL);
+      return Boolean(ed && b.contains?.(ed) && !ed.closest?.(OVERLAY_IGN_SEL));
+    };
+    const onFi = (ev) => {
+      const b = boxOf(ev);
+      if (!b) return;
+      if (isComposerTextTarget(ev.target, b)) sa1(b, 'data-ag-borealis-focused', '1');
+      else if (ev?.target?.closest?.(OVERLAY_IGN_SEL)) ra(b, 'data-ag-borealis-focused');
+    };
+    const onFo = (ev) => {
+      const b = boxOf(ev);
+      if (b && !isComposerTextTarget(ev.relatedTarget, b)) ra(b, 'data-ag-borealis-focused');
+    };
     const hasFiles = (ev) => {
       const ts = ev?.dataTransfer?.types;
       if (!ts) return false;

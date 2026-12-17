@@ -95,7 +95,7 @@ function inferState(row, spEl, prev, fl, w) {
 function createIconsStatusController(doc, opts) {
  const isSuspFn = isFn(opts?.isSuspended) ? opts.isSuspended : () => false;
  let deadF = false, pol = 'dark', sus = false, col = false, rInit = false, lHome = false;
- let lDirty = true, pDirty = true, eng = null, wid = 1, rSig = '', pKey = '', pCss = '', uAv = null;
+ let lDirty = true, pDirty = true, eng = null, wid = 1, rSig = '', pKey = '', pCss = '';
  let rBox = null, mPill = null, mList = null, lRow = null, mRaf = 0, pRaf = 0, tipT = 0;
  let tipEl = null, tipTxt = null, tipAnc = null, tipM = '', tipSv = null, hiEl = null;
  let obsTb = null, hObs = null, tObs = null, lRo = null, lObs = null, oList = null, bObs = null;
@@ -254,10 +254,11 @@ function createIconsStatusController(doc, opts) {
   const hasSwarm = (h) => g1(h, A('swarm-glyph')) || !!ga(h, A('member-kind')) || !!qs(h, `.ag-br-swarm-glyph,.ag-br-swarm-glyph-slot,${T('borealis-swarm-glyph')},[${A('swarm-glyph')}]`) || (ga(h, TID) === 'subagent-node' && (isFn(mods.createSessionMastheadController) || isFn(mods.createSwarmGlyphsController)));
   const isTask = (spEl, h) => { const t = ga(spEl, TID); return t === 'status-task-running' || t === 'task-running-spinner' || ga(h, TID) === 'background-task-row'; };
   for (const ov of qsa(doc, OV_ROOT)) {
+   const inSide = Boolean((ov.matches?.('[data-side-panel-body]') || cl(ov, '[data-side-panel-body]')) && !cl(ov, T('overview-panel')));
    for (const spEl of qsa(ov, OV_SP)) {
     if (!spEl || cl(spEl, `${ROW_SB},${EX_S},.agy-hover-actions`)) continue;
-    const host = cl(spEl, SUB_H) || spEl.parentElement; if (!host) continue;
-    if (hasSwarm(host)) { hideSp(spEl); continue; }
+    const host = cl(spEl, SUB_H) || (inSide ? null : spEl.parentElement); if (!host) continue;
+    if (cl(spEl, `[${A('swarm-glyph')}="1"],${T('subagent-node')}`) || hasSwarm(host)) { hideSp(spEl); continue; }
     setSt(rowTid(host, 'ov'), host, spEl, isTask(spEl, host) ? 'task' : 'thinking', null);
    }
    for (const row of qsa(ov, OV_BGR)) {
@@ -331,8 +332,28 @@ function createIconsStatusController(doc, opts) {
   if (list === oList) return;
   detachL(); oList = list; if (!list) return;
   if (isFn(root.ResizeObserver)) lRo = ok(() => { const x = new root.ResizeObserver(() => { if (!deadF) schedPRaf(); }); x.observe(list); return x; });
+  const isSbIgn = (n) => !n || n.nodeType !== 1 || cl(n, `${OWN_S},[data-testid*="overlay-scrollbar"]`);
   lObs = mkObs(list, { childList: true, subtree: true, attributes: true, attributeFilter: LIST_ATTRS }, (muts) => {
-   for (const m of muts) if (!cl(m.target, OWN_S)) { lDirty = pDirty = true; schedSync(48); return; }
+   let dirtyL = false, dirtyP = false;
+   for (const m of muts) {
+    const t = m.target;
+    if (isSbIgn(t)) continue;
+    if (m.type === 'attributes') {
+     if (m.attributeName === 'class' && !ok(() => t.matches?.(`${ROW_SB},${ROW_PP},${PROJ_HDR},${TOGGLE_SEL},.ag-prism-sb-row,button,a`))) continue;
+     dirtyL = true;
+     if (m.attributeName === DSEL || m.attributeName === DACT || !lRow || dead(lRow) || t === lRow || t === list || (m.attributeName === 'class' && t.contains?.(lRow)) || cl(t, `${PROJ_HDR},.${PP}proj-btn,.${PP}sec-toggle,${TOGGLE_SEL}`)) dirtyP = true;
+    } else if (m.type === 'childList') {
+     if (m.addedNodes?.length || m.removedNodes?.length) {
+      let real = false;
+      for (const n of m.addedNodes || []) if (!isSbIgn(n)) { real = true; break; }
+      if (!real) for (const n of m.removedNodes || []) if (!isSbIgn(n)) { real = true; break; }
+      if (!real) continue;
+     }
+     dirtyL = true;
+     if (!lRow || dead(lRow) || (t !== lRow && !lRow.contains?.(t))) dirtyP = true;
+    }
+   }
+   if (dirtyL || dirtyP) { if (dirtyL) lDirty = true; if (dirtyP) pDirty = true; schedSync(64); }
   });
   ok(() => list.addEventListener?.('scroll', onScroll, { passive: true }));
  };
@@ -477,9 +498,10 @@ function createIconsStatusController(doc, opts) {
   const list = gL(), nc = isColNow(), hm = isHome();
   if (nc !== col || hm !== lHome) pDirty = true;
   lHome = hm;
-  const ps = readPill(list, nc, hm, false);
   if (full) { pruneRefs(); syncSet(gSb(), 1); syncStatuses(list); }
-  syncRail(list, nc); applyPill(list, ps, false); syncCaretSt();
+  syncRail(list, nc); syncCaretSt();
+  const ps = readPill(list, nc, hm, false);
+  applyPill(list, ps, false);
  };
 
  const schedSync = (ms) => setT('loc', () => runBatch(false), ms || 16);
@@ -508,9 +530,7 @@ function createIconsStatusController(doc, opts) {
    }, true);
    addL(root, 'blur', hideTip, false);
    addL(root, 'resize', () => { hideTip(); pDirty = true; schedSync(24); }, false);
-   addL(root, 'ag-br-avatar-change', () => { if (!deadF) syncSet(gSb()); }, false);
   }
-  if (!uAv && isFn(mods.userProfile?.onAvatarChange)) uAv = mods.userProfile.onAvatarChange(() => { if (!deadF) syncSet(gSb()); });
   if (!hObs && de()) hObs = mkObs(de(), { attributes: true, attributeFilter: [CS_COL, CS_RES, BR_HOME, CS_BLUR, BR_MOT, CS_MOT, CS_IGRM] }, (muts) => {
    let lay = false, mot = false;
    for (const m of muts || []) { const a = m?.attributeName; if (!a || a === CS_COL || a === CS_RES || a === BR_HOME) lay = true; else mot = true; }
@@ -543,7 +563,7 @@ function createIconsStatusController(doc, opts) {
   for (const o of [hObs, tObs, bObs]) off(o);
   hObs = tObs = obsTb = bObs = null; detachL();
   for (const [t, ev, fn, cap] of lsns) ok(() => t.removeEventListener?.(ev, fn, cap));
-  lsns.length = 0; ok(() => uAv?.()); uAv = null; ok(() => eng?.destroy?.()); eng = null;
+  lsns.length = 0; ok(() => eng?.destroy?.()); eng = null;
   ra(de(), COL_A); ra(mList, M_RDY);
   for (const n of [mPill, rBox, tipEl]) rm(n);
   mList = mPill = rBox = tipEl = tipTxt = lRow = null; pKey = ''; pIds.clear();

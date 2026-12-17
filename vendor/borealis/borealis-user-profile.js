@@ -3,15 +3,11 @@
   if (!root) return;
   const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
 
-  const STORAGE_KEY = 'ag_br_custom_avatar_v1';
-  const EVENT_NAME = 'ag-br-avatar-change';
   const SAFE_IMG_RE = /^(?:https?:\/\/|data:image\/(?:png|jpeg|jpg|webp|gif|svg\+xml);(?:base64|utf8),|blob:)/i;
-  const SAFE_CUSTOM_RE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]{16,140000}$/i;
   const PRIVACY_RE = /(?:hide\s+name\s+and\s+email|隐藏姓名和邮箱|隱藏姓名與電子郵件|名前とメールを非表示|이름\s*및\s*이메일\s*숨기기)/i;
   const AVATAR_TONES = Object.freeze(['#1a73e8', '#0b8043', '#d93025', '#f29900', '#8e24aa', '#00897b']);
 
   let cachedStore = null;
-  const listeners = new Set();
   const safe = (fn) => { try { return fn(); } catch { return null; } };
 
   function pickTone(s) {
@@ -84,84 +80,6 @@
     return null;
   }
 
-  function getCustomAvatar() {
-    const raw = safe(() => root.localStorage?.getItem?.(STORAGE_KEY));
-    if (typeof raw !== 'string' || !SAFE_CUSTOM_RE.test(raw)) return '';
-    return raw;
-  }
-
-  function emitChange(doc) {
-    const url = getCustomAvatar();
-    for (const fn of Array.from(listeners)) safe(() => fn(url));
-    const Ctor = root.CustomEvent;
-    if (typeof Ctor === 'function') {
-      safe(() => root.dispatchEvent?.(new Ctor(EVENT_NAME, { detail: { customAvatarUrl: url } })));
-      if (doc && doc !== root) safe(() => doc.dispatchEvent?.(new Ctor(EVENT_NAME, { detail: { customAvatarUrl: url } })));
-    }
-  }
-
-  function clearCustomAvatar(doc) {
-    safe(() => root.localStorage?.removeItem?.(STORAGE_KEY));
-    emitChange(doc || root.document);
-    return true;
-  }
-
-  function compressImageToDataUrl(doc, file) {
-    return new Promise((resolve) => {
-      const Reader = root.FileReader, ImgCtor = root.Image;
-      if (!file || !doc?.createElement || typeof Reader !== 'function' || typeof ImgCtor !== 'function') { resolve(''); return; }
-      const reader = new Reader();
-      reader.onerror = () => resolve('');
-      reader.onload = () => {
-        const src = typeof reader.result === 'string' ? reader.result : '';
-        if (!src) { resolve(''); return; }
-        const img = new ImgCtor();
-        img.onerror = () => resolve('');
-        img.onload = () => {
-          const w = Number(img.naturalWidth || img.width) || 0, h = Number(img.naturalHeight || img.height) || 0;
-          if (!w || !h) { resolve(''); return; }
-          const cv = doc.createElement('canvas'); cv.width = 160; cv.height = 160;
-          const ctx = safe(() => cv.getContext('2d'));
-          if (!ctx) { resolve(''); return; }
-          const side = Math.min(w, h), sx = Math.floor((w - side) / 2), sy = Math.floor((h - side) / 2);
-          ctx.imageSmoothingEnabled = true;
-          if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
-          ctx.drawImage(img, sx, sy, side, side, 0, 0, 160, 160);
-          let out = safe(() => cv.toDataURL('image/webp', 0.86)) || '';
-          if (!SAFE_CUSTOM_RE.test(out)) out = safe(() => cv.toDataURL('image/jpeg', 0.84)) || '';
-          if (!SAFE_CUSTOM_RE.test(out)) out = safe(() => cv.toDataURL('image/png')) || '';
-          resolve(SAFE_CUSTOM_RE.test(out) ? out : '');
-        };
-        img.src = src;
-      };
-      safe(() => reader.readAsDataURL(file));
-    });
-  }
-
-  function pickCustomAvatar(doc) {
-    const d = doc || root.document;
-    if (!d?.createElement) return Promise.resolve('');
-    return new Promise((resolve) => {
-      const inp = d.createElement('input');
-      inp.type = 'file'; inp.accept = 'image/*';
-      inp.setAttribute('data-ag-prism-theme-pack-owned', '1');
-      inp.style.cssText = 'position:fixed;left:-9999px;top:-9999px;opacity:0;pointer-events:none';
-      let settled = false;
-      const done = (val) => { if (!settled) { settled = true; safe(() => inp.remove?.()); resolve(val || ''); } };
-      inp.addEventListener('cancel', () => done(''), { once: true });
-      inp.addEventListener('change', async () => {
-        const file = inp.files?.[0];
-        const dataUrl = file ? await compressImageToDataUrl(d, file) : '';
-        if (!dataUrl) { done(''); return; }
-        const ok = safe(() => { root.localStorage?.setItem?.(STORAGE_KEY, dataUrl); return true; });
-        if (ok) emitChange(d);
-        done(ok ? dataUrl : '');
-      }, { once: true });
-      (d.body || d.documentElement)?.appendChild?.(inp);
-      try { inp.click(); } catch { done(''); }
-    });
-  }
-
   function getProfile(doc) {
     const d = doc || root.document;
     const store = getCachedStore(d);
@@ -169,7 +87,6 @@
     const us = (st && typeof st.userStatus === 'object' && st.userStatus) || {};
     const rawAv = String(us.avatarUrl || us.photoUrl || us.picture || us.pictureUrl || us.profilePictureUrl || us.profileImageUrl || '').trim();
     const avatarUrl = SAFE_IMG_RE.test(rawAv) ? rawAv : '';
-    const customAvatarUrl = getCustomAvatar();
     const domPriv = detectDomPrivacy(d);
     const privacyHidden = domPriv !== null ? domPriv : Boolean(us.hideNameAndEmail || us.privacyMode);
 
@@ -183,15 +100,9 @@
     const plans = [us.userTier?.name, us.userTier?.displayName, us.planStatus?.planInfo?.displayName, us.planInfo?.displayName, us.subscriptionDisplayName, us.planStatus?.planInfo?.planName, us.planInfo?.planName, us.planName, us.tierName, us.subscriptionTier].map((v) => String(v || '').trim()).filter(Boolean);
     const { initials, initial1 } = computeInitials(name, email);
     const tone = pickTone(email || name || initial1);
-    const effectiveAvatarUrl = privacyHidden ? '' : (customAvatarUrl || avatarUrl);
-    return { name, email, initials, initial1, tone, avatarUrl, customAvatarUrl, effectiveAvatarUrl, plans, privacyHidden };
+    const effectiveAvatarUrl = privacyHidden ? '' : avatarUrl;
+    return { name, email, initials, initial1, tone, avatarUrl, effectiveAvatarUrl, plans, privacyHidden };
   }
 
-  function onAvatarChange(fn) {
-    if (typeof fn !== 'function') return () => {};
-    listeners.add(fn);
-    return () => { listeners.delete(fn); };
-  }
-
-  mods.userProfile = { getProfile, pickCustomAvatar, clearCustomAvatar, getCustomAvatar, getCachedStore, onAvatarChange, EVENT_NAME, STORAGE_KEY };
+  mods.userProfile = { getProfile, getCachedStore };
 })(typeof window !== 'undefined' ? window : globalThis);

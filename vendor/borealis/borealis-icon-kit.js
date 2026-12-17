@@ -81,6 +81,14 @@ const DUAL_GLYPHS = {
  'file-text': [[[p, 'M6.2 4H13.8L18.4 8.6V17.6C18.4 19 17.3 20 15.9 20H6.2C4.9 20 3.8 19 3.8 17.6V6.4C3.8 5 4.9 4 6.2 4Z'], [p, 'M8 12.2H14.4M8 15.8H12.6']], [0], [[r, 7.4, 11.2, 7.6, 2, 1], [r, 7.4, 14.8, 5.6, 2, 1]]],
  clock: [[[c, 12, 12, 8.4], [p, 'M12 7.6V12.2L15.4 14.2']], [C86], [[1, 2.2]]],
  'workspace-box': [[[r, 3.6, 7, 16.8, 12.4, 3.4], [p, 'M8.8 7V5.4C8.8 4.4 9.6 3.8 10.6 3.8H13.4C14.4 3.8 15.2 4.4 15.2 5.4V7'], [l, 3.8, 12.2, 20.2, 12.2]], [0], [[r, 9.6, 10.8, 4.8, 2.8, 1.2]]],
+ 'pin-off': [[[p, 'M14.2 4.6L19.4 9.8L16.2 12.6L16.8 15.6H12.4'], [p, 'M8.8 8.8L7.2 15.6H10.4'], [l, 12, 15.6, 12, 20.2], [l, 4.4, 4.4, 19.6, 19.6]], [[p, 'M8.8 8.8L14.2 4.6L19.4 9.8L16.2 12.6L16.8 15.6H7.2Z']], [[0, 2], [1, 2], 2, 3]],
+ 'mail-unread': [[[p, 'M19.8 10.6V16.6C19.8 18 18.7 19.2 17.2 19.2H6.8C5.3 19.2 4.2 18 4.2 16.6V7.6C4.2 6.2 5.3 5 6.8 5H13.4'], [p, 'M4.8 7.4L12 12.4L15.4 10'], [c, 18.2, 6, 2.4]], [0], [[0, 2], [1, 2], 2]],
+ 'split-pane': [[[r, 3.8, 4.8, 16.4, 14.4, 3.2], [l, 12, 5, 12, 19]], [0], [1, [r, 5.8, 7.2, 4.4, 9.6, 1.4], [r, 13.8, 7.2, 4.4, 9.6, 1.4]]],
+ archive: [[[r, 3.6, 4.6, 16.8, 4, 1.6], [p, 'M5.2 8.6V17C5.2 18.4 6.3 19.4 7.7 19.4H16.3C17.7 19.4 18.8 18.4 18.8 17V8.6'], [l, 9.6, 12.8, 14.4, 12.8]], [1], [0, 2]],
+ 'stop-circle': [[[c, 12, 12, 8.4], [r, 9.2, 9.2, 5.6, 5.6, 1.4]], [0], [1]],
+ download: [[[p, 'M4.6 14.8V17C4.6 18.3 5.7 19.4 7 19.4H17C18.3 19.4 19.4 18.3 19.4 17V14.8'], [p, 'M12 4.4V14.6M8.2 11L12 14.8L15.8 11']], [[r, 5.4, 14.6, 13.2, 4.4, 2]], [[0, 2], [1, 2.2]]],
+ share: [[[c, 17.2, 6, 2.4], [c, 6.8, 12, 2.4], [c, 17.2, 18, 2.4], [l, 8.9, 10.8, 15.1, 7.2], [l, 8.9, 13.2, 15.1, 16.8]], [[r, 4.4, 9.6, 4.8, 4.8, 2.4]], [0, 1, 2, 3, 4]],
+ 'folder-pin': [[[p, 'M3.8 7C3.8 5.6 4.9 4.6 6.3 4.6H9.8L11.6 6.8H17.7C19.1 6.8 20.2 7.8 20.2 9.2V16.8C20.2 18.2 19.1 19.2 17.7 19.2H6.3C4.9 19.2 3.8 18.2 3.8 16.8V7Z'], [p, 'M12 10L14.2 12.2L12.6 13.8L12.9 16H11.1L11.4 13.8L9.8 12.2Z']], [0], [[0, 2], 1]],
 };
 
 // [selector, isMicro, key, size, mode?] mode: 0=all, 1=all+NAV_BTN, 2=first-svg-only, 3=lead-prepend
@@ -164,11 +172,19 @@ const readBtnSignal = (el) => {
 const matchTab = (el, tab) => { const s = readBtnSignal(el); for (const x of tab) if (x[0].test(s)) return x[1]; return null; };
 const ACT_TAB = [
  [/copied|已复制|lucide-check\b/, [0, 'check']], [/copy|复制|lucide-copy|lucide-clipboard/, [1, 'copy']],
- [/fork|branch|分支|lucide-git-branch|lucide-git-fork/, [0, 'git-branch']], [/thumbs?-?up|good|upvote|\blike\b|好评|点赞|赞/, [0, 'thumb-up']],
- [/thumbs?-?down|bad|downvote|dislike|差评|点踩|踩/, [0, 'thumb-down']], [/retry|regenerate|重试|重新生成|lucide-refresh|lucide-rotate/, [0, 'refresh']],
- [/revert|undo|回退|撤回|lucide-undo|lucide-history/, [1, 'history']], [/\bpin\b|unpin|置顶|lucide-pin/, [0, 'pin']],
+ [/fork|branch|分支|派生|lucide-git-branch|lucide-git-fork/, [0, 'git-branch']], [/split|分屏|拆分|lucide-columns|lucide-panel-left/, [0, 'split-pane']],
+ [/unpin|取消置顶|lucide-pin-off/, [0, 'pin-off']], [/pin.*(?:project|workspace|folder)|置顶.*(?:项目|工作区)/, [0, 'folder-pin']],
+ [/\bpin\b|置顶|lucide-pin/, [0, 'pin']], [/mark.*(?:unread|read)|unread|\b已读\b|\b未读\b/, [0, 'mail-unread']],
+ [/archive|归档|封存|lucide-archive/, [0, 'archive']], [/\bstop\b|interrupt|abort|停止|终止|取消运行|lucide-square|lucide-octagon/, [0, 'stop-circle']],
+ [/download|export|下载|导出|lucide-download/, [0, 'download']], [/share|分享|lucide-share/, [0, 'share']],
+ [/thumbs?-?up|good|upvote|\blike\b|好评|点赞|赞/, [0, 'thumb-up']], [/thumbs?-?down|bad|downvote|dislike|差评|点踩|踩/, [0, 'thumb-down']],
+ [/retry|regenerate|重试|重新生成|lucide-refresh|lucide-rotate/, [0, 'refresh']], [/revert|undo|回退|撤回|lucide-undo|lucide-history/, [1, 'history']],
  [/rename|edit|重命名|编辑|lucide-pencil|lucide-pen/, [0, 'pencil']], [/delete|remove|trash|删除|移除|lucide-trash/, [0, 'trash']],
  [/more|menu|更多|lucide-ellipsis|lucide-more/, [0, 'more-h']],
+];
+const MENU_TAB = [
+ ...ACT_TAB,
+ [/open.*(?:new|window|tab)|新窗口|新标签/, [0, 'expand']], [/setting|pref|设置|偏好/, [0, 'settings']], [/close|关闭/, [0, 'close']],
 ];
 const OV_TAB = [
  [/review|diff|change|审查|变更/, 'diff'], [/file|explorer|文件/, 'folder'], [/term|shell|终端/, 'terminal'], [/browser|web|浏览器/, 'globe'],
@@ -350,11 +366,28 @@ function createIconKitController(doc) {
    mountOnHost(btn, isMax ? 1 : 0, isMax ? 'collapse' : 'expand', 15, 0, lbl);
   }
 
-  for (const btn of queryScope(scope, `.agy-row-actions button,.ag-prism-part-icon-btn,${T('cascade-system-message-toolbar')} button,[data-ag-br-msg-footer="1"] button,${T('user-message-actions')} button`)) {
+  for (const btn of queryScope(scope, `.agy-row-actions button,.ag-prism-part-icon-btn,${T('conversation-kebab')},${T('project-header-actions')} button,${T('conversation-row-sidebar')} button,.ag-prism-part-conv-row button,${T('cascade-system-message-toolbar')} button,[data-ag-br-msg-footer="1"] button,${T('user-message-actions')} button`)) {
    if (!btn) continue;
    const lbl = bLbl(btn, TID); if (isFresh(btn, lbl) || cl(btn, `[${OWNED}="1"]`)) continue;
+   const inRow = cl(btn, `${T('conversation-row-sidebar')},.ag-prism-part-conv-row,${T('project-header-container')}`) && !cl(btn, `.agy-row-actions,.ag-prism-part-icon-btn,${T('project-header-actions')},${T('conversation-kebab')}`);
+   if (inRow && (String(btn.textContent || '').trim() || /project-header-icon|collapse|expand|chevron/i.test(lbl))) continue;
    const hit = matchTab(btn, ACT_TAB);
-   if (hit) mountOnHost(btn, hit[0], hit[1], cl(btn, '.agy-row-actions,.ag-prism-part-icon-btn') ? 13 : 15, 0, lbl);
+   if (hit) mountOnHost(btn, hit[0], hit[1], cl(btn, `.agy-row-actions,.ag-prism-part-icon-btn,${T('conversation-row-sidebar')},.ag-prism-part-conv-row`) ? 13 : 15, 0, lbl);
+  }
+
+  for (const item of queryScope(scope, '[role="menu"] [role="menuitem"],[data-base-ui-portal] [role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[data-testid*="context-menu"] [role="menuitem"],.ag-cs-ctx-menu>button,.ag-prism-part-popup-item')) {
+   if (!item || cl(item, `[${OWNED}="1"],[data-ag-ext-plugin="1"]`)) continue;
+   const lbl = `${bLbl(item, TID)}|${String(item.textContent || '').trim().slice(0, 48)}`;
+   if (isFresh(item, lbl)) continue;
+   const svgs = [...qsa(item, 'svg')].filter((s) => !g1(s, KIT_SVG) && !cl(s, `.ag-br-kit-icon,.ag-br-settings-caret,.ag-br-mp-trig-icon,[${OWNED}="1"]`));
+   const isCst = ok(() => item.matches?.('.ag-cs-ctx-menu>button,.ag-prism-part-popup-item'));
+   if (!svgs.length && !isCst) continue;
+   if (svgs.length === 1) {
+    const sc = String(ga(svgs[0], 'class') || svgs[0].className || '');
+    if (/chevron/i.test(sc) || (ga(svgs[0], 'width') === '14' && item.lastElementChild === svgs[0])) continue;
+   }
+   const hit = matchTab(item, MENU_TAB);
+   if (hit) mountOnHost(item, hit[0], hit[1], 15, svgs.length ? 2 : 3, lbl);
   }
 
   for (const cvEl of inSc(T('conversation-view'))) {
