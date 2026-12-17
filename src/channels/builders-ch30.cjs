@@ -7,7 +7,7 @@ const path = require('node:path');
 const { DEFAULT_CONFIG, reconcileConfigAliases } = require('../config/schema.cjs');
 const { minifyCss, packLzssJsExpr } = require('../compiler/css-pack.cjs');
 const { minifySingleSource } = require('../compiler/js-string-pool.cjs');
-const { computeHash, getFileSig, serializeJsonForEval } = require('../utils/fs-safe.cjs');
+const { computeHash, getFileSig, serializeJsonForEval, sha256Text } = require('../utils/fs-safe.cjs');
 const { CHANNEL_MAIN_FRAME_HOST_GUARD } = require('./host-guard.cjs');
 const { tagChannelExpressionHash } = require('./channel-spec.cjs');
 
@@ -22,6 +22,7 @@ const BOREALIS_FILES = Object.freeze([
   'vendor/borealis/borealis-styles-islands.css',
   'vendor/borealis/borealis-styles-prism-addons.css',
   'vendor/borealis/borealis-styles-motion.css',
+  'vendor/borealis/borealis-styles-living.css',
   'vendor/borealis/borealis-asset-bridge.js',
   'vendor/borealis/engines/borealis-orb-v7.bundle.js',
   'vendor/borealis/engines/borealis-props-3d.bundle.js',
@@ -46,6 +47,8 @@ const BOREALIS_FILES = Object.freeze([
   'vendor/borealis/borealis-session-masthead.js',
   'vendor/borealis/borealis-account-hero.js',
   'vendor/borealis/borealis-dock-themes-slot.js',
+  'vendor/borealis/borealis-ambient-stage.js',
+  'vendor/borealis/borealis-celebrate-fx.js',
   'vendor/borealis/borealis-client.js',
 ]);
 const isPrebuiltEngineFile = (rel) =>
@@ -67,6 +70,9 @@ const THEME_PACK_REMOVE_EXPRESSION = `(() => {
   try { document.getElementById?.('ag-prism-theme-pack-runtime')?.remove?.(); } catch {}
   try {
     document.querySelectorAll?.('[data-ag-prism-theme-pack-owned="1"]')?.forEach?.((node) => node.remove?.());
+    ['.ag-br-ambient-host', '.ag-br-celebrate-burst', '.ag-br-masthead-particle'].forEach((sel) => {
+      document.querySelectorAll?.(sel)?.forEach?.((node) => node.remove?.());
+    });
     document.querySelectorAll?.('[id]')?.forEach?.((node) => {
       if (String(node?.id || '').startsWith('ag-br-')) node.remove?.();
     });
@@ -128,6 +134,7 @@ const THEME_PACK_REMOVE_EXPRESSION = `(() => {
       'data-ag-br-mercury-ready', 'data-ag-br-orb-slot', 'data-ag-br-chip-kind', 'data-ag-br-chip-enter',
       'data-ag-br-chip-armed', 'data-ag-br-ai-beat', 'data-flex', 'data-push', 'data-br-managed', 'data-br-top-last', 'data-br-has-bot',
       'data-br-primary-chip', 'data-br-ctx-level', 'data-br-pe-paused',
+      'data-ag-br-tree-lvl', 'data-ag-br-tree-live',
     ].forEach((attr) => {
       document.querySelectorAll?.('[' + attr + ']')?.forEach?.((el) => el.removeAttribute?.(attr));
     });
@@ -164,6 +171,7 @@ const THEME_PACK_REMOVE_EXPRESSION = `(() => {
     '__agPrismThemeAssetResolve',
     '__agBrAnchorReveal',
     '__agBrAudio',
+    '__agBrLiving',
   ]) {
     try { delete window[key]; } catch {}
     try { delete globalThis[key]; } catch {}
@@ -397,58 +405,58 @@ function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
     if (!THEME_ID_RE.test(themeId)) return '';
     const options = opts && typeof opts === 'object' ? opts : {};
     try {
-      let theme;
       let fileEntries = [];
       let extraTag = '';
+      let external = null;
       if (themeId === 'borealis') {
         const files = BOREALIS_FILES.map((rel) => ({ rel, fullPath: path.join(options.rootDir || rootDir, ...rel.split('/')) }));
         if (files.some((file) => !fs.existsSync(file.fullPath) || fs.lstatSync(file.fullPath).isSymbolicLink())) return '';
         fileEntries = files;
-        const cssParts = [];
-        const bridgeParts = [];
-        const engineParts = [];
-        const restParts = [];
-        for (const file of files) {
-          const src = fs.readFileSync(file.fullPath, 'utf8');
-          if (file.rel.endsWith('.css')) {
-            cssParts.push(minifyCss(src));
-          } else if (isPrebuiltEngineFile(file.rel)) {
-            engineParts.push(src.trim().replace(/;?\s*$/, ';'));
-          } else if (file.rel === 'vendor/borealis/borealis-asset-bridge.js') {
-            bridgeParts.push(minifySingleSource(src, { allowMemberProps: false }));
-          } else {
-            restParts.push(minifySingleSource(src, { allowMemberProps: false }));
-          }
-        }
-        const cssText = cssParts.join('\n');
-        const sourceBodies = {
-          bridge: bridgeParts.join(';\n'),
-          engines: engineParts.join('\n'),
-          rest: restParts.join(';\n'),
-          client: '',
-        };
-        theme = { cssText, sourceBodies };
       } else {
-        const external = options.externalTheme
+        external = options.externalTheme
           ? validateExternalTheme(themeId, options.externalTheme, options)
           : verifyExternalThemeFromDisk(themeId, resolveDefaultDlcDir(options));
         const bridgePath = path.join(options.rootDir || rootDir, 'vendor', 'borealis', 'borealis-asset-bridge.js');
         if (!fs.existsSync(bridgePath) || fs.lstatSync(bridgePath).isSymbolicLink()) return '';
-        theme = {
-          cssText: minifyCss(external.cssText),
-          assets: external.assets || [],
-          sourceBodies: {
-            bridge: minifySingleSource(fs.readFileSync(bridgePath, 'utf8'), { allowMemberProps: false }),
-            engines: '',
-            rest: '',
-            client: '',
-          },
-        };
+        fileEntries = [{ rel: 'vendor/borealis/borealis-asset-bridge.js', fullPath: bridgePath }];
         extraTag = `${themeId}\0${JSON.stringify(external.manifest)}\0${external.cssText}`;
       }
-      const template = compileRuntime({ themeId, cssText: theme.cssText, assets: theme.assets || [], sourceBodies: theme.sourceBodies });
-      const codeHash = computeHash(`${themeId}\0${theme.cssText}\0${JSON.stringify(theme.assets || [])}\0${theme.sourceBodies.bridge}\0${theme.sourceBodies.engines || ''}\0${theme.sourceBodies.rest || ''}\0${theme.sourceBodies.client}\0${extraTag}`);
-      const sig = `${fileEntries.map((file) => `${file.rel}:${getFileSig(file.fullPath)}`).join('|')}\0${computeHash(extraTag || '')}\0${codeHash}`;
+      const compileThemeAssets = () => {
+        let theme;
+        if (themeId === 'borealis') {
+          const cssParts = [];
+          const bridgeParts = [];
+          const engineParts = [];
+          const restParts = [];
+          for (const file of fileEntries) {
+            const src = fs.readFileSync(file.fullPath, 'utf8');
+            if (file.rel.endsWith('.css')) cssParts.push(minifyCss(src));
+            else if (isPrebuiltEngineFile(file.rel)) engineParts.push(src.trim().replace(/;?\s*$/, ';'));
+            else if (file.rel === 'vendor/borealis/borealis-asset-bridge.js') bridgeParts.push(minifySingleSource(src, { allowMemberProps: false }));
+            else restParts.push(minifySingleSource(src, { allowMemberProps: false }));
+          }
+          theme = {
+            cssText: cssParts.join('\n'),
+            sourceBodies: { bridge: bridgeParts.join(';\n'), engines: engineParts.join('\n'), rest: restParts.join(';\n'), client: '' },
+          };
+        } else {
+          theme = {
+            cssText: minifyCss(external.cssText),
+            assets: external.assets || [],
+            sourceBodies: {
+              bridge: minifySingleSource(fs.readFileSync(fileEntries[0].fullPath, 'utf8'), { allowMemberProps: false }),
+              engines: '', rest: '', client: '',
+            },
+          };
+        }
+        const template = compileRuntime({ themeId, cssText: theme.cssText, assets: theme.assets || [], sourceBodies: theme.sourceBodies });
+        const minRuntime = template
+          .replace('__CSS__', () => packLzssJsExpr(theme.cssText) || serializeJsonForEval(theme.cssText))
+          .replace('__ASSETS__', () => serializeJsonForEval(theme.assets || []));
+        const codeHash = computeHash(minRuntime);
+        return { minRuntime, codeHash };
+      };
+      const sig = `${themeId}\0${fileEntries.map((file) => `${file.rel}:${getFileSig(file.fullPath)}`).join('|')}\0${sha256Text(extraTag || '')}`;
       let compiled;
       const canUseBundleCache = bundleCache &&
         typeof bundleCache.getChannelMemCache === 'function' &&
@@ -460,10 +468,10 @@ function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
           fileEntries,
           extraTag,
           opts: options,
-          compileFn: () => ({ minRuntime: template, codeHash }),
+          compileFn: compileThemeAssets,
           toCacheEntry: (assets, sourceHash) => ({
             sourceHash, codeHash: assets.codeHash, minRuntime: assets.minRuntime,
-            payloadSha256: computeHash(`${assets.codeHash}\0${assets.minRuntime}`), updatedAt: Date.now(),
+            payloadSha256: sha256Text(`${assets.codeHash}\0${assets.minRuntime}`), updatedAt: Date.now(),
           }),
           fromCacheEntry: (entry) => ({ minRuntime: entry.minRuntime, codeHash: entry.codeHash }),
         });
@@ -471,7 +479,8 @@ function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
         const cacheKey = `${themeId}:${path.resolve(options.rootDir || rootDir)}`;
         compiled = MEM_CACHE.get(cacheKey);
         if (!compiled || compiled.sig !== sig) {
-          compiled = { minRuntime: template, codeHash, sig };
+          const built = compileThemeAssets();
+          compiled = { ...built, sig };
           setMemCache(cacheKey, compiled);
         }
       }
@@ -479,9 +488,7 @@ function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
       const hashJson = serializeJsonForEval(compiled.codeHash);
       const expression = compiled.minRuntime
         .replace('__BC__', () => bootJson)
-        .replace('__TH__', () => hashJson)
-        .replace('__CSS__', () => packLzssJsExpr(theme.cssText) || serializeJsonForEval(theme.cssText))
-        .replace('__ASSETS__', () => serializeJsonForEval(theme.assets || []));
+        .replace('__TH__', () => hashJson);
       return tagChannelExpressionHash(expression, compiled.codeHash);
     } catch {
       return '';

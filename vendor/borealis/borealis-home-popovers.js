@@ -3,11 +3,11 @@
 if(!root)return;
 const mods=(root.__agPrismBorealisModules=root.__agPrismBorealisModules||{});
 const OWNED='data-ag-prism-theme-pack-owned',HOLE_SEL='[data-has-browser-hole="true"],[data-has-drawer-browser-hole="true"]',MAIN_HOLE_SEL='[data-has-browser-hole="true"]',fin=Number.isFinite;
-const T=(s)=>`[data-testid="${s}"]`,qs=(n,s)=>n?.querySelector?.(s)||null,qsa=(n,s)=>n?.querySelectorAll?.(s)||[];
+const T=(s)=>`[data-testid="${s}"]`,Ts=(...ks)=>ks.map(T).join(','),isFn=(x)=>typeof x==='function',tr=(v)=>String(v||'').trim(),qs=(n,s)=>n?.querySelector?.(s)||null,qsa=(n,s)=>n?.querySelectorAll?.(s)||[];
 const sa=(n,k,v)=>n?.setAttribute?.(k,String(v)),ga=(n,k)=>n?.getAttribute?.(k)||'',ra=(n,k)=>n?.removeAttribute?.(k);
 const sp=(n,k,v)=>n?.style?.setProperty?.(k,String(v)),rect=(n)=>n?.getBoundingClientRect?.()||null;
 const clamp=(v,lo,hi)=>(v<lo?lo:v>hi?hi:v),pnow=()=>root.performance?.now?.()??Date.now();
-const rAF=(fn)=>(typeof root.requestAnimationFrame==='function'?root.requestAnimationFrame(fn):0),cAF=(id)=>{if(id)root.cancelAnimationFrame?.(id);};
+const rAF=(fn)=>(isFn(root.requestAnimationFrame)?root.requestAnimationFrame(fn):0),cAF=(id)=>{if(id)root.cancelAnimationFrame?.(id);};
 const fx=(v,d=2)=>Number(v).toFixed(d),sT=(n,v)=>{if(n)n.textContent=v;return n;};
 const addAll=(p,ks)=>{for(const k of ks)p.appendChild(k);return p;};
 const mkNode=(doc,t,c,a,txt)=>{const n=doc.createElement(t);if(c)n.className=c;sa(n,OWNED,'1');if(a)for(const[k,v]of Object.entries(a))sa(n,k,v);if(txt!=null)n.textContent=txt;return n;};
@@ -24,7 +24,7 @@ const formatTok=(n)=>mods.prismCompat?.formatCompactTokens?.(n)||(!fin(n)||n<=0?
 const poolStatusLabel=(p)=>(p==null?'等待同步':p>=50?'充裕':p>=20?'适中':'偏紧');
 const parseResetMsRaw=(r)=>(typeof r==='number'&&fin(r)?(r>1e11?r:r*1e3):typeof r==='string'&&r.trim()?(fin(Date.parse(r))?Date.parse(r):NaN):NaN);
 function parseEtaMs(s){
-const t=String(s||'').trim();if(!t)return NaN;
+const t=tr(s);if(!t)return NaN;
 let tot=0,hit=0;
 for(const[re,m]of[[/(\d+)\s*d/i,864e5],[/(\d+)\s*h/i,36e5],[/(\d+)\s*m/i,6e4]]){const x=re.exec(t);if(x){tot+=+x[1]*m;hit=1;}}
 return hit?tot:NaN;
@@ -36,12 +36,12 @@ return fin(rm)?{r:clamp(rm/W5_MS,0,1),ok:true}:{r:0,ok:false};
 }
 function readPoolModels(kind,usage){
 const out=[],seen=new Set(),rx=kind==='partner'?Q_CL_RE:Q_GM_RE,alt=kind==='partner'?Q_GM_RE:Q_CL_RE;
-const push=(v)=>{const s=String(typeof v==='string'?v:(v?.displayName||v?.label||v?.name||v?.id||'')).trim();if(!s||s.length>42||/^(?:5h|weekly|quota|shared|pool|default|other)$/i.test(s))return;const k=s.toLowerCase();if(!seen.has(k)&&out.length<4){seen.add(k);out.push(s);}};
+const push=(v)=>{const s=tr(typeof v==='string'?v:(v?.displayName||v?.label||v?.name||v?.id));if(!s||s.length>42||/^(?:5h|weekly|quota|shared|pool|default|other)$/i.test(s))return;const k=s.toLowerCase();if(!seen.has(k)&&out.length<4){seen.add(k);out.push(s);}};
 let sn=null;try{sn=root.__agPrismTelemetry?.getLatestSnapshot?.()||null;}catch{}
-if(!sn?.groups?.length&&typeof root.__agPrismMetricsLast?.values==='function'){let at0=-1;try{for(const e of root.__agPrismMetricsLast.values()){const s=e&&typeof e==='object'?(e.snap||e):null;if(s?.groups?.length&&+(e.at||s.at||0)>=at0){at0=+(e.at||s.at||0);sn=s;}}}catch{}}
+if(!sn?.groups?.length&&isFn(root.__agPrismMetricsLast?.values)){let at0=-1;try{for(const e of root.__agPrismMetricsLast.values()){const s=e&&typeof e==='object'?(e.snap||e):null;if(s?.groups?.length&&+(e.at||s.at||0)>=at0){at0=+(e.at||s.at||0);sn=s;}}}catch{}}
 const cls=(g)=>{let k='';try{k=String(root.__agCsUsageCore?.quotaGroupKind?.(g)||'').toLowerCase();}catch{}if(k==='claude'||k==='partner'||k==='gpt')return'partner';if(k==='gemini')return'gemini';const t=[g?.id,g?.groupId,g?.name,g?.label,g?.displayName,g?.description].filter(Boolean).join(' ');return Q_CL_RE.test(t)?'partner':Q_GM_RE.test(t)?'gemini':'other';};
 if(Array.isArray(sn?.groups))for(const g of sn.groups){if(cls(g)!==kind)continue;const ls=g.models||g.modelNames||g.modelIds||g.items;if(Array.isArray(ls))for(const m of ls)push(m);if(!out.length&&Array.isArray(sn.models))for(const m of sn.models)if(cls(m)===kind||(g.id&&m?.groupId===g.id))push(m);const gn=g.displayName||g.label||g.name;if(!out.length&&gn&&!/共享池|shared\s*pool/i.test(String(gn)))push(gn);}
-if(!out.length&&Array.isArray(usage?.models))for(const m of usage.models){const nm=String(m?.name||m?.id||'').trim();if(nm&&rx.test(nm)&&!alt.test(nm))push(nm);}
+if(!out.length&&Array.isArray(usage?.models))for(const m of usage.models){const nm=tr(m?.name||m?.id);if(nm&&rx.test(nm)&&!alt.test(nm))push(nm);}
 return out.length?out:(kind==='partner'?['Claude','GPT']:['Gemini','Orchestrator']);
 }
 function buildHeatmapSpecs(period,nowMs){
@@ -58,19 +58,19 @@ return{cols:10,rows:5,waveStepMs:16,cells};
 }
 function createHomeStatsPopoversController(doc,opts={}){
 const eng=root.__agPrismBorealisFluidEngine;
-if(!eng||typeof eng.createHomeV4StatsPopovers!=='function'||!opts.hostEl)return null;
+if(!isFn(eng?.createHomeV4StatsPopovers)||!opts.hostEl)return null;
 let dead=false,act=null,dGuard=false,pIdx=1,lQSig='';
 const lsns=[],tmrs=new Set(),qRafs=[],vw=()=>Number(root.innerWidth)||1280;
 const isCap=()=>Boolean(opts.isCaptureMode?.()||isMOff(doc)||ga(doc?.documentElement,'data-ag-borealis-motion')==='reduced');
 const noAnim=()=>Boolean(opts.isReducedMotion?.()||isCap());
 const clrQ=()=>{while(qRafs.length)cAF(qRafs.pop());};
 const addL=(t,ev,fn,cap)=>{if(t?.addEventListener){t.addEventListener(ev,fn,cap);lsns.push([t,ev,fn,cap]);}};
-const later=(fn,ms)=>{if(typeof root.setTimeout!=='function')return;const id=root.setTimeout(()=>{tmrs.delete(id);if(!dead)fn();},ms);tmrs.add(id);};
+const later=(fn,ms)=>{if(!isFn(root.setTimeout))return;const id=root.setTimeout(()=>{tmrs.delete(id);if(!dead)fn();},ms);tmrs.add(id);};
 const rollNum=(el,val,dir,inst)=>{
 if(!el)return;
 const prev=el.dataset?.rollVal??el.textContent??'';
 if(el.dataset)el.dataset.rollVal=val;
-if(inst||noAnim()||!prev||prev===val||typeof doc?.createElement!=='function'){el.textContent=val;return;}
+if(inst||noAnim()||!prev||prev===val||!isFn(doc?.createElement)){el.textContent=val;return;}
 el.replaceChildren?.();
 el.appendChild(addAll(mkNode(doc,'span','hv4-roll-slot',{'data-dir':dir<0?-1:1}),[mkNode(doc,'span','hv4-roll-out',null,prev),mkNode(doc,'span','hv4-roll-in',null,val)]));
 later(()=>{if(el.dataset?.rollVal===val)el.textContent=val;},340);
@@ -78,20 +78,20 @@ later(()=>{if(el.dataset?.rollVal===val)el.textContent=val;},340);
 const blurSwap=(el,val,dir,inst)=>{
 if(!el)return;
 const prev=el.textContent||'';el.textContent=val;
-if(inst||noAnim()||!prev||prev===val||typeof el.animate!=='function')return;
+if(inst||noAnim()||!prev||prev===val||!isFn(el.animate))return;
 try{el.animate([{opacity:.25,filter:'blur(2.4px)',transform:`translate3d(0,${dir<0?-4:4}px,0)`},{opacity:1,filter:'blur(0px)',transform:'translate3d(0,0,0)'}],{duration:220,easing:'cubic-bezier(0.2,0,0,1)'});}catch{}
 };
 const animPct=(el,tg,dur=540)=>{
 if(!el)return;
 const finT=`${tg}%`;
-if(noAnim()||typeof root.requestAnimationFrame!=='function'){el.textContent=finT;if(el.dataset)el.dataset.rollVal=finT;return;}
+if(noAnim()||!isFn(root.requestAnimationFrame)){el.textContent=finT;if(el.dataset)el.dataset.rollVal=finT;return;}
 const t0=pnow(),fr=Math.max(0,tg-36);
 const step=(now)=>{if(dead)return;const u0=clamp((now-t0)/dur,0,1);el.textContent=`${Math.round(fr+(tg-fr)*(1-Math.pow(1-u0,3)))}%`;if(u0<1)qRafs.push(rAF(step));else{if(el.dataset)el.dataset.rollVal=finT;el.textContent=finT;}};
 qRafs.push(rAF(step));
 };
 const raw=eng.createHomeV4StatsPopovers({
-hostEl:opts.hostEl,getStageCenterX:typeof opts.getStageCenterX==='function'?opts.getStageCenterX:()=>vw()*0.5,
-isReducedMotion:typeof opts.isReducedMotion==='function'?opts.isReducedMotion:()=>false,
+hostEl:opts.hostEl,getStageCenterX:isFn(opts.getStageCenterX)?opts.getStageCenterX:()=>vw()*0.5,
+isReducedMotion:isFn(opts.isReducedMotion)?opts.isReducedMotion:()=>false,
 isCaptureMode:()=>Boolean(dGuard||isCap()),
 onRequestClose(){close();opts.onStateChange?.(null);},
 });
@@ -150,13 +150,13 @@ const bar=qs(card,'.hv4-m3e-wavy-bar');
 if(bar){const tips=[];if(h5!=null){tips.push(`5h 剩余 ${h5}%`);if(q?.eta5h)tips.push(`${q.eta5h} 后重置`);}else if(wk!=null)tips.push('5h 滑动窗暂不可用');if(wk!=null)tips.push(`周余量 ${wk}%${q?.etaWeek?` (${q.etaWeek} 后重置)`:''}`);const ts=tips.length?tips.join(' · '):'等待 Antigravity 实时配额同步';sa(bar,'aria-label',`${title} ${ts}`);sa(bar,'data-real-tip-title',title);sa(bar,'data-real-tip-sub',ts);}
 setT('.hv4-pool-week-label',q?.etaWeek?`周累计窗 · ${q.etaWeek} 后重置`:'周累计窗');setT('.hv4-pool-week-pct',wk!=null?`${wk}%`:'—');
 const mBox=qs(card,'.hv4-pool-models');let pills=Array.from(qsa(card,'.hv4-pool-models .hv4-pool-model-pill'));
-while(mBox&&pills.length<names.length&&typeof doc?.createElement==='function'){const pl=addAll(mkNode(doc,'span',`hv4-pool-model-pill is-${tone}`),[mkNode(doc,'span','hv4-pool-model-dot'),mkNode(doc,'span','',null,'')]);mBox.appendChild(pl);pills.push(pl);}
+while(mBox&&pills.length<names.length&&isFn(doc?.createElement)){const pl=addAll(mkNode(doc,'span',`hv4-pool-model-pill is-${tone}`),[mkNode(doc,'span','hv4-pool-model-dot'),mkNode(doc,'span','',null,'')]);mBox.appendChild(pl);pills.push(pl);}
 for(let m=0;m<pills.length;m+=1){pills[m].hidden=m>=names.length;const l=qs(pills[m],'span:last-child');if(m<names.length&&l)l.textContent=names[m];}
 }
-if(aB.length&&typeof root.requestAnimationFrame==='function')qRafs.push(rAF(()=>{if(!dead)qRafs.push(rAF(()=>{if(!dead)for(const[wf,wp,kf,kp]of aB){sp(wf,'--pct',wp);sp(kf,'--pct',kp);}}));}));
+if(aB.length&&isFn(root.requestAnimationFrame))qRafs.push(rAF(()=>{if(!dead)qRafs.push(rAF(()=>{if(!dead)for(const[wf,wp,kf,kp]of aB){sp(wf,'--pct',wp);sp(kf,'--pct',kp);}}));}));
 root.__agBrQuotaSnapshot=snap;
 const sig=`${snap.gemini?.pct5h??'-'}|${snap.gemini?.pctWeek??'-'}|${snap.partner?.pct5h??'-'}|${snap.partner?.pctWeek??'-'}|${gM.join(',')}|${pM.join(',')}`;
-if(sig!==lQSig){lQSig=sig;try{if(typeof root.CustomEvent==='function'&&typeof root.dispatchEvent==='function')root.dispatchEvent(new root.CustomEvent('ag-br:quota-snapshot',{detail:snap}));}catch{}}
+if(sig!==lQSig){lQSig=sig;try{if(isFn(root.CustomEvent)&&isFn(root.dispatchEvent))root.dispatchEvent(new root.CustomEvent('ag-br:quota-snapshot',{detail:snap}));}catch{}}
 }
 function hydrateOverview(o={}){
 if(!oDock||dead)return;
@@ -166,13 +166,13 @@ const rn=(v)=>(fin(Number(v))?Math.max(0,Number(v)):0),pick=(ob,a,b,c)=>rn(ob?.[
 const sumT=(ob)=>pick(ob,'total','totalTokens','tokens')||(pick(ob,'input','inputTokens')+pick(ob,'output','outputTokens')+pick(ob,'cacheRead','cacheReadTokens')+pick(ob,'cacheWrite','cacheWriteTokens')),rmt=(v)=>(typeof v==='number'?rn(v):sumT(v));
 let wTok=0,wIn=0,wCr=0,sumSes=0,maxTok=0,actDays=0,hasIds=false;
 const sesSet=new Set(),mMap=new Map(),seenIso=new Set(),cData=[];
-const hasDaily=Boolean(usage?.dailyMap&&typeof usage.dailyMap.get==='function'&&usage.dailyMap.size>0);
+const hasDaily=Boolean(isFn(usage?.dailyMap?.get)&&usage.dailyMap.size>0);
 for(const spec of gSpec.cells){
 const rec=(!spec.fut&&hasDaily)?(usage.dailyMap.get(spec.iso)||null):null,inp=pick(rec,'input','inputTokens'),cr=pick(rec,'cacheRead','cacheReadTokens'),tok=rec?sumT(rec):0;
 let ses=rn(rec?.sessions);
 if(rec?.sessionIds){const ids=Array.isArray(rec.sessionIds)?rec.sessionIds:(rec.sessionIds?.[Symbol.iterator]?[...rec.sessionIds]:[]);if(ids.length)ses=ids.length;if(spec.inWin!==false&&spec.iso&&!seenIso.has(spec.iso)){hasIds=true;for(const id of ids)sesSet.add(String(id));}}
 if(tok>maxTok)maxTok=tok;
-if(spec.inWin!==false&&spec.iso&&!seenIso.has(spec.iso)){seenIso.add(spec.iso);if(rec?.models&&typeof rec.models==='object')for(const[k,v]of(rec.models instanceof Map?[...rec.models.entries()]:Object.entries(rec.models))){const nm=String(k||'').trim(),mt=rmt(v);if(nm&&mt>0)mMap.set(nm,(mMap.get(nm)||0)+mt);}if(tok>0||ses>0)actDays+=1;sumSes+=ses;wTok+=tok;wIn+=inp;wCr+=cr;}
+if(spec.inWin!==false&&spec.iso&&!seenIso.has(spec.iso)){seenIso.add(spec.iso);if(rec?.models&&typeof rec.models==='object')for(const[k,v]of(rec.models instanceof Map?[...rec.models.entries()]:Object.entries(rec.models))){const nm=tr(k),mt=rmt(v);if(nm&&mt>0)mMap.set(nm,(mMap.get(nm)||0)+mt);}if(tok>0||ses>0)actDays+=1;sumSes+=ses;wTok+=tok;wIn+=inp;wCr+=cr;}
 cData.push({sp:spec,s:ses,t:tok,sv:spec.slot>=0&&Array.isArray(rec?.slots)?rn(rec.slots[spec.slot]):null});
 }
 const cumS=rn(usage?.sessions),cumT=pick(usage,'totalTokens','tokens','total'),hasCum=cumS>0||cumT>0;
@@ -181,16 +181,16 @@ let kpi,hSub,mTag,mItems=[],empLbl=`${pLbl}暂无模型用量`,empPct='0%';
 if(!usage){kpi=[['—','等待同步'],['—','等待同步'],['—','等待同步']];hSub=empLbl='等待本地用量同步';mTag='等待同步';empPct='—';}
 else if(hasPer){kpi=[[String(wSes),pLbl],[formatTok(wTok),pLbl],[pCache!=null?`${pCache}%`:'—',pCache!=null?'实测命中':'暂无']];hSub=`活跃 ${actDays} 天 · 共 ${formatTok(wTok)} tokens`;if(mMap.size>0){mTag=pLbl;mItems=[...mMap.entries()].sort((a,b)=>b[1]-a[1]).slice(0,4).map(([name,tokens])=>({name,tokens}));}else{mTag=`${pLbl} · 无明细`;empLbl='当前周期无分模型明细';empPct='—';}}
 else if(hasDaily){kpi=[['0',`${pLbl} · 零活动`],['0',`${pLbl} · 零活动`],['—','零活动']];hSub=hasCum?`${pLbl}无活跃记录 · 累计 ${cumS} 次会话`:`${pLbl}无活跃记录`;mTag=`${pLbl} · 零活动`;}
-else if(hasCum){kpi=[[cumS>0?String(cumS):'—','全部累计'],[cumT>0?formatTok(cumT):'—','全部累计'],[usage.cachePct!=null?`${usage.cachePct}%`:'—',usage.cachePct!=null?'累计命中':'暂无']];hSub='暂无按日明细 · 仅汇总累计';mItems=Array.isArray(usage.models)?usage.models.map((m)=>({name:String(m?.name||m?.id||'').trim(),tokens:rmt(m)})).filter((m)=>m.name&&m.tokens>0).slice(0,4):[];mTag=mItems.length?'全部累计':'全部累计 · 无明细';empLbl='暂无分模型明细';empPct='—';}
+else if(hasCum){kpi=[[cumS>0?String(cumS):'—','全部累计'],[cumT>0?formatTok(cumT):'—','全部累计'],[usage.cachePct!=null?`${usage.cachePct}%`:'—',usage.cachePct!=null?'累计命中':'暂无']];hSub='暂无按日明细 · 仅汇总累计';mItems=Array.isArray(usage.models)?usage.models.map((m)=>({name:tr(m?.name||m?.id),tokens:rmt(m)})).filter((m)=>m.name&&m.tokens>0).slice(0,4):[];mTag=mItems.length?'全部累计':'全部累计 · 无明细';empLbl='暂无分模型明细';empPct='—';}
 else{kpi=[['0',pLbl],['0',pLbl],['—','暂无']];hSub=`${pLbl}无活跃记录`;mTag=`${pLbl} · 零活动`;}
 const kV=qsa(oDock,'.hv4-kpi-val'),kD=qsa(oDock,'.hv4-kpi-delta');
 for(let i=0;i<kV.length&&i<kpi.length;i+=1){rollNum(kV[i],kpi[i][0],dir,!aRoll);blurSwap(kD[i],kpi[i][1],dir,!aRoll);}
 const ht=qs(oDock,'.is-heatmap .hv4-subcard-title'),hs=qs(oDock,'.is-heatmap .hv4-subcard-sub');
 if(ht)ht.textContent=`${pLbl}活跃脉搏`;blurSwap(hs,hSub,dir,!aRoll);
 const grid=qs(oDock,'.hv4-pixel-heat-grid');
-if(grid&&typeof doc?.createElement==='function'){
+if(grid&&isFn(doc?.createElement)){
 sa(grid,'data-period',period);sp(grid,'--heat-cols',gSpec.cols);sp(grid,'--heat-rows',gSpec.rows);
-const frag=typeof doc.createDocumentFragment==='function'?doc.createDocumentFragment():null,out=[];
+const frag=isFn(doc.createDocumentFragment)?doc.createDocumentFragment():null,out=[];
 for(const cd of cData){
 const spc=cd.sp,dot=mkNode(doc,'button',aWave?'hv4-pixel-dot is-wave-in':'hv4-pixel-dot',{type:'button','data-col':spc.col,'data-row':spc.row});
 if(aWave)sp(dot,'--wave-delay',`${(spc.col+spc.row)*gSpec.waveStepMs}ms`);
@@ -203,7 +203,7 @@ else if(cd.s>0){lv=spc.slot>=0?(spc.slot===spc.col%4?1:0):1;ts=spc.slot>=0?`当�
 sa(dot,'data-lv',lv);sa(dot,'aria-label',`${spc.lbl}：${ts}`);sa(dot,'data-real-tip-title',spc.lbl);sa(dot,'data-real-tip-sub',ts);
 if(frag)frag.appendChild(dot);else out.push(dot);
 }
-if(frag&&typeof grid.replaceChildren==='function')grid.replaceChildren(frag);else grid.replaceChildren?.(...out);
+if(frag&&isFn(grid.replaceChildren))grid.replaceChildren(frag);else grid.replaceChildren?.(...out);
 }
 const mtEl=qs(oDock,'.hv4-subcard-pill');if(mtEl)mtEl.textContent=mTag;
 const rows=qsa(oDock,'.hv4-model-bar-row'),mSum=mItems.reduce((a,m)=>a+(m.tokens||0),0);
@@ -296,10 +296,10 @@ if(c.op<0.999)s.opacity=fx(c.op,3);else if(s.opacity)s.opacity='';
 }
 return live;
 }
-function loop(){if(dead||hooks.isSuspended()||hooks.isReduced()||raf)return;if(typeof root.requestAnimationFrame!=='function')return void step(Date.now(),false);const tick=(ts)=>{raf=0;if(dead||hooks.isSuspended()||hooks.isReduced())return;if(step(ts,false))raf=rAF(tick);else pMs=0;};raf=rAF(tick);}
+function loop(){if(dead||hooks.isSuspended()||hooks.isReduced()||raf)return;if(!isFn(root.requestAnimationFrame))return void step(Date.now(),false);const tick=(ts)=>{raf=0;if(dead||hooks.isSuspended()||hooks.isReduced())return;if(step(ts,false))raf=rAF(tick);else pMs=0;};raf=rAF(tick);}
 return{
 getCount:()=>cs.length,invalidateLayout(){dirty=true;},setPointer(x,y){px=x;py=y;if(x!==null)loop();},
-setIntroAt(ms,easeFn){if(dead)return;const ease=typeof easeFn==='function'?easeFn:(v)=>1-Math.pow(1-v,3);for(const c of cs){const e=ease(clamp((ms-(280+c.i*22))/220,0,1));c.op=e;c.ly=24*(1-e);c.st=false;}step(pnow(),false);},
+setIntroAt(ms,easeFn){if(dead)return;const ease=isFn(easeFn)?easeFn:(v)=>1-Math.pow(1-v,3);for(const c of cs){const e=ease(clamp((ms-(280+c.i*22))/220,0,1));c.op=e;c.ly=24*(1-e);c.st=false;}step(pnow(),false);},
 clearIntro(){dirty=true;for(const c of cs){c.op=1;c.ly=0;c.st=false;c.el.style.opacity='';}step(pnow(),true);},
 triggerKey(a=1){if(dead||hooks.isSuspended()||hooks.isReduced())return;rps.push({c:cur,t0:pnow(),a,d:0.62});cur=(cur+1)%cs.length;if(rps.length>6)rps.shift();loop();},
 triggerSweep(a=0.85,d=0.95){if(dead||hooks.isSuspended()||hooks.isReduced())return;sw0=pnow();swA=Math.max(swA,a);swD=d;loop();},
@@ -307,7 +307,7 @@ snapRest(){stop();dirty=true;for(const c of cs)c.st=false;step(pnow(),true);},st
 };
 }
 function createHomeSurgeController(getDoc){
-const docRef=()=>(typeof getDoc==='function'?getDoc():root.document),LY=[[0,8,0.095,0.2],[0.14,6,0.088,1.1],[0.28,10,0.072,2]];
+const docRef=()=>(isFn(getDoc)?getDoc():root.document),LY=[[0,8,0.095,0.2],[0.14,6,0.088,1.1],[0.28,10,0.072,2]];
 const ease=(t)=>(t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2);
 let cv=null,ctx=null,raf=0,anim=null,lastPreset='terracotta',lastOrigin=null,triggers=0,lastSurgeAt=0,lastClip=null;
 const blocked=(d)=>!d?.body||d.hidden||isMOff(d)||hasMainHole(d);
@@ -363,15 +363,15 @@ const cx=fin(ox)?ox:(fin(o.x)?o.x:cl.x+cl.w*0.56),cy=fin(oy)?oy:(fin(o.y)?o.y:cl
 lastOrigin={x:Math.round(cx),y:Math.round(cy)};triggers+=1;lastSurgeAt=Date.now();
 cAF(raf);raf=0;cv.style.display='block';sa(h,'data-ag-br-surge',rev?'return':'send');
 const finalBg=o.finalBg||s.baseBg||(isDark?'#0e111a':'#faf9f7');
-anim={rev,ox:cx,oy:cy,t0:pnow(),dur:Math.max(200,Number(o.durationMs)||(rev?440:580)),cols:rev?[s.fluid.leftArch,s.fluid.podiumColor,s.fluid.baseBg]:s.fluid.surgeM3E,finalBg,cb:typeof o.onComplete==='function'?o.onComplete:null};
+anim={rev,ox:cx,oy:cy,t0:pnow(),dur:Math.max(200,Number(o.durationMs)||(rev?440:580)),cols:rev?[s.fluid.leftArch,s.fluid.podiumColor,s.fluid.baseBg]:s.fluid.surgeM3E,finalBg,cb:isFn(o.onComplete)?o.onComplete:null};
 draw(anim.t0,rev?0.02:0.08);
-if(typeof root.requestAnimationFrame==='function'){const tick=(ts)=>{raf=0;if(draw(ts))raf=rAF(tick);};raf=rAF(tick);}else{clear();o.onComplete?.();}
+if(isFn(root.requestAnimationFrame)){const tick=(ts)=>{raf=0;if(draw(ts))raf=rAF(tick);};raf=rAF(tick);}else{clear();o.onComplete?.();}
 return true;
 }
 return{triggerSendBreakthrough:(x,y,preset,opts)=>kick(false,x,y,preset,opts),playReturnBloom:(preset,opts)=>kick(true,opts?.x,opts?.y,preset,opts),clear,isActive:()=>Boolean(anim),getDebugState:()=>({active:Boolean(anim),mode:anim?(anim.rev?'return':'send'):null,lastPreset,lastOrigin,lastClip,triggerCount:triggers,surgeCount:triggers,lastSurgeAt,canvasMounted:Boolean(cv&&cv.isConnected)}),destroy(){clear();cv?.remove?.();cv=null;ctx=null;}};
 }
 const RUN_ROW_SEL=`${T('conversation-row-sidebar')},.ag-prism-part-conv-row`;
-const RUN_IND_SEL=`[data-ag-sub-running="1"],[data-running="true"],[data-state="running"],[aria-busy="true"],.ag-br-status-slot[data-state="thinking"],.ag-br-status-slot[data-state="task"],.ag-br-status-slot[data-state="tool"],${T('status-loading-spinner')},${T('status-task-running')},${T('task-running-spinner')},.animate-spin`;
+const RUN_IND_SEL=`[data-ag-sub-running="1"],[data-running="true"],[data-state="running"],[aria-busy="true"],.ag-br-status-slot[data-state="thinking"],.ag-br-status-slot[data-state="task"],.ag-br-status-slot[data-state="tool"],${Ts('status-loading-spinner','status-task-running','task-running-spinner')},.animate-spin`;
 function createGlanceRowController(doc,h={}){
 const wrap=mkNode(doc,'div','ag-br-glance-row',{'data-testid':'borealis-home-glance'}),grEl=mkNode(doc,'span','ag-br-glance-greet',{'data-testid':'borealis-home-glance-greet'},'');
 const liveBtn=mkNode(doc,'button','ag-br-glance-live-pill',{type:'button','data-testid':'borealis-home-live-pill','data-active':'false'}),lTxt=mkNode(doc,'span','ag-br-glance-live-txt',null,'');
@@ -379,39 +379,20 @@ addAll(liveBtn,[mkNode(doc,'span','ag-br-glance-dot',{'aria-hidden':'true'}),lTx
 let dead=false,iv=0,lCnt=0,hasFb=false,hasRx=false,tRow=null,lGr='';
 const tod=(hr)=>hr>=5&&hr<9?'早安':hr>=9&&hr<12?'上午好':hr>=12&&hr<14?'午间好':hr>=14&&hr<18?'午后好':hr>=18&&hr<23?'晚上好':'夜深了';
 const readNm=()=>{
-try{const pr=mods.userProfile?.getProfile?.(doc);if(pr)return pr.privacyHidden?'':(pr.name?String(pr.name).replace(/@.*$/,'').trim().slice(0,16):'');}catch{}
-try{const m=String(qs(doc,`${T('home-greeting')}:not(.ag-prism-hero-h1)`)?.textContent||'').trim().match(/[，,]\s*([^\s？?!！。]{1,20})[？?!！。]?$/);if(m?.[1])return m[1].slice(0,16);}catch{}
+try{const pr=mods.userProfile?.getProfile?.(doc);if(pr)return pr.privacyHidden?'':(pr.name?tr(String(pr.name).replace(/@.*$/,'')).slice(0,16):'');}catch{}
+try{const m=tr(qs(doc,`${T('home-greeting')}:not(.ag-prism-hero-h1)`)?.textContent).match(/[，,]\s*([^\s？?!！。]{1,20})[？?!！。]?$/);if(m?.[1])return m[1].slice(0,16);}catch{}
 return'';
 };
 const probe=()=>{
 let rxC=0,rxRun=false,rxSw=false,fbC=0;
-const cids=[],pushId=(id)=>{const s=String(id||'').trim();if(s&&!cids.includes(s))cids.push(s);};
-try{
-const rs=mods.userProfile?.getSwarmLiveStats?.(doc);
-if(rs&&typeof rs==='object'){
-const ids=Array.isArray(rs.activeIds)?rs.activeIds:[];
-rxC=Math.max(0,Number(rs.activeCount)||0,ids.length);
-rxRun=Boolean(rs.hasRunning||rxC>0);
-rxSw=rxC>0||(rxRun&&Number(rs.totalCount)>0);
-for(const id of ids)pushId(id);
-if(rxRun&&rs.cascadeId)pushId(rs.cascadeId);
-}
-}catch{}
-try{
-const fb=root.__agPrismHostEnhancer?.getActiveFiberSubagents?.(doc)||root.__agPrismHostEnhancer?._activeFiberSubagents;
-if(fb){
-const fIds=Array.isArray(fb.activeRootIds)?fb.activeRootIds:[];
-fbC=+fb.activeCount||fIds.length;
-for(const id of fIds)pushId(id);
-if(fbC>0&&fb.cascadeId)pushId(fb.cascadeId);
-}
-}catch{}
-const rows=[];for(const r of qsa(doc,RUN_ROW_SEL))if(r?.isConnected!==false&&(r.matches?.(RUN_IND_SEL)||qs(r,RUN_IND_SEL)))rows.push(r);
+const cids=[],pushId=(id)=>{const s=tr(id);if(s&&!cids.includes(s))cids.push(s);};
+try{const rs=mods.userProfile?.getSwarmLiveStats?.(doc);if(rs&&typeof rs==='object'){const ids=Array.isArray(rs.activeIds)?rs.activeIds:[];rxC=Math.max(0,+rs.activeCount||0,ids.length);rxRun=Boolean(rs.hasRunning||rxC>0);rxSw=rxC>0||(rxRun&&+rs.totalCount>0);ids.forEach(pushId);if(rxRun&&rs.cascadeId)pushId(rs.cascadeId);}}catch{}
+try{const fb=root.__agPrismHostEnhancer?.getActiveFiberSubagents?.(doc)||root.__agPrismHostEnhancer?._activeFiberSubagents;if(fb){const fIds=Array.isArray(fb.activeRootIds)?fb.activeRootIds:[];fbC=+fb.activeCount||fIds.length;fIds.forEach(pushId);if(fbC>0&&fb.cascadeId)pushId(fb.cascadeId);}}catch{}
+const rows=Array.from(qsa(doc,RUN_ROW_SEL)).filter((r)=>r?.isConnected!==false&&(r.matches?.(RUN_IND_SEL)||qs(r,RUN_IND_SEL)));
 const pan=Array.from(qsa(doc,`${T('running-items-panel')} ${T('running-row')}`)).filter((n)=>n?.isConnected!==false);
 let pick=null;
 for(const id of cids){const esc=id.replace(/["\\]/g,'');pick=qs(doc,`[data-cascade-id="${esc}"],a[href*="/c/${esc}"]`);if(pick)break;}
-pick=pick||rows[0]||pan[0]||null;
-return{cnt:Math.max(rxC,fbC,rows.length,pan.length,rxRun?1:0),fb:rxSw||fbC>0,rx:rxRun,pick};
+return{cnt:Math.max(rxC,fbC,rows.length,pan.length,rxRun?1:0),fb:rxSw||fbC>0,rx:rxRun,pick:pick||rows[0]||pan[0]||null};
 };
 function sync(){
 if(dead)return;
@@ -422,7 +403,7 @@ liveBtn.hidden=!(lCnt>0);sa(liveBtn,'data-active',lCnt>0?'true':'false');
 if(lCnt>0){const t=hasFb?`Swarm · ${lCnt} 运行中 · 点我直达`:(lCnt>1?`${lCnt} 个任务运行中 · 点我直达`:'运行中 · 点我直达');if(lTxt.textContent!==t)lTxt.textContent=t;}
 }
 liveBtn.addEventListener('click',(ev)=>{ev.stopPropagation();root.__agBrAudio?.play?.('tap');const tg=(tRow?.isConnected!==false?tRow:null)||probe().pick||qs(doc,T('toggle-aux-sidebar'));h.onJump?.(tg);if(tg){try{(qs(tg,'a,button')||tg).click?.();}catch{}}});
-sync();if(typeof root.setInterval==='function')iv=root.setInterval(()=>{if(!dead&&!doc?.hidden&&!h.isSuspended?.()&&wrap.isConnected)sync();},4000);
+sync();if(isFn(root.setInterval))iv=root.setInterval(()=>{if(!dead&&!doc?.hidden&&!h.isSuspended?.()&&wrap.isConnected)sync();},4000);
 return{el:wrap,sync,getState:()=>({greet:lGr,liveCount:lCnt,hasFiber:hasFb,hasRedux:hasRx}),destroy(){dead=true;if(iv){root.clearInterval?.(iv);iv=0;}wrap.remove?.();}};
 }
 mods.homeHelpers={u,PRESET_IDS,PRESET_SPECS,CLOCK_SHAPES,CLOCK_SHAPE_LABELS,SKIN_LIGHT_WHIP_RGB,normalizePresetId,normalizeClockShape,resolveStudio,createWingPianoController,createHomeSurgeController,createGlanceRowController};

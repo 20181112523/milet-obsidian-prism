@@ -15,10 +15,11 @@ const ha = (e, k) => Boolean(e?.hasAttribute?.(k));
 const ap = (p, ...cs) => { for (let i = 0; i < cs.length; i += 1) if (cs[i]) p.appendChild(cs[i]); return p; };
 const sa = (e, m) => { if (m) for (const k in m) e.setAttribute(k, String(m[k])); return e; };
 const ce = (d, t, m) => sa(d.createElement(t), m);
-const TARGETS = JSON.parse('{"idle":{"ax":1,"sc":0.94,"wb":0,"sp":0.05,"ch":0.3,"inn":0,"rm":0,"sk":0,"ab":0,"sh":0,"dm":1},"ready":{"ax":1,"sc":1.04,"wb":0.2,"sp":0.8,"ch":1.24,"inn":0.44,"rm":1.26,"sk":0.4,"ab":0.72,"sh":0.08,"dm":0},"voice":{"ax":1,"sc":1.04,"wb":0.44,"sp":1.25,"ch":1.26,"inn":0.46,"rm":1.24,"sk":0.38,"ab":0.76,"sh":0.16,"dm":0},"running":{"ax":1,"sc":1,"wb":0.72,"sp":1.45,"ch":1.24,"inn":0.42,"rm":1.2,"sk":0.36,"ab":0.78,"sh":0.22,"dm":0},"steer":{"ax":1.38,"sc":1.02,"wb":0.54,"sp":1.85,"ch":1.28,"inn":0.44,"rm":1.18,"sk":0.38,"ab":0.85,"sh":0.34,"dm":0},"waiting":{"ax":1,"sc":0.96,"wb":0.05,"sp":0.22,"ch":0.64,"inn":0.16,"rm":0.38,"sk":0.1,"ab":0.16,"sh":0.05,"dm":0.34},"settling":{"ax":1,"sc":0.92,"wb":0,"sp":0.08,"ch":0.35,"inn":0.02,"rm":0.05,"sk":0,"ab":0.02,"sh":0,"dm":0.96}}');
+const TARGETS = JSON.parse('{"idle":{"ax":1,"sc":0.94,"wb":0,"sp":0.05,"ch":0.3,"inn":0,"rm":0,"sk":0,"ab":0,"sh":0,"dm":1,"strk":0,"pls":0},"voiceIdle":{"ax":1,"sc":0.96,"wb":0,"sp":0.08,"ch":0.32,"inn":0.06,"rm":0.14,"sk":0.1,"ab":0,"sh":0,"dm":1,"strk":0,"pls":0},"voiceHover":{"ax":1,"sc":1.03,"wb":0.24,"sp":0.92,"ch":1.15,"inn":0.42,"rm":1.12,"sk":0.38,"ab":0.56,"sh":0.1,"dm":0.25,"strk":0,"pls":0.12},"ready":{"ax":1,"sc":1.04,"wb":0.12,"sp":0.62,"ch":1.22,"inn":0.56,"rm":1.42,"sk":0.62,"ab":0.82,"sh":0.08,"dm":0,"strk":0,"pls":0},"voice":{"ax":1,"sc":1.05,"wb":0.48,"sp":1.32,"ch":1.28,"inn":0.48,"rm":1.26,"sk":0.4,"ab":0.76,"sh":0.18,"dm":0,"strk":0,"pls":0.45},"running":{"ax":1,"sc":1,"wb":0.82,"sp":2.15,"ch":1.32,"inn":0.48,"rm":1.24,"sk":0.36,"ab":0.88,"sh":0.26,"dm":0,"strk":0,"pls":1},"steer":{"ax":1.38,"sc":1.02,"wb":0.46,"sp":2.35,"ch":1.3,"inn":0.46,"rm":1.22,"sk":0.42,"ab":0.92,"sh":0.34,"dm":0,"strk":1,"pls":0.45},"waiting":{"ax":1,"sc":0.96,"wb":0.05,"sp":0.22,"ch":0.64,"inn":0.16,"rm":0.38,"sk":0.1,"ab":0.16,"sh":0.05,"dm":0.34,"strk":0,"pls":0},"settling":{"ax":1,"sc":0.94,"wb":0,"sp":0.12,"ch":0.42,"inn":0.12,"rm":0.24,"sk":0.28,"ab":0.08,"sh":0,"dm":0.72,"strk":0,"pls":0}}');
+const targetFor = (s) => (s.st === 'voice' ? (s.vp !== 'idle' ? TARGETS.voice : (s.hov ? TARGETS.voiceHover : TARGETS.voiceIdle)) : (TARGETS[s.st] || TARGETS.idle));
 const { P: PALETTES, W: DORMANT_WS, H: DORMANT_HOME } = JSON.parse('{"P":{"light":["#246BFD","#FF3D7F","#FFBD14","#00DC9C"],"dark":["#3B8BFF","#FF5495","#FFD22E","#19F0B2"]},"W":{"light":["#DFE3EC","#CED4E0"],"dark":["#3A3D47","#4A4E5B"]},"H":{"light":{"terracotta":["#ECDAD0","#DFC7B8"],"porcelain":["#D7E2F4","#C4D4EE"],"lilac_mint":["#E0D7FA","#CBE5DC"],"deep_night":["#2E3B61","#3D4F80"]},"dark":{"terracotta":["#3E312D","#4E3E38"],"porcelain":["#2A344B","#374461"],"lilac_mint":["#332C4A","#42395E"],"deep_night":["#2E3B61","#3D4F80"]}}}');
 const VS = '#version 300 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.-1.,0.,1.);}';
-const FS = '#version 300 es\nprecision highp float;precision highp int;\nuniform vec2 uR,uRc;uniform vec3 uL[4],uDL[2];\nuniform float uP,uD,uS,uAX,uW,uC,uSh,uI,uRm,uSp,uAb,uG,uSq,uRR,uRA;\nout vec4 O;\nconst float TAU=6.2831853,RAD=' + RAD.toFixed(4) + ',RMAX=' + RMAX.toFixed(5) + ';\n' +
+const FS = '#version 300 es\nprecision highp float;precision highp int;\nuniform vec2 uR,uRc;uniform vec3 uL[4],uDL[2];\nuniform float uP,uD,uS,uAX,uW,uC,uSh,uI,uRm,uSp,uAb,uG,uSq,uRR,uRA,uStrk,uPls,uFlsh;\nout vec4 O;\nconst float TAU=6.2831853,RAD=' + RAD.toFixed(4) + ',RMAX=' + RMAX.toFixed(5) + ';\n' +
 'uint hU(uint x){x^=x>>16;x*=0x85EBCA6Bu;x^=x>>13;x*=0xC2B2AE35u;return x^(x>>16);}\n' +
 'float r2(ivec2 p){return float(hU(uint(p.x+4096)*0x9E3779B9u^uint(p.y+4096))>>8)/16777216.;}\n' +
 'float vn(vec2 p){ivec2 i=ivec2(floor(p));vec2 f=fract(p),u=f*f*(3.-2.*f);return mix(mix(r2(i),r2(i+ivec2(1,0)),u.x),mix(r2(i+ivec2(0,1)),r2(i+ivec2(1,1)),u.x),u.y);}\n' +
@@ -32,15 +33,23 @@ const FS = '#version 300 es\nprecision highp float;precision highp int;\nuniform
 'vec2 uv=(gl_FragCoord.xy*2.-uR)/min(uR.x,uR.y)/RAD,uvC=uv;\n' +
 'float sq=max(uSq,.2);uv.y/=sq;uv.x*=sqrt(sq);\n' +
 'float hs=max(0.,uAX-1.);vec2 q=vec2(uv.x-clamp(uv.x,-hs,hs),uv.y);float rb=length(q),th=atan(q.y,q.x+1e-6);\n' +
-'float r=rb*(1.-uW*.058*(.55*sin(3.*th+uP)+.35*sin(5.*th-2.*uP)+.2*sin(7.*th+3.*uP))*smoothstep(0.,.48,rb))*uS;\n' +
+'float pMod=1.-.044*uPls*(.65*sin(uP*2.4)+.35*sin(uP*3.8+1.2));\n' +
+'float r=rb*(1.-uW*.058*(.55*sin(3.*th+uP)+.35*sin(5.*th-2.*uP)+.2*sin(7.*th+3.*uP))*smoothstep(0.,.48,rb))*pMod*uS;\n' +
 'float rl=length(uRc);if(rl>1e-5)r*=1.-rl*pow(max(0.,dot(normalize(q+1e-5),uRc/rl)),2.2)*smoothstep(.15,.85,rb);\n' +
 'vec2 pd=q/max(rb,1.);vec3 n=vec3(pd,sqrt(max(1.-dot(pd,pd),0.)));\n' +
-'vec2 p0=(pd-n.xy*.25)*.58,p1=p0+.62*ff(p0),p2=p1+.42*ff(p1*1.7+5.2);\n' +
-'float t=mix(.5,fbm(p2+3.7),1.95)+uSh,aw=clamp(1.-uD,0.,1.);\n' +
+'vec2 p0=(pd-n.xy*.25)*.58;\n' +
+'if(uStrk>.001)p0=mix(p0,vec2(p0.x*.42-uP*.36,p0.y*2.15),uStrk*.72);\n' +
+'vec2 p1=p0+.62*ff(p0),p2=p1+.42*ff(p1*1.7+5.2);\n' +
+'float t=mix(.5,fbm(p2+3.7),1.95)+uSh,aw0=clamp(1.-uD,0.,1.),rk=aw0*1.48;\n' +
+'float ink=1.-smoothstep(max(0.,rk-.34),max(.24,rk+.26),rb*.92);\n' +
+'float aw=mix(aw0,aw0*ink,smoothstep(.02,.24,uD)*(1.-smoothstep(.64,.98,uD)));\n' +
 'vec3 dc=mix(uDL[0],uDL[1],clamp(.5+.5*sin(t*TAU*.8+pd.x*1.4-pd.y*1.1),0.,1.)),bl=mix(dc,pl(t),aw),bs;\n' +
 'if(uAb>.001){float d=uAb*.05*r*r;bs=vec3(ol(mix(dc,pl(t-d),aw)).r,ol(bl).g,ol(mix(dc,pl(t+d),aw)).b);}else bs=ol(bl);\n' +
-'bs=max(bs,0.);vec3 L=normalize(vec3(-.6,-1.,.65)),H=normalize(L+vec3(0.,0.,1.));\n' +
-'vec2 op=pd+L.xy*.45;vec3 col=mix(bs,vec3(clamp(dot(n,L),0.,1.)),.05*aw)+uI*aw*exp(-dot(op,op)*2.2)*bs+(pow(1.-n.z,7.)*uRm+pow(max(dot(n,H),0.),24.3)*uSp)*aw;\n' +
+'bs=max(bs,0.);vec3 L=normalize(vec3(-.6,-1.,.65)),H=normalize(L+vec3(0.,0.,1.)),H2=normalize(vec3(.55,.85,.45));\n' +
+'vec2 op=pd+L.xy*.45;float pWave=uPls*(.5+.5*sin(uP*2.4-rb*2.8));\n' +
+'float sBand=uStrk>.001?uStrk*aw*pow(.5+.5*sin(uv.y*8.5+fbm(vec2(uv.x*1.1-uP*.95,uv.y*2.2))*4.8),3.):0.;\n' +
+'vec3 col=mix(bs,vec3(clamp(dot(n,L),0.,1.)),.05*aw)+(uI+pWave*.24)*aw*exp(-dot(op,op)*2.2)*bs+(pow(1.-n.z,7.)*uRm+(pow(max(dot(n,H),0.),26.)+pow(max(dot(n,H2),0.),14.)*.32)*uSp)*aw+sBand*.32*(.65+.35*bs);\n' +
+'if(uFlsh>.001)col+=uFlsh*(.48*exp(-rb*rb*2.1)+.38*pow(1.-n.z,3.))*vec3(.92,.96,1.);\n' +
 'float w=max(.005,1.5*fwidth(r)),bd=1.-smoothstep(1.-w,1.,r),eg=max(abs(uvC.x),abs(uvC.y))/RMAX;\n' +
 'float aB=clamp(bd+uG*aw*exp(-max(r-1.,0.)*20.)*(1.-smoothstep(.45,1.,eg))*(1.-bd),0.,1.);\n' +
 'vec3 oc=clamp(mix(ls(bs),ls(col),bd),0.,1.);\n' +
@@ -83,7 +92,7 @@ if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { gl.deleteProgram(prog); ret
 gl.useProgram(prog); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
 if (typeof gl.createVertexArray === 'function') gl.bindVertexArray(gl.createVertexArray());
 const U = {};
-'uR,uP,uL,uDL,uD,uS,uAX,uW,uC,uSh,uI,uRm,uSp,uAb,uG,uSq,uRc,uRR,uRA'.split(',').forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
+'uR,uP,uL,uDL,uD,uS,uAX,uW,uC,uSh,uI,uRm,uSp,uAb,uG,uSq,uRc,uRR,uRA,uStrk,uPls,uFlsh'.split(',').forEach((n) => { U[n] = gl.getUniformLocation(prog, n); });
 sharedGl = { c, gl, p: prog, U, lb: { light: packHexes(PALETTES.light), dark: packHexes(PALETTES.dark) } };
 return sharedGl;
 } catch { return null; }
@@ -104,7 +113,7 @@ ap(layer, g);
 }
 return layer;
 }
-const ORB_TRANSIENT_MS = { wake: 360, press: 400, steer: 380, unsteer: 340, settle: 320 };
+const ORB_TRANSIENT_MS = { wake: 360, press: 400, steer: 380, unsteer: 340, settle: 380 };
 const easeOutCubic = (u) => 1 - (1 - u) ** 3;
 const smoothTail = (u) => { const t = Math.min(1, Math.max(0, (u - 0.84) / 0.16)); return 1 - t * t * (3 - 2 * t); };
 function transKindFor(p, n) {
@@ -116,10 +125,10 @@ if (p === 'steer' && n !== 'steer' && n !== 'settling') return 'unsteer';
 if ((p === 'running' || p === 'steer' || p === 'voice') && n === 'settling') return 'settle';
 return null;
 }
-const mkTr = (so = 0, ao = 0, sq = 1, rx = 0, ry = 0, rr = 0, ra0 = 0, on = true) => ({ so, ao, sq, rx, ry, rr, ra: ra0, on });
-function sampleTransient(kind, tMs, clickRipple) {
+const mkTr = (so = 0, ao = 0, sq = 1, rx = 0, ry = 0, rr = 0, ra0 = 0, on = true, fl = 0) => ({ so, ao, sq, rx, ry, rr, ra: ra0, on, fl });
+function sampleTransient(kind, tMs, clickRipple, isDone) {
 const dur = kind ? ORB_TRANSIENT_MS[kind] : 0;
-if (!dur || !(tMs >= 0) || tMs >= dur) return mkTr(0, 0, 1, 0, 0, 0, 0, false);
+if (!dur || !(tMs >= 0) || tMs >= dur) return mkTr(0, 0, 1, 0, 0, 0, 0, false, 0);
 const u = tMs / dur;
 if (kind === 'wake') {
 if (tMs < 90) { const s = Math.sin((tMs / 90) * Math.PI); return mkTr(-0.09 * s, 0, 1 - 0.08 * s); }
@@ -139,8 +148,10 @@ if (kind === 'unsteer') {
 const s = Math.sin(u * Math.PI), tl = smoothTail(u), rM = 0.1 * s * Math.exp(-1.9 * u);
 return mkTr(0, -0.065 * Math.sin(u * Math.PI * 1.25) * Math.exp(-2.4 * u) * tl, 1 + 0.06 * s * Math.exp(-2.0 * u), rM, 0);
 }
-const s = Math.sin(u * Math.PI), k = 1 - u * 0.3;
-return mkTr(-0.11 * s * k, 0, 1, 0, 0, clickRipple ? 1.02 + 0.4 * easeOutCubic(u) : 0, clickRipple ? 0.24 * s * k : 0);
+const s = Math.sin(u * Math.PI), k = 1 - u * 0.3, showRing = Boolean(clickRipple || isDone);
+const fl = isDone && tMs < 150 ? Math.sin((tMs / 150) * Math.PI) * 0.92 : (isDone ? Math.max(0, (1 - (tMs - 150) / 140)) * 0.24 : 0);
+const so = isDone && tMs < 110 ? 0.085 * Math.sin((tMs / 110) * Math.PI) : -0.095 * s * k;
+return mkTr(so, 0, 1, 0, 0, showRing ? 0.92 + 0.48 * easeOutCubic(u) : 0, showRing ? (isDone ? 0.3 : 0.24) * s * k : 0, true, fl);
 }
 const BA_SEL = '[data-testid="interaction-takeover-card"],[data-testid="side-question-panel"],[data-testid="ask-question-option"]';
 const APPROVAL_SEL = '[data-testid="interaction-takeover-card"],[data-testid="side-question-panel"],[data-testid="ask-question-option"],[data-testid="changed-files-card"] button[data-diff-action="accept"]';
@@ -221,7 +232,7 @@ function mkSlot(box) {
 const sl = ce(doc, 'div', { class: 'ag-br-orb-slot', 'data-ag-prism-theme-pack-owned': 1, 'data-ag-br-orb-slot': 1, 'data-orb-state': 'idle', 'data-hovered': 'false', 'data-pressed': 'false' });
 const btn = ce(doc, 'button', { type: 'button', class: 'ag-br-orb-btn', 'data-testid': 'borealis-action-orb', 'aria-label': 'Send', title: 'Send (Enter)' });
 const cv = ce(doc, 'canvas', { class: 'ag-br-orb-canvas' }), c2 = typeof cv.getContext === 'function' ? cv.getContext('2d') : null;
-if (cv.style) { cv.style.width = '54px'; cv.style.height = '38px'; cv.style.transition = 'none'; }
+if (cv.style) { cv.style.width = '54px'; cv.style.height = '38px'; }
 ap(sl, ap(btn, cv, buildGlyphLayer(doc)));
 const s = {
 box, sl, btn, cv, c2, st: 'idle', sr: 'done', saT: 0, pAt: -9999, ph: 4.3,
@@ -229,7 +240,7 @@ cur: { ...TARGETS.idle }, isH: Boolean(box.closest?.('.agy-home')), nb: null, hv
 hov: false, prs: false, vp: 'idle', rx: 0, ry: 0, tx: 0, ty: 0,
 tk: null, tAt: -9999, tCr: false, pa: null, sTm: 0, pKey: '',
 };
-const onEn = () => { s.hov = true; sa1(sl, 'data-hovered', 'true'); eLp(); };
+const onEn = () => { s.hov = true; s.pKey = ''; sa1(sl, 'data-hovered', 'true'); eLp(); };
 const onMv = (ev) => {
 if (s.st === 'idle' || isRedNow()) { s.tx = s.ty = 0; return; }
 const r = btn.getBoundingClientRect?.();
@@ -238,7 +249,7 @@ s.tx = Math.max(-1, Math.min(1, ((ev.clientX - r.left) / r.width) * 2 - 1)) * 0.
 s.ty = Math.max(-1, Math.min(1, ((ev.clientY - r.top) / r.height) * 2 - 1)) * 0.16;
 eLp();
 };
-const onLv = () => { s.hov = s.prs = false; s.tx = s.ty = 0; sa1(sl, 'data-hovered', 'false'); sa1(sl, 'data-pressed', 'false'); eLp(); };
+const onLv = () => { s.hov = s.prs = false; s.tx = s.ty = 0; s.pKey = ''; sa1(sl, 'data-hovered', 'false'); sa1(sl, 'data-pressed', 'false'); eLp(); };
 const onDn = () => { if (s.st !== 'idle') { s.prs = true; sa1(sl, 'data-pressed', 'true'); } };
 const onUp = () => { s.prs = false; sa1(sl, 'data-pressed', 'false'); };
 const onCk = (ev) => {
@@ -377,15 +388,17 @@ renderOnce(nowMs(), 0); eLp();
 }
 function drawS(s, now, dt, red) {
 if (s.st === 'settling' && now - s.saT >= SETTLE_MS) { setSt(s, 'idle'); detSt(s); }
-const tgt = TARGETS[s.st] || TARGETS.idle, al = red || dt <= 0 ? 1 : 1 - Math.exp(-dt / 160), axAl = red || dt <= 0 ? 1 : 1 - Math.exp(-dt / 115), c = s.cur;
-for (const k in tgt) c[k] += (tgt[k] - c[k]) * (k === 'ax' ? axAl : al);
+const tgt = targetFor(s), isVh = s.st === 'voice' && s.vp === 'idle';
+const dmTau = isVh ? (s.hov ? 112 : 98) : 160;
+const al = red || dt <= 0 ? 1 : 1 - Math.exp(-dt / 160), dmAl = red || dt <= 0 ? 1 : 1 - Math.exp(-dt / dmTau), axAl = red || dt <= 0 ? 1 : 1 - Math.exp(-dt / 115), c = s.cur;
+for (const k in tgt) c[k] += (tgt[k] - c[k]) * (k === 'ax' ? axAl : (k === 'dm' ? dmAl : al));
 if (!red) s.ph = (s.ph + (dt / 7200) * TAU * c.sp) % TAU;
-const tr = red ? sampleTransient(null, 0, false) : sampleTransient(s.tk, now - s.tAt, s.tCr);
+const tr = red ? sampleTransient(null, 0, false, false) : sampleTransient(s.tk, now - s.tAt, s.tCr, s.sr === 'done');
 let pls = 0;
 const pAge = now - s.pAt;
 if (!red && !tr.on && pAge >= 0 && pAge < 280) { const u = pAge / 280; pls = -0.16 * Math.sin(u * Math.PI) * (1 - u * 0.35); }
 const voiceLive = s.st === 'voice' && (s.hov || s.vp !== 'idle');
-const br = !red && s.st === 'waiting' ? 0.028 * Math.sin(now * 0.0022) : (!red && voiceLive ? 0.022 * Math.sin(now * 0.0068) : 0);
+const br = !red && s.st === 'running' ? 0.032 * Math.sin(now * 0.0052) : (!red && s.st === 'waiting' ? 0.028 * Math.sin(now * 0.0022) : (!red && voiceLive ? 0.022 * Math.sin(now * 0.0068) : 0));
 const eSc = Math.max(0.2, c.sc + tr.so + pls + br), eAx = Math.max(0.94, c.ax + tr.ao), eSq = Math.max(0.7, tr.sq);
 const dpr = Math.min(Number(root.devicePixelRatio) || 1, 2);
 const wv = s.st === 'steer' ? '1' : '0';
@@ -397,6 +410,7 @@ s.rx += (s.tx - s.rx) * rA; s.ry += (s.ty - s.ry) * rA;
 const isDormant = s.st === 'idle' || (s.st === 'voice' && !voiceLive);
 const stIdl = isDormant && !tr.on && !(pAge >= 0 && pAge < 360)
 && Math.abs(c.dm - tgt.dm) <= 0.005 && Math.abs(c.ax - tgt.ax) <= 0.005 && Math.abs(c.sc - tgt.sc) <= 0.005
+&& Math.abs(c.strk - tgt.strk) <= 0.005 && Math.abs(c.pls - tgt.pls) <= 0.005
 && Math.abs(s.rx) <= 0.002 && Math.abs(s.ry) <= 0.002 && Math.abs(s.tx) <= 0.002 && Math.abs(s.ty) <= 0.002;
 const ik = stIdl ? `${s.st}:${pol}:${pr}:${s.isH ? 1 : 0}:${wv}:${dpr}` : '';
 if (ik && s.pKey === ik) return;
@@ -418,6 +432,7 @@ gl.uniform3fv(U.uL, sr.lb[pol]); gl.uniform3fv(U.uDL, packHexes(dp));
 u1('uG', pol === 'dark' ? 0.18 : 0.12); u1('uD', c.dm); u1('uS', 1 / eSc); u1('uP', s.ph);
 u1('uAX', eAx); u1('uW', red ? 0 : c.wb); u1('uC', c.ch); u1('uSh', c.sh);
 u1('uI', c.inn); u1('uRm', c.rm); u1('uSp', c.sk); u1('uAb', c.ab); u1('uSq', eSq);
+u1('uStrk', red ? 0 : c.strk); u1('uPls', red ? 0 : c.pls); u1('uFlsh', red ? 0 : tr.fl);
 gl.uniform2f(U.uRc, red ? 0 : (s.rx + tr.rx), red ? 0 : (s.ry + tr.ry));
 const rip = !red && (tr.ra > 0.001 || (pAge >= 0 && pAge < 360));
 u1('uRR', tr.ra > 0.001 ? tr.rr : (rip ? 1.02 + 0.42 * (pAge / 360) : 0));
@@ -433,8 +448,8 @@ if (dead || vtPaused || ctx.isSuspended() || isRedNow() || !insts.size) return f
 const now = nowMs();
 for (const s of insts.values()) {
 const td = s.tk ? (ORB_TRANSIENT_MS[s.tk] || 0) : 0, act = s.st !== 'idle' && (s.st !== 'voice' || s.hov || s.vp !== 'idle');
-const tAx = TARGETS[s.st]?.ax ?? 1;
-if (act || Math.abs(s.cur.dm - (TARGETS[s.st]?.dm ?? 1)) > 0.01 || Math.abs(s.cur.ax - tAx) > 0.004 || (td > 0 && now - s.tAt < td) || Math.abs(s.rx - s.tx) > 0.002 || Math.abs(s.ry - s.ty) > 0.002) return true;
+const tgt = targetFor(s);
+if (act || Math.abs(s.cur.dm - tgt.dm) > 0.008 || Math.abs(s.cur.ax - tgt.ax) > 0.004 || Math.abs(s.cur.sc - tgt.sc) > 0.005 || Math.abs(s.cur.strk - tgt.strk) > 0.008 || Math.abs(s.cur.pls - tgt.pls) > 0.008 || (td > 0 && now - s.tAt < td) || Math.abs(s.rx - s.tx) > 0.002 || Math.abs(s.ry - s.ty) > 0.002) return true;
 }
 return false;
 }
@@ -481,9 +496,9 @@ return {
 syncDom, pause, resume: () => { syncDom(); eLp(); },
 hasActive: () => { for (const s of insts.values()) if (s.st === 'running' || s.st === 'steer') return true; return false; },
 getStateSummary() {
-const states = [];
-for (const s of insts.values()) states.push(s.st);
-return { count: insts.size, states, drawCount, rafActive: rafId !== 0, vtPaused, glError: sharedGl?.gl ? sharedGl.gl.getError() : 0 };
+const states = [], fluid = [];
+for (const s of insts.values()) { states.push(s.st); fluid.push({ st: s.st, hov: s.hov, dm: +s.cur.dm.toFixed(3), strk: +s.cur.strk.toFixed(3), pls: +s.cur.pls.toFixed(3), sp: +s.cur.sp.toFixed(2) }); }
+return { count: insts.size, states, fluid, drawCount, rafActive: rafId !== 0, vtPaused, glError: sharedGl?.gl ? sharedGl.gl.getError() : 0 };
 },
 destroy() {
 dead = true; vtPaused = false; pause();

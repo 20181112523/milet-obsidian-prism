@@ -1,4 +1,4 @@
-# ADR-012: Ch30 Theme Pack and Borealis
+# ADR-013: Ch30 Theme Pack and Borealis
 
 Status: Accepted
 

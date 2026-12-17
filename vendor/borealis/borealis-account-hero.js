@@ -267,17 +267,29 @@ if (PAD_CLS_RE.test(String(cur.className || ''))) return cur;
 return null;
 };
 function createAccountHeroController(doc, opts = {}) {
-let dead = false, stEl = null, hEl = null, qEl = null, qTitle = null, qBadge = null, qSub = null, qBody = null;
+let dead = false, hEl = null, qEl = null, qTitle = null, qBadge = null, qSub = null, qBody = null;
 let avBox = null, nmEl = null, emEl = null, mtEl = null, plEl = null, plTxt = null;
 let badUrl = '', lKey = '', lQKey = '', lSp = '', lPol = 'dark', susp = false, obs = null, oRoot = null, moT = 0, dfT = 0, dfT2 = 0, paT = 0, spAv = null, spOg = null;
 let navPill = null, navHost = null, pillVis = false, lastNavKey = '', lastNavTop = 0, paEl = null;
 const tSo = new Set(), tCd = new Set(), tPr = new Set(), tHd = new Set(), tHs = new Set(), tTw = new Set(), tTg = new Set(), lsns = [], gLsns = [], gTs = new Set();
 const dbg = { active: false, mounted: false, quotaMounted: false, mercuryActive: false, tileGroups: 0, lastPaneDir: '', hiddenPrivacy: false, hasAvatarImg: false, nameMasked: false, planLabel: '', signOutTagged: false, profileCardTagged: false, observerActive: false };
+const AQ = 'ag-br-aq-';
+const mkA = (t, c) => mk(doc, t, AH + c);
+const mkQ = (t, c, x) => mk(doc, t, c ? AQ + c : '', x);
+const add = (p, ...ks) => { for (const k of ks) if (k) p.appendChild(k); return p; };
+const r1 = (v) => Math.round(v * 10) / 10;
+const rectOf = (el) => safe(() => el?.getBoundingClientRect?.()) || null;
+const clearCh = (el) => { while (el?.firstChild) safe(() => (el.firstChild.remove ? el.firstChild.remove() : el.removeChild(el.firstChild))); };
+const on = (list, t, ev, fn, c) => { if (typeof t?.addEventListener === 'function') { t.addEventListener(ev, fn, c); list.push([t, ev, fn, c]); } };
+const off = (list) => { while (list.length) { const [t, ev, fn, c] = list.pop(); safe(() => t.removeEventListener(ev, fn, c)); } };
 const syncT = (set, attr, nodes) => {
 const nx = new Set(nodes);
 for (const o of Array.from(set)) if (!nx.has(o) || o.isConnected === false) { ra(o, attr); set.delete(o); }
 for (const n of nx) { if (ga(n, attr) !== '1') sa(n, attr, '1'); set.add(n); }
 };
+const clrAccT = () => { for (const [s, a] of [[tSo, SO_A], [tCd, CD_A], [tHd, HD_A], [tHs, HS_A]]) syncT(s, a, []); dbg.signOutTagged = false; };
+const clrAllT = () => { clrAccT(); for (const [s, a] of [[tPr, PR_A], [tTw, TW_A], [tTg, TG_A]]) syncT(s, a, []); dbg.profileCardTagged = false; dbg.tileGroups = 0; };
+const resetAlign = (h) => { h.style.maxWidth = h.style.marginLeft = h.style.marginRight = ''; };
 const hid = (e, h) => { if (!e) return; e.hidden = Boolean(h); if (h) sa(e, 'hidden', ''); else ra(e, 'hidden'); };
 const paused = () => {
 if (susp || doc?.hidden || opts.isSuspended?.() === true) return true;
@@ -289,19 +301,16 @@ function ensStyle() {
 const old = doc?.getElementById?.(STYLE_ID);
 if (old) safe(() => old.remove());
 }
-const mkA = (t, c) => mk(doc, t, AH + c);
 function ensHero() {
 if (hEl) return hEl;
 hEl = mk(doc, 'section', 'ag-br-account-hero'); hEl.id = HERO_ID; sa(hEl, OWNED, '1'); sa(hEl, 'data-testid', 'borealis-account-hero');
-const st = mkA('div', 'stage'), rg = mkA('div', 'ring');
 avBox = mkA('div', 'av');
-rg.appendChild(avBox); st.appendChild(geoSvg(doc)); st.appendChild(rg);
+const st = add(mkA('div', 'stage'), geoSvg(doc), add(mkA('div', 'ring'), avBox));
 nmEl = mkA('div', 'name'); emEl = mkA('div', 'email'); mtEl = mkA('div', 'meta');
-plEl = mkA('div', 'plan'); plTxt = mkA('span', 'plan-txt');
-plEl.appendChild(starSvg(doc)); plEl.appendChild(plTxt); hid(plEl, true);
-mtEl.appendChild(plEl); hid(mtEl, true);
-hEl.appendChild(st); hEl.appendChild(nmEl); hEl.appendChild(emEl); hEl.appendChild(mtEl);
-return hEl;
+plTxt = mkA('span', 'plan-txt');
+plEl = add(mkA('div', 'plan'), starSvg(doc), plTxt); hid(plEl, true);
+add(mtEl, plEl); hid(mtEl, true);
+return add(hEl, st, nmEl, emEl, mtEl);
 }
 const clrGT = () => { for (const id of gTs) safe(() => root.clearTimeout?.(id)); gTs.clear(); };
 const schedG = (ms) => {
@@ -325,33 +334,22 @@ if (dead) return;
 if ((ev?.ctrlKey || ev?.metaKey) && ev?.key === ',') { schedG(80); schedG(260); }
 else if (oRoot && ev?.key === 'Escape') { schedG(60); schedG(220); }
 };
-doc.addEventListener('click', onClk, true); gLsns.push([doc, 'click', onClk, true]);
-doc.addEventListener('keydown', onKey, true); gLsns.push([doc, 'keydown', onKey, true]);
+on(gLsns, doc, 'click', onClk, true);
+on(gLsns, doc, 'keydown', onKey, true);
 }
 function ensQuota() {
 if (qEl) return qEl;
 qEl = mk(doc, 'section', 'ag-br-account-quota'); qEl.id = QUOTA_ID; sa(qEl, OWNED, '1'); sa(qEl, 'data-testid', 'borealis-account-quota');
-const hd = mk(doc, 'div', 'ag-br-aq-head'), tw = mk(doc, 'div', 'ag-br-aq-title-wrap');
-tw.appendChild(mk(doc, 'span', 'ag-br-aq-dot'));
-qTitle = mk(doc, 'span', 'ag-br-aq-title'); tw.appendChild(qTitle);
-qBadge = mk(doc, 'span', 'ag-br-aq-badge');
-hd.appendChild(tw); hd.appendChild(qBadge);
-qSub = mk(doc, 'p', 'ag-br-aq-sub');
-qBody = mk(doc, 'div', 'ag-br-aq-grid');
-qEl.appendChild(hd); qEl.appendChild(qSub); qEl.appendChild(qBody);
-return qEl;
+qTitle = mkQ('span', 'title'); qBadge = mkQ('span', 'badge'); qSub = mkQ('p', 'sub'); qBody = mkQ('div', 'grid');
+const hd = add(mkQ('div', 'head'), add(mkQ('div', 'title-wrap'), mkQ('span', 'dot'), qTitle), qBadge);
+return add(qEl, hd, qSub, qBody);
 }
 function mkQBar(lbl, pct, eta, win) {
-const row = mk(doc, 'div', 'ag-br-aq-row'); if (win) sa(row, 'data-win', win);
-const top = mk(doc, 'div', 'ag-br-aq-rtop'), lw = mk(doc, 'span', 'ag-br-aq-rlbl');
-lw.appendChild(mk(doc, 'span', '', lbl));
-lw.appendChild(mk(doc, 'span', 'ag-br-aq-rpct', `${pct}%`));
-top.appendChild(lw);
-if (eta) top.appendChild(mk(doc, 'span', 'ag-br-aq-reta', eta));
-const tr = mk(doc, 'div', 'ag-br-aq-track'), fl = mk(doc, 'span', 'ag-br-aq-fill');
-fl.style.width = `${pct}%`; tr.appendChild(fl);
-row.appendChild(top); row.appendChild(tr);
-return row;
+const row = mkQ('div', 'row'); if (win) sa(row, 'data-win', win);
+const lw = add(mkQ('span', 'rlbl'), mk(doc, 'span', '', lbl), mkQ('span', 'rpct', `${pct}%`));
+const top = add(mkQ('div', 'rtop'), lw, eta ? mkQ('span', 'reta', eta) : null);
+const fl = mkQ('span', 'fill'); fl.style.width = `${pct}%`;
+return add(row, top, add(mkQ('div', 'track'), fl));
 }
 function drawQuota(pf, qd) {
 if (!qEl) return;
@@ -363,28 +361,23 @@ const sig = `${zh ? 1 : 0}|${badge}|${sub}|${g ? `${g.pct5h},${g.eta5h},${g.pctW
 if (sig === lQKey) return;
 lQKey = sig;
 qTitle.textContent = title; qBadge.textContent = badge; qSub.textContent = sub;
-while (qBody.firstChild) safe(() => (qBody.firstChild.remove ? qBody.firstChild.remove() : qBody.removeChild(qBody.firstChild)));
+clearCh(qBody);
 if (!hasPools) {
-qBody.className = 'ag-br-aq-empty';
-qBody.appendChild(mk(doc, 'span', '', zh ? '已接入宿主配额通道，等待实时额度回包…' : 'Host quota channel connected, waiting for live snapshot…'));
+qBody.className = `${AQ}empty`;
+add(qBody, mk(doc, 'span', '', zh ? '已接入宿主配额通道，等待实时额度回包…' : 'Host quota channel connected, waiting for live snapshot…'));
 return;
 }
-qBody.className = 'ag-br-aq-grid';
+qBody.className = `${AQ}grid`;
 const list = [
 g && { name: zh ? 'Gemini 共享池' : 'Gemini Pool', tone: 'accent', d: g },
 p && { name: zh ? 'Claude / 合作模型' : 'Claude / Partner', tone: 'sage', d: p },
 ].filter(Boolean);
 for (const item of list) {
-const bx = mk(doc, 'div', 'ag-br-aq-pool'); sa(bx, 'data-tone', item.tone);
-const ph = mk(doc, 'div', 'ag-br-aq-phead'), nw = mk(doc, 'span', 'ag-br-aq-pname-wrap');
-nw.appendChild(mk(doc, 'span', 'ag-br-aq-pdot'));
-nw.appendChild(mk(doc, 'span', 'ag-br-aq-pname', item.name));
+const bx = mkQ('div', 'pool'); sa(bx, 'data-tone', item.tone);
 const sum = item.d.pctWeek !== null ? `5h ${item.d.pct5h}% · ${zh ? '周' : 'Wk'} ${item.d.pctWeek}%` : `5h ${item.d.pct5h}%`;
-ph.appendChild(nw); ph.appendChild(mk(doc, 'span', 'ag-br-aq-psum', sum));
-bx.appendChild(ph);
-bx.appendChild(mkQBar(zh ? '5h 窗口' : '5h window', item.d.pct5h, item.d.eta5h, '5h'));
-if (item.d.pctWeek !== null) bx.appendChild(mkQBar(zh ? '周配额' : 'Weekly', item.d.pctWeek, item.d.etaWeek, 'week'));
-qBody.appendChild(bx);
+const ph = add(mkQ('div', 'phead'), add(mkQ('span', 'pname-wrap'), mkQ('span', 'pdot'), mkQ('span', 'pname', item.name)), mkQ('span', 'psum', sum));
+add(bx, ph, mkQBar(zh ? '5h 窗口' : '5h window', item.d.pct5h, item.d.eta5h, '5h'), item.d.pctWeek !== null ? mkQBar(zh ? '周配额' : 'Weekly', item.d.pctWeek, item.d.etaWeek, 'week') : null);
+add(qBody, bx);
 }
 }
 const clrPaneAnim = () => {
@@ -422,8 +415,8 @@ if (!act || typeof act.getBoundingClientRect !== 'function') {
 clrNavPill(false);
 if (mn && isAccTab(sb, mn)) {
 const pr = qs(sb, `[${PR_A}="1"]`);
-const sbR = safe(() => sb.getBoundingClientRect()), prR = safe(() => pr?.getBoundingClientRect?.());
-const pTop = (prR && sbR) ? Math.round((prR.top - sbR.top + (sb.scrollTop || 0)) * 10) / 10 : 9999;
+const sbR = rectOf(sb), prR = rectOf(pr);
+const pTop = (prR && sbR) ? r1(prR.top - sbR.top + (sb.scrollTop || 0)) : 9999;
 if (lastNavKey && lastNavKey !== '__account__') triggerPaneSlide(mn, pTop >= lastNavTop ? 'down' : 'up');
 lastNavKey = '__account__'; lastNavTop = pTop;
 }
@@ -437,7 +430,7 @@ if (oy === 'auto' || oy === 'scroll') { host = c; break; }
 }
 }
 if (typeof host.getBoundingClientRect !== 'function') { clrNavPill(false); return; }
-const ar = safe(() => act.getBoundingClientRect()), hr = safe(() => host.getBoundingClientRect());
+const ar = rectOf(act), hr = rectOf(host);
 if (!ar || !hr || ar.height < 4 || ar.width < 16 || hr.height < 4) { clrNavPill(false); return; }
 if (navHost && navHost !== host) { ra(navHost, NM_A); pillVis = false; }
 navHost = host;
@@ -447,9 +440,9 @@ navPill = mk(doc, 'span', 'ag-br-sm-nav-pill');
 sa(navPill, OWNED, '1'); sa(navPill, 'aria-hidden', 'true'); sa(navPill, 'data-testid', 'borealis-settings-nav-pill');
 }
 if (navPill.parentNode !== host) safe(() => host.appendChild(navPill));
-const top = Math.round((ar.top - hr.top + (host.scrollTop || 0)) * 10) / 10;
-const left = Math.round((ar.left - hr.left + (host.scrollLeft || 0)) * 10) / 10;
-const w = Math.round(ar.width * 10) / 10, h = Math.round(ar.height * 10) / 10;
+const top = r1(ar.top - hr.top + (host.scrollTop || 0));
+const left = r1(ar.left - hr.left + (host.scrollLeft || 0));
+const w = r1(ar.width), h = r1(ar.height);
 const key = `${ga(act, 'data-testid') || ''}|${headText(act)}`;
 const changed = Boolean(lastNavKey && key && key !== lastNavKey);
 const useInst = !pillVis || paused();
@@ -499,21 +492,20 @@ if (dfT) { safe(() => root.clearTimeout?.(dfT)); dfT = 0; }
 if (dfT2) { safe(() => root.clearTimeout?.(dfT2)); dfT2 = 0; }
 if (obs) { safe(() => obs.disconnect()); obs = null; }
 oRoot = null;
-while (lsns.length) { const [t, ev, fn, c] = lsns.pop(); safe(() => t.removeEventListener(ev, fn, c)); }
+off(lsns);
 dbg.observerActive = false;
 };
 const clrSp = () => { if (spAv?.parentNode) safe(() => spAv.remove()); if (spOg) ra(spOg, SP_A); spAv = null; spOg = null; lSp = ''; };
 function putAv(bx, pf, priv, iCls, mCls) {
-bx.textContent = '';
-while (bx.firstChild) safe(() => (bx.firstChild.remove ? bx.firstChild.remove() : bx.removeChild(bx.firstChild)));
-if (priv) { sa(bx, 'data-privacy', '1'); bx.style.background = ''; bx.appendChild(maskSvg(doc, mCls)); return false; }
+bx.textContent = ''; clearCh(bx);
+if (priv) { sa(bx, 'data-privacy', '1'); bx.style.background = ''; add(bx, maskSvg(doc, mCls)); return false; }
 ra(bx, 'data-privacy');
 const u = pf.eff;
 if (u && u !== badUrl) {
 bx.style.background = 'var(--ag-borealis-well)';
 const im = mk(doc, 'img', iCls); im.alt = pf.name || 'Avatar'; im.src = u;
 im.addEventListener?.('error', () => { badUrl = u; lKey = ''; lSp = ''; if (!dead) sync(lPol, susp); });
-bx.appendChild(im);
+add(bx, im);
 return true;
 }
 bx.style.background = pf.tone; bx.textContent = pf.ini;
@@ -587,22 +579,18 @@ return nh;
 }
 function alignHero(h, mn, bx) {
 if (!h || !mn || !bx) return;
-const card = qs(mn, '.agy-card');
-if (!card || typeof card.getBoundingClientRect !== 'function' || typeof bx.getBoundingClientRect !== 'function') {
-h.style.maxWidth = ''; h.style.marginLeft = ''; h.style.marginRight = '';
-return;
-}
-const cr = safe(() => card.getBoundingClientRect()), br = safe(() => bx.getBoundingClientRect());
+const card = qs(mn, '.agy-card'), cr = rectOf(card), br = rectOf(bx);
+if (!cr || !br) { resetAlign(h); return; }
 const cs = typeof root.getComputedStyle === 'function' ? safe(() => root.getComputedStyle(bx)) : null;
 const pl = parseFloat(cs?.paddingLeft || '0') || 0, pr = parseFloat(cs?.paddingRight || '0') || 0;
-const bw = br ? br.width - pl - pr : 0;
-if (cr && cr.width >= 300 && bw - cr.width > 4) {
+const bw = br.width - pl - pr;
+if (cr.width >= 300 && bw - cr.width > 4) {
 const lOff = Math.round(cr.left - (br.left + pl)), rOff = Math.round((br.right - pr) - cr.right);
 h.style.maxWidth = `${Math.round(cr.width)}px`;
 if (Math.abs(lOff - rOff) <= 8) { h.style.marginLeft = 'auto'; h.style.marginRight = 'auto'; }
 else { h.style.marginLeft = `${Math.max(0, lOff)}px`; h.style.marginRight = ''; }
 } else {
-h.style.maxWidth = ''; h.style.marginLeft = ''; h.style.marginRight = '';
+resetAlign(h);
 }
 }
 function tagCtrl(mn, bx) {
@@ -658,16 +646,10 @@ if (!dfT) { dfT = root.setTimeout(() => { dfT = 0; if (!dead) sync(lPol, susp); 
 if (!dfT2) { dfT2 = root.setTimeout(() => { dfT2 = 0; if (!dead) sync(lPol, susp); }, 140); safe(() => dfT2?.unref?.()); }
 }
 };
-if (typeof tg.addEventListener === 'function') {
-tg.addEventListener('click', imm, true); lsns.push([tg, 'click', imm, true]);
-tg.addEventListener('change', imm, false); lsns.push([tg, 'change', imm, false]);
-}
-if (typeof root.addEventListener === 'function') {
+on(lsns, tg, 'click', imm, true);
+on(lsns, tg, 'change', imm, false);
 const onQ = () => { if (!dead && dbg.mounted) sync(lPol, susp); };
-root.addEventListener('ag-prism-usage-updated', onQ, false); lsns.push([root, 'ag-prism-usage-updated', onQ, false]);
-root.addEventListener('ag-br:quota-snapshot', onQ, false); lsns.push([root, 'ag-br:quota-snapshot', onQ, false]);
-root.addEventListener('ag-br-quota-updated', onQ, false); lsns.push([root, 'ag-br-quota-updated', onQ, false]);
-}
+for (const ev of ['ag-prism-usage-updated', 'ag-br:quota-snapshot', 'ag-br-quota-updated']) on(lsns, root, ev, onQ, false);
 if (typeof root.MutationObserver === 'function') {
 let busy = false;
 const isOwnN = (n) => Boolean(n && n.nodeType === 1 && (n.id === HERO_ID || n.id === QUOTA_ID || n.className === 'ag-br-sp-av' || n.className === 'ag-br-sm-nav-pill' || ga(n, OWNED) === '1'));
@@ -698,9 +680,7 @@ else if (typeof opts.getPolarity === 'function') lPol = opts.getPolarity() === '
 if (typeof nxS === 'boolean') susp = nxS;
 const { dl, sb, mn } = findHost(doc);
 if (!dl && !sb && !mn) {
-unbind(); clrSp(); clrNavPill(true); clrPaneAnim();
-syncT(tSo, SO_A, []); syncT(tCd, CD_A, []); syncT(tPr, PR_A, []); syncT(tHd, HD_A, []); syncT(tHs, HS_A, []); syncT(tTw, TW_A, []); syncT(tTg, TG_A, []);
-dbg.signOutTagged = false; dbg.profileCardTagged = false; dbg.tileGroups = 0; unmount();
+unbind(); clrSp(); clrNavPill(true); clrPaneAnim(); clrAllT(); unmount();
 return;
 }
 ensStyle();
@@ -710,7 +690,7 @@ syncSp(sb, pf, pf.priv);
 syncMercuryNav(sb, mn);
 syncTileGroups(mn);
 if (!mn || !isAccTab(sb, mn)) {
-syncT(tSo, SO_A, []); syncT(tCd, CD_A, []); syncT(tHd, HD_A, []); syncT(tHs, HS_A, []); dbg.signOutTagged = false; unmount();
+clrAccT(); unmount();
 return;
 }
 const h = ensHero(), q = ensQuota(), bx = boxOf(mn);
@@ -722,14 +702,7 @@ dbg.active = true; dbg.mounted = Boolean(h.parentNode); dbg.quotaMounted = Boole
 function destroy() {
 if (dead) return;
 dead = true;
-clrGT();
-while (gLsns.length) { const [t, ev, fn, c] = gLsns.pop(); safe(() => t.removeEventListener(ev, fn, c)); }
-unbind(); clrSp(); clrNavPill(true); clrPaneAnim();
-syncT(tSo, SO_A, []); syncT(tCd, CD_A, []); syncT(tPr, PR_A, []); syncT(tHd, HD_A, []); syncT(tHs, HS_A, []); syncT(tTw, TW_A, []); syncT(tTg, TG_A, []);
-dbg.signOutTagged = false; dbg.profileCardTagged = false; dbg.tileGroups = 0; unmount();
-const oldSt = doc?.getElementById?.(STYLE_ID);
-if (oldSt) safe(() => oldSt.remove());
-if (stEl) { safe(() => stEl.remove()); stEl = null; }
+clrGT(); off(gLsns); unbind(); clrSp(); clrNavPill(true); clrPaneAnim(); clrAllT(); unmount(); ensStyle();
 hEl = qEl = qTitle = qBadge = qSub = qBody = avBox = nmEl = emEl = mtEl = plEl = plTxt = null; lKey = lQKey = '';
 }
 return { sync, setSuspended, destroy, getDebugState: () => ({ polarity: lPol, suspended: paused(), hiddenNativeHeaders: tHd.size, ...dbg }) };

@@ -1235,11 +1235,12 @@ test('R21 Final-P2-2 regression lock: CSS universal_rules_ <= 4, overlay isolati
     return hits;
   };
   const cssFiles = fs.readdirSync(path.join(ROOT, 'vendor', 'borealis')).filter((f) => f.endsWith('.css')).sort();
-  assert.equal(cssFiles.length, 9, 'Expected all 9 Borealis CSS modules (including borealis-styles-motion.css)');
+  assert.equal(cssFiles.length, 10, 'Expected all 10 Borealis CSS modules (including borealis-styles-living.css)');
   let totalUniversal = 0;
   for (const f of cssFiles) totalUniversal += countUniversalBucket(readBorealis(f)).length;
-  assert.ok(totalUniversal <= 4, `Expected total rightmost :is / multi-parent kPseudoParent across 9 CSS files <= 4, got ${totalUniversal}`);
+  assert.ok(totalUniversal <= 4, `Expected total rightmost :is / multi-parent kPseudoParent across 10 CSS files <= 4, got ${totalUniversal}`);
   assert.equal(countUniversalBucket(readBorealis('borealis-styles-workspace.css')).length, 0);
+  assert.equal(countUniversalBucket(readBorealis('borealis-styles-living.css')).length, 0);
 
   // 2) Third-party plugin overlay & dialog isolation (:not([data-ag-ext-plugin="1"]))
   const hostNativeCss = readBorealis('borealis-styles-host-native.css');
@@ -3020,5 +3021,48 @@ test('Wave 4 regression locks (Redux getSwarmLiveStats, app-update-button avoida
   const wsCss = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-styles-workspace.css'), 'utf8');
   assert.ok(/#2563eb/i.test(wsCss) && /#5b9bff/i.test(wsCss), 'workspace CSS must align thinking & stamp to Google matte cobalt');
   assert.ok(wsCss.includes('[data-testid="app-update-button"]'), 'workspace CSS must exempt host app-update-button');
+});
+
+test('Wave 5 regression locks: living CSS, ambientStage WebGL2 SDF, action-orb 5 states, celebrateFx 4-tier tree & teardown', () => {
+  const ch30 = require('../src/channels/builders-ch30.cjs');
+  const idxMot = ch30.BOREALIS_FILES.indexOf('vendor/borealis/borealis-styles-motion.css');
+  const idxLiv = ch30.BOREALIS_FILES.indexOf('vendor/borealis/borealis-styles-living.css');
+  const idxAmb = ch30.BOREALIS_FILES.indexOf('vendor/borealis/borealis-ambient-stage.js');
+  const idxCel = ch30.BOREALIS_FILES.indexOf('vendor/borealis/borealis-celebrate-fx.js');
+  const idxCli = ch30.BOREALIS_FILES.indexOf('vendor/borealis/borealis-client.js');
+  assert.ok(idxLiv > idxMot, 'borealis-styles-living.css must follow motion.css');
+  assert.ok(idxAmb > 0 && idxCel > idxAmb && idxCli > idxCel, 'ambient-stage & celebrate-fx must precede borealis-client.js');
+
+  const livCss = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-styles-living.css'), 'utf8');
+  assert.equal(/overflow(?:-x|-y)?\s*:\s*clip/i.test(livCss), false, 'living.css must not use overflow: clip');
+  assert.equal(/\[data-ag-br-tree-lvl[^\n]*overflow(?:-x|-y)?\s*:/i.test(livCss), false, 'living.css must never override host tree overflow (prevents text overlap)');
+  assert.equal(/:has\s*\(/i.test(livCss), false, 'living.css must have zero :has()');
+  assert.equal(/ag-br-lv-spine-flow|ag-br-lv-node-pulse/.test(livCss), false, 'living.css must keep quiet static 4-layer tree rails without flow/pulse animation');
+  assert.ok(livCss.includes('[data-ag-br-tree-lvl="0"]') && livCss.includes('.ag-br-ambient-host'), 'living.css must define tree & ambient host');
+
+  const ambSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-ambient-stage.js'), 'utf8');
+  assert.ok(ambSrc.includes("'webgl2'") && ambSrc.includes('smin('), 'ambient-stage must implement WebGL2 SDF smin shader');
+  assert.ok(ambSrc.includes('#FF8D7E') && ambSrc.includes('#58C0F8') && !ambSrc.includes('#5E3A2A'), 'ambient-stage must use translucent high-luminance dark coral/aqua palette (no muddy brown)');
+  assert.equal(/preserveDrawingBuffer\s*:\s*true/.test(ambSrc), false, 'ambient-stage must not set preserveDrawingBuffer: true');
+  assert.ok(ambSrc.includes('preserveDrawingBuffer: false') || !ambSrc.includes('preserveDrawingBuffer: true'));
+
+  const orbSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-action-orb.js'), 'utf8');
+  for (const sym of ['voiceIdle', 'voiceHover', 'uStrk', 'uPls', 'uFlsh']) {
+    assert.ok(orbSrc.includes(sym), `action-orb.js must include ${sym}`);
+  }
+  assert.equal(/preserveDrawingBuffer\s*:\s*true/.test(orbSrc), false, 'action-orb.js must not set preserveDrawingBuffer: true');
+
+  const celSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-celebrate-fx.js'), 'utf8');
+  assert.ok(celSrc.includes('data-ag-br-tree-lvl') && celSrc.includes('data-ag-br-tree-live') && celSrc.includes('triggerMoment'));
+  for (const m of ['complete', 'send', 'approve', 'artifact', 'like', 'copy']) {
+    assert.ok(celSrc.includes(`'${m}'`), `celebrate-fx.js must handle ${m} moment`);
+  }
+
+  const clSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-client.js'), 'utf8');
+  assert.ok(clSrc.includes('__agBrLiving'), 'borealis-client.js must expose window.__agBrLiving');
+
+  for (const td of ['.ag-br-ambient-host', '.ag-br-celebrate-burst', '.ag-br-masthead-particle', 'data-ag-br-tree-lvl', 'data-ag-br-tree-live', '__agBrLiving']) {
+    assert.ok(ch30.THEME_PACK_REMOVE_EXPRESSION.includes(td), `THEME_PACK_REMOVE_EXPRESSION must clean ${td}`);
+  }
 });
 

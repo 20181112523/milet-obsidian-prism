@@ -145,9 +145,9 @@ const LEGACY_SIZE_RATCHET = Object.freeze({
   'workbench/styles/workbench-shell.css': { maxLines: 940, maxBytes: 21186 },
 });
 
-// Maintainer-approved read-only deterministic prebuilt engine assets (ADR-012).
+// Maintainer-approved read-only deterministic prebuilt engine assets (ADR-013).
 // Locked strictly to exact baseline size; hand-written files remain capped at 800 lines / 40 KB.
-const ADR012_PREBUILT_ENGINE_RATCHET = Object.freeze({
+const ADR013_PREBUILT_ENGINE_RATCHET = Object.freeze({
   'vendor/borealis/engines/borealis-orb-v7.bundle.js': { maxLines: 2074, maxBytes: 316658 },
   'vendor/borealis/engines/borealis-props-3d.bundle.js': { maxLines: 4294, maxBytes: 840674 },
   'vendor/borealis/engines/borealis-kit-status.bundle.js': { maxLines: 2, maxBytes: 79798 },
@@ -315,7 +315,7 @@ test('Law 2: Module size & monolith ratchet (new files <= 800 lines / 40 KB; leg
     const buf = fs.readFileSync(path.join(ROOT, f));
     const lines = buf.toString('utf8').split(/\r?\n/).length;
     const bytes = buf.length;
-    const baseline = LEGACY_SIZE_RATCHET[f] || ADR012_PREBUILT_ENGINE_RATCHET[f];
+    const baseline = LEGACY_SIZE_RATCHET[f] || ADR013_PREBUILT_ENGINE_RATCHET[f];
 
     if (baseline) {
       if (lines > baseline.maxLines) {

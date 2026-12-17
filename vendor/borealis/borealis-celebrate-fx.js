@@ -1,0 +1,449 @@
+(function (root) {
+'use strict';
+if (!root) return;
+const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
+const SVG_NS = 'http://www.w3.org/2000/svg', OW = 'data-ag-prism-theme-pack-owned';
+const CV_SEL = '[data-testid="conversation-view"], [data-testid="subagent-tab-conversation"]';
+const STR_SEL = '[data-testid="input-cancel-button"], [data-testid="stop-button"], [data-ag-cs-thought-streaming="1"], [data-op-thought-state="streaming"]';
+const SPIN_SEL = '[data-testid="status-loading-spinner"], [data-testid="status-task-running"], [data-testid="task-running-spinner"], .animate-spin';
+const BUB_SEL = '[data-testid="user-message-bubble"], .agy-user-bubble';
+const LV0 = 'data-ag-br-tree-lvl', LVH = 'data-ag-br-tree-head', LVL = 'data-ag-br-tree-live', LVB = 'data-ag-br-branch-hot';
+const L2_SEL = [
+  '[data-testid="tool-call-row"]', '[data-testid="running-row"]', '[data-testid="background-task-row"]', '[data-ag-br-tool-capsule="1"]',
+  '[data-testid="tool-group-collapsible"] + div > button:not([data-testid="tool-group-collapsible"],[data-testid="thinking-collapsible-trigger"])',
+  '[data-testid="tool-group-collapsible"] + div > div[aria-expanded]:not([data-testid="tool-group-collapsible"])',
+  '[data-testid="worked-for-collapsible"] + div > button[aria-expanded]:not([data-testid="tool-group-collapsible"],[data-testid="thinking-collapsible-trigger"])',
+].join(', ');
+const ART_SEL = '[data-testid="artifact-card"], [data-testid="bubble-artifact-card"], .artifact-card, .ag-cf-gallery';
+const APPROVE_SEL = 'button[data-diff-action="accept"], button[aria-label*="Accept" i], button[aria-label*="Allow" i]';
+const SEND_BTN_SEL = '[data-testid="input-send-button"], [data-testid="send-button"], .ag-br-orb-btn[data-mode="ready"], .ag-br-orb-btn[data-mode="steer"]';
+const COPY_RE = /\bcopy\b|\u590d\u5236/i;
+const LIKE_RE = /thumb.?up|thumbs.?up|\bgood\b|\blike\b|\bupvote\b|\u70b9\u8d5e|\u597d\u8bc4/i;
+const DISLIKE_RE = /thumb.?down|thumbs.?down|\bbad\b|\bdislike\b|\bdownvote\b|\u70b9\u8e29|\u5dee\u8bc4/i;
+
+const ga = (e, k) => e?.getAttribute?.(k) ?? null;
+const sa = (e, k, v) => { if (!e?.setAttribute) return; if (v == null) { if (e.hasAttribute?.(k)) e.removeAttribute(k); } else if (ga(e, k) !== String(v)) e.setAttribute(k, String(v)); };
+const ra = (e, k) => { try { e?.removeAttribute?.(k); } catch {} };
+const rm = (n) => { try { n?.remove?.(); } catch {} };
+const qs = (r, s) => r?.querySelector?.(s) || null;
+const qa = (r, s) => Array.from(r?.querySelectorAll?.(s) || []);
+const cl = (e, s) => e?.closest?.(s) || null;
+const mk = (d, t, c, a) => { const e = d.createElement(t); if (c) e.className = c; if (a) for (const k in a) e.setAttribute(k, String(a[k])); return e; };
+const sn = (d, t, a) => { const e = d.createElementNS(SVG_NS, t); if (a) for (const k in a) e.setAttribute(k, String(a[k])); return e; };
+const visEl = (e) => Boolean(e && e.isConnected !== false && !e.hidden && e.style?.display !== 'none' && ga(e, 'data-state') !== 'closed' && ga(e, 'aria-hidden') !== 'true');
+
+function isRowLive(el) {
+  if (!el) return false;
+  if (ga(el, 'data-ag-br-thinking-live') === '1' || ga(el, 'data-streaming') === 'true') return true;
+  if (ga(el, 'aria-busy') === 'true' || ga(el, 'data-running') === 'true' || ga(el, 'data-ag-br-step-state') === 'active') return true;
+  return Boolean(qs(el, `${SPIN_SEL}, [data-ag-br-thinking-live="1"], [data-ag-br-step-state="active"]`));
+}
+
+const CONFETTI_SPECS = [
+  [-26, -22, -110, 'var(--b-ac)', 'star'],
+  [25, -24, 120, 'var(--lv-cobalt,#5b9bff)', 'diamond'],
+  [-16, -32, -75, 'var(--b-sg,#52c48a)', 'pill'],
+  [14, -30, 95, 'var(--b-ai,#9ee0f8)', 'dot'],
+  [-30, -8, -140, 'var(--b-ai,#9ee0f8)', 'square'],
+  [29, -10, 135, 'var(--b-ac)', 'petal'],
+];
+
+function mkConfettiSvg(doc, sp) {
+  const [dx, dy, rot, tone, sh] = sp;
+  const s = sn(doc, 'svg', { class: 'ag-br-lv-confetti-bit', viewBox: '0 0 12 12', width: 8, height: 8, 'aria-hidden': 'true' });
+  try { s.style.setProperty('--dx', `${dx}px`); s.style.setProperty('--dy', `${dy}px`); s.style.setProperty('--rot', `${rot}deg`); } catch {}
+  let n;
+  if (sh === 'star') n = sn(doc, 'path', { d: 'M6 .8C6 4.1 7.9 6 11.2 6 7.9 6 6 7.9 6 11.2 6 7.9 4.1 6 .8 6 4.1 6 6 4.1 6 .8Z', fill: tone });
+  else if (sh === 'diamond') n = sn(doc, 'path', { d: 'M6 1L10.6 6L6 11L1.4 6Z', fill: tone });
+  else if (sh === 'pill') n = sn(doc, 'rect', { x: 1.5, y: 3.5, width: 9, height: 5, rx: 2.5, fill: tone });
+  else if (sh === 'square') n = sn(doc, 'rect', { x: 2.2, y: 2.2, width: 7.6, height: 7.6, rx: 2, fill: tone });
+  else if (sh === 'petal') n = sn(doc, 'path', { d: 'M6 1.2C8.8 1.2 10.6 3.8 10.6 6 10.6 8.6 8.4 10.8 6 10.8 3.6 10.8 1.4 8.6 1.4 6 1.4 3.8 3.2 1.2 6 1.2Z', fill: tone });
+  else n = sn(doc, 'circle', { cx: 6, cy: 6, r: 3.8, fill: tone });
+  s.appendChild(n);
+  return s;
+}
+
+function createCelebrateFx(ctx = {}) {
+  const rObj = ctx.root || root;
+  const doc = ctx.doc || rObj.document;
+  if (!doc) return { sync() {}, destroy() {}, getState: () => ({ dead: true }), triggerMoment: () => ({ ok: false }) };
+
+  let dead = false, motionLevel = 'ultra', preset = 'terracotta', polarity = 'dark';
+  let lastMoment = null, sendArmedAt = 0, scanTmr = 0;
+  const hydratedAt = Date.now();
+  const tagged = new Set(), hotBranch = new Set(), particles = new Map(), bursts = new Set();
+  const timers = new Set(), obsMap = new Map(), liveTrack = new Map();
+  const doneSeen = new WeakSet(), artSeen = new WeakSet();
+  const momentCounts = { complete: 0, send: 0, approve: 0, artifact: 0, like: 0, copy: 0 };
+  let treeCounts = { l0: 0, l1: 0, l2: 0, l3: 0, live: 0 };
+
+  const normM = (v) => {
+    const s = String(v || '').toLowerCase();
+    if (s === 'off' || s === 'reduced') return 'off';
+    if (s === 'subtle' || s === 'standard' || s === 'ultra') return s;
+    return 'ultra';
+  };
+  const readMotion = () => {
+    try { if (typeof ctx.getMotionLevel === 'function') return normM(ctx.getMotionLevel()); } catch {}
+    return normM(ga(doc.documentElement, 'data-ag-borealis-motion'));
+  };
+  const readReduced = () => {
+    try { if (typeof ctx.isReduced === 'function' && ctx.isReduced()) return true; } catch {}
+    const h = doc.documentElement;
+    return ga(h, 'data-ag-cs-perf-mode') === 'performance' || ga(h, 'data-ag-cs-win-blur') === '1';
+  };
+  const readPreset = () => {
+    try { if (typeof ctx.getPreset === 'function') return String(ctx.getPreset() || 'terracotta'); } catch {}
+    return String(ga(doc.documentElement, 'data-ag-borealis-preset') || 'terracotta');
+  };
+  const readPolarity = () => {
+    try { if (typeof ctx.getPolarity === 'function') return ctx.getPolarity() === 'light' ? 'light' : 'dark'; } catch {}
+    return ga(doc.documentElement, 'data-ag-borealis-polarity') === 'light' ? 'light' : 'dark';
+  };
+
+  const addTimer = (fn, ms) => {
+    if (dead || typeof rObj.setTimeout !== 'function') return 0;
+    const tid = rObj.setTimeout(() => { timers.delete(tid); if (!dead) fn(); }, ms);
+    timers.add(tid);
+    return tid;
+  };
+  const normKind = (k) => {
+    const s = String(k || '').toLowerCase().trim();
+    if (s === 'complete' || s === 'thought_complete' || s === 'done') return 'complete';
+    if (s === 'send' || s === 'message_send' || s === 'message') return 'send';
+    if (s === 'approve' || s === 'diff_accept' || s === 'accept') return 'approve';
+    if (s === 'artifact' || s === 'share' || s === 'card') return 'artifact';
+    if (s === 'like' || s === 'thumbs_up' || s === 'upvote') return 'like';
+    return s === 'copy' ? 'copy' : '';
+  };
+  const clearHot = () => { for (const el of hotBranch) ra(el, LVB); hotBranch.clear(); };
+  const addTransientClass = (el, cls, ms) => {
+    if (!el?.classList) return;
+    el.classList.remove(cls);
+    try { void el.offsetWidth; } catch {}
+    el.classList.add(cls);
+    addTimer(() => { try { el.classList?.remove?.(cls); } catch {} }, ms);
+  };
+  const trackBurst = (node, parent, ms) => {
+    if (!node || !parent?.appendChild) return;
+    parent.appendChild(node);
+    bursts.add(node);
+    addTimer(() => { bursts.delete(node); rm(node); }, ms);
+  };
+  const centerOf = (el) => {
+    const r = el?.getBoundingClientRect?.();
+    if (r && (r.width || r.height)) return [Math.round(r.left + r.width * 0.5), Math.round(r.top + r.height * 0.5)];
+    return [Math.round((rObj.innerWidth || 1280) * 0.5), Math.round((rObj.innerHeight || 800) * 0.5)];
+  };
+
+  function triggerMoment(rawKind, targetEl) {
+    if (dead) return { ok: false, reason: 'destroyed' };
+    const kind = normKind(rawKind);
+    if (!kind) return { ok: false, reason: 'unknown-kind' };
+    motionLevel = readMotion();
+    if (motionLevel === 'off' || readReduced()) return { ok: false, kind, reason: 'motion-off' };
+
+    const isSubtle = motionLevel === 'subtle';
+    momentCounts[kind] += 1;
+    lastMoment = { kind, at: Date.now() };
+
+    if (kind === 'complete') {
+      const host = targetEl || qs(doc, '[data-testid="worked-for-collapsible"], [data-testid="thinking-collapsible-trigger"]');
+      const wrap = host ? (qs(host, '.ag-br-think-prefix-wrap') || host) : null;
+      if (wrap) addTransientClass(wrap, 'ag-br-lv-flower-bloom', 560);
+      if (!isSubtle && host) {
+        const rp = mk(doc, 'span', 'ag-br-celebrate-burst is-complete-ripple', { [OW]: '1', 'aria-hidden': 'true' });
+        rp.appendChild(mk(doc, 'span', 'ag-br-lv-ripple-bar'));
+        trackBurst(rp, host, 720);
+      }
+      try { rObj.__agBrAudio?.play?.('complete'); } catch {}
+    } else if (kind === 'send') {
+      const comp = cl(targetEl, '[data-testid="agent-input-box"]') || qs(doc, '[data-testid="agent-input-box"]');
+      const card = comp ? (qs(comp, '.surface-composer-card') || comp) : null;
+      if (card) addTransientClass(card, 'ag-br-lv-comp-press', 290);
+      const bub = (targetEl?.matches?.(BUB_SEL) ? targetEl : null)
+        || (targetEl ? qs(targetEl, BUB_SEL) : null)
+        || qa(doc, BUB_SEL).slice(-1)[0];
+      if (!isSubtle && bub) addTransientClass(bub, 'ag-br-lv-msg-launch', 420);
+    } else if (kind === 'approve') {
+      const host = targetEl || qs(doc, '[data-testid="changed-files-card"], [data-testid="interaction-takeover-card"]');
+      if (doc.body) {
+        const [cx, cy] = centerOf(host);
+        const bx = mk(doc, 'div', 'ag-br-celebrate-burst is-approve-stamp', { [OW]: '1', 'aria-hidden': 'true' });
+        try { bx.style.left = `${cx}px`; bx.style.top = `${cy}px`; } catch {}
+        bx.appendChild(mk(doc, 'span', 'ag-br-lv-stamp-ring'));
+        if (!isSubtle) {
+          const mkEl = mk(doc, 'span', 'ag-br-lv-stamp-mark');
+          const ic = sn(doc, 'svg', { viewBox: '0 0 16 16', width: 13, height: 13, fill: 'none' });
+          ic.appendChild(sn(doc, 'path', { d: 'M3.5 8.3L6.6 11.4L12.6 4.8', stroke: 'currentColor', 'stroke-width': 2.1, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+          mkEl.appendChild(ic);
+          bx.appendChild(mkEl);
+        }
+        trackBurst(bx, doc.body, 560);
+      }
+      try { rObj.__agBrAudio?.play?.('toggle_on'); } catch {}
+    } else if (kind === 'artifact') {
+      const card = targetEl || qs(doc, ART_SEL);
+      if (card) {
+        addTransientClass(card, 'ag-br-lv-artifact-born', 380);
+        if (!isSubtle) {
+          const gz = mk(doc, 'span', 'ag-br-celebrate-burst is-glaze-sweep', { [OW]: '1', 'aria-hidden': 'true' });
+          gz.appendChild(mk(doc, 'span', 'ag-br-lv-glaze-beam'));
+          trackBurst(gz, card, 700);
+        }
+      }
+    } else if (kind === 'like') {
+      const btn = targetEl || qs(doc, '[data-ag-br-msg-footer="1"] button');
+      if (!isSubtle && doc.body) {
+        const [cx, cy] = centerOf(btn);
+        const cf = mk(doc, 'div', 'ag-br-celebrate-burst is-like-confetti', { [OW]: '1', 'aria-hidden': 'true' });
+        try { cf.style.left = `${cx}px`; cf.style.top = `${cy}px`; } catch {}
+        for (let i = 0; i < CONFETTI_SPECS.length; i += 1) cf.appendChild(mkConfettiSvg(doc, CONFETTI_SPECS[i]));
+        trackBurst(cf, doc.body, 450);
+      }
+      try { rObj.__agBrAudio?.play?.('toy'); } catch {}
+    } else if (kind === 'copy') {
+      const btn = targetEl || qs(doc, 'pre button, [data-ag-br-msg-footer="1"] button');
+      if (btn) addTransientClass(btn, 'ag-br-lv-copy-check', 300);
+    }
+    return { ok: true, kind, tier: motionLevel, activeBursts: bursts.size };
+  }
+
+  function syncMastheadParticles() {
+    const allow = (motionLevel === 'ultra' || motionLevel === 'standard') && !readReduced();
+    if (!allow) {
+      for (const pair of particles.values()) { rm(pair[0]); rm(pair[1]); }
+      particles.clear();
+      return;
+    }
+    const mhs = qa(doc, '[data-testid="borealis-session-masthead"]');
+    const alive = new Set(mhs);
+    for (const [mh, pair] of Array.from(particles.entries())) {
+      if (!alive.has(mh) || mh.isConnected === false) { rm(pair[0]); rm(pair[1]); particles.delete(mh); }
+    }
+    for (let i = 0; i < mhs.length; i += 1) {
+      const mh = mhs[i], ex = particles.get(mh);
+      if (ex && ex[0].parentNode === mh && ex[1].parentNode === mh) continue;
+      if (ex) { rm(ex[0]); rm(ex[1]); }
+      const p1 = sn(doc, 'svg', { class: 'ag-br-masthead-particle is-star', viewBox: '0 0 16 16', width: 10, height: 10, [OW]: '1', 'aria-hidden': 'true' });
+      p1.appendChild(sn(doc, 'path', { d: 'M8 1.2C8 5.4 10.6 8 14.8 8 10.6 8 8 10.6 8 14.8 8 10.6 5.4 8 1.2 8 5.4 8 8 5.4 8 1.2Z', fill: 'currentColor' }));
+      const p2 = sn(doc, 'svg', { class: 'ag-br-masthead-particle is-bean', viewBox: '0 0 12 12', width: 7, height: 7, [OW]: '1', 'aria-hidden': 'true' });
+      p2.appendChild(sn(doc, 'circle', { cx: 6, cy: 6, r: 4.5, fill: 'currentColor' }));
+      mh.appendChild(p1); mh.appendChild(p2);
+      particles.set(mh, [p1, p2]);
+    }
+  }
+
+  const tagAttr = (el, k, v) => { sa(el, k, v); if (v != null) tagged.add(el); };
+
+  function scanTree(cvs) {
+    const list = cvs || qa(doc, CV_SEL);
+    const streaming = Boolean(qs(doc, STR_SEL));
+    const counts = { l0: 0, l1: 0, l2: 0, l3: 0, live: 0 };
+    const now = Date.now();
+
+    for (let c = 0; c < list.length; c += 1) {
+      const cv = list[c];
+      if (!cv?.querySelectorAll) continue;
+      if (now - hydratedAt < 1000) for (const a of qa(cv, ART_SEL)) artSeen.add(a);
+
+      const wHeads = qa(cv, '[data-testid="worked-for-collapsible"]');
+      for (let i = 0; i < wHeads.length; i += 1) {
+        const h = wHeads[i], body = h.nextElementSibling;
+        tagAttr(h, LVH, '0');
+        ra(h, LVL);
+        const bodyOk = body && visEl(body) && ga(h, 'aria-expanded') !== 'false';
+        const live = isRowLive(h) || (bodyOk && isRowLive(body)) || (streaming && i === wHeads.length - 1 && ga(h, 'data-ag-br-thinking-live') === '1');
+        if (bodyOk) { tagAttr(body, LV0, '0'); ra(body, LVL); counts.l0 += 1; }
+        else if (body) { ra(body, LV0); ra(body, LVL); ra(body, LVB); }
+        if (live) { if (!liveTrack.has(h)) liveTrack.set(h, now); counts.live += 1; }
+        else if (liveTrack.has(h)) {
+          const dt = now - liveTrack.get(h); liveTrack.delete(h);
+          if (!doneSeen.has(h) && (dt >= 900 || (body && qa(body, L2_SEL).length >= 2))) { doneSeen.add(h); triggerMoment('complete', h); }
+        }
+      }
+
+      for (const th of qa(cv, '[data-testid="thinking-collapsible-trigger"]')) {
+        const live = isRowLive(th);
+        if (live) { if (!liveTrack.has(th)) liveTrack.set(th, now); }
+        else if (liveTrack.has(th)) {
+          const dt = now - liveTrack.get(th); liveTrack.delete(th);
+          if (!doneSeen.has(th) && dt >= 1100 && !cl(th, `[${LV0}="0"]`)) { doneSeen.add(th); triggerMoment('complete', th); }
+        }
+        const tb = th.nextElementSibling;
+        const tbOk = tb && visEl(tb) && ga(th, 'aria-expanded') === 'true' && !qs(tb, '[data-testid="tool-group-collapsible"], [data-testid="worked-for-collapsible"]');
+        if (tbOk) { tagAttr(tb, LV0, '3'); counts.l3 += 1; }
+        else if (tb && ga(tb, LV0) === '3') ra(tb, LV0);
+      }
+
+      for (const gh of qa(cv, '[data-testid="tool-group-collapsible"]')) {
+        tagAttr(gh, LVH, '1'); ra(gh, LVL);
+        const gb = gh.nextElementSibling, gbOk = gb && visEl(gb) && ga(gh, 'aria-expanded') !== 'false';
+        if (gbOk) { tagAttr(gb, LV0, '1'); ra(gb, LVL); counts.l1 += 1; }
+        else if (gb) { ra(gb, LV0); ra(gb, LVL); ra(gb, LVB); }
+      }
+
+      for (const row of qa(cv, L2_SEL)) {
+        if (!row || cl(row, `[${OW}="1"], [data-testid="overview-panel"], [data-testid="step-plan"], [data-testid="step-plan-card"]`)) continue;
+        if (row.matches?.('[data-testid="worked-for-collapsible"], [data-testid="tool-group-collapsible"], [data-testid="thinking-collapsible-trigger"], [data-testid="step-plan-item"], [data-testid="subagent-node"]')) continue;
+        tagAttr(row, LV0, '2'); ra(row, LVL); counts.l2 += 1;
+        if (isRowLive(row)) counts.live += 1;
+        const det = row.nextElementSibling;
+        if (ga(row, 'aria-expanded') === 'true') {
+          if (det && visEl(det) && !det.matches?.(L2_SEL) && !qs(det, '[data-testid="tool-group-collapsible"]')) { tagAttr(det, LV0, '3'); counts.l3 += 1; }
+        } else if (det && ga(det, LV0) === '3') {
+          ra(det, LV0);
+        }
+      }
+
+      for (const cmd of qa(cv, `[${LV0}="0"] [data-testid="background-task-command"]`)) {
+        tagAttr(cmd, LV0, '3'); counts.l3 += 1;
+      }
+    }
+    for (const el of Array.from(tagged)) if (!el || el.isConnected === false) tagged.delete(el);
+    treeCounts = counts;
+  }
+
+  const scheduleScan = () => {
+    if (dead || scanTmr) return;
+    scanTmr = addTimer(() => { scanTmr = 0; if (!dead) { scanTree(qa(doc, CV_SEL)); syncMastheadParticles(); } }, 110);
+  };
+
+  function bindObservers(cvs) {
+    if (typeof rObj.MutationObserver !== 'function') return;
+    const alive = new Set(cvs);
+    for (const [cv, ob] of Array.from(obsMap.entries())) {
+      if (!alive.has(cv) || cv.isConnected === false) { try { ob.disconnect(); } catch {} obsMap.delete(cv); }
+    }
+    for (const cv of cvs) {
+      if (!cv || obsMap.has(cv)) continue;
+      const ob = new rObj.MutationObserver((muts) => {
+        if (dead) return;
+        let dirty = false;
+        const now = Date.now();
+        for (const rec of muts) {
+          if (rec.type === 'attributes') { dirty = true; continue; }
+          if (!rec.addedNodes?.length) continue;
+          for (const nd of rec.addedNodes) {
+            if (!nd || nd.nodeType !== 1 || ga(nd, OW) === '1') continue;
+            dirty = true;
+            if (sendArmedAt && now - sendArmedAt < 1800) {
+              const bub = nd.matches?.(BUB_SEL) ? nd : qs(nd, BUB_SEL);
+              if (bub) { sendArmedAt = 0; if (motionLevel === 'ultra' || motionLevel === 'standard') addTransientClass(bub, 'ag-br-lv-msg-launch', 420); }
+            }
+            if (now - hydratedAt >= 900) {
+              const art = nd.matches?.(ART_SEL) ? nd : qs(nd, ART_SEL);
+              if (art && !artSeen.has(art)) { artSeen.add(art); triggerMoment('artifact', art); }
+            }
+          }
+        }
+        if (dirty) scheduleScan();
+      });
+      try {
+        ob.observe(cv, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-expanded', 'aria-hidden', 'data-state', 'data-ag-br-thinking-live', 'data-ag-br-step-state', 'data-streaming'] });
+        obsMap.set(cv, ob);
+      } catch {}
+    }
+  }
+
+  const armSendPress = (srcEl) => {
+    sendArmedAt = Date.now();
+    motionLevel = readMotion();
+    if (motionLevel === 'off' || readReduced()) return;
+    momentCounts.send += 1;
+    lastMoment = { kind: 'send', at: sendArmedAt };
+    const comp = cl(srcEl, '[data-testid="agent-input-box"]') || qs(doc, '[data-testid="agent-input-box"]');
+    const card = comp ? (qs(comp, '.surface-composer-card') || comp) : null;
+    if (card) addTransientClass(card, 'ag-br-lv-comp-press', 290);
+  };
+
+  const onPointerOver = (ev) => {
+    if (dead || motionLevel === 'off') return;
+    const t = ev?.target?.nodeType === 1 ? ev.target : ev?.target?.parentElement;
+    if (!t) return;
+    const row = cl(t, `[${LV0}="2"], [${LVH}="1"]`);
+    if (!row) { if (hotBranch.size && !cl(t, `[${LV0}="0"], [${LV0}="1"]`)) clearHot(); return; }
+    const next = new Set();
+    const l1 = cl(row, `[${LV0}="1"]`), l0 = cl(row, `[${LV0}="0"]`);
+    if (l1) next.add(l1);
+    if (l0) next.add(l0);
+    for (const el of Array.from(hotBranch)) if (!next.has(el)) { ra(el, LVB); hotBranch.delete(el); }
+    for (const el of next) if (!hotBranch.has(el)) { sa(el, LVB, '1'); hotBranch.add(el); }
+  };
+  const onPointerOut = (ev) => {
+    if (dead || !hotBranch.size) return;
+    const rel = ev?.relatedTarget;
+    if (!rel || !cl(rel, `[${LV0}="0"], [${LV0}="1"]`)) clearHot();
+  };
+  const onClick = (ev) => {
+    if (dead) return;
+    const t = ev?.target?.nodeType === 1 ? ev.target : ev?.target?.parentElement;
+    if (!t) return;
+    const sendBtn = cl(t, SEND_BTN_SEL);
+    if (sendBtn) { armSendPress(sendBtn); return; }
+    if (!cl(t, CV_SEL)) return;
+    const apBtn = cl(t, APPROVE_SEL);
+    if (apBtn) { triggerMoment('approve', apBtn); return; }
+    const btn = cl(t, 'button');
+    if (!btn || ga(btn, OW) === '1') return;
+    const meta = `${ga(btn, 'aria-label') || ''} ${ga(btn, 'title') || ''} ${ga(btn, 'data-testid') || ''} ${String(btn.textContent || '').slice(0, 28)}`;
+    if (COPY_RE.test(meta) && cl(btn, 'pre, [data-ag-br-msg-footer="1"], [data-testid="user-message-actions"]')) { triggerMoment('copy', btn); return; }
+    if (LIKE_RE.test(meta) && !DISLIKE_RE.test(meta) && cl(btn, '[data-ag-br-msg-footer="1"], [data-testid="cascade-system-message-toolbar"]')) triggerMoment('like', btn);
+  };
+  const onKeyDown = (ev) => {
+    if (dead || ev?.key !== 'Enter' || ev.shiftKey || ev.ctrlKey || ev.altKey || ev.metaKey || ev.isComposing) return;
+    const t = ev?.target?.nodeType === 1 ? ev.target : ev?.target?.parentElement;
+    if (t && cl(t, '[data-testid="agent-input-box"]')) armSendPress(t);
+  };
+
+  doc.addEventListener?.('pointerover', onPointerOver, true);
+  doc.addEventListener?.('pointerout', onPointerOut, true);
+  doc.addEventListener?.('click', onClick, true);
+  doc.addEventListener?.('keydown', onKeyDown, true);
+
+  function sync(cfg) {
+    if (dead) return;
+    motionLevel = typeof cfg?.motionLevel === 'string' ? normM(cfg.motionLevel) : readMotion();
+    preset = typeof cfg?.preset === 'string' ? cfg.preset : readPreset();
+    polarity = typeof cfg?.polarity === 'string' ? (cfg.polarity === 'light' ? 'light' : 'dark') : readPolarity();
+    if (motionLevel === 'off') { clearHot(); for (const b of bursts) rm(b); bursts.clear(); }
+    const cvs = qa(doc, CV_SEL);
+    bindObservers(cvs);
+    scanTree(cvs);
+    syncMastheadParticles();
+  }
+
+  function destroy() {
+    if (dead) return;
+    dead = true;
+    doc.removeEventListener?.('pointerover', onPointerOver, true);
+    doc.removeEventListener?.('pointerout', onPointerOut, true);
+    doc.removeEventListener?.('click', onClick, true);
+    doc.removeEventListener?.('keydown', onKeyDown, true);
+    for (const tid of timers) rObj.clearTimeout?.(tid);
+    timers.clear(); scanTmr = 0;
+    for (const ob of obsMap.values()) { try { ob.disconnect(); } catch {} }
+    obsMap.clear();
+    for (const b of bursts) rm(b);
+    bursts.clear();
+    for (const pair of particles.values()) { rm(pair[0]); rm(pair[1]); }
+    particles.clear();
+    clearHot();
+    for (const el of tagged) { ra(el, LV0); ra(el, LVH); ra(el, LVL); ra(el, LVB); }
+    tagged.clear(); liveTrack.clear();
+  }
+
+  sync();
+  return {
+    sync, destroy, triggerMoment,
+    getState: () => ({
+      dead, motionLevel, preset, polarity,
+      treeCounts: { ...treeCounts }, mastheadParticles: particles.size * 2,
+      activeBursts: bursts.size, lastMoment: lastMoment ? { ...lastMoment } : null,
+      momentCounts: { ...momentCounts },
+    }),
+  };
+}
+
+mods.celebrateFx = { create: createCelebrateFx };
+})(typeof window !== 'undefined' ? window : globalThis);

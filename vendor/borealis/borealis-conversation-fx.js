@@ -3,8 +3,10 @@
 if (!root) return;
 const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
 const SVG_NS = 'http://www.w3.org/2000/svg', OW = 'data-ag-prism-theme-pack-owned', HIA = 'data-ag-br-orig-icon-hidden';
-const KSA = 'data-ag-br-kit-svg', TCA = 'data-ag-br-tool-capsule', MFA = 'data-ag-br-msg-footer';
-const SCALLOP_8 = 'M12 1.75C13.56 1.75 14.45 3.33 15.43 3.73 16.4 4.14 18.14 3.65 19.25 4.75 20.35 5.86 19.86 7.6 20.27 8.57 20.67 9.55 22.25 10.44 22.25 12 22.25 13.56 20.67 14.45 20.27 15.43 19.86 16.4 20.35 18.14 19.25 19.25 18.14 20.35 16.4 19.86 15.43 20.27 14.45 20.67 13.56 22.25 12 22.25 10.44 22.25 9.55 20.67 8.57 20.27 7.6 19.86 5.86 20.35 4.75 19.25 3.65 18.14 4.14 16.4 3.73 15.43 3.33 14.45 1.75 13.56 1.75 12 1.75 10.44 3.33 9.55 3.73 8.57 4.14 7.6 3.65 5.86 4.75 4.75 5.86 3.65 7.6 4.14 8.57 3.73 9.55 3.33 10.44 1.75 12 1.75Z';
+const KSA = 'data-ag-br-kit-svg', TCA = 'data-ag-br-tool-capsule', MFA = 'data-ag-br-msg-footer', TLA = 'data-ag-br-thinking-live';
+const WFC = '[data-testid="worked-for-collapsible"]', TGC = '[data-testid="tool-group-collapsible"]', TCT = '[data-testid="thinking-collapsible-trigger"]';
+const SP_S = '[data-testid="status-loading-spinner"],[data-testid="status-task-running"],[data-testid="task-running-spinner"]';
+const SCALLOP_8 = 'M12 1.8C13.6 1.8 14.5 3.3 15.4 3.7 16.4 4.1 18.1 3.7 19.3 4.8 20.4 5.9 19.9 7.6 20.3 8.6 20.7 9.6 22.3 10.4 22.3 12 22.3 13.6 20.7 14.5 20.3 15.4 19.9 16.4 20.4 18.1 19.3 19.3 18.1 20.4 16.4 19.9 15.4 20.3 14.5 20.7 13.6 22.3 12 22.3 10.4 22.3 9.6 20.7 8.6 20.3 7.6 19.9 5.9 20.4 4.8 19.3 3.7 18.1 4.1 16.4 3.7 15.4 3.3 14.5 1.8 13.6 1.8 12 1.8 10.4 3.3 9.6 3.7 8.6 4.1 7.6 3.7 5.9 4.8 4.8 5.9 3.7 7.6 4.1 8.6 3.7 9.6 3.3 10.4 1.8 12 1.8Z';
 const TN_S = '[data-testid="assistant-message"],[data-testid="turn-container"]', DC_S = '[data-testid="changed-files-card"]';
 const AP_CARD_S = `${DC_S},[data-testid="interaction-takeover-card"],[data-testid="inline-permission-card"],[data-testid="computer-permissions-card"]`;
 const AP_BTN_S = 'button[data-diff-action="accept"],button[data-diff-action="reject"],button[aria-label*="Accept" i],button[aria-label*="Allow" i],button[aria-label*="Reject" i],button[aria-label*="Deny" i]';
@@ -38,13 +40,20 @@ const s = sn(d, 'svg', { class: 'v4-done-flower-svg', viewBox: '0 0 100 100', wi
 return ap(s, sn(d, 'path', { class: 'v4-done-flower-petal', d: flowerD(), fill: 'currentColor', 'fill-opacity': 0.14, stroke: 'currentColor', 'stroke-width': 7.2, 'stroke-linejoin': 'round' }), sn(d, 'circle', { class: 'v4-done-flower-core', cx: 50, cy: 50, r: 10.5, fill: 'currentColor', opacity: 0.56 }));
 }
 const TOOL_SPECS = {
-'terminal-run': [['p','ti-b','M12.2 6.8Q12.2 5.4 13.5 6.1L20.6 10.6Q22 11.5 20.6 12.4L13.5 16.9Q12.2 17.6 12.2 16.2Z'],['r','ti-a',2.6,4.2,14.2,15.6,4.6],['c','ti-c',14.6,12,2.2],['p','ti-cut','M6.5 9.6L9.3 12L6.5 14.4']],
-'web-research': [['p','ti-b','M16.5 2.4C17.4 6.1 18.6 7.3 22.2 8.2C18.6 9.1 17.4 10.3 16.5 14C15.6 10.3 14.4 9.1 10.8 8.2C14.4 7.3 15.6 6.1 16.5 2.4Z'],['c','ti-a',10.6,13.4,7.1],['c','ti-c',13.6,10.2,2.1]],
+'terminal-run': [['p','ti-b','M12.2 6.8Q12.2 5.4 13.5 6.1L20.6 10.6Q22 11.5 20.6 12.4L13.5 16.9Q12.2 17.6 12.2 16.2Z'],['r','ti-a',2.6,4.2,14.2,15.6,4.6],['c','ti-c',14.6,12,2.2],['p','ti-cut','M6.5 9.6L9.3 12 6.5 14.4']],
+'web-research': [['p','ti-b','M16.5 2.4C17.4 6.1 18.6 7.3 22.2 8.2 18.6 9.1 17.4 10.3 16.5 14 15.6 10.3 14.4 9.1 10.8 8.2 14.4 7.3 15.6 6.1 16.5 2.4Z'],['c','ti-a',10.6,13.4,7.1],['c','ti-c',13.6,10.2,2.1]],
 'code-edit': [['r','ti-b',9.6,6.4,11.2,14.4,3.2,'rotate(6 15.2 13.6)'],['r','ti-a',3.2,3.2,12,15.4,3.4,'rotate(-5 9.2 10.9)'],['c','ti-c',12.8,12.6,2.1],['p','ti-cut','M6.4 9.7H11.4M6.4 13.1H9.7']],
-'approval-confirmed': [['r','ti-b',13.4,13.2,8.2,8.2,3.6],['p','ti-a','M11.2 2.8C13.9 2.8 16.1 3.6 17.4 4.3C18 4.6 18.3 5.1 18.3 5.8V11.2C18.3 16.1 14.9 19.2 12.1 20.8C11.5 21.1 10.9 21.1 10.3 20.8C7.5 19.2 4.1 16.1 4.1 11.2V5.8C4.1 5.1 4.4 4.6 5 4.3C6.3 3.6 8.5 2.8 11.2 2.8Z'],['p','ti-cut','M8.1 11.7L10.3 13.9L14.4 9.4']],
+'approval-confirmed': [['r','ti-b',13.4,13.2,8.2,8.2,3.6],['p','ti-a','M11.2 2.8C13.9 2.8 16.1 3.6 17.4 4.3 18 4.6 18.3 5.1 18.3 5.8V11.2C18.3 16.1 14.9 19.2 12.1 20.8 11.5 21.1 10.9 21.1 10.3 20.8 7.5 19.2 4.1 16.1 4.1 11.2V5.8C4.1 5.1 4.4 4.6 5 4.3 6.3 3.6 8.5 2.8 11.2 2.8Z'],['p','ti-cut','M8.1 11.7L10.3 13.9 14.4 9.4']],
 generic: [['r','ti-b',9.2,7.6,11.6,12.4,3.4],['r','ti-a',3.2,4,13,13.2,3.8],['p','ti-cut','M6.6 9.3H12.4M6.6 12.5H10.2']],
 };
-const TODO_SHAPES = JSON.parse('{"done":[["path",{"d":"' + SCALLOP_8 + '","fill":"currentColor"}],["path",{"d":"M8.1 12.2L10.8 14.9L16.1 9.4","stroke":"#fff","stroke-width":2.35,"stroke-linecap":"round","stroke-linejoin":"round"}]],"failed":[["rect",{"x":2,"y":2,"width":20,"height":20,"rx":7.2,"fill":"currentColor"}],["path",{"d":"M12 7.2V13","stroke":"#fff","stroke-width":2.2,"stroke-linecap":"round"}],["circle",{"cx":12,"cy":16.2,"r":1.25,"fill":"#fff"}]],"in_progress":[["circle",{"cx":12,"cy":12,"r":8.4,"stroke":"currentColor","stroke-width":1.85,"opacity":0.2}],["path",{"d":"M12 3.6A8.4 8.4 0 0 1 20.4 12","stroke":"currentColor","stroke-width":2.2,"stroke-linecap":"round"}],["path",{"d":"M12 9.2C12.4 10.9 13.1 11.6 14.8 12C13.1 12.4 12.4 13.1 12 14.8C11.6 13.1 10.9 12.4 9.2 12C10.9 11.6 11.6 10.9 12 9.2Z","fill":"currentColor","opacity":0.85}]],"pending":[["rect",{"x":2.9,"y":2.9,"width":18.2,"height":18.2,"rx":6,"stroke":"currentColor","stroke-width":1.85,"fill":"currentColor","fill-opacity":0.06,"opacity":0.95}]],"skipped":[["rect",{"x":2.9,"y":2.9,"width":18.2,"height":18.2,"rx":6,"stroke":"currentColor","stroke-width":1.85,"opacity":0.58,"stroke-dasharray":"4.2 3.5"}]]}');
+const CC = 'currentColor', SW = 'stroke-width', SL = 'stroke-linecap';
+const TODO_SHAPES = {
+done: [['p', SCALLOP_8, { fill: CC }], ['p', 'M8.1 12.2L10.8 14.9 16.1 9.4', { stroke: '#fff', [SW]: 2.35, [SL]: 'round', 'stroke-linejoin': 'round' }]],
+failed: [['r', 2, 2, 20, 20, 7.2, { fill: CC }], ['p', 'M12 7.2V13', { stroke: '#fff', [SW]: 2.2, [SL]: 'round' }], ['c', 12, 16.2, 1.25, { fill: '#fff' }]],
+in_progress: [['c', 12, 12, 8.4, { stroke: CC, [SW]: 1.85, opacity: 0.2 }], ['p', 'M12 3.6A8.4 8.4 0 0 1 20.4 12', { stroke: CC, [SW]: 2.2, [SL]: 'round' }], ['p', 'M12 9.2C12.4 10.9 13.1 11.6 14.8 12 13.1 12.4 12.4 13.1 12 14.8 11.6 13.1 10.9 12.4 9.2 12 10.9 11.6 11.6 10.9 12 9.2Z', { fill: CC, opacity: 0.85 }]],
+pending: [['r', 2.9, 2.9, 18.2, 18.2, 6, { stroke: CC, [SW]: 1.85, fill: CC, 'fill-opacity': 0.06, opacity: 0.95 }]],
+skipped: [['r', 2.9, 2.9, 18.2, 18.2, 6, { stroke: CC, [SW]: 1.85, opacity: 0.58, 'stroke-dasharray': '4.2 3.5' }]],
+};
 function toolSvg(d, kind) {
 const s = sn(d, 'svg', { class: 'v4-tool-icon-svg', viewBox: '0 0 24 24', width: 16, height: 16, fill: 'none', 'data-sculpt': 'dual', 'aria-hidden': 'true' });
 for (const it of TOOL_SPECS[kind] || TOOL_SPECS.generic) {
@@ -54,18 +63,16 @@ ap(s, t === 'p' ? sn(d, 'path', { class: c, d: it[2] }) : t === 'c' ? sn(d, 'cir
 return s;
 }
 const CV_SEL = '[data-testid="conversation-view"], [data-testid="subagent-tab-conversation"]';
-const TH_IN = '[data-testid="worked-for-collapsible"], [data-testid="thinking-collapsible-trigger"]';
+const TH_IN = `${WFC}, ${TCT}`;
 const TL_IN = [
-'[data-testid="tool-call-row"]', '[data-testid="tool-group-collapsible"]', '[data-testid="running-row"]',
-'[data-testid="background-task-row"]', '[data-testid="tool-group-collapsible"] + div > div[aria-expanded]',
-'[data-testid="tool-group-collapsible"] + div button[aria-expanded]:not([data-testid])',
-'[data-testid="worked-for-collapsible"] + div button[aria-expanded]:not([data-testid])',
+  '[data-testid="tool-call-row"]', TGC, '[data-testid="running-row"]', '[data-testid="background-task-row"]',
+  `${TGC} + div > div[aria-expanded]`, `${TGC} + div button[aria-expanded]:not([data-testid])`, `${WFC} + div button[aria-expanded]:not([data-testid])`,
 ].join(', ');
 const RP_IN = '[data-testid="planner-response-text"], [data-testid="agent-response"]';
 const TB_IN = '[data-testid="cascade-system-message-toolbar"]';
 const IM_IN = '.inline-pill img, button[title="Swarm"] img';
-const NS_SEL = '[data-testid="status-loading-spinner"], [data-testid="status-task-running"], [data-testid="task-running-spinner"], .ag-cs-thinking-spark';
-const FB_SPIN = '[data-testid="status-loading-spinner"],[data-testid="status-task-running"],[data-testid="task-running-spinner"],.animate-spin';
+const NS_SEL = `${SP_S},.ag-cs-thinking-spark`;
+const FB_SPIN = `${SP_S},.animate-spin`;
 const SH_SEL = '[data-ag-br-status-replaced="1"],[data-ag-br-swarm-hidden-native="1"],[data-ag-br-orig-icon-hidden="1"]';
 const STR_SEL = '[data-testid="input-cancel-button"], [data-testid="stop-button"], [data-ag-cs-thought-streaming="1"], [data-op-thought-state="streaming"]';
 const DONE_RE = /^(?:worked|thought)\s+for\s+\d|^(?:\u5df2\u601d\u8003|\u5df2\u5de5\u4f5c|\u5df2\u63a2\u7d22|\u5df2\u68c0\u67e5|\u5df2\u8bfb\u53d6)\s*\d*/i;
@@ -119,9 +126,9 @@ return false;
 }
 function hasInnerTrig(w) {
 if (!w || ga(w, 'aria-expanded') === 'false') return false;
-if (qs(w, '[data-testid="thinking-collapsible-trigger"]')) return true;
+if (qs(w, TCT)) return true;
 const s = w.nextElementSibling;
-return Boolean(s && !s.hidden && s.style?.display !== 'none' && qs(s, '[data-testid="thinking-collapsible-trigger"]'));
+return Boolean(s && !s.hidden && s.style?.display !== 'none' && qs(s, TCT));
 }
 function inCollapsedWorked(el) {
 for (let d = 0, cur = el?.parentElement; d < 4 && cur; d += 1, cur = cur.parentElement) {
@@ -190,9 +197,7 @@ tTmr = root.setTimeout?.(() => { tTmr = 0; if (!dead) syncThink(); }, 80) || 0;
 try { tObs.observe(cv, { characterData: true, subtree: true }); tRoot = cv; } catch { offTObs(); }
 }
 const prune = () => {
-for (const e of Array.from(mFt)) if (!e || e.isConnected === false) mFt.delete(e);
-for (const s of Array.from(hSv)) if (!s || s.isConnected === false) hSv.delete(s);
-for (const s of Array.from(seals)) if (!s || s.isConnected === false) seals.delete(s);
+for (const s of [mFt, hSv, seals]) for (const e of s) if (!e || e.isConnected === false) s.delete(e);
 };
 function hideWrap(el, c) {
 const p = el?.parentElement;
@@ -237,7 +242,7 @@ hideNat(h); pre(h, pw);
 return { th: null, pw, wr: null, wl: false, lw: true, hk: kl(h) };
 }
 function toDone(h, r) {
-ra(h, 'data-ag-br-thinking-live');
+ra(h, TLA);
 try { r.th?.destroy?.(); } catch {}
 rm(r.pw);
 const wr = r.wr;
@@ -293,7 +298,7 @@ if (ph === 'thinking' || ph === 'settling') {
 try { r.th.tick(ts, dt, false); } catch {}
 const np = r.th.getPhase?.() || 'done';
 if (np === 'done') toDone(h, r);
-else { sa(h, 'data-ag-br-thinking-live', '1'); sa(r.pw, 'data-phase', np); if (r.wr) sa(r.wr, 'data-active', 'true'); run = true; }
+else { sa(h, TLA, '1'); sa(r.pw, 'data-phase', np); if (r.wr) sa(r.wr, 'data-active', 'true'); run = true; }
 }
 }
 if (run) rafId = root.requestAnimationFrame(step);
@@ -304,7 +309,7 @@ rafId = root.requestAnimationFrame(step);
 function unTh(h) {
 const r = ths.get(h);
 if (!r) return;
-ra(h, 'data-ag-br-thinking-live'); try { r.th?.destroy?.(); } catch {}
+ra(h, TLA); try { r.th?.destroy?.(); } catch {}
 rm(r.pw); rm(r.wr); ths.delete(h);
 }
 function syncThink(cvsA, strA) {
@@ -331,16 +336,16 @@ const al = new Set(tgts);
 for (const h of Array.from(ths.keys())) if (!al.has(h) || h.isConnected === false) unTh(h);
 for (let i = 0; i < tgts.length; i += 1) {
 const h = tgts[i], lv = lSet.has(h), r = ths.get(h);
-if (r && r.lw && !lv && r.pw.parentNode === h && h.firstChild === r.pw && kl(h) === r.hk && !h.hasAttribute?.('data-ag-br-thinking-live')) continue;
+if (r && r.lw && !lv && r.pw.parentNode === h && h.firstChild === r.pw && kl(h) === r.hk && !h.hasAttribute?.(TLA)) continue;
 if (!r) {
 const nr = (lv && mtLive(h, fe)) || mtDone(h);
 const act = Boolean(lv || (nr.th && nr.th.getPhase?.() !== 'done'));
-sa(h, 'data-ag-br-thinking-live', act ? '1' : null);
+sa(h, TLA, act ? '1' : null);
 ths.set(h, nr); continue;
 }
 if (r.lw) {
-if (lv) { const lr = mtLive(h, fe); if (lr) { try { r.pw?.remove?.(); r.wr?.remove?.(); } catch {} sa(h, 'data-ag-br-thinking-live', '1'); ths.set(h, lr); continue; } }
-sa(h, 'data-ag-br-thinking-live', null);
+if (lv) { const lr = mtLive(h, fe); if (lr) { try { r.pw?.remove?.(); r.wr?.remove?.(); } catch {} sa(h, TLA, '1'); ths.set(h, lr); continue; } }
+sa(h, TLA, null);
 hideNat(h);
 top1(h, r.pw);
 r.hk = kl(h); continue;
@@ -358,7 +363,7 @@ else if (!lv && (r.wl || cp === 'thinking')) { try { r.th.setDemoLocked?.(false)
 r.wl = lv;
 const np = r.th?.getPhase?.() || 'done';
 if (!lv && np === 'done') toDone(h, r);
-else { sa(h, 'data-ag-br-thinking-live', '1'); sa(r.pw, 'data-phase', np); if (r.wr) sa(r.wr, 'data-active', np === 'done' ? 'false' : 'true'); }
+else { sa(h, TLA, '1'); sa(r.pw, 'data-phase', np); if (r.wr) sa(r.wr, 'data-active', np === 'done' ? 'false' : 'true'); }
 }
 const act = hasAct();
 if (act) { runRaf(); onTObs(cvs[0]); } else { stopRaf(); offTObs(); }
@@ -391,10 +396,10 @@ const cvs = cvsA || qa(doc, CV_SEL), str = strA !== undefined ? strA : Boolean(q
 const raw = qCvs(cvs, TL_IN), rows = [], seen = new Set(), byG = new Map(), nk = new Map();
 for (const r of raw) {
 if (!r || seen.has(r) || cl(r, `[${OW}="1"], [data-testid="overview-panel"], [data-testid="step-plan"], [data-testid="step-plan-card"]`)) continue;
-if (r.matches?.('[data-testid="worked-for-collapsible"], [data-testid="thinking-collapsible-trigger"], [data-testid="step-plan-item"], [data-testid="subagent-node"]')) continue;
+if (r.matches?.(`${WFC}, ${TCT}, [data-testid="step-plan-item"], [data-testid="subagent-node"]`)) continue;
 if (ga(r, 'data-ag-br-swarm-glyph') === '1' || (!tls.has(r) && mods.swarmGlyphs?.isSubagentLaunchRow?.(r))) continue;
 seen.add(r); rows.push(r);
-if (!r.matches?.('[data-testid="tool-group-collapsible"]') && !r.parentNode?.matches?.('[data-testid="thinking-collapsible-trigger"] + div')) {
+if (!r.matches?.(TGC) && !r.parentNode?.matches?.(`${TCT} + div`)) {
 const gk = r.parentNode || doc.body;
 if (!byG.has(gk)) byG.set(gk, []);
 byG.get(gk).push(r);
@@ -471,7 +476,10 @@ todoEng.syncRafLoop?.();
 };
 function buildTodoStaticSvg(st) {
 const s = sn(doc, 'svg', { class: `ag-br-todo-svg is-${st}`, width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true' });
-for (const it of TODO_SHAPES[st] || TODO_SHAPES.pending) s.appendChild(sn(doc, it[0], it[1]));
+for (const it of TODO_SHAPES[st] || TODO_SHAPES.pending) {
+const t = it[0];
+s.appendChild(t === 'p' ? sn(doc, 'path', { d: it[1], ...it[2] }) : t === 'c' ? sn(doc, 'circle', { cx: it[1], cy: it[2], r: it[3], ...it[4] }) : sn(doc, 'rect', { x: it[1], y: it[2], width: it[3], height: it[4], rx: it[5], ...it[6] }));
+}
 tagKit(s); return s;
 }
 function unTodo(it) {
@@ -565,7 +573,7 @@ function syncFooters(cvsA, strA) {
 if (!doc?.querySelectorAll) return;
 const cvs = cvsA || qa(doc, CV_SEL), str = strA !== undefined ? strA : Boolean(qs(doc, STR_SEL));
 const rps = qCvs(cvs, RP_IN), tbs = qCvs(cvs, TB_IN);
-for (const [sb, rec] of Array.from(bgs.entries())) if (!sb || sb.isConnected === false) { rm(rec?.bg); bgs.delete(sb); }
+bgs.forEach((rec, sb) => { if (!sb || sb.isConnected === false) { rm(rec?.bg); bgs.delete(sb); } });
 let mnC = null;
 const getMn = () => (mnC === null ? (mnC = String(qs(doc, '[data-testid="model-selector-trigger"]')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 26)) : mnC);
 const sbs = [], bp = [], fm = [], seenSb = new Set();
@@ -630,9 +638,10 @@ if (ga(im, 'loading') === 'lazy' || ga(im, 'decoding') === 'async') {
 try { im.loading = 'eager'; im.decoding = 'sync'; im.removeAttribute?.('loading'); im.decode?.().catch?.(() => {}); } catch {}
 }
 }
-for (const el of Array.from(sLs)) if (!el || el.isConnected === false) sLs.delete(el);
-if (typeof doc.querySelector === 'function' && !doc.querySelector('[data-testid="selection-toolbar"], .agy-selection-toolbar')) return;
-const bs = doc.querySelectorAll('[data-testid="selection-toolbar"] button, .agy-selection-toolbar button');
+for (const el of sLs) if (!el || el.isConnected === false) sLs.delete(el);
+const slS = '[data-testid="selection-toolbar"],.agy-selection-toolbar';
+if (typeof doc.querySelector === 'function' && !doc.querySelector(slS)) return;
+const bs = doc.querySelectorAll(`${slS} button`);
 for (let i = 0; i < bs.length; i += 1) {
 const b = bs[i];
 if (!b || b.querySelector?.('.ag-br-sel-label-wrap')) continue;
@@ -651,10 +660,10 @@ if (pc) { const cb = tkHex(pol); for (const r of ths.values()) if (r.th) { try {
 prune();
 const cvs = qa(doc, CV_SEL);
 if (cvs.length === 0) {
-for (const h of Array.from(ths.keys())) unTh(h);
-for (const r of Array.from(tls.keys())) unTl(r);
-for (const it of Array.from(tds.keys())) unTodo(it);
-for (const [sb, rec] of Array.from(bgs.entries())) if (!sb || sb.isConnected === false) { rm(rec?.bg); bgs.delete(sb); }
+ths.forEach((_, h) => unTh(h));
+tls.forEach((_, r) => unTl(r));
+tds.forEach((_, it) => unTodo(it));
+bgs.forEach((rec, sb) => { if (!sb || sb.isConnected === false) { rm(rec?.bg); bgs.delete(sb); } });
 stopRaf(); offTObs(); syncFloat(cvs);
 return;
 }
@@ -679,9 +688,9 @@ for (const cp of cpBtns.keys()) { ra(cp, 'data-copied'); cp?.classList?.remove?.
 cpBtns.clear();
 for (const s of seals) rm(s);
 seals.clear();
-for (const h of Array.from(ths.keys())) unTh(h);
-for (const r of Array.from(tls.keys())) unTl(r);
-for (const it of Array.from(tds.keys())) unTodo(it);
+ths.forEach((_, h) => unTh(h));
+tls.forEach((_, r) => unTl(r));
+tds.forEach((_, it) => unTodo(it));
 try { todoEng?.destroy?.(); } catch {} todoEng = null;
 for (const rec of bgs.values()) rm(rec?.bg);
 bgs.clear();

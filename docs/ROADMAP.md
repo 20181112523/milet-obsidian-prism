@@ -114,7 +114,7 @@ To prevent channel slot collisions across parallel backlog PRs and upcoming arch
 | `Ch27` | `codexFlow` | Core Team (`Allocated / Active`, `v1.1.0` Codex UX) | Codex Flow session aggregation, inline media gallery, anti-frustration guard & `/customizations` back navigation; default `on` (`0 B` when `off`) *(Codex 会话聚合流、原地内联画廊、防挫败守护与导航回溯，关闭态 `0 B`)* |
 | `Ch28` | `sideStage` | Core Team (`Allocated / Active`, `v1.1.0` Codex UX) | Side Stage fullscreen canvas & visual capture / annotation workflow; default `on` (`0 B` when `off`) *(全屏侧栏舞台与截图批注工作流，关闭态 `0 B`)* |
 | `Ch29` | `nativeSkin` | Core Team (`Deferred / Post-Beta M6`, withdrawn from active injection) | Native zone theme skinning; source preserved in `vendor/native-skin/*`, currently `off` and withdrawn from active `CHANNEL_REGISTRY` *(原生区换肤通道，当前 `off` 暂缓预留并退出主注入)* |
-| `Ch30` | `themePack` | Core Team (`Allocated / Active`, ADR-012) | Built-in Borealis and integrity-verified declarative CSS themes; default `classic` compiles to `0 B` |
+| `Ch30` | `themePack` | Core Team (`Allocated / Active`, ADR-013) | Built-in Borealis and integrity-verified declarative CSS themes; default `classic` compiles to `0 B` |
 | `Ch31+` | *TBD / 待议* | Queue / New RFCs | Reserved for future approved RFC channel reservations *(预留给后续已对齐 RFC 领号，待议)* |
 
 1. **Issue / RFC First**: Any proposal touching **> 3 files** or adding a **`Ch18+` on-demand channel** **MUST first submit a GitHub Issue / RFC** to align on product necessity, Non-Goals, config keys, and byte budget before implementation, and receive an assigned channel slot from maintainers (see [Discussions #205](https://github.com/RMvdesi/obsidian-prism/discussions/205)). *(先领号，再开工：>3 文件新功能或新增 `Ch18+` 通道须先提 Issue/RFC 对齐并领号)*

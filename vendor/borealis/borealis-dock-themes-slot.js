@@ -52,7 +52,7 @@ const SLOT_CSS=exp('@keyframes ag-br-dts-in{from{$O0;$Ttranslate3d(0,4px,0)}to{$
   +'$Dpl:active,$Dsw:active,$Dmb:active,$Dac:active,$Dat:active{transition-duration:75ms}'
   +'$Dal{$F580 9.5px/1 inherit}$Dic{$W16px;$H16px;justify-content:center}$Dtx{flex:1;$G1.5px}$Dtt{$F580 11.5px/1.2 inherit}$Dsb1{$F460 10px/1.15 inherit;$Ci2)}$Dac$A $Dsb1{$Csai);$O.82}}'
   +'.ag-br-dts[data-motion="off"],.ag-br-dts[data-motion="off"] $Dan{$M}'
-  +'@media (prefers-reduced-motion:reduce){.ag-br-dts,.ag-br-dts $Dan{$M}}');
+  +'@media (prefers-reduced-motion:reduce){:host-context(html:not([data-ag-cs-ignore-rm="1"]):not([data-ag-borealis-motion="full"]):not([data-ag-borealis-motion="standard"]):not([data-ag-borealis-motion="ultra"]):not([data-ag-cs-motion="standard"]):not([data-ag-cs-motion="ultra"])) .ag-br-dts,:host-context(html:not([data-ag-cs-ignore-rm="1"]):not([data-ag-borealis-motion="full"]):not([data-ag-borealis-motion="standard"]):not([data-ag-borealis-motion="ultra"]):not([data-ag-cs-motion="standard"]):not([data-ag-cs-motion="ultra"])) .ag-br-dts $Dan,html:not([data-ag-cs-ignore-rm="1"]):not([data-ag-borealis-motion="full"]):not([data-ag-borealis-motion="standard"]):not([data-ag-borealis-motion="ultra"]):not([data-ag-cs-motion="standard"]):not([data-ag-cs-motion="ultra"]) .ag-br-dts,html:not([data-ag-cs-ignore-rm="1"]):not([data-ag-borealis-motion="full"]):not([data-ag-borealis-motion="standard"]):not([data-ag-borealis-motion="ultra"]):not([data-ag-cs-motion="standard"]):not([data-ag-cs-motion="ultra"]) .ag-br-dts $Dan{$M}}');
 
 const fn=(v)=>typeof v==='function',ok=(f)=>{try{return f();}catch{return null;}};
 const ga=(n,k)=>n?.getAttribute?.(k)??null,sa=(n,k,v)=>ok(()=>n?.setAttribute?.(k,String(v))),ra=(n,k)=>ok(()=>n?.removeAttribute?.(k));

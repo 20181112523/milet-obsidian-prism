@@ -1,0 +1,118 @@
+/* Borealis Stage 2 Wave 5: Quiet 4-Layer Codex Tree, Ambient Layering & 5 Signature Moments */
+@keyframes ag-br-lv-float-a{0%,100%{transform:translate3d(0,0,0) rotate(0deg);opacity:.66}50%{transform:translate3d(1px,-3.5px,0) rotate(10deg);opacity:.88}}
+@keyframes ag-br-lv-float-b{0%,100%{transform:translate3d(0,0,0) scale(1);opacity:.52}50%{transform:translate3d(-1.5px,-2.8px,0) scale(1.1);opacity:.78}}
+@keyframes ag-br-lv-ripple{0%{transform:translate3d(-105%,0,0) scaleX(.7);opacity:0}18%{opacity:.95}75%{opacity:.55}100%{transform:translate3d(115%,0,0) scaleX(1.15);opacity:0}}
+@keyframes ag-br-lv-flower-bloom{0%{transform:scale(.76) rotate(-28deg)}56%{transform:scale(1.22) rotate(12deg)}100%{transform:scale(1) rotate(0deg)}}
+@keyframes ag-br-lv-comp-press{0%{transform:translate3d(0,0,0) scale(1)}36%{transform:translate3d(0,1.5px,0) scale(.992)}100%{transform:translate3d(0,0,0) scale(1)}}
+@keyframes ag-br-lv-msg-launch{0%{opacity:0;transform:translate3d(10px,18px,0) scale(.935)}62%{opacity:1;transform:translate3d(-1px,-2px,0) scale(1.012)}100%{opacity:1;transform:none}}
+@keyframes ag-br-lv-stamp-drop{0%{opacity:0;transform:translate(-50%,-50%) scale(1.62) rotate(-14deg)}42%{opacity:1;transform:translate(-50%,-50%) scale(.94) rotate(2deg)}68%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(0deg)}100%{opacity:0;transform:translate(-50%,-50%) scale(.98) rotate(0deg)}}
+@keyframes ag-br-lv-ring-expand{0%{opacity:.68;transform:translate(-50%,-50%) scale(.42)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.95)}}
+@keyframes ag-br-lv-glaze-sweep{0%{transform:translate3d(-135%,0,0) skewX(-22deg);opacity:0}20%{opacity:1}80%{opacity:.85}100%{transform:translate3d(230%,0,0) skewX(-22deg);opacity:0}}
+@keyframes ag-br-lv-artifact-born{0%{transform:translate3d(0,6px,0) scale(.985)}58%{transform:translate3d(0,-1.5px,0) scale(1.006)}100%{transform:none}}
+@keyframes ag-br-lv-confetti{0%{opacity:1;transform:translate3d(0,0,0) scale(.45) rotate(0deg)}24%{opacity:1;transform:translate3d(calc(var(--dx,0px) * .68),calc(var(--dy,-18px) * .68),0) scale(1.06) rotate(calc(var(--rot,60deg) * .5))}100%{opacity:0;transform:translate3d(var(--dx,0px),var(--dy,-24px),0) scale(.62) rotate(var(--rot,90deg))}}
+@keyframes ag-br-lv-copy-check{0%{transform:scale(.88)}52%{transform:scale(1.08)}100%{transform:scale(1)}}
+
+html[data-ag-theme-id="borealis"]:not(#_):not(#_){
+--lv-spine:#ffffff1c;--lv-spine-hot:#5b9bff94;--lv-sub:#ffffff14;--lv-sub-hot:#5b9bff78;
+--lv-cobalt:#5b9bff;
+--lv-l3-bg:color-mix(in srgb,var(--4) 76%,var(--6));
+--lv-glaze:rgba(255,255,255,.15);--lv-ripple:rgba(91,155,255,.22);
+--lv-part-a:color-mix(in srgb,var(--b-ac) 64%,var(--0));
+--lv-part-b:color-mix(in srgb,var(--b-ai) 52%,var(--4));
+--lv-stamp-bg:#1d352b;--lv-stamp-ink:#5ce0a0;--lv-stamp-ring:#5ce0a066;
+}
+html[data-ag-theme-id="borealis"]:not([data-ag-borealis-polarity="dark"]):is([data-ag-borealis-polarity="light"],[data-ag-cs-theme="light"],.theme-light):not(#_):not(#_){
+--lv-spine:#1f1e1c1c;--lv-spine-hot:#2563eb85;--lv-sub:#1f1e1c13;--lv-sub-hot:#2563eb6b;
+--lv-cobalt:#2563eb;
+--lv-l3-bg:color-mix(in srgb,var(--4) 64%,var(--6));
+--lv-glaze:rgba(255,255,255,.62);--lv-ripple:rgba(37,99,235,.16);
+--lv-part-a:color-mix(in srgb,var(--b-ac) 58%,var(--6));
+--lv-part-b:color-mix(in srgb,var(--b-ac) 34%,var(--4));
+--lv-stamp-bg:#dff3e8;--lv-stamp-ink:#16794b;--lv-stamp-ring:#249a625c;
+}
+
+html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_){
+/* 1. Ambient stage z-index stack & magnetic droplet turn ruler */
+[data-testid="conversation-view"]{position:relative;isolation:isolate}
+.ag-br-ambient-host{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;contain:layout style paint}
+.ag-br-ambient-dot-cv{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.ag-br-ambient-fluid-cv{position:absolute;left:0;right:0;bottom:0;width:100%;display:block;pointer-events:none}
+[data-testid="conversation-view"]>[data-testid="autoscroll-viewport"]{position:relative;z-index:1}
+[data-testid="conversation-navigator"]{z-index:10!important}
+[data-testid="conversation-view"] [data-testid="agent-input-box"]{position:relative;z-index:20}
+[data-testid="conversation-view"] .surface-composer{position:relative;z-index:25}
+.agy-scroll-bottom,.ag-br-scroll-rail,[data-testid="scrollbar-markers"]{z-index:30}
+
+[data-testid="conversation-navigator"] [data-testid="conversation-navigator-turn"]>span,
+[data-testid="conversation-navigator"] [data-testid="conversation-navigator-group"]>span{transform:translate3d(var(--ag-br-mag-tx,0px),0,0) scale(var(--ag-br-mag-scale,1));transform-origin:left center;transition:transform 200ms var(--ag-br-sp-fast,var(--b-sp)),background-color 140ms var(--b-eo),opacity 140ms var(--b-eo);will-change:transform}
+[data-testid="conversation-navigator"][data-ag-br-mag-active="1"] [data-testid="conversation-navigator-turn"]>span,
+[data-testid="conversation-navigator"][data-ag-br-mag-active="1"] [data-testid="conversation-navigator-group"]>span{transition-duration:75ms,140ms,140ms}
+
+/* 2. Antigravity 4-Layer Codex Output Tree: quiet L0 main spine + L1 light sub-rail + L2 compact verb/obj + L3 frameless ceramic */
+[data-ag-br-tree-lvl="0"]:not([data-state="closed"],[aria-hidden="true"],[hidden]){border-left:1.5px solid var(--lv-spine)!important;margin-left:8px;padding-left:12px!important;transition:border-color 180ms var(--b-eo)}
+[data-ag-br-tree-lvl="0"][data-ag-br-branch-hot="1"]{border-left-color:var(--lv-spine-hot)!important}
+
+[data-ag-br-tree-head="1"]{min-height:27px!important;padding:3px 9px 3px 7px!important;gap:6px!important;border-radius:8px!important;font-size:calc(12.5px*var(--r));line-height:1.38;color:var(--1)!important}
+[data-ag-br-tree-head="1"]:hover,[data-ag-br-tree-head="1"][aria-expanded="true"]{color:var(--0)!important}
+
+[data-ag-br-tree-lvl="1"]:not([data-state="closed"],[aria-hidden="true"],[hidden]){border-left:1px solid var(--lv-sub)!important;margin-left:5px;padding-left:10px!important;transition:border-color 160ms var(--b-eo)}
+[data-ag-br-tree-lvl="1"][data-ag-br-branch-hot="1"]{border-left-color:var(--lv-sub-hot)!important}
+
+[data-ag-br-tree-lvl="2"]{position:relative;min-height:26px!important;padding:2.5px 9px 2.5px 7px!important;gap:7px!important;border-radius:8px!important;font-size:calc(12.5px*var(--r));line-height:1.4;color:var(--2)!important;transition:background-color 140ms var(--b-eo),color 140ms var(--b-eo)}
+[data-ag-br-tree-lvl="2"][data-ag-br-step-pos]{padding-left:7px!important}
+[data-ag-br-tree-lvl="2"][data-ag-br-step-pos]::before,[data-ag-br-tree-lvl="2"][data-ag-br-step-pos]::after,[data-ag-br-tree-lvl="2"][data-ag-br-step-state="active"]::before,[data-ag-br-tree-lvl="2"][data-ag-br-step-state="active"]::after{display:none!important;content:none!important;animation:none!important}
+[data-ag-br-tree-lvl="2"] code,[data-ag-br-tree-lvl="2"] .font-mono,[data-ag-br-tree-lvl="2"] .font-medium,[data-ag-br-tree-lvl="2"] strong,[data-ag-br-tree-lvl="2"] a,[data-ag-br-tree-lvl="2"] [data-testid="entity-pill"],[data-ag-br-tree-lvl="2"] .inline-pill{color:var(--0)!important;font-weight:500}
+[data-ag-br-tree-lvl="2"]:hover,[data-ag-br-tree-lvl="2"][aria-expanded="true"]{background:var(--4)!important;color:var(--0)!important}
+
+[data-ag-br-tree-lvl="3"]:not([data-state="closed"],[aria-hidden="true"],[hidden]){border:0!important;border-left:0!important;box-shadow:none!important;background:var(--lv-l3-bg)!important;border-radius:11px!important;margin:4px 0 6px 2px;padding:7px 12px!important;color:var(--1)!important}
+
+/* 3. Ambient Calm Life: Masthead Micro-Ceramic Floating Particles */
+.v4-session-masthead{position:relative}
+.ag-br-masthead-particle{position:absolute;pointer-events:none;z-index:2;display:block;overflow:visible;will-change:transform,opacity}
+.ag-br-masthead-particle.is-star{left:63px;top:8px;width:10px;height:10px;color:var(--lv-part-a);animation:ag-br-lv-float-a 7.8s ease-in-out infinite}
+.ag-br-masthead-particle.is-bean{left:-4px;top:58px;width:7px;height:7px;color:var(--lv-part-b);animation:ag-br-lv-float-b 9.2s ease-in-out infinite}
+
+/* 4. 5 Signature Celebration Moments: Transient GPU/SVG, 0 residue */
+.ag-br-celebrate-burst{pointer-events:none;contain:layout style}
+.ag-br-celebrate-burst.is-complete-ripple{position:absolute;inset:0;border-radius:inherit;overflow:hidden;z-index:3}
+.ag-br-lv-ripple-bar{position:absolute;inset:0;width:62%;background:linear-gradient(90deg,#0000 0%,var(--lv-ripple) 48%,var(--lv-glaze) 64%,#0000 100%);animation:ag-br-lv-ripple 680ms var(--ag-br-std-def,cubic-bezier(.22,1,.36,1)) forwards;will-change:transform,opacity}
+.ag-br-lv-flower-bloom .v4-done-flower-svg{animation:ag-br-lv-flower-bloom 520ms var(--ag-br-sp-fast,var(--b-sp)) both}
+.ag-br-lv-comp-press{animation:ag-br-lv-comp-press 260ms var(--ag-br-sp-fast,var(--b-sp)) both}
+.ag-br-lv-msg-launch{transform-origin:88% 100%;animation:ag-br-lv-msg-launch 380ms var(--ag-br-sp-def,var(--b-sp)) both}
+
+.ag-br-celebrate-burst.is-approve-stamp{position:fixed;width:44px;height:44px;z-index:2147482920;overflow:visible}
+.ag-br-lv-stamp-ring{position:absolute;left:50%;top:50%;width:32px;height:32px;border-radius:99px;border:2px solid var(--lv-stamp-ring);animation:ag-br-lv-ring-expand 480ms var(--ag-br-std-def,cubic-bezier(.22,1,.36,1)) forwards}
+.ag-br-lv-stamp-mark{position:absolute;left:50%;top:50%;width:24px;height:24px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;background:var(--lv-stamp-bg);color:var(--lv-stamp-ink);animation:ag-br-lv-stamp-drop 520ms var(--ag-br-sp-fast,var(--b-sp)) forwards}
+
+.ag-br-lv-artifact-born{position:relative;animation:ag-br-lv-artifact-born 340ms var(--ag-br-sp-fast,var(--b-sp)) both}
+.ag-br-celebrate-burst.is-glaze-sweep{position:absolute;inset:0;border-radius:inherit;overflow:hidden;z-index:4}
+.ag-br-lv-glaze-beam{position:absolute;top:-20%;bottom:-20%;left:0;width:46%;background:linear-gradient(90deg,#0000 0%,var(--lv-glaze) 50%,#0000 100%);animation:ag-br-lv-glaze-sweep 640ms var(--ag-br-std-def,cubic-bezier(.22,1,.36,1)) forwards;will-change:transform,opacity}
+
+.ag-br-celebrate-burst.is-like-confetti{position:fixed;width:4px;height:4px;z-index:2147482920;overflow:visible}
+.ag-br-lv-confetti-bit{position:absolute;left:-4px;top:-4px;width:8px;height:8px;display:block;animation:ag-br-lv-confetti 420ms var(--ag-br-std-def,cubic-bezier(.22,1,.36,1)) forwards;will-change:transform,opacity}
+.ag-br-lv-copy-check{animation:ag-br-lv-copy-check 260ms var(--ag-br-sp-fast,var(--b-sp)) both}
+}
+
+@media (max-width:640px){
+html[data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-br-masthead-particle.is-star{left:49px;top:6px}
+html[data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-br-masthead-particle.is-bean{left:-3px;top:44px}
+}
+
+/* 5. motionLevel grading: subtle keeps static spine/hover & disables ambient loops; off/reduced/win-blur hard-stops all loops */
+html[data-ag-theme-id="borealis"]:is([data-ag-borealis-motion="subtle"],[data-ag-borealis-motion="off"],[data-ag-borealis-motion="reduced"],[data-ag-cs-motion="off"],[data-ag-cs-perf-mode="performance"],[data-ag-cs-win-blur="1"]):not(#_):not(#_){
+.ag-br-masthead-particle{display:none!important;animation:none!important}
+}
+html[data-ag-theme-id="borealis"]:is([data-ag-borealis-motion="off"],[data-ag-borealis-motion="reduced"],[data-ag-cs-motion="off"],[data-ag-cs-perf-mode="performance"],[data-ag-cs-win-blur="1"]):not(#_):not(#_){
+.ag-br-ambient-host{display:none!important}
+.ag-br-lv-ripple-bar,.ag-br-lv-flower-bloom .v4-done-flower-svg,.ag-br-lv-comp-press,.ag-br-lv-msg-launch,.ag-br-lv-stamp-ring,.ag-br-lv-stamp-mark,.ag-br-lv-artifact-born,.ag-br-lv-glaze-beam,.ag-br-lv-confetti-bit,.ag-br-lv-copy-check{animation-duration:.001ms!important;animation-iteration-count:1!important}
+[data-testid="conversation-navigator"] [data-testid="conversation-navigator-turn"]>span,[data-testid="conversation-navigator"] [data-testid="conversation-navigator-group"]>span{transform:none!important;transition-duration:.001ms!important}
+}
+@media (prefers-reduced-motion:reduce){
+html[data-ag-theme-id="borealis"]:not([data-ag-cs-ignore-rm="1"],[data-ag-borealis-motion="full"],[data-ag-borealis-motion="standard"],[data-ag-borealis-motion="ultra"]):not(#_):not(#_){
+.ag-br-masthead-particle,.ag-br-ambient-host{display:none!important;animation:none!important}
+.ag-br-lv-ripple-bar,.ag-br-lv-msg-launch,.ag-br-lv-glaze-beam,.ag-br-lv-confetti-bit{animation-duration:.001ms!important}
+}
+}
+
+/* 6. Browser-hole transparency guard: instantly hide ambient stage */
+html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_):not(#_) body:is([data-has-browser-hole="true"],[data-has-drawer-browser-hole="true"]) .ag-br-ambient-host{display:none!important;opacity:0!important;visibility:hidden!important}
