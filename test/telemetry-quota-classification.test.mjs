@@ -12,6 +12,54 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const usageCore = require(path.join(ROOT, 'usage-core.js'));
 const inlineMod = require(path.join(ROOT, 'vendor', 'pulse-dashboard', 'inline-fallback.js'));
 
+test('Active 5h summary survives a later full fallback until reset (including cold-start Proto3 omitted 0 remainingFraction)', async (t) => {
+  const { MetricsStore } = await import('../vendor/pulse-dashboard/sidecars/panel/store.mjs');
+  const now = Date.now(), at = minutes => new Date(now + minutes * 60000).toISOString();
+  const summary = { bucketId: '3p-5h', window: '5h', remainingFraction: 0, resetTime: at(83) };
+  const live = { remainingFraction: 1, window: '5h', resetTime: at(300) };
+  let includeSummary = true;
+  const store = new MetricsStore({
+    async discover() { return { pid: 1, mode: 'renderer-proxy' }; },
+    async call() {
+      return {
+        userStatus: { cascadeModelConfigData: { clientModelConfigs: [
+          { label: 'Claude Sonnet', quotaInfo: { window: '5h', ...(summary.remainingFraction > 0 ? { remainingFraction: summary.remainingFraction } : {}), resetTime: summary.resetTime } },
+          { label: 'GPT-OSS 120B', quotaInfo: live },
+        ] } },
+        ...(includeSummary ? {
+          quotaSummaryAt: now - 60000,
+          quotaSummary: { groups: [{ displayName: 'Claude / GPT', buckets: [summary,
+            { bucketId: '3p-weekly', window: 'weekly', remainingFraction: 0.49, resetTime: at(3120) },
+          ] }] },
+        } : {}),
+      };
+    },
+  }, { background: null, transcripts: null });
+  t.after(() => store.dispose());
+  async function check(remaining, reset) {
+    await store.refreshQuota(true);
+    const windows = store.quota[0].windows;
+    assert.deepEqual([windows['5h'].remaining, windows['5h'].resetAt, windows.weekly.remaining], [remaining, at(reset), 0.49]);
+  }
+  await check(0, 83);
+  summary.remainingFraction = 0.25;
+  await check(0.25, 83);
+  summary.resetTime = at(-1);
+  await check(1, 300);
+  summary.resetTime = at(300);
+  live.remainingFraction = 0.1;
+  await check(0.1, 300);
+
+  // Cold start without quotaSummary: Proto3 omitted remainingFraction (0) + future resetTime must still win over sibling 100% live model
+  includeSummary = false;
+  delete summary.remainingFraction;
+  summary.resetTime = at(83);
+  live.remainingFraction = 1;
+  await store.refreshQuota(true);
+  assert.equal(store.quota[0].windows['5h'].remaining, 0);
+  assert.equal(store.quota[0].windows['5h'].resetAt, at(83));
+});
+
 test('Risk #0: renderer-rpc-adapter physically blocks RetrieveUserQuotaSummary & GetUserStatus preserves WeakMap cache + isUsingLocalGeminiApiKey', async () => {
   assert.throws(() => buildRendererRpcExpression('RetrieveUserQuotaSummary', {}), /Unsupported renderer RPC method: RetrieveUserQuotaSummary/);
 

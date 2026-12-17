@@ -53,16 +53,23 @@ const canonicalQuotaPoolKey = (g) => {
   return m([g.id, g.groupId, g.name, g.label, g.displayName, g.windows?.['5h']?.id, g.windows?.weekly?.id].filter(Boolean).join(' ')) || (g.description ? m(g.description) : '') || String(g.id || '').trim();
 };
 const canonicalPoolName = (key, fallback) => (key === 'claude' ? 'Claude / GPT' : key === 'gemini' ? 'Gemini' : fallback);
-const pickQuotaWindow = (sgWin, lgWin) => {
+const pickQuotaWindow = (sgWin, lgWin, rollingFallback) => {
   if (!isUsableWin(lgWin)) return sgWin || lgWin;
   if (!isUsableWin(sgWin)) return lgWin;
   const lgReset = parseResetMs(lgWin), sgReset = parseResetMs(sgWin);
+  if (rollingFallback && Number.isFinite(lgReset) && Number.isFinite(sgReset)) {
+    if (!sgWin.expired && lgReset > sgReset && sgWin.remaining !== null && lgWin.remaining >= sgWin.remaining) return sgWin;
+    if (!lgWin.expired && sgReset > lgReset && lgWin.remaining !== null && sgWin.remaining >= lgWin.remaining) return lgWin;
+  }
   if (Number.isFinite(lgReset) && Number.isFinite(sgReset) && lgReset !== sgReset) return lgReset > sgReset ? lgWin : sgWin;
   return lgWin.remaining !== null && (sgWin.remaining === null || lgWin.remaining <= sgWin.remaining) ? lgWin : sgWin;
 };
-const mergeQuotaPair = (base, incoming) => {
+const mergeQuotaPair = (base, incoming, fromStatus = false) => {
   const windows = { ...(base.windows || {}) };
-  for (const k of ['5h', 'weekly']) { const p = pickQuotaWindow(base.windows?.[k], incoming.windows?.[k]); if (p) windows[k] = p; }
+  for (const k of ['5h', 'weekly']) {
+    const p = pickQuotaWindow(base.windows?.[k], incoming.windows?.[k], fromStatus && k === '5h');
+    if (p) windows[k] = p;
+  }
   return { ...base, name: canonicalPoolName(base.id, base.name || incoming.name), description: base.description || incoming.description || '', windows };
 };
 const normalizeQuotaList = (groups) => {
@@ -85,10 +92,12 @@ export function fallbackQuotaFromUserStatus(user, now = Date.now()) {
   for (const cfg of configs) {
     const qi = cfg?.quotaInfo;
     if (!qi || typeof qi !== 'object') continue;
-    const rawFrac = qi.remainingFraction ?? qi.remaining?.remainingFraction ?? qi.remaining;
-    const fracNum = typeof rawFrac === 'number' || (typeof rawFrac === 'string' && rawFrac.trim() !== '') ? Number(rawFrac) : NaN;
-    if (!Number.isFinite(fracNum) || fracNum < 0 || fracNum > 1) continue;
     const resetTime = toIsoResetTime(qi.resetTime ?? qi.resetAt);
+    const resetMs = resetTime ? Date.parse(resetTime) : NaN;
+    const rawFrac = qi.remainingFraction ?? qi.remaining?.remainingFraction ?? qi.remaining;
+    let fracNum = typeof rawFrac === 'number' || (typeof rawFrac === 'string' && rawFrac.trim() !== '') ? Number(rawFrac) : NaN;
+    if (rawFrac == null && Number.isFinite(resetMs) && resetMs > now) fracNum = 0;
+    if (!Number.isFinite(fracNum) || fracNum < 0 || fracNum > 1) continue;
     if (fracNum === 0 && !resetTime && qi.remainingAmount === undefined) continue;
     const label = String(cfg.label || cfg.displayName || cfg.modelId || cfg.modelOrAlias?.model || cfg.model || cfg.id || '').trim();
     const modelId = String(cfg.modelId || cfg.modelOrAlias?.choice?.value || cfg.modelOrAlias?.model || cfg.model || cfg.id || '').trim();
@@ -117,24 +126,12 @@ export function fallbackQuotaFromUserStatus(user, now = Date.now()) {
       description: displayName,
     };
     let g = groups.get(family);
-    if (!g) {
-      g = { displayName, description: '', buckets: new Map() };
-      groups.set(family, g);
-    }
-    const prev = g.buckets.get(winKey);
-    if (!prev || fracNum < prev.remainingFraction) {
-      g.buckets.set(winKey, bucket);
-    }
+    if (!g) groups.set(family, g = { displayName, description: '', buckets: new Map() });
+    const prev = g.buckets.get(winKey), exp = Number.isFinite(resetMs) && resetMs <= now, pExp = prev && Number.isFinite(prev._rm) && prev._rm <= now;
+    if (!prev || (pExp && !exp) || (pExp === exp && fracNum < prev.remainingFraction)) { bucket._rm = resetMs; g.buckets.set(winKey, bucket); }
   }
   if (!groups.size) return [];
-  const payload = {
-    groups: [...groups.values()].map((g) => ({
-      displayName: g.displayName,
-      description: g.description,
-      buckets: [...g.buckets.values()],
-    })),
-  };
-  return quotaMetrics(payload, now);
+  return quotaMetrics({ groups: [...groups.values()].map((g) => ({ displayName: g.displayName, description: g.description, buckets: [...g.buckets.values()] })) }, now);
 }
 
 export class MetricsStore {
@@ -159,16 +156,7 @@ export class MetricsStore {
     this.onLiveUsageSnapshot = typeof opts.onLiveUsageSnapshot === 'function' ? opts.onLiveUsageSnapshot : null;
     this.transcripts = opts.transcripts;
     this.owns = owns;
-    this.background =
-      background === undefined
-        ? (typeof client.streamTrajectoryPage === 'function' && history.directory
-            ? new BackgroundStatistics({
-                directory: join(dirname(history.directory), 'collection-jobs'),
-                owns: () => this.owned(),
-                onComplete: (...args) => this.acceptBackground(...args),
-              })
-            : null)
-        : background;
+    this.background = background === undefined ? (typeof client.streamTrajectoryPage === 'function' && history.directory ? new BackgroundStatistics({ directory: join(dirname(history.directory), 'collection-jobs'), owns: () => this.owned(), onComplete: (...args) => this.acceptBackground(...args) }) : null) : background;
     if (this.background && client.reader) client.reader.isBackgroundManaged = id => this.sessions.get(id)?.backgroundOnly === true;
     this.delegated = new DelegatedUsage(client, {
       owns,
@@ -423,7 +411,7 @@ export class MetricsStore {
           const lg = sg?.id ? liveById.get(sg.id) : null;
           if (!lg) return sg;
           liveById.delete(sg.id);
-          return mergeQuotaPair(sg, lg);
+          return mergeQuotaPair(sg, lg, true);
         });
         for (const lg of liveById.values()) fbQuota.push(lg);
       }
@@ -445,17 +433,12 @@ export class MetricsStore {
         this.quotaStaleReason = 'local_gemini_api_key';
         return;
       }
-      const hasUsablePool = (groups) =>
-        Array.isArray(groups) &&
-        groups.some((g) => g?.windows && (g.windows['5h']?.available || g.windows.weekly?.available));
+      const hasUsablePool = (groups) => Array.isArray(groups) && groups.some((g) => g?.windows && (g.windows['5h']?.available || g.windows.weekly?.available));
       this.quotaDegraded = true;
       this.quotaStaleReason = 'empty_quota_groups';
       this.quotaDegradedCount = Math.min((this.quotaDegradedCount || 0) + 1, 4);
       this.quotaDegradedRetryAfter = nowTs + (backoffs[this.quotaDegradedCount - 1] ?? 60000);
-      if (!hasUsablePool(this.quota)) {
-        this.quota = [];
-        this.quotaAt = 0;
-      }
+      if (!hasUsablePool(this.quota)) { this.quota = []; this.quotaAt = 0; }
     })().finally(() => { if (this.quotaPending === pending) this.quotaPending = null; });
     this.quotaPending = pending;
     return pending;
