@@ -1524,3 +1524,31 @@ test('R21 Final-P2-2 regression lock: CSS universal_rules_ <= 4, overlay isolati
   assert.equal(tlRow.querySelector('.ag-br-tool-icon')?.getAttribute('data-tool-kind'), 'terminal-run', 'Delayed tool text must upgrade generic icon to terminal-run');
   fxCtrl.destroy();
 });
+
+test('R22 regression lock: Model Picker 4th effort tier is XHigh, every hand-written Borealis file <= 40 KB / 800 L, and Ch30 < 1,920,000 B', () => {
+  const fiberSrc = fs.readFileSync(path.join(ROOT, 'vendor', 'borealis', 'borealis-model-fiber.js'), 'utf8');
+  const pickerSrc = fs.readFileSync(path.join(ROOT, 'vendor', 'borealis', 'borealis-model-picker.js'), 'utf8');
+  const mfWin = { __agPrismBorealisModules: {} };
+  const mfCtx = vm.createContext({ window: mfWin, globalThis: mfWin, Map, Set, Array, Object, String, Boolean, Number, Math, RegExp });
+  mfCtx.globalThis = mfWin;
+  vm.runInContext(fiberSrc, mfCtx);
+  const effortLabels = mfWin.__agPrismBorealisModules.modelFiber?.EFFORT_LABELS;
+  assert.equal(effortLabels?.xhigh, 'XHigh', 'modelFiber EFFORT_LABELS.xhigh must be XHigh');
+  assert.match(pickerSrc, /EFFORT_LABELS\s*=[\s\S]*?xhigh:\s*'XHigh'/);
+  assert.equal(/EFFORT_LABELS[\s\S]{0,120}xhigh:\s*'Extra'/.test(pickerSrc), false, 'picker fallback must not truncate xhigh to Extra');
+
+  const borealisDir = path.join(ROOT, 'vendor', 'borealis');
+  const handWritten = fs.readdirSync(borealisDir).filter((f) => /\.(js|css)$/.test(f)).sort();
+  assert.ok(handWritten.length >= 24, 'Expected full set of hand-written Borealis JS/CSS modules');
+  for (const f of handWritten) {
+    const abs = path.join(borealisDir, f);
+    const buf = fs.readFileSync(abs);
+    const lines = buf.toString('utf8').split('\n').length;
+    assert.ok(buf.byteLength <= 40960, `${f} exceeded 40,960 B (${buf.byteLength} B)`);
+    assert.ok(lines <= 800, `${f} exceeded 800 lines (${lines} L)`);
+  }
+
+  const expr = ch30.buildThemePackChannel({ ...cdp.DEFAULT_CONFIG, themeId: 'borealis', borealisHomePreset: 'terracotta' }, { rootDir: ROOT, noCache: true });
+  const bytes = Buffer.byteLength(expr, 'utf8');
+  assert.ok(bytes < 1920000, `Ch30 themePack must stay < 1,920,000 B, got ${bytes} B`);
+});
