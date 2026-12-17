@@ -33,12 +33,9 @@ const SET_DLG = '#ag-br-qs-popover[data-open="true"],[data-ag-cs-settings-dlg="1
 const CLK_SYNC = `${TOGGLE_SEL},${ROW_SB},${ROW_PP},${PROJ_HDR},.${PP}proj-btn,${SET_SEL}`;
 const AUX_OPEN = Ts('toggle-aux-sidebar', 'toggle-overview-panel', 'side-question-toolbar-button', 'overview-panel-row-review-detail', 'changed-files-card-review', 'borealis-completion-badge');
 const WS_ATTRS = ['data-project-id', `${SS}drop-id`, `${SS}id`, 'data-workspace-id', 'data-path'];
-const TIME_RE = /^(?:刚刚|now|\d+\s*(?:s|m|h|d|w|mo|y|秒|分|分钟|小时|天|周|个月|年))$/i, RM_RE = /^(?:standard|ultra)$/;
+const TIME_RE = /^(?:刚刚|今天|昨天|now|just\s*now|today|yesterday|\d+\s*(?:s(?:ecs?|econds?)?|m(?:ins?|inutes?|os?)?|hrs?|hours?|days?|wks?|weeks?|months?|yrs?|years?|h|d|w|y|秒|分钟?|小时|天|周|星期|个月|月|年)(?:\s*(?:ago|前))?)$/i, RM_RE = /^(?:standard|ultra)$/;
 const TRANK = { none: 0, unread: 1, waiting: 2, running: 3, error: 4 };
-const ST_LBL = { thinking: ['正在思考', 'Thinking'], task: ['后台任务运行中', 'Running task'], approval: ['等待你的批准', 'Waiting for approval'], question: ['等待你的回复', 'Waiting for reply'], error: ['执行异常 · 点击查看', 'Needs attention'], 'done-unread': ['已完成 · 未读', 'Completed · Unread'], settling: ['正在收尾', 'Finishing up'] };
-const TIER_LBL = { running: ['运行中', 'Running'], waiting: ['待处理', 'Waiting'], error: ['异常', 'Error'], unread: ['未读', 'Unread'] };
-const SET_L = ['设置', 'Settings'];
-const RAIL_LBL = { 'new-conversation-button': ['新建会话', 'New conversation'], 'automations-button': ['自动化', 'Automations'], 'plugins-button': ['插件', 'Plugins'], 'settings-button': SET_L, 'open-settings-button': SET_L };
+const { S: ST_LBL, T: TIER_LBL, R: RAIL_LBL } = JSON.parse('{"S":{"thinking":["正在思考","Thinking"],"task":["后台任务运行中","Running task"],"approval":["等待你的批准","Waiting for approval"],"question":["等待你的回复","Waiting for reply"],"error":["执行异常 · 点击查看","Needs attention"],"done-unread":["已完成 · 未读","Completed · Unread"],"settling":["正在收尾","Finishing up"]},"T":{"running":["运行中","Running"],"waiting":["待处理","Waiting"],"error":["异常","Error"],"unread":["未读","Unread"]},"R":{"new-conversation-button":["新建会话","New conversation"],"automations-button":["自动化","Automations"],"plugins-button":["插件","Plugins"],"settings-button":["设置","Settings"],"open-settings-button":["设置","Settings"]}}');
 
 const S = (v) => String(v || ''), isFn = (v) => typeof v === 'function', nowMs = () => Date.now();
 const ga = (n, k) => n?.getAttribute?.(k) ?? null, g1 = (n, k) => ga(n, k) === '1', gt = (n, k) => ga(n, k) === 'true', gf = (n, k) => ga(n, k) === 'false';
@@ -176,10 +173,12 @@ function createIconsStatusController(doc, opts) {
   if (!row?.setAttribute) return;
   if (st && st !== 'idle') {
    sa(row, ROW_ACT, '1'); mRows.add(row);
-   for (const el of qsa(row, 'span,time')) {
-    if (!el || g1(el, ROW_TM) || el.children?.length > 0 || inEx(el, row) || cl(el, '.agy-row-shortcut-badge')) continue;
+   for (const el of qsa(row, `span,time,.${PP}pin`)) {
+    if (!el || g1(el, ROW_TM) || inEx(el, row) || cl(el, '.agy-row-shortcut-badge')) continue;
+    if (hasC(el, `${PP}pin`) || hasC(el, `${PP}conv-time`)) { sa(el, ROW_TM, '1'); mTms.add(el); continue; }
+    if (el.children?.length > 0) continue;
     const t = S(el.textContent).trim();
-    if (t && t.length <= 10 && TIME_RE.test(t)) { sa(el, ROW_TM, '1'); mTms.add(el); }
+    if (t && t.length <= 18 && TIME_RE.test(t)) { sa(el, ROW_TM, '1'); mTms.add(el); }
    }
   } else { s1(row, ROW_ACT, 0); mRows.delete(row); }
  };

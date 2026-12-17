@@ -246,29 +246,28 @@
   }
 
   function mkPe(L) {
-    const p = pal(L), E = '$Eear', Z = `:is(${E},.$Astar,.$As1,.$As2)`;
-    const R = (s) => `:host([data-pe-dock="right"]) ${s},$Eroot[data-pe-dock="right"] ${s}`, T = (s) => `:host([data-pe-dock="top"]) ${s},$Eroot[data-pe-dock="top"] ${s}`;
-    const ps = [`:host([${PP}="1"])`, ...['$Cwin-blur="1"', 'data-ag-borealis-motion="off"', '$Cmotion="off"', '$Cperf-mode="performance"'].map((a) => `:host-context(html[${a}])`), `$Eroot[${PP}="1"]`].map((x) => `${x} ${Z},${x} ${E}::before`).join(',');
+    const p = pal(L), Z = ':is($Eear,.$Astar,.$As1,.$As2)';
+    const ps = [':host([' + PP + '="1"])', ...['$Cwin-blur="1"', 'data-ag-borealis-motion="off"', '$Cmotion="off"', '$Cperf-mode="performance"'].map((a) => ':host-context(html[' + a + '])'), '$Eroot[' + PP + '="1"]'].map((x) => `${x} ${Z},${x} $Eear::before`).join(',');
     const rm = ':host-context(html:not([$Cignore-rm="1"]):not([data-ag-borealis-motion="full"]):not([$Cmotion="standard"]):not([$Cmotion="ultra"]))';
     return imp(p,
       '@keyframes agBrPeBreath{0%,100%{$escale(1);$r999px}50%{$escale(1.045);$r14px}}@keyframes agBrPeMorph{0%,100%{$r17px 14px 17px 14px;$escale(1)}50%{$r12px 17px 12px 17px;$escale(1.07)}}@keyframes agBrPeRing{0%,100%{$escale(.96);$o.48}50%{$escale(1.16);$o.9}}@keyframes agBrPeSpin{0%{$erotate(0deg) scale(1)}50%{$erotate(180deg) scale(.92)}100%{$erotate(360deg) scale(1)}}@keyframes agBrPeTwinkle{0%,100%{$o.45;$escale(.84)}50%{$o1;$escale(1.22)}}' +
-      `:host,:host([data-pe-theme]),$Eroot,$Eroot[data-pe-theme]{${vars(p, 'bg:sf|bg2:hi|sfc:sf|sheen:none|hov:hv|sel:wl|bdr:$t|bds:$t|bdh:$t|crs:$t|shd:e2|csh:e1|txt:i1|sec:i2|mut:i3', '--ag-prism-pe-')}}` +
-      `${R(`${E}-wrap`)}{left:calc(100% + 6px)$!;bottom:14px$!;$p0$!;gap:6px$!}${R('$Emenu')}{left:calc(100% + 46px)}` +
-      `${R(E)}{$Foverflow:visible$!;$w34px$!;$h34px$!;min-height:34px$!;$p0$!;$d$q$b^sf;$s^is;$c^i3;$o.84$!;$ktransform .28s $l,border-radius .28s $l,background-color .18s,color .18s,box-shadow .22s,opacity .18s$!}` +
+      ':host,:host([data-pe-theme]),$Eroot,$Eroot[data-pe-theme]{' + vars(p, 'bg:sf|bg2:hi|sfc:sf|sheen:none|hov:hv|sel:wl|bdr:$t|bds:$t|bdh:$t|crs:$t|shd:e2|csh:e1|txt:i1|sec:i2|mut:i3', '--ag-prism-pe-') + '}' +
+      ':host([data-pe-dock="right"]) $Eear-wrap,$Eroot[data-pe-dock="right"] $Eear-wrap{left:calc(100% + 6px)$!;bottom:14px$!;$p0$!;gap:6px$!}:host([data-pe-dock="right"]) $Emenu,$Eroot[data-pe-dock="right"] $Emenu{left:calc(100% + 46px)}' +
+      ':host([data-pe-dock="right"]) $Eear,$Eroot[data-pe-dock="right"] $Eear{$Foverflow:visible$!;$w34px$!;$h34px$!;min-height:34px$!;$p0$!;$d$q$b^sf;$s^is;$c^i3;$o.84$!;$ktransform .28s $l,border-radius .28s $l,background-color .18s,color .18s,box-shadow .22s,opacity .18s$!}' +
       '$Eear::before{content:""$!;position:absolute$!;inset:-2px$!;$rinherit$!;$b^pa;$o0$!;pointer-events:none$!;z-index:-1$!;$escale(.86);$kopacity .2s,transform .28s $l$!}' +
-      `${R(`${E}[data-pe-has-draft="1"][data-pe-state="idle"]`)}{$o1$!;$b^pb;$c^pi;$s^e1;$aagBrPeBreath 3.6s $g$!}` +
-      `${R(`${E}:is(:hover,:focus-visible,$X)`)}{$o1$!;$b^pb;$c^pi;$r13px$!;$s^e2;$etranslate3d(2px,-1px,0) scale(1.07)$!;$anone$!}` +
+      ':host([data-pe-dock="right"]) $Eear[data-pe-has-draft="1"][data-pe-state="idle"],$Eroot[data-pe-dock="right"] $Eear[data-pe-has-draft="1"][data-pe-state="idle"]{$o1$!;$b^pb;$c^pi;$s^e1;$aagBrPeBreath 3.6s $g$!}' +
+      ':host([data-pe-dock="right"]) $Eear:is(:hover,:focus-visible,$X),$Eroot[data-pe-dock="right"] $Eear:is(:hover,:focus-visible,$X){$o1$!;$b^pb;$c^pi;$r13px$!;$s^e2;$etranslate3d(2px,-1px,0) scale(1.07)$!;$anone$!}' +
       '$Eear:is(:hover,:focus-visible,$X)::before{$o.72$!;$escale(1.04)$!}' +
-      `${R(`${E}:active`)}{$etranslate3d(1px,0,0) scale(.94)$!;$r16px$!;transition-duration:80ms$!}${R(`${E}[$R]`)}{$o1$!;$b^pb;$c^pi;$s^e2;$aagBrPeMorph 1.8s $g$!}` +
-      `${E}[$R]::before{$o.78$!;$aagBrPeRing 1.8s $g$!}${T(E)}{$F$h28px$!;$p0 11px$!;$d$q$b^sf;$s^e1;$c^i2;$o.94$!}` +
-      `${T(`${E}:is(:hover,[data-pe-has-draft="1"],[$R])`)}{$b^pb;$c^pi;$o1$!}$Eundo{$d$q$b^sf;$s^e1;$c^i2}` +
+      ':host([data-pe-dock="right"]) $Eear:active,$Eroot[data-pe-dock="right"] $Eear:active{$etranslate3d(1px,0,0) scale(.94)$!;$r16px$!;transition-duration:80ms$!}:host([data-pe-dock="right"]) $Eear[$R],$Eroot[data-pe-dock="right"] $Eear[$R]{$o1$!;$b^pb;$c^pi;$s^e2;$aagBrPeMorph 1.8s $g$!}' +
+      '$Eear[$R]::before{$o.78$!;$aagBrPeRing 1.8s $g$!}:host([data-pe-dock="top"]) $Eear,$Eroot[data-pe-dock="top"] $Eear{$F$h28px$!;$p0 11px$!;$d$q$b^sf;$s^e1;$c^i2;$o.94$!}' +
+      ':host([data-pe-dock="top"]) $Eear:is(:hover,[data-pe-has-draft="1"],[$R]),$Eroot[data-pe-dock="top"] $Eear:is(:hover,[data-pe-has-draft="1"],[$R]){$b^pb;$c^pi;$o1$!}$Eundo{$d$q$b^sf;$s^e1;$c^i2}' +
       '.$Astar{$w17px$!;$h17px$!;fill:currentColor$!;stroke:none$!;display:block$!;flex:none$!;overflow:visible$!;$anone$!}.$As1{transform-origin:10px 10px;$ktransform .3s $l}.$As2{transform-origin:15.8px 4.6px;$o.58;$ktransform .34s $l,opacity .2s}' +
       '$Eear:hover .$As1{$erotate(14deg) scale(1.06)}$Eear:hover .$As2{$escale(1.24) rotate(-18deg);$o1}$Eear[$R] .$As1{$aagBrPeSpin 2.2s cubic-bezier(.45,0,.55,1) infinite$!}$Eear[$R] .$As2{$aagBrPeTwinkle 1.1s $g$!;$o1$!}' +
-      `$Emenu,$Epanel,$Etoast{$doutline:0$!;$b^sf;$f$s^e2;$c^i1}$Emenu,$Epanel{$y}$Emi{$z$d}$Esep{$o.12$!}` +
-      `$Esw{$d$b^hi}$Esw::after{$b^sf;$s0 1px 2px #00000038$!}$Emi[data-on="1"] $Esw{$b^i1}$Emi[data-on="1"] $Esw::after{$b^cv}` +
-      `$Epreview,$Ebtn,$Enotice{$d$b^wl;$z$c^i1}$Eerr{$d$b^cs;$c^cr;$z}$Epri{$d$q$b^i1;$c^sf;$j600$!}` +
-      `@media (max-width:1080px){${R(`${E}-wrap`)}{left:auto$!;right:10px$!;top:-38px$!;bottom:auto$!}${R('$Emenu')}{left:auto$!;right:0$!;bottom:calc(100% + 44px)$!}${R('$Eundo')}{left:auto$!;right:calc(100% + 6px)$!;top:5px$!}}` +
-      `${ps}{$anone$!;$knone$!}@media (prefers-reduced-motion:reduce){${rm} ${Z},${rm} ${E}::before{$anone$!;$knone$!}}`
+      '$Emenu,$Epanel,$Etoast{$doutline:0$!;$b^sf;$f$s^e2;$c^i1}$Emenu,$Epanel{$y}$Emi{$z$d}$Esep{$o.12$!}' +
+      '$Esw{$d$b^hi}$Esw::after{$b^sf;$s0 1px 2px #00000038$!}$Emi[data-on="1"] $Esw{$b^i1}$Emi[data-on="1"] $Esw::after{$b^cv}' +
+      '$Epreview,$Ebtn,$Enotice{$d$b^wl;$z$c^i1}$Eerr{$d$b^cs;$c^cr;$z}$Epri{$d$q$b^i1;$c^sf;$j600$!}' +
+      '@media (max-width:1080px){:host([data-pe-dock="right"]) $Eear-wrap,$Eroot[data-pe-dock="right"] $Eear-wrap{left:auto$!;right:10px$!;top:-38px$!;bottom:auto$!}:host([data-pe-dock="right"]) $Emenu,$Eroot[data-pe-dock="right"] $Emenu{left:auto$!;right:0$!;bottom:calc(100% + 44px)$!}:host([data-pe-dock="right"]) $Eundo,$Eroot[data-pe-dock="right"] $Eundo{left:auto$!;right:calc(100% + 6px)$!;top:5px$!}}' +
+      ps + '{$anone$!;$knone$!}@media (prefers-reduced-motion:reduce){' + rm + ' ' + Z + ',' + rm + ' $Eear::before{$anone$!;$knone$!}}'
     );
   }
 

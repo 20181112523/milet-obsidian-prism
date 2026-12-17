@@ -16,22 +16,8 @@
   const sa = (e, m) => { if (m) for (const k in m) e.setAttribute(k, String(m[k])); return e; };
   const ce = (d, t, m) => sa(d.createElement(t), m);
 
-  const mkT = (ax, sc, wb, sp, ch, inn, rm, sk, ab, sh, dm) => ({ ax, sc, wb, sp, ch, inn, rm, sk, ab, sh, dm });
-  const TARGETS = {
-    idle: mkT(1, 0.94, 0, 0.05, 0.3, 0, 0, 0, 0, 0, 1),
-    ready: mkT(1, 1.04, 0.2, 0.8, 1.24, 0.44, 1.26, 0.4, 0.72, 0.08, 0),
-    voice: mkT(1, 1.04, 0.44, 1.25, 1.26, 0.46, 1.24, 0.38, 0.76, 0.16, 0),
-    running: mkT(1, 1, 0.72, 1.45, 1.24, 0.42, 1.2, 0.36, 0.78, 0.22, 0),
-    steer: mkT(1.38, 1.02, 0.54, 1.85, 1.28, 0.44, 1.18, 0.38, 0.85, 0.34, 0),
-    waiting: mkT(1, 0.96, 0.05, 0.22, 0.64, 0.16, 0.38, 0.1, 0.16, 0.05, 0.34),
-    settling: mkT(1, 0.92, 0, 0.08, 0.35, 0.02, 0.05, 0, 0.02, 0, 0.96),
-  };
-  const PALETTES = { light: ['#246BFD', '#FF3D7F', '#FFBD14', '#00DC9C'], dark: ['#3B8BFF', '#FF5495', '#FFD22E', '#19F0B2'] };
-  const DORMANT_WS = { light: ['#DFE3EC', '#CED4E0'], dark: ['#3A3D47', '#4A4E5B'] };
-  const DORMANT_HOME = {
-    light: { terracotta: ['#ECDAD0', '#DFC7B8'], porcelain: ['#D7E2F4', '#C4D4EE'], lilac_mint: ['#E0D7FA', '#CBE5DC'], deep_night: ['#2E3B61', '#3D4F80'] },
-    dark: { terracotta: ['#3E312D', '#4E3E38'], porcelain: ['#2A344B', '#374461'], lilac_mint: ['#332C4A', '#42395E'], deep_night: ['#2E3B61', '#3D4F80'] },
-  };
+  const TARGETS = JSON.parse('{"idle":{"ax":1,"sc":0.94,"wb":0,"sp":0.05,"ch":0.3,"inn":0,"rm":0,"sk":0,"ab":0,"sh":0,"dm":1},"ready":{"ax":1,"sc":1.04,"wb":0.2,"sp":0.8,"ch":1.24,"inn":0.44,"rm":1.26,"sk":0.4,"ab":0.72,"sh":0.08,"dm":0},"voice":{"ax":1,"sc":1.04,"wb":0.44,"sp":1.25,"ch":1.26,"inn":0.46,"rm":1.24,"sk":0.38,"ab":0.76,"sh":0.16,"dm":0},"running":{"ax":1,"sc":1,"wb":0.72,"sp":1.45,"ch":1.24,"inn":0.42,"rm":1.2,"sk":0.36,"ab":0.78,"sh":0.22,"dm":0},"steer":{"ax":1.38,"sc":1.02,"wb":0.54,"sp":1.85,"ch":1.28,"inn":0.44,"rm":1.18,"sk":0.38,"ab":0.85,"sh":0.34,"dm":0},"waiting":{"ax":1,"sc":0.96,"wb":0.05,"sp":0.22,"ch":0.64,"inn":0.16,"rm":0.38,"sk":0.1,"ab":0.16,"sh":0.05,"dm":0.34},"settling":{"ax":1,"sc":0.92,"wb":0,"sp":0.08,"ch":0.35,"inn":0.02,"rm":0.05,"sk":0,"ab":0.02,"sh":0,"dm":0.96}}');
+  const { P: PALETTES, W: DORMANT_WS, H: DORMANT_HOME } = JSON.parse('{"P":{"light":["#246BFD","#FF3D7F","#FFBD14","#00DC9C"],"dark":["#3B8BFF","#FF5495","#FFD22E","#19F0B2"]},"W":{"light":["#DFE3EC","#CED4E0"],"dark":["#3A3D47","#4A4E5B"]},"H":{"light":{"terracotta":["#ECDAD0","#DFC7B8"],"porcelain":["#D7E2F4","#C4D4EE"],"lilac_mint":["#E0D7FA","#CBE5DC"],"deep_night":["#2E3B61","#3D4F80"]},"dark":{"terracotta":["#3E312D","#4E3E38"],"porcelain":["#2A344B","#374461"],"lilac_mint":["#332C4A","#42395E"],"deep_night":["#2E3B61","#3D4F80"]}}}');
 
   const VS = '#version 300 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.-1.,0.,1.);}';
   const FS = '#version 300 es\nprecision highp float;precision highp int;\nuniform vec2 uR,uRc;uniform vec3 uL[4],uDL[2];\nuniform float uP,uD,uS,uAX,uW,uC,uSh,uI,uRm,uSp,uAb,uG,uSq,uRR,uRA;\nout vec4 O;\nconst float TAU=6.2831853,RAD=' + RAD.toFixed(4) + ',RMAX=' + RMAX.toFixed(5) + ';\n' +
@@ -115,20 +101,14 @@
 
   const sv = (doc, tag, attrs) => (typeof doc.createElementNS !== 'function' ? doc.createElement('span') : sa(doc.createElementNS(SVG_NS, tag), attrs));
 
+  const GLYPH_SPECS = JSON.parse('[["arrow",16,0,[["path",{"d":"M9 13.75V4.45","stroke":"#fff","stroke-width":2.15,"stroke-linecap":"round"}],["path",{"d":"M5.15 8.15L9 4.2L12.85 8.15","stroke":"#fff","stroke-width":2.15,"stroke-linecap":"round","stroke-linejoin":"round"}]]],["voice",16,0,[["rect",{"class":"ag-br-voice-bar ag-br-vb1","x":3.35,"y":6.1,"width":2.35,"height":5.8,"rx":1.18,"fill":"#fff"}],["rect",{"class":"ag-br-voice-bar ag-br-vb2","x":7.82,"y":3.6,"width":2.35,"height":10.8,"rx":1.18,"fill":"#fff"}],["rect",{"class":"ag-br-voice-bar ag-br-vb3","x":12.3,"y":6.1,"width":2.35,"height":5.8,"rx":1.18,"fill":"#fff"}]]],["stop",16,0,[["rect",{"x":5,"y":5,"width":8,"height":8,"rx":2.15,"fill":"#fff"}]]],["steer",21,"0 0 22 18",[["path",{"d":"M3.2 6.8H8.4","stroke":"#fff","stroke-width":2.05,"stroke-linecap":"round"}],["path",{"d":"M3.2 11.2H6.9","stroke":"#fff","stroke-width":2.05,"stroke-linecap":"round"}],["path",{"d":"M14.7 13.4V4.75","stroke":"#fff","stroke-width":2.05,"stroke-linecap":"round"}],["path",{"d":"M11.6 7.85L14.7 4.55L17.8 7.85","stroke":"#fff","stroke-width":2.05,"stroke-linecap":"round","stroke-linejoin":"round"}]]],["waiting",16,0,[["circle",{"class":"ag-br-wait-dot ag-br-wait-d1","cx":4.5,"cy":9,"r":1.5,"fill":"#fff"}],["circle",{"class":"ag-br-wait-dot ag-br-wait-d2","cx":9,"cy":9,"r":1.5,"fill":"#fff"}],["circle",{"class":"ag-br-wait-dot ag-br-wait-d3","cx":13.5,"cy":9,"r":1.5,"fill":"#fff"}]]],["check",16,0,[["path",{"d":"M4.5 9.35L7.6 12.4L13.65 6.05","stroke":"#fff","stroke-width":2.2,"stroke-linecap":"round","stroke-linejoin":"round"}]]]]');
   function buildGlyphLayer(doc) {
     const layer = ap(ce(doc, 'span', { class: 'ag-br-orb-glyph-layer', 'aria-hidden': 'true' }), ce(doc, 'span', { class: 'ag-br-orb-scrim' }));
-    const addG = (cls, w, vb, nodes) => {
-      const g = sv(doc, 'svg', { class: `ag-br-orb-glyph ${cls}`, width: w, height: 16, viewBox: vb || '0 0 18 18', fill: 'none' });
+    for (const [cls, w, vb, nodes] of GLYPH_SPECS) {
+      const g = sv(doc, 'svg', { class: `ag-br-orb-glyph ag-br-orb-g-${cls}`, width: w, height: 16, viewBox: vb || '0 0 18 18', fill: 'none' });
       for (let i = 0; i < nodes.length; i += 1) ap(g, sv(doc, nodes[i][0], nodes[i][1]));
       ap(layer, g);
-    };
-    const st = (sw, lj) => ({ stroke: '#fff', 'stroke-width': sw, 'stroke-linecap': 'round', ...(lj ? { 'stroke-linejoin': 'round' } : {}) });
-    addG('ag-br-orb-g-arrow', 16, 0, [['path', { d: 'M9 13.75V4.45', ...st(2.15) }], ['path', { d: 'M5.15 8.15L9 4.2L12.85 8.15', ...st(2.15, 1) }]]);
-    addG('ag-br-orb-g-voice', 16, 0, [[1, 3.35, 6.1, 5.8], [2, 7.82, 3.6, 10.8], [3, 12.3, 6.1, 5.8]].map(([i, x, y, h]) => ['rect', { class: `ag-br-voice-bar ag-br-vb${i}`, x, y, width: 2.35, height: h, rx: 1.18, fill: '#fff' }]));
-    addG('ag-br-orb-g-stop', 16, 0, [['rect', { x: 5, y: 5, width: 8, height: 8, rx: 2.15, fill: '#fff' }]]);
-    addG('ag-br-orb-g-steer', 21, '0 0 22 18', [['path', { d: 'M3.2 6.8H8.4', ...st(2.05) }], ['path', { d: 'M3.2 11.2H6.9', ...st(2.05) }], ['path', { d: 'M14.7 13.4V4.75', ...st(2.05) }], ['path', { d: 'M11.6 7.85L14.7 4.55L17.8 7.85', ...st(2.05, 1) }]]);
-    addG('ag-br-orb-g-waiting', 16, 0, [[1, 4.5], [2, 9], [3, 13.5]].map(([i, cx]) => ['circle', { class: `ag-br-wait-dot ag-br-wait-d${i}`, cx, cy: 9, r: 1.5, fill: '#fff' }]));
-    addG('ag-br-orb-g-check', 16, 0, [['path', { d: 'M4.5 9.35L7.6 12.4L13.65 6.05', ...st(2.2, 1) }]]);
+    }
     return layer;
   }
 

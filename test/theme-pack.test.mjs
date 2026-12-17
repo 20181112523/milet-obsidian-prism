@@ -2146,6 +2146,7 @@ test('Round 2 fixes: R2-12a/12b Orb running-lock & Voice standby, R2-13 theme po
       set id(v) { _a.set('id', String(v)); },
       get className() { return _a.get('class') || ''; },
       set className(v) { _a.set('class', String(v)); },
+      classList: { contains: (c) => String(_a.get('class') || '').split(/\s+/).includes(c) },
       get attributes() { return [..._a].map(([name, value]) => ({ name, value })); },
       getAttribute(k) { return _a.get(k) ?? null; },
       setAttribute(k, v) { _a.set(k, String(v)); if (k === 'hidden') this.hidden = true; },
@@ -2383,6 +2384,7 @@ test('Round 3 fixes: B1 pv-rail macro, B2/B3 client+orb sync & silent voice, U2b
       set id(v) { _a.set('id', String(v)); },
       get className() { return _a.get('class') || ''; },
       set className(v) { _a.set('class', String(v)); },
+      classList: { contains: (c) => String(_a.get('class') || '').split(/\s+/).includes(c) },
       get children() { return this._kids; },
       get firstChild() { return this._kids[0] || null; },
       get lastChild() { return this._kids[this._kids.length - 1] || null; },
@@ -2543,7 +2545,9 @@ test('Round 3 fixes: B1 pv-rail macro, B2/B3 client+orb sync & silent voice, U2b
   const filtBtn = mkNode('button', { 'data-testid': 'conversation-filter-button' });
   const menuWrap = mkNode('div', { role: 'menu' });
   const menuItem = mkNode('div', { role: 'menuitem', 'aria-label': 'Archive' }); menuItem.appendChild(mkNode('svg')); menuWrap.appendChild(menuItem);
-  [setNav, ovPanel, sbTog, gemBtn, srchBtn, filtBtn, menuWrap].forEach((x) => ikBody.appendChild(x));
+  const ppProjBtn = mkNode('button', { class: 'ag-prism-part-proj-btn', 'aria-expanded': 'true' });
+  const ppProjIcon = mkNode('span', { class: 'ag-prism-part-proj-icon' }); ppProjIcon.appendChild(mkNode('svg')); ppProjBtn.appendChild(ppProjIcon);
+  [setNav, ovPanel, sbTog, gemBtn, srchBtn, filtBtn, menuWrap, ppProjBtn].forEach((x) => ikBody.appendChild(x));
   const ikDoc = { documentElement: mkNode('html'), body: ikBody, createElement: (t) => mkNode(t), createElementNS: (_n, t) => mkNode(t), querySelectorAll: (s) => ikBody.querySelectorAll(s), querySelector: (s) => ikBody.querySelector(s) };
   const ikWin = { document: ikDoc, __agPrismBorealisModules: {} };
   const ikCtx = vm.createContext({ window: ikWin, globalThis: ikWin, document: ikDoc, Object, Array, Set, Map, String, Boolean, Number, RegExp });
@@ -2553,11 +2557,111 @@ test('Round 3 fixes: B1 pv-rail macro, B2/B3 client+orb sync & silent voice, U2b
   ik.sync('light');
   const getSz = (host) => host.querySelector('svg[data-ag-br-kit-svg="1"]')?.getAttribute('width');
   assert.equal(getSz(setItem), '19', 'settings nav icon must be 19px');
-  assert.equal(getSz(ovRow), '18', 'overview row icon must be 18px');
+  assert.equal(getSz(ovRow), '17', 'overview row icon must be 17px');
   assert.equal(getSz(sbTog), '18', 'sidebar toggle icon must be 18px');
   assert.equal(getSz(gemBtn), '19', 'topbar prism gem icon must be 19px');
   assert.equal(getSz(srchBtn), '17', 'sidebar search icon must be 17px');
   assert.equal(getSz(filtBtn), '16', 'filter icon must be 16px');
   assert.equal(getSz(menuItem), '18', 'context menu item icon must be 18px');
+  assert.equal(getSz(ppProjIcon), '17', 'Ch17 project folder icon must match native 17px');
+  assert.equal(ppProjIcon.getAttribute('data-ag-br-proj-open'), '1', 'Ch17 project folder icon must track aria-expanded');
   ik.destroy();
+
+  // 5) R4: borealis-icons-status tags localized timestamps (<= 18 chars) & Ch17 pin under active status
+  const isSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-icons-status.js'), 'utf8');
+  const sbBody = mkNode('div');
+  const natRow = mkNode('div', { 'data-testid': 'conversation-row-sidebar', 'data-ag-cs-row-running': '1' });
+  const natTm = mkNode('span'); natTm.textContent = '12 mins ago';
+  const natSp = mkNode('span', { 'data-testid': 'status-loading-spinner' });
+  natRow.appendChild(natTm); natRow.appendChild(natSp);
+  const ppRow = mkNode('button', { class: 'ag-prism-part-conv-row', 'data-ag-pp-waiting': '1' });
+  const ppMeta = mkNode('span', { class: 'ag-prism-part-conv-meta' });
+  const ppPin = mkNode('span', { class: 'ag-prism-part-pin' }); ppPin.appendChild(mkNode('svg'));
+  const ppTm = mkNode('span', { class: 'ag-prism-part-conv-time' }); ppTm.textContent = 'Yesterday';
+  ppMeta.appendChild(ppPin); ppMeta.appendChild(ppTm); ppRow.appendChild(ppMeta);
+  sbBody.appendChild(natRow); sbBody.appendChild(ppRow);
+  const isDoc = { documentElement: mkNode('html'), body: sbBody, createElement: (t) => mkNode(t), createElementNS: (_n, t) => mkNode(t), querySelectorAll: (s) => sbBody.querySelectorAll(s), querySelector: (s) => sbBody.querySelector(s), addEventListener() {}, removeEventListener() {} };
+  const isWin = {
+    document: isDoc,
+    __agPrismBorealisModules: {},
+    __agPrismBorealisKitEngine: {
+      SidebarStatusEngine: class {
+        constructor() { this.m = new Map(); }
+        registerThread(id, slot) { this.m.set(id, { state: 'idle', slotEl: slot }); }
+        getThreadState(id) { return this.m.get(id)?.state || 'idle'; }
+        setThreadState(id, st) { const r = this.m.get(id); if (r) r.state = st; }
+        beginSettle() {}
+        setTheme() {}
+        setSuspended() {}
+        syncRafLoop() {}
+        refreshReducedMotion() {}
+        destroyAll() {}
+      },
+    },
+    addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout,
+  };
+  const isCtx = vm.createContext({ window: isWin, globalThis: isWin, document: isDoc, Object, Array, Set, Map, WeakMap, String, Boolean, Number, Math, Date, RegExp, setTimeout, clearTimeout });
+  isCtx.globalThis = isWin;
+  vm.runInContext(isSrc, isCtx);
+  const stCtrl = isWin.__agPrismBorealisModules.createIconsStatusController(isDoc, { isSuspended: () => false });
+  stCtrl.sync('light', false);
+  assert.equal(natRow.getAttribute('data-ag-br-row-active-status'), '1');
+  assert.equal(natTm.getAttribute('data-ag-br-row-time'), '1', 'localized "12 mins ago" timestamp must be tagged for hiding');
+  assert.equal(ppRow.getAttribute('data-ag-br-row-active-status'), '1');
+  assert.equal(ppTm.getAttribute('data-ag-br-row-time'), '1', 'Ch17 conv time must be tagged under waiting state');
+  assert.equal(ppPin.getAttribute('data-ag-br-row-time'), '1', 'Ch17 pin inside conv-meta must be tagged to prevent crowding');
+  stCtrl.destroy();
+
+  // 6) R4: conversation-fx mounts 18x18 3-state Todo glyphs (SidebarStatusEngine arc / 8-scallop done / hollow pending) & stops idle arc
+  const cfxSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-conversation-fx.js'), 'utf8');
+  const cvBody = mkNode('div');
+  const cvWrap = mkNode('div', { 'data-testid': 'conversation-view' });
+  const planCard = mkNode('div', { 'data-testid': 'step-plan-card' });
+  const tdDone = mkNode('div', { 'data-testid': 'step-plan-item', 'data-status': 'done' });
+  const tdRun = mkNode('div', { 'data-testid': 'step-plan-item', 'data-status': 'in_progress' });
+  const tdPend = mkNode('div', { 'data-testid': 'step-plan-item', 'data-status': 'pending' });
+  [tdDone, tdRun, tdPend].forEach((n) => { n.appendChild(mkNode('svg')); planCard.appendChild(n); });
+  cvWrap.appendChild(planCard); cvBody.appendChild(cvWrap);
+  const cfxDoc = { documentElement: mkNode('html'), body: cvBody, createElement: (t) => mkNode(t), createElementNS: (_n, t) => mkNode(t), querySelectorAll: (s) => cvBody.querySelectorAll(s), querySelector: (s) => cvBody.querySelector(s) };
+  const engCalls = [];
+  let engInst = null;
+  const cfxWin = {
+    document: cfxDoc,
+    __agPrismBorealisModules: {},
+    __agPrismBorealisKitEngine: {
+      SidebarStatusEngine: class {
+        constructor() { this.entries = new Map(); engInst = this; }
+        registerThread(id, el, st) { this.entries.set(id, { slotEl: el, state: st }); engCalls.push(['reg', id, st]); }
+        setThreadState(id, st) { const r = this.entries.get(id); if (r) r.state = st; engCalls.push(['set', id, st]); }
+        clearSettleTimer() {}
+        syncRafLoop() { engCalls.push(['syncRaf', this.entries.size]); }
+        setTheme() {}
+        refreshReducedMotion() {}
+        destroy() { engCalls.push(['destroy']); this.entries.clear(); }
+      },
+    },
+    setTimeout, clearTimeout,
+  };
+  const cfxCtx = vm.createContext({ window: cfxWin, globalThis: cfxWin, document: cfxDoc, Object, Array, Set, Map, WeakMap, WeakSet, String, Boolean, Number, Math, Date, RegExp, setTimeout, clearTimeout });
+  cfxCtx.globalThis = cfxWin;
+  vm.runInContext(cfxSrc, cfxCtx);
+  const cfx = cfxWin.__agPrismBorealisModules.createConversationFxController(cfxDoc, { isSuspended: () => false });
+  cfx.sync('light', false);
+  assert.equal(tdDone.getAttribute('data-ag-br-todo-managed'), '1');
+  assert.equal(tdDone.querySelector('.ag-br-todo-glyph')?.getAttribute('data-ag-br-todo-state'), 'done');
+  assert.equal(tdDone.querySelectorAll('.ag-br-todo-glyph svg path').length, 2, 'done glyph must contain 8-scallop path + white checkmark path');
+  assert.equal(tdRun.querySelector('.ag-br-todo-glyph')?.getAttribute('data-ag-br-todo-state'), 'in_progress');
+  assert.ok(tdRun.querySelector('.ag-br-todo-arc'), 'in_progress must mount SidebarStatusEngine arc host');
+  assert.equal(engInst.entries.size, 1);
+  assert.equal(tdPend.querySelector('.ag-br-todo-glyph')?.getAttribute('data-ag-br-todo-state'), 'pending');
+  const pendRect = tdPend.querySelector('.ag-br-todo-glyph svg rect');
+  assert.equal(pendRect?.getAttribute('width'), '18.2', 'pending superellipse must match unified 15px visual diameter');
+  assert.equal(pendRect?.getAttribute('fill-opacity'), '0.06', 'pending glyph must have subtle ceramic inner tint');
+  // Transition in_progress -> done unregisters engine entry and halts rAF immediately
+  tdRun.setAttribute('data-status', 'done');
+  cfx.sync('light', false);
+  assert.equal(tdRun.querySelector('.ag-br-todo-glyph')?.getAttribute('data-ag-br-todo-state'), 'done');
+  assert.equal(engInst.entries.size, 0, 'completed todo item must unregister from SidebarStatusEngine with 0 idle rAF');
+  cfx.destroy();
+  assert.equal(tdDone.getAttribute('data-ag-br-todo-managed'), null);
 });
