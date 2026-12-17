@@ -1116,3 +1116,411 @@ test('Wave 5.5 Sol P1 regression lock: dark cold-boot home polarity, slim >body 
     assert.equal(css.includes('body:not([data-has-browser-hole="true"])'), false, `${fname} must NOT use body:not([data-has-browser-hole="true"]) ancestor wrapper`);
   }
 });
+
+test('R21 Final-P2-2 regression lock: CSS universal_rules_ <= 4, overlay isolation, light syntax !important, Ch27 gallery exemption, and Z_OV/delayed-card behavior', () => {
+  const { minifyCss } = require('../src/compiler/css-pack.cjs');
+  const readBorealis = (name) => fs.readFileSync(path.join(ROOT, 'vendor', 'borealis', name), 'utf8');
+
+  // 1) Blink universal_rules_ regression guard across all 8 Borealis CSS modules (rightmost :is/:where + multi-parent kPseudoParent <= 4)
+  const splitTop = (str, sep) => {
+    const out = [];
+    let start = 0, p = 0, br = 0;
+    for (let i = 0; i < str.length; i += 1) {
+      const c = str[i];
+      if (c === '(') p += 1;
+      else if (c === ')') p = Math.max(0, p - 1);
+      else if (c === '[') br += 1;
+      else if (c === ']') br = Math.max(0, br - 1);
+      else if (c === sep && p === 0 && br === 0) { out.push(str.slice(start, i).trim()); start = i + 1; }
+    }
+    out.push(str.slice(start).trim());
+    return out.filter(Boolean);
+  };
+  const rightmostCompound = (sel) => {
+    let last = -1, p = 0, br = 0;
+    for (let i = 0; i < sel.length; i += 1) {
+      const c = sel[i];
+      if (c === '(') p += 1;
+      else if (c === ')') p = Math.max(0, p - 1);
+      else if (c === '[') br += 1;
+      else if (c === ']') br = Math.max(0, br - 1);
+      else if (p === 0 && br === 0 && (c === ' ' || c === '>' || c === '+' || c === '~')) last = i;
+    }
+    return sel.slice(last + 1).trim();
+  };
+  const countUniversalBucket = (css) => {
+    const s = minifyCss(css).replace(/\/\*[\s\S]*?\*\//g, '').replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""');
+    const hits = [];
+    const walk = (str, parentSels) => {
+      let i = 0;
+      const ownDecls = [];
+      while (i < str.length) {
+        let j = i, p = 0, br = 0;
+        while (j < str.length) {
+          const ch = str[j];
+          if (ch === '(') p += 1;
+          else if (ch === ')') p = Math.max(0, p - 1);
+          else if (ch === '[') br += 1;
+          else if (ch === ']') br = Math.max(0, br - 1);
+          else if (p === 0 && br === 0 && (ch === '{' || ch === ';')) break;
+          j += 1;
+        }
+        if (j >= str.length) {
+          const tail = str.slice(i).trim();
+          if (/^[a-zA-Z_-][a-zA-Z0-9_-]*\s*:/.test(tail)) ownDecls.push(tail);
+          break;
+        }
+        const head = str.slice(i, j).trim();
+        if (str[j] === ';') {
+          if (/^[a-zA-Z_-][a-zA-Z0-9_-]*\s*:/.test(head)) ownDecls.push(head);
+          i = j + 1;
+          continue;
+        }
+        let k = j + 1, bd = 1;
+        while (k < str.length && bd > 0) {
+          if (str[k] === '{') bd += 1;
+          else if (str[k] === '}') bd -= 1;
+          k += 1;
+        }
+        const body = str.slice(j + 1, k - 1);
+        if (/^@(?:media|supports|layer|container|scope|document)/i.test(head)) {
+          walk(body, parentSels);
+        } else if (!/^@/i.test(head)) {
+          const sels = splitTop(head, ',');
+          const childDecls = walk(body, sels);
+          if (childDecls.length > 0) {
+            for (const sel of sels) {
+              const rm = rightmostCompound(sel);
+              let top = '', p2 = 0, br2 = 0;
+              for (let m = 0; m < rm.length; m += 1) {
+                const c = rm[m];
+                if (c === '[') { if (p2 === 0 && br2 === 0) top += '['; br2 += 1; }
+                else if (c === ']') { br2 = Math.max(0, br2 - 1); if (p2 === 0 && br2 === 0) top += ']'; }
+                else if (c === '(') p2 += 1;
+                else if (c === ')') p2 = Math.max(0, p2 - 1);
+                else if (p2 === 0 && br2 === 0) top += c;
+              }
+              const hasKey = /(?:^|\s)[a-zA-Z_]|[#.\[]/.test(top.replace(/::?[a-zA-Z0-9_-]+/g, ''));
+              const bareIs = !hasKey && /:is\(|:where\(/.test(rm) && !rm.includes('&');
+              const multiParentAmp = Boolean(parentSels && parentSels.length > 1 && rm.includes('&') && !hasKey);
+              if (bareIs || multiParentAmp) hits.push({ sel, rm, bareIs, multiParentAmp });
+            }
+          }
+        }
+        i = k;
+      }
+      return ownDecls;
+    };
+    walk(s, null);
+    return hits;
+  };
+  const cssFiles = fs.readdirSync(path.join(ROOT, 'vendor', 'borealis')).filter((f) => f.endsWith('.css')).sort();
+  assert.equal(cssFiles.length, 8, 'Expected all 8 Borealis CSS modules');
+  let totalUniversal = 0;
+  for (const f of cssFiles) totalUniversal += countUniversalBucket(readBorealis(f)).length;
+  assert.ok(totalUniversal <= 4, `Expected total rightmost :is / multi-parent kPseudoParent across 8 CSS files <= 4, got ${totalUniversal}`);
+  assert.equal(countUniversalBucket(readBorealis('borealis-styles-workspace.css')).length, 0);
+
+  // 2) Third-party plugin overlay & dialog isolation (:not([data-ag-ext-plugin="1"]))
+  const hostNativeCss = readBorealis('borealis-styles-host-native.css');
+  for (const pat of [
+    '.agy-overlay:not([data-testid="model-selector-panel"],[data-ag-ext-plugin="1"])',
+    '.surface-glass:not([data-testid="model-selector-panel"],[data-ag-ext-plugin="1"])',
+    '[role="menu"]:not([data-ag-ext-plugin="1"])',
+    '[role="listbox"]:not(.ag-br-mp-sheet-top,[data-testid="model-selector-panel"],[data-ag-ext-plugin="1"])',
+    '[data-radix-menu-content]:not([data-ag-ext-plugin="1"])',
+    '[data-testid="context-menu-popup"]:not([data-ag-ext-plugin="1"])',
+    '[data-hover-card-popup]:not([data-ag-ext-plugin="1"])',
+    '.agy-dialog:not([data-ag-ext-plugin="1"])',
+    'div[role="dialog"]:not(.agy-overlay,[data-ag-ext-plugin="1"])',
+    '[role="alertdialog"]:not([data-ag-ext-plugin="1"])',
+  ]) {
+    assert.ok(hostNativeCss.includes(pat), `host-native.css must retain ${pat}`);
+  }
+
+  // 3) Light/Dark Review Diff syntax !important seal + Ch27 gallery button exemption
+  const tokensCss = readBorealis('borealis-styles-tokens.css');
+  const workspaceCss = readBorealis('borealis-styles-workspace.css');
+  assert.match(tokensCss, /&:is\(\[data-ag-borealis-polarity="light"\],\[data-ag-cs-theme="light"\],\.theme-light\)\{&>body,\.theme-dark,\.theme-light\{[^}]*--code-foreground:#1e293b!important[^}]*--syntax-keyword:#0a4da2!important[^}]*\}\}/);
+  assert.match(tokensCss, /&:is\(\[data-ag-borealis-polarity="dark"\],\[data-ag-cs-theme="dark"\]\)\{&>body,\.theme-light,\.theme-dark\{[^}]*--code-foreground:#d7ba7d!important[^}]*--syntax-keyword:#78c8ff!important[^}]*\}\}/);
+  assert.ok(hostNativeCss.includes('.token.keyword{color:var(--syntax-keyword)!important}'));
+  assert.ok(hostNativeCss.includes('.token.punctuation{color:var(--syntax-punctuation)!important}'));
+  assert.ok(hostNativeCss.includes('.token.macro,.token.title,.token.important{color:var(--syntax-regex)!important}'));
+  assert.ok(hostNativeCss.includes('.code-line code,.code-block code,.code-block pre{text-shadow:none!important}'));
+  assert.ok(workspaceCss.includes('&>div:not([data-ag-prism-theme-pack-owned="1"]):not([data-ag-owned="1"]):not(.ag-cf-gallery)'));
+  assert.ok(workspaceCss.includes('button:not(.ag-br-completion-badge):not([data-testid="idle-status-text"]):not([data-ag-br-subagent-bar="1"]):not([data-ag-owned="1"]):not(.ag-cf-gal-toggle):not(.ag-cf-thumb):not(.ag-cf-gal-more)'));
+  assert.ok(workspaceCss.includes('.ag-cf-gal-toggle{width:auto!important;max-width:100%;white-space:nowrap!important;flex:0 0 auto}'));
+
+  // 4) Behavioral VM locks: Z_OV glyphsOnly Swarm count sync + delayed changed-files-card / toolKind upgrade
+  const splitParens = (str, sep) => splitTop(str, sep);
+  const matchCompound = (el, comp) => {
+    if (!el || el.nodeType !== 1) return false;
+    let rest = comp.trim();
+    const nots = [];
+    rest = rest.replace(/:not\(([^()]*)\)/g, (_, inner) => { nots.push(inner); return ''; });
+    const tm = rest.match(/^[a-zA-Z0-9_-]+/);
+    if (tm) {
+      if (el.tagName !== tm[0].toUpperCase()) return false;
+      rest = rest.slice(tm[0].length);
+    }
+    for (const m of rest.matchAll(/\.([a-zA-Z0-9_-]+)/g)) {
+      if (!el.classList.contains(m[1])) return false;
+    }
+    for (const m of rest.matchAll(/\[([^\]=*^$~|]+)(?:([*^$]?=)"([^"]*)")?(?:\s+i)?\]/g)) {
+      const k = m[1], op = m[2], val = m[3];
+      if (!el.hasAttribute(k)) return false;
+      if (op === '=' && el.getAttribute(k) !== val) return false;
+      if (op === '*=' && !String(el.getAttribute(k)).toLowerCase().includes(val.toLowerCase())) return false;
+    }
+    for (const nList of nots) {
+      if (splitParens(nList, ',').some((sub) => matchSingle(el, sub))) return false;
+    }
+    return true;
+  };
+  const matchSingle = (el, sel) => {
+    const tokens = [];
+    let cur = '', p = 0, br = 0;
+    for (let i = 0; i < sel.length; i += 1) {
+      const c = sel[i];
+      if (c === '(') p += 1;
+      else if (c === ')') p = Math.max(0, p - 1);
+      else if (c === '[') br += 1;
+      else if (c === ']') br = Math.max(0, br - 1);
+      if (p === 0 && br === 0 && (c === ' ' || c === '>' || c === '+')) {
+        if (cur.trim()) tokens.push(cur.trim());
+        if (c === '>' || c === '+') tokens.push(c);
+        else if (tokens[tokens.length - 1] !== '>' && tokens[tokens.length - 1] !== '+') tokens.push(' ');
+        cur = '';
+      } else {
+        cur += c;
+      }
+    }
+    if (cur.trim()) tokens.push(cur.trim());
+    if (!tokens.length || !matchCompound(el, tokens[tokens.length - 1])) return false;
+    let node = el;
+    for (let i = tokens.length - 2; i >= 0; i -= 1) {
+      const tok = tokens[i];
+      if (tok === '>') {
+        node = node.parentElement;
+        i -= 1;
+        if (!node || !matchCompound(node, tokens[i])) return false;
+      } else if (tok === '+') {
+        node = node.previousElementSibling;
+        i -= 1;
+        if (!node || !matchCompound(node, tokens[i])) return false;
+      } else if (tok === ' ') {
+        i -= 1;
+        let pNode = node.parentElement;
+        while (pNode && !matchCompound(pNode, tokens[i])) pNode = pNode.parentElement;
+        if (!pNode) return false;
+        node = pNode;
+      }
+    }
+    return true;
+  };
+  const matchesAny = (el, selList) => splitParens(selList, ',').some((s) => matchSingle(el, s));
+  const mkDoc = () => {
+    const doc = { hidden: false, documentElement: null, body: null, listeners: new Map() };
+    const mkEl = (tag) => {
+      const attrs = new Map();
+      const listeners = new Map();
+      const el = {
+        tagName: String(tag).toUpperCase(),
+        nodeType: 1,
+        id: '',
+        hidden: false,
+        type: '',
+        className: '',
+        _text: '',
+        ownerDocument: doc,
+        parentNode: null,
+        parentElement: null,
+        children: [],
+        style: {
+          _props: new Map(),
+          setProperty(k, v) { this._props.set(k, String(v)); },
+          getPropertyValue(k) { return this._props.get(k) || ''; },
+        },
+        classList: {
+          add(c) { if (!el.className.split(/\s+/).includes(c)) el.className = `${el.className} ${c}`.trim(); },
+          remove(c) { el.className = el.className.split(/\s+/).filter((x) => x !== c).join(' '); },
+          contains(c) { return el.className.split(/\s+/).includes(c); },
+        },
+        get isConnected() { let cur = el; while (cur) { if (cur === doc.documentElement) return true; cur = cur.parentElement; } return false; },
+        get firstChild() { return el.children[0] || null; },
+        get lastElementChild() { return el.children[el.children.length - 1] || null; },
+        get nextElementSibling() {
+          if (!el.parentElement) return null;
+          const idx = el.parentElement.children.indexOf(el);
+          return idx >= 0 ? (el.parentElement.children[idx + 1] || null) : null;
+        },
+        get previousElementSibling() {
+          if (!el.parentElement) return null;
+          const idx = el.parentElement.children.indexOf(el);
+          return idx > 0 ? el.parentElement.children[idx - 1] : null;
+        },
+        get textContent() { return el.children.length ? el._text + el.children.map((c) => c.textContent).join('') : el._text; },
+        set textContent(v) { el._text = String(v ?? ''); el.children.length = 0; },
+        setAttribute(k, v) { attrs.set(k, String(v)); if (k === 'id') el.id = String(v); },
+        getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+        hasAttribute(k) { return attrs.has(k); },
+        removeAttribute(k) { attrs.delete(k); },
+        appendChild(c) { c.parentElement = el; c.parentNode = el; el.children.push(c); return c; },
+        insertBefore(c, ref) {
+          c.parentElement = el; c.parentNode = el;
+          const idx = ref ? el.children.indexOf(ref) : -1;
+          if (idx >= 0) el.children.splice(idx, 0, c);
+          else el.children.push(c);
+          return c;
+        },
+        removeChild(c) { el.children = el.children.filter((x) => x !== c); c.parentElement = null; c.parentNode = null; return c; },
+        remove() { el.parentElement?.removeChild(el); },
+        contains(other) { let cur = other; while (cur) { if (cur === el) return true; cur = cur.parentElement; } return false; },
+        matches: (s) => matchesAny(el, s),
+        closest(s) { let cur = el; while (cur) { if (matchesAny(cur, s)) return cur; cur = cur.parentElement; } return null; },
+        querySelectorAll(s) {
+          const out = [];
+          const walk = (n) => {
+            for (const c of n.children) { if (matchesAny(c, s)) out.push(c); walk(c); }
+          };
+          walk(el);
+          return out;
+        },
+        querySelector(s) { return el.querySelectorAll(s)[0] || null; },
+        addEventListener(ev, fn) { if (!listeners.has(ev)) listeners.set(ev, []); listeners.get(ev).push(fn); },
+        removeEventListener() {},
+      };
+      return el;
+    };
+    doc.createElement = (t) => mkEl(t);
+    doc.createElementNS = (_ns, t) => mkEl(t);
+    doc.addEventListener = () => {};
+    doc.removeEventListener = () => {};
+    doc.documentElement = mkEl('html');
+    doc.body = mkEl('body');
+    doc.documentElement.appendChild(doc.body);
+    doc.querySelector = (s) => doc.documentElement.querySelector(s);
+    doc.querySelectorAll = (s) => doc.documentElement.querySelectorAll(s);
+    return doc;
+  };
+
+  // 4a) sessionMasthead Z_OV { glyphsOnly: true } dynamic Swarm count sync + onSwarmCountChange
+  const mhDoc = mkDoc();
+  const cv = mhDoc.createElement('div');
+  cv.setAttribute('data-testid', 'conversation-view');
+  const vp = mhDoc.createElement('div');
+  vp.setAttribute('data-testid', 'autoscroll-viewport');
+  const inn = mhDoc.createElement('div');
+  const existingMsg = mhDoc.createElement('div');
+  existingMsg.setAttribute('data-testid', 'agent-response');
+  inn.appendChild(existingMsg);
+  vp.appendChild(inn);
+  cv.appendChild(vp);
+  mhDoc.body.appendChild(cv);
+  const ovPanel = mhDoc.createElement('div');
+  ovPanel.setAttribute('data-testid', 'overview-panel');
+  mhDoc.body.appendChild(ovPanel);
+
+  const swEvents = [];
+  const mhWin = {
+    document: mhDoc,
+    setTimeout: () => 0,
+    clearTimeout() {},
+    __agPrismBorealisModules: {},
+  };
+  const mhCtx = vm.createContext({ window: mhWin, globalThis: mhWin, document: mhDoc, Map, Set, Array, Object, String, Boolean, Number, Math, Date, RegExp });
+  mhCtx.globalThis = mhWin;
+  vm.runInContext(readBorealis('borealis-session-masthead.js'), mhCtx);
+  const mhCtrl = mhWin.__agPrismBorealisModules.createSessionMastheadController(mhDoc, {
+    getPolarity: () => 'light',
+    onSwarmCountChange: (act, tot) => swEvents.push([act, tot]),
+  });
+  mhCtrl.sync('light', false);
+  const swBtnText = () => mhDoc.querySelector('[data-testid="borealis-session-masthead"] .is-swarm .v4-masthead-bean-text')?.textContent;
+  assert.equal(swBtnText(), 'Swarm \u5f85\u547d');
+
+  // Add active subagent in overview-panel -> glyphsOnly fast-path syncs badge & callback
+  const sub1 = mhDoc.createElement('div');
+  sub1.setAttribute('data-testid', 'subagent-node');
+  sub1.setAttribute('data-state', 'running');
+  ovPanel.appendChild(sub1);
+  const res1 = mhCtrl.sync('light', false, { glyphsOnly: true });
+  assert.deepEqual({ ...res1 }, { swarmChanged: true, activeSwarm: 1, totalSwarm: 1 });
+  assert.equal(swBtnText(), 'Swarm \u00b7 1 \u6d3b\u8dc3');
+  assert.deepEqual(swEvents, [[1, 1]]);
+
+  // Steady-state repeat -> swarmChanged: false, no duplicate callback
+  const resSteady = mhCtrl.sync('light', false, { glyphsOnly: true });
+  assert.deepEqual({ ...resSteady }, { swarmChanged: false, activeSwarm: 1, totalSwarm: 1 });
+  assert.equal(swEvents.length, 1);
+
+  // Subagent completes -> returns to Swarm standby (totalSwarm stays 1 while node remains)
+  sub1.removeAttribute('data-state');
+  const resIdle = mhCtrl.sync('light', false, { glyphsOnly: true });
+  assert.deepEqual({ ...resIdle }, { swarmChanged: true, activeSwarm: 0, totalSwarm: 1 });
+  assert.equal(swBtnText(), 'Swarm \u5f85\u547d');
+  assert.deepEqual(swEvents, [[1, 1], [0, 1]]);
+  // Subagent node removed -> totalSwarm drops to 0
+  sub1.remove();
+  const res0 = mhCtrl.sync('light', false, { glyphsOnly: true });
+  assert.deepEqual({ ...res0 }, { swarmChanged: true, activeSwarm: 0, totalSwarm: 0 });
+  assert.deepEqual(swEvents, [[1, 1], [0, 1], [0, 0]]);
+  mhCtrl.destroy();
+
+  // 4b) conversationFx syncFooters skips Ch27 .ag-cf-gallery, upgrades Completion Badge on delayed changed-files-card, and syncTools upgrades delayed toolKind
+  const fxDoc = mkDoc();
+  const fxCv = fxDoc.createElement('div');
+  fxCv.setAttribute('data-testid', 'conversation-view');
+  const turn = fxDoc.createElement('div');
+  turn.setAttribute('data-testid', 'turn-container');
+  const rp = fxDoc.createElement('div');
+  rp.setAttribute('data-testid', 'agent-response');
+  const ch27Gal = fxDoc.createElement('div');
+  ch27Gal.className = 'ag-cf-gallery';
+  ch27Gal.setAttribute('data-ag-owned', '1');
+  const ch27Btn = fxDoc.createElement('button');
+  ch27Btn.className = 'ag-cf-gal-toggle';
+  ch27Btn.textContent = '\u8fc7\u7a0b\u56fe\u7247 \u00b7 46 \u5f20';
+  ch27Gal.appendChild(ch27Btn);
+  const tb = fxDoc.createElement('div');
+  tb.setAttribute('data-testid', 'cascade-system-message-toolbar');
+  tb.appendChild(fxDoc.createElement('button'));
+  const tlRow = fxDoc.createElement('div');
+  tlRow.setAttribute('data-testid', 'tool-call-row');
+  tlRow.setAttribute('data-running', 'true');
+  tlRow.textContent = 'Running...';
+  turn.appendChild(tlRow);
+  turn.appendChild(rp);
+  turn.appendChild(ch27Gal);
+  turn.appendChild(tb);
+  fxCv.appendChild(turn);
+  fxDoc.body.appendChild(fxCv);
+
+  const fxWin = { document: fxDoc, setTimeout: () => 0, clearTimeout() {}, __agPrismBorealisModules: {} };
+  const fxCtx = vm.createContext({ window: fxWin, globalThis: fxWin, document: fxDoc, Map, Set, WeakMap, WeakSet, Array, Object, String, Boolean, Number, Math, RegExp });
+  fxCtx.globalThis = fxWin;
+  vm.runInContext(readBorealis('borealis-conversation-fx.js'), fxCtx);
+  const fxCtrl = fxWin.__agPrismBorealisModules.createConversationFxController(fxDoc);
+  fxCtrl.sync('light', false);
+  assert.equal(ch27Gal.hasAttribute('data-ag-br-msg-footer'), false, 'findFt must skip Ch27 .ag-cf-gallery[data-ag-owned="1"]');
+  assert.equal(tb.querySelector('[data-testid="borealis-completion-badge"]')?.getAttribute('data-variant'), 'plain');
+  assert.equal(tlRow.querySelector('.ag-br-tool-icon')?.getAttribute('data-tool-kind'), 'generic');
+
+  // Delayed mount of changed-files-card + delayed tool text resolution
+  const card = fxDoc.createElement('div');
+  card.setAttribute('data-testid', 'changed-files-card');
+  const fRow = fxDoc.createElement('div');
+  fRow.setAttribute('data-testid', 'changed-file-row');
+  fRow.textContent = 'foo.js +12 -3';
+  card.appendChild(fRow);
+  turn.insertBefore(card, tb);
+  tlRow.textContent = 'Running git status';
+  fxCtrl.sync('light', false);
+
+  const badgeAfter = tb.querySelector('[data-testid="borealis-completion-badge"]');
+  assert.equal(badgeAfter?.getAttribute('data-variant'), 'files', 'Delayed changed-files-card must upgrade Completion Badge to files variant');
+  assert.equal(badgeAfter?.tagName, 'BUTTON');
+  assert.ok(badgeAfter?.textContent.includes('+12') && badgeAfter?.textContent.includes('-3'));
+  assert.equal(tlRow.querySelector('.ag-br-tool-icon')?.getAttribute('data-tool-kind'), 'terminal-run', 'Delayed tool text must upgrade generic icon to terminal-run');
+  fxCtrl.destroy();
+});

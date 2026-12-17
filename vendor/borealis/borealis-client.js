@@ -45,6 +45,9 @@
     for (let i = 0; i < SUSPS.length; i += 1) S[SUSPS[i]]?.setSuspended?.(nx);
   }
 
+  const OV_OPT = { glyphsOnly: true }, syncSw = () => root.__agPrismBorealisModules?.syncTopbarSwarmPill?.();
+  const syncMh = (o) => { if (S.sessionMasthead?.sync?.(S.polarity, S.suspended, o)?.swarmChanged) syncSw(); };
+
   function scan(doc, mask = Z_ALL, sc = null) {
     if (S.destroyed || !doc) return;
     if (mask & Z_PL) {
@@ -67,7 +70,7 @@
     if (mask & (Z_PL | Z_CP | Z_HOME)) S.actionOrb?.syncDom?.();
     if (mask & (Z_PL | Z_CP)) S.composerAttachments?.sync?.();
     if (mask & (Z_PL | Z_CV)) { S.workspaceFx?.sync?.(); S.conversationFx?.sync?.(S.polarity, S.suspended); }
-    if (mask & (Z_PL | Z_OV | Z_CV)) S.sessionMasthead?.sync?.(S.polarity, S.suspended, !(mask & (Z_PL | Z_CV)) ? { glyphsOnly: true } : undefined);
+    if (mask & (Z_PL | Z_OV | Z_CV)) syncMh(!(mask & (Z_PL | Z_CV)) ? OV_OPT : undefined);
     if (mask === Z_ALL) setPause(doc);
   }
 
@@ -83,7 +86,7 @@
       if (sc.closest?.(S_OV) || sc.closest?.('[data-testid="aux-pane-split"]')) m |= Z_OV;
       if (sc.closest?.(S_SB)) m |= Z_SB;
     }
-    if (m & Z_OV) S.sessionMasthead?.sync?.(S.polarity, S.suspended, { glyphsOnly: true });
+    if (m & Z_OV) syncMh(OV_OPT);
     if (m & Z_SB) S.iconsStatus?.sync?.(S.polarity, S.suspended);
   }
 
@@ -195,7 +198,7 @@
     if (!S.modelPicker && typeof m.createModelPickerController === 'function') S.modelPicker = m.createModelPickerController();
     if (!S.homeStage && m.homeStage?.createHomeStageController) S.homeStage = m.homeStage.createHomeStageController(doc, { onPresetSelected: (np, mt) => applyPreset(doc, np, mt) });
     if (!S.quickSettings && typeof m.createQuickSettingsController === 'function') S.quickSettings = m.createQuickSettingsController(doc, { persistSettingBatch: patchSet, toggleTheme: (p, x, y) => { S.supUntil = Date.now() + 360; if (typeof root.__agPrismToggleTheme === 'function') { try { root.__agPrismToggleTheme(p, x, y); } catch {} } }, getPolarity: gp });
-    if (!S.sessionMasthead && typeof m.createSessionMastheadController === 'function') S.sessionMasthead = m.createSessionMastheadController(doc, { isSuspended: isS, getPolarity: gp });
+    if (!S.sessionMasthead && typeof m.createSessionMastheadController === 'function') S.sessionMasthead = m.createSessionMastheadController(doc, { isSuspended: isS, getPolarity: gp, onSwarmCountChange: syncSw });
 
     if (S.obs.size === 0 && typeof root.MutationObserver === 'function') {
       const routeNode = (an) => {
