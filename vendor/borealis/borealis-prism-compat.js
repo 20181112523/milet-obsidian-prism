@@ -172,14 +172,13 @@
     return { quotas: q, usage: uCache, segments: segs };
   }
 
-  /* 100% Pure-ASCII Shadow DOM CSS Builders */
+  /* 100% Pure-ASCII Shadow DOM CSS Builders (Compact Macro Codec, Exact Output) */
+  const PK = 'sh,cv,sf,wl,hi,hv,hf,pk,sa,i1,i2,i3,ac,sg,oi,am,ms,cr,cs,ri,rt,bf,s1,s2,bt,q1,q2,pb,pi,sc,as,ss,ob,qt,pa'.split(',');
+  const PL = 'eff0f3 fafafc fff f1f3f7 eff1f5 e5e8ef 888a9218 fff fff 18191c 5a5e69 8c919e 246bfd 249a64 2b7a56 d98218 d982181f d93846 d938461a 5a5e69 18191c1f 18191c 6d727e aeb3bf 18191c16 3b78f6 7caeff ebf1ff 246bfd 12162057 246bfd1a 249a641c 249a6416 246bfd1c 246bfd26'.split(' ');
+  const PD = '131315 1a1a1d 222328 17181c 2c2e36 292b32 ffffff11 2c2e36 24252b f2f3f5 a0a3ac 6c707a 5b9bff 52c48a 7cc9a0 e3a74f e3a74f26 ec8a94 ec8a9424 a0a3ac f2f3f526 e4e6ec 979ca8 5d616c ffffff17 5b9bff 8ec0ff 232c42 84b6ff 08090c9e 5b9bff29 52c48a24 52c48a1a 5b9bff24 5b9bff33'.split(' ');
   const pal = (L) => {
-    const g = (a) => L ? `rgba(22,26,36,${a})` : `rgba(0,0,0,${a})`;
-    const v = L
-      ? ['#eff0f3', '#fafafc', '#fff', '#f1f3f7', '#eff1f5', '#e5e8ef', '#888a9218', '#fff', '#fff', '#18191c', '#5a5e69', '#8c919e', '#246bfd', '#249a64', '#2b7a56', '#d98218', '#d982181f', '#d93846', '#d938461a', '#5a5e69', '#18191c1f', '#18191c', '#6d727e', '#aeb3bf', '#18191c16', '#3b78f6', '#7caeff', '#ebf1ff', '#246bfd', '#12162057', '#246bfd1a', '#249a641c', '#249a6416', '#246bfd1c', '#246bfd26']
-      : ['#131315', '#1a1a1d', '#222328', '#17181c', '#2c2e36', '#292b32', '#ffffff11', '#2c2e36', '#24252b', '#f2f3f5', '#a0a3ac', '#6c707a', '#5b9bff', '#52c48a', '#7cc9a0', '#e3a74f', '#e3a74f26', '#ec8a94', '#ec8a9424', '#a0a3ac', '#f2f3f526', '#e4e6ec', '#979ca8', '#5d616c', '#ffffff17', '#5b9bff', '#8ec0ff', '#232c42', '#84b6ff', '#08090c9e', '#5b9bff29', '#52c48a24', '#52c48a1a', '#5b9bff24', '#5b9bff33'];
-    const ks = 'sh,cv,sf,wl,hi,hv,hf,pk,sa,i1,i2,i3,ac,sg,oki,am,ms,cr,cs,ri,rt,bf,s1,s2,bt,q1,q2,pb,pi,sc,as,ss,okb,qt,pa'.split(','), o = {};
-    for (let i = 0; i < ks.length; i += 1) o[ks[i]] = v[i];
+    const g = (a) => L ? `rgba(22,26,36,${a})` : `rgba(0,0,0,${a})`, v = L ? PL : PD, o = {};
+    for (let i = 0; i < PK.length; i += 1) o[PK[i]] = `#${v[i]}`;
     const r = (a) => L ? `,0 0 0 1px ${g(a)}` : '';
     return Object.assign(o, {
       is: L ? '0 2px 12px -4px #18191c11,0 1px 3px #18191c09' : '0 2px 10px #0000003d,0 1px 2px #00000029',
@@ -197,97 +196,101 @@
     s: 'box-shadow:', c: 'color:', t: 'transparent', p: 'padding:', m: 'margin:', o: 'opacity:',
     w: 'width:', h: 'height:', k: 'transition:', e: 'transform:', N: 'display:none!important',
     D: '.dock-', P: '.prism-', S: '.swiss-', E: '.ag-pe-', V: '.pvl-', Q: '.pv-', G: '.ag-pcg-',
+    H: ':not([hidden])', K: '#context-card', U: 'data-pvl="1"', X: '[aria-expanded="true"]',
+    Y: '[aria-pressed="true"]', Z: '[aria-selected="true"]', R: 'data-pe-state="running"',
+    A: 'ag-br-pe-', C: 'data-ag-cs-', L: 'data-theme="light"', F: 'position:relative!important;',
+    O: 'overflow:hidden!important;', I: 'data-layer-slice="', J: '[data-warn="', T: 'is-active',
   };
-  const imp = (a) => a.join('').replace(/\$([!a-zA-Z])/g, (_, k) => M[k]);
+  const imp = (p, s) => s.replace(/\$([!a-zA-Z])|\^([a-z0-9]{2})/g, (_, a, b) => (a ? M[a] : `${p[b]}!important`));
   const vars = (p, s, pr = '--') => s.split('|').map((e) => { const i = e.indexOf(':'), k = e.slice(0, i), v = e.slice(i + 1); return `${pr}${k}:${p[v] ?? v}$!;`; }).join('');
 
   function mkPulse(L) {
-    const p = pal(L), C = '#context-card[data-pvl="1"]', CC = '#context-card#context-card', B = '.bar>[data-card="context"]';
-    const Q = '#context-card $Qqrow', L2 = '$Vleg-dots $Vld:nth-child(3) i', CM = ':host([data-ag-chat-minimal="1"])', A = 'var(--used-angle,var(--capsule-fill,12%))';
+    const p = pal(L), C = '$K[$U]', CC = '$K$K', B = '.bar>[data-card="context"]';
+    const Q = '$K $Qqrow', L2 = '$Vleg-dots $Vld:nth-child(3) i', CM = ':host([data-ag-chat-minimal="1"])', A = 'var(--used-angle,var(--capsule-fill,12%))';
     const CP = `:is([data-card="context"],.chip[${PC}="1"])`;
-    return imp([
-      `:host,:host([data-pv-light="1"]){${vars(p, 'ch:i2|mu:i3|f:i1|lb:i2|card:sf|bg:sf|ct:wl|b:$t|d:$t|ac:bf|em:s1|pv-tint:bf|g0:bf')}font-family:"Google Sans Flex","Google Sans","Inter",sans-serif$!}`,
-      `:host([${CL}="warn"]){--pv-tint:${p.am}$!;--g0:${p.am}$!}:host([${CL}="crit"]){--pv-tint:${p.cr}$!;--g0:${p.cr}$!}`,
-      `.bar[${BM}="1"]>.chip:not([${PC}="1"]),.bar>.dot,:host $Qrail,:host #context-card $Qrail,$Qbtn,:is(.card,#context-card,${C})[hidden],${C} $xquota"][hidden]{$N}`,
-      `.bar>${CP}::before{content:none$!;$N}.bar>${CP}{margin-left:0$!;$h28px$!;$p0 9px$!;gap:6px$!;$d$q$v$c${p.i2}$!;$j560$!;$n}`,
-      `:host([data-t]) .bar>.chip[${PC}="1"]:not([data-card="context"]){max-width:168px$!;$o1$!;pointer-events:auto$!;$p0 9px$!;margin-left:0$!;$enone$!}:host([data-t~="5"]) ${B}{$p0$!;$d$v$n}`,
-      `.bar>${CP}:is(:hover,[aria-expanded="true"]),:host([data-t~="5"]) ${B}:is(:hover,[aria-expanded="true"]){$b${p.hv}$!;$c${p.i1}$!;$n}`,
-      `:host([${CL}="warn"]) ${B}{$c${p.am}$!}:host([${CL}="crit"]) ${B}{$b${p.cs}$!;$c${p.cr}$!;$d$n}`,
-      `${B} #context-ring{display:inline-block$!;position:relative$!;$w14px$!;$h14px$!;flex:none$!;$r50%$!;overflow:hidden$!;$n$anone$!;$bconic-gradient(${p.ri} ${A},${p.rt} 0)$!}`,
-      `:host([${CL}="warn"]) ${B} #context-ring{$bconic-gradient(${p.am} ${A},${p.rt} 0)$!}:host([${CL}="crit"]) ${B} #context-ring{$bconic-gradient(${p.cr} ${A},${p.rt} 0)$!}`,
-      `${B} #context-ring::after{content:""$!;position:absolute$!;inset:2.6px$!;$wauto$!;$hauto$!;$r50%$!;$b${p.sf}$!;$n}`,
-      `${B}:is(:hover,[aria-expanded="true"]) #context-ring::after{$b${p.hv}$!}:host([${CL}="crit"]) ${B} #context-ring::after{$b${p.cs}$!}`,
-      `:host :is(.card,#usage-dashboard,.ud-card,$Vleg-tip):not(#_):not(#_),:host ${CC}:not([data-pvl="1"]):not([hidden]),${CM} .card:not(#_):not(#_):not([hidden]),${CM} ${CC}:not([data-pvl="1"]):not([hidden]){$b${p.sf}$!;$f$doutline:0$!;$r20px$!;$s${p.e3}$!;$c${p.i1}$!}`,
-      `:host ${CC}:not([data-pvl="1"]):not([hidden]),${CM} ${CC}:not([data-pvl="1"]):not([hidden]){$p13px 15px$!;$wmin(300px,calc(100vw - 24px))$!;min-width:0$!;min-height:0$!}`,
-      `:host ${CC}[data-pvl="1"]:not([hidden]),:host ${CC}[data-pvl="1"][data-ag-pulse-vial-mode="vial"]:not([hidden]),:host ${CC}[data-pvl="1"][data-ag-pulse-vial-mode="bar"]:not([hidden]),${CM} ${CC}[data-pvl="1"]:not([hidden]){display:flex$!;flex-direction:column$!;gap:0$!;$wmin(300px,calc(100vw - 24px))$!;min-width:0$!;max-width:calc(100vw - 24px)$!;min-height:0$!;$p0$!;$v$doutline:0$!;$r20px$!;$n$ffilter:${p.dd}$!;$c${p.i1}$!}`,
-      `${C} $Vdeck{display:contents$!}${C} .heading{order:1$!;$m0$!;$p12px 14px 8px$!;$b${p.sf}$!;$r20px 20px 0 0$!;$c${p.i1}$!}`,
-      `${C} :is($xperf"],$xctx"]){$m0$!;$p0 14px 10px$!;$b${p.sf}$!;$r0$!}${C} $xperf"]{order:2$!}${C} $xctx"]{order:3$!}`,
-      `${C} $Gsec{order:4$!;$m0$!;$p2px 14px 10px$!;$b${p.sf}$!;$d$r0$!;$c${p.i2}$!}${C} #context-note{order:5$!;$m0$!;$p0 14px 10px$!;$b${p.sf}$!;$r0$!;$c${p.i3}$!}`,
-      `${C}[${HB}="1"] [${TL}="1"]{$r0 0 10px 10px$!;padding-bottom:13px$!}${C}:not([${HB}="1"]) [${TL}="1"]{$r0 0 20px 20px$!;padding-bottom:14px$!}${C} $xquota"]{order:10$!;$m5px 0 0$!;$p12px 14px 13px$!;$b${p.sf}$!;$r10px 10px 20px 20px$!}`,
-      `$Vkpis,$Qwell,.ud-kpi,$Qqsw,$Qqtask{$b${p.wl}$!;$d$r12px$!;$n}$Vkpi~$Vkpi,$Vblk[data-sep="1"],$Qqt{$dborder-color:$t$!}`,
-      `:is($Vgear-btn,$Qqbtn,$Qcmp,.ud-tab){$b${p.wl}$!;$d$r9px$!;$c${p.i2}$!;$n}:is($Vgear-btn,$Qqbtn,$Qcmp,.ud-tab):hover,.ud-tab[aria-selected="true"]{$b${p.hv}$!;$c${p.i1}$!}`,
-      `$Qqtabs{$b${p.wl}$!;$d$q$p2px$!;$n}$Qqtabs :is(button,$Qqtab){$d$q$v$c${p.i2}$!;$n}`,
-      `$Qqbtn:is([aria-pressed="true"],[aria-selected="true"],[data-active="1"]),$Qqtabs :is(button,$Qqtab):is([aria-pressed="true"],[aria-selected="true"],[data-active="1"],.is-active),$Gseg [aria-pressed="true"]{$b${p.pk}$!;$c${p.i1}$!;$d$s${p.e1}$!;$j600$!}`,
-      `$Vblk[data-pvl-drag="1"]{$b${p.sf}$!;$d$s${p.e3}$!;$r14px$!}.track,$Qtrk,$Qcb{$b${p.bt}$!;$d$qoverflow:hidden$!;$n}`,
-      `$Qqbar{$h7px$!;$b${p.qt}$!;$d$qoverflow:hidden$!;$n}${Q}[data-warn="1"] $Qqbar{$b${p.ms}$!}${Q}[data-warn="2"] $Qqbar{$b${p.cs}$!}$Qth{$b${p.rt}$!}$Vmdot{$b${p.i2}$!}$Vmodel[data-mismatch="1"] $Vmdot{$b${p.am}$!}`,
-      `$Qseg[data-layer-slice="0"],$Vleg-dots $Vld:nth-child(1) i{$b${p.bf}$!;$n}$Qseg[data-layer-slice="1"],$Vleg-dots $Vld:nth-child(2) i{$b${p.s1}$!;$n}$Qseg[data-layer-slice="2"],${L2}{$b${p.s2}$!;$n}`,
-      `:host([${CL}="warn"]) :is($Qseg[data-layer-slice="2"],${L2}),$Qbw[data-warn="1"] $Qseg[data-layer-slice="2"]{$b${p.am}$!}:host([${CL}="crit"]) :is($Qseg[data-layer-slice="2"],${L2}),$Qbw[data-warn="2"] $Qseg[data-layer-slice="2"]{$b${p.cr}$!}`,
-      `${Q} $Qqbar $Qqs{$h100%$!;$blinear-gradient(90deg,${p.q1},${p.q2})$!;$q$n$kwidth .32s $l$!}${Q}[data-warn="1"] $Qqbar $Qqs{$b${p.am}$!}${Q}[data-warn="2"] $Qqbar $Qqs{$b${p.cr}$!}$Qcb>i,.track>i{$blinear-gradient(90deg,${p.bf},${p.s1})$!;$q$n}`,
-      `$Qpace{$d$q$b${p.wl}$!;$c${p.i2}$!;$n}$Qpace[data-pace="ok"],$Gst[data-tone="ok"]{$b${p.okb}$!;$c${p.oki}$!}$Qpace[data-pace="tight"],$Gst[data-tone="warn"]{$b${p.ms}$!;$c${p.am}$!}$Qpace[data-pace="low"],$Gst[data-tone="err"]{$b${p.cs}$!;$c${p.cr}$!}`,
-      `$Glbl{$c${p.i1}$!;$j600$!}$Gst{$b${p.wl}$!;$c${p.i2}$!;$d$r7px$!}$Gseg{$b${p.wl}$!;$d$q$p3px$!;gap:2px$!}$Gbtn{$d$q$c${p.i2}$!}$Gbtn:hover{$b${p.hv}$!;$c${p.i1}$!}$Gact-btn{$b${p.wl}$!;$c${p.i1}$!;$d$q$j550$!}$Gact-btn:hover:not(:disabled){$b${p.hv}$!}`,
-    ]);
+    return imp(p,
+      `:host,:host([data-pv-light="1"]){${vars(p, 'ch:i2|mu:i3|f:i1|lb:i2|card:sf|bg:sf|ct:wl|b:$t|d:$t|ac:bf|em:s1|pv-tint:bf|g0:bf')}font-family:"Google Sans Flex","Google Sans","Inter",sans-serif$!}` +
+      `:host([${CL}="warn"]){--pv-tint:^am;--g0:^am}:host([${CL}="crit"]){--pv-tint:^cr;--g0:^cr}` +
+      `.bar[${BM}="1"]>.chip:not([${PC}="1"]),.bar>.dot,:host $Qrail,:host $K $Qrail,$Qbtn,:is(.card,$K,${C})[hidden],${C} $xquota"][hidden]{$N}` +
+      `.bar>${CP}::before{content:none$!;$N}.bar>${CP}{margin-left:0$!;$h28px$!;$p0 9px$!;gap:6px$!;$d$q$v$c^i2;$j560$!;$n}` +
+      `:host([data-t]) .bar>.chip[${PC}="1"]:not([data-card="context"]){max-width:168px$!;$o1$!;pointer-events:auto$!;$p0 9px$!;margin-left:0$!;$enone$!}:host([data-t~="5"]) ${B}{$p0$!;$d$v$n}` +
+      `.bar>${CP}:is(:hover,$X),:host([data-t~="5"]) ${B}:is(:hover,$X){$b^hv;$c^i1;$n}` +
+      `:host([${CL}="warn"]) ${B}{$c^am}:host([${CL}="crit"]) ${B}{$b^cs;$c^cr;$d$n}` +
+      `${B} #context-ring{display:inline-block$!;$F$w14px$!;$h14px$!;flex:none$!;$r50%$!;$O$n$anone$!;$bconic-gradient(${p.ri} ${A},${p.rt} 0)$!}` +
+      `:host([${CL}="warn"]) ${B} #context-ring{$bconic-gradient(${p.am} ${A},${p.rt} 0)$!}:host([${CL}="crit"]) ${B} #context-ring{$bconic-gradient(${p.cr} ${A},${p.rt} 0)$!}` +
+      `${B} #context-ring::after{content:""$!;position:absolute$!;inset:2.6px$!;$wauto$!;$hauto$!;$r50%$!;$b^sf;$n}` +
+      `${B}:is(:hover,$X) #context-ring::after{$b^hv}:host([${CL}="crit"]) ${B} #context-ring::after{$b^cs}` +
+      `:host :is(.card,#usage-dashboard,.ud-card,$Vleg-tip):not(#_):not(#_),:host ${CC}:not([$U])$H,${CM} .card:not(#_):not(#_)$H,${CM} ${CC}:not([$U])$H{$b^sf;$f$doutline:0$!;$r20px$!;$s^e3;$c^i1}` +
+      `:host ${CC}:not([$U])$H,${CM} ${CC}:not([$U])$H{$p13px 15px$!;$wmin(300px,calc(100vw - 24px))$!;min-width:0$!;min-height:0$!}` +
+      `:host ${CC}[$U]$H,:host ${CC}[$U][data-ag-pulse-vial-mode="vial"]$H,:host ${CC}[$U][data-ag-pulse-vial-mode="bar"]$H,${CM} ${CC}[$U]$H{display:flex$!;flex-direction:column$!;gap:0$!;$wmin(300px,calc(100vw - 24px))$!;min-width:0$!;max-width:calc(100vw - 24px)$!;min-height:0$!;$p0$!;$v$doutline:0$!;$r20px$!;$n$ffilter:^dd;$c^i1}` +
+      `${C} $Vdeck{display:contents$!}${C} .heading{order:1$!;$m0$!;$p12px 14px 8px$!;$b^sf;$r20px 20px 0 0$!;$c^i1}` +
+      `${C} :is($xperf"],$xctx"]){$m0$!;$p0 14px 10px$!;$b^sf;$r0$!}${C} $xperf"]{order:2$!}${C} $xctx"]{order:3$!}` +
+      `${C} $Gsec{order:4$!;$m0$!;$p2px 14px 10px$!;$b^sf;$d$r0$!;$c^i2}${C} #context-note{order:5$!;$m0$!;$p0 14px 10px$!;$b^sf;$r0$!;$c^i3}` +
+      `${C}[${HB}="1"] [${TL}="1"]{$r0 0 10px 10px$!;padding-bottom:13px$!}${C}:not([${HB}="1"]) [${TL}="1"]{$r0 0 20px 20px$!;padding-bottom:14px$!}${C} $xquota"]{order:10$!;$m5px 0 0$!;$p12px 14px 13px$!;$b^sf;$r10px 10px 20px 20px$!}` +
+      `$Vkpis,$Qwell,.ud-kpi,$Qqsw,$Qqtask{$b^wl;$d$r12px$!;$n}$Vkpi~$Vkpi,$Vblk[data-sep="1"],$Qqt{$dborder-color:$t$!}` +
+      `:is($Vgear-btn,$Qqbtn,$Qcmp,.ud-tab){$b^wl;$d$r9px$!;$c^i2;$n}:is($Vgear-btn,$Qqbtn,$Qcmp,.ud-tab):hover,.ud-tab$Z{$b^hv;$c^i1}` +
+      `$Qqtabs{$b^wl;$d$q$p2px$!;$n}$Qqtabs :is(button,$Qqtab){$d$q$v$c^i2;$n}` +
+      `$Qqbtn:is($Y,$Z,[data-active="1"]),$Qqtabs :is(button,$Qqtab):is($Y,$Z,[data-active="1"],.$T),$Gseg $Y{$b^pk;$c^i1;$d$s^e1;$j600$!}` +
+      `$Vblk[data-pvl-drag="1"]{$b^sf;$d$s^e3;$r14px$!}.track,$Qtrk,$Qcb{$b^bt;$d$q$O$n}` +
+      `$Qqbar{$h7px$!;$b^qt;$d$q$O$n}${Q}$J1"] $Qqbar{$b^ms}${Q}$J2"] $Qqbar{$b^cs}$Qth{$b^rt}$Vmdot{$b^i2}$Vmodel[data-mismatch="1"] $Vmdot{$b^am}` +
+      `$Qseg[$I0"],$Vleg-dots $Vld:nth-child(1) i{$b^bf;$n}$Qseg[$I1"],$Vleg-dots $Vld:nth-child(2) i{$b^s1;$n}$Qseg[$I2"],${L2}{$b^s2;$n}` +
+      `:host([${CL}="warn"]) :is($Qseg[$I2"],${L2}),$Qbw$J1"] $Qseg[$I2"]{$b^am}:host([${CL}="crit"]) :is($Qseg[$I2"],${L2}),$Qbw$J2"] $Qseg[$I2"]{$b^cr}` +
+      `${Q} $Qqbar $Qqs{$h100%$!;$blinear-gradient(90deg,${p.q1},${p.q2})$!;$q$n$kwidth .32s $l$!}${Q}$J1"] $Qqbar $Qqs{$b^am}${Q}$J2"] $Qqbar $Qqs{$b^cr}$Qcb>i,.track>i{$blinear-gradient(90deg,${p.bf},${p.s1})$!;$q$n}` +
+      `$Qpace{$d$q$b^wl;$c^i2;$n}$Qpace[data-pace="ok"],$Gst[data-tone="ok"]{$b^ob;$c^oi}$Qpace[data-pace="tight"],$Gst[data-tone="warn"]{$b^ms;$c^am}$Qpace[data-pace="low"],$Gst[data-tone="err"]{$b^cs;$c^cr}` +
+      `$Glbl{$c^i1;$j600$!}$Gst{$b^wl;$c^i2;$d$r7px$!}$Gseg{$b^wl;$d$q$p3px$!;gap:2px$!}$Gbtn{$d$q$c^i2}$Gbtn:hover{$b^hv;$c^i1}$Gact-btn{$b^wl;$c^i1;$d$q$j550$!}$Gact-btn:hover:not(:disabled){$b^hv}`
+    );
   }
 
   function mkPe(L) {
-    const p = pal(L), E = '$Eear', Z = `:is(${E},.ag-br-pe-star,.ag-br-pe-s1,.ag-br-pe-s2)`;
+    const p = pal(L), E = '$Eear', Z = `:is(${E},.$Astar,.$As1,.$As2)`;
     const R = (s) => `:host([data-pe-dock="right"]) ${s},$Eroot[data-pe-dock="right"] ${s}`, T = (s) => `:host([data-pe-dock="top"]) ${s},$Eroot[data-pe-dock="top"] ${s}`;
-    const ps = [`:host([${PP}="1"])`, ...['data-ag-cs-win-blur="1"', 'data-ag-borealis-motion="off"', 'data-ag-cs-motion="off"', 'data-ag-cs-perf-mode="performance"'].map((a) => `:host-context(html[${a}])`), `$Eroot[${PP}="1"]`].map((x) => `${x} ${Z},${x} ${E}::before`).join(',');
-    const rm = ':host-context(html:not([data-ag-cs-ignore-rm="1"]):not([data-ag-borealis-motion="full"]):not([data-ag-cs-motion="standard"]):not([data-ag-cs-motion="ultra"]))';
-    return imp([
-      '@keyframes agBrPeBreath{0%,100%{$escale(1);$r999px}50%{$escale(1.045);$r14px}}@keyframes agBrPeMorph{0%,100%{$r17px 14px 17px 14px;$escale(1)}50%{$r12px 17px 12px 17px;$escale(1.07)}}@keyframes agBrPeRing{0%,100%{$escale(.96);$o.48}50%{$escale(1.16);$o.9}}@keyframes agBrPeSpin{0%{$erotate(0deg) scale(1)}50%{$erotate(180deg) scale(.92)}100%{$erotate(360deg) scale(1)}}@keyframes agBrPeTwinkle{0%,100%{$o.45;$escale(.84)}50%{$o1;$escale(1.22)}}',
-      `:host,:host([data-pe-theme]),$Eroot,$Eroot[data-pe-theme]{${vars(p, 'bg:sf|bg2:hi|sfc:sf|sheen:none|hov:hv|sel:wl|bdr:$t|bds:$t|bdh:$t|crs:$t|shd:e2|csh:e1|txt:i1|sec:i2|mut:i3', '--ag-prism-pe-')}}`,
-      `${R(`${E}-wrap`)}{left:calc(100% + 6px)$!;bottom:14px$!;$p0$!;gap:6px$!}${R('$Emenu')}{left:calc(100% + 46px)}`,
-      `${R(E)}{position:relative$!;overflow:visible$!;$w34px$!;$h34px$!;min-height:34px$!;$p0$!;$d$q$b${p.sf}$!;$s${p.is}$!;$c${p.i3}$!;$o.84$!;$ktransform .28s $l,border-radius .28s $l,background-color .18s,color .18s,box-shadow .22s,opacity .18s$!}`,
-      `${E}::before{content:""$!;position:absolute$!;inset:-2px$!;$rinherit$!;$b${p.pa}$!;$o0$!;pointer-events:none$!;z-index:-1$!;$escale(.86);$kopacity .2s,transform .28s $l$!}`,
-      `${R(`${E}[data-pe-has-draft="1"][data-pe-state="idle"]`)}{$o1$!;$b${p.pb}$!;$c${p.pi}$!;$s${p.e1}$!;$aagBrPeBreath 3.6s $g$!}`,
-      `${R(`${E}:is(:hover,:focus-visible,[aria-expanded="true"])`)}{$o1$!;$b${p.pb}$!;$c${p.pi}$!;$r13px$!;$s${p.e2}$!;$etranslate3d(2px,-1px,0) scale(1.07)$!;$anone$!}`,
-      `${E}:is(:hover,:focus-visible,[aria-expanded="true"])::before{$o.72$!;$escale(1.04)$!}`,
-      `${R(`${E}:active`)}{$etranslate3d(1px,0,0) scale(.94)$!;$r16px$!;transition-duration:80ms$!}${R(`${E}[data-pe-state="running"]`)}{$o1$!;$b${p.pb}$!;$c${p.pi}$!;$s${p.e2}$!;$aagBrPeMorph 1.8s $g$!}`,
-      `${E}[data-pe-state="running"]::before{$o.78$!;$aagBrPeRing 1.8s $g$!}${T(E)}{position:relative$!;$h28px$!;$p0 11px$!;$d$q$b${p.sf}$!;$s${p.e1}$!;$c${p.i2}$!;$o.94$!}`,
-      `${T(`${E}:is(:hover,[data-pe-has-draft="1"],[data-pe-state="running"])`)}{$b${p.pb}$!;$c${p.pi}$!;$o1$!}$Eundo{$d$q$b${p.sf}$!;$s${p.e1}$!;$c${p.i2}$!}`,
-      '.ag-br-pe-star{$w17px$!;$h17px$!;fill:currentColor$!;stroke:none$!;display:block$!;flex:none$!;overflow:visible$!;$anone$!}.ag-br-pe-s1{transform-origin:10px 10px;$ktransform .3s $l}.ag-br-pe-s2{transform-origin:15.8px 4.6px;$o.58;$ktransform .34s $l,opacity .2s}',
-      `${E}:hover .ag-br-pe-s1{$erotate(14deg) scale(1.06)}${E}:hover .ag-br-pe-s2{$escale(1.24) rotate(-18deg);$o1}${E}[data-pe-state="running"] .ag-br-pe-s1{$aagBrPeSpin 2.2s cubic-bezier(.45,0,.55,1) infinite$!}${E}[data-pe-state="running"] .ag-br-pe-s2{$aagBrPeTwinkle 1.1s $g$!;$o1$!}`,
-      `$Emenu,$Epanel,$Etoast{$doutline:0$!;$b${p.sf}$!;$f$s${p.e2}$!;$c${p.i1}$!}$Emenu,$Epanel{$y}$Emi{$z$d}$Esep{$o.12$!}`,
-      `$Esw{$d$b${p.hi}$!}$Esw::after{$b${p.sf}$!;$s0 1px 2px #00000038$!}$Emi[data-on="1"] $Esw{$b${p.i1}$!}$Emi[data-on="1"] $Esw::after{$b${p.cv}$!}`,
-      `$Epreview,$Ebtn,$Enotice{$d$b${p.wl}$!;$z$c${p.i1}$!}$Eerr{$d$b${p.cs}$!;$c${p.cr}$!;$z}$Epri{$d$q$b${p.i1}$!;$c${p.sf}$!;$j600$!}`,
-      `@media (max-width:1080px){${R(`${E}-wrap`)}{left:auto$!;right:10px$!;top:-38px$!;bottom:auto$!}${R('$Emenu')}{left:auto$!;right:0$!;bottom:calc(100% + 44px)$!}${R('$Eundo')}{left:auto$!;right:calc(100% + 6px)$!;top:5px$!}}`,
-      `${ps}{$anone$!;$knone$!}@media (prefers-reduced-motion:reduce){${rm} ${Z},${rm} ${E}::before{$anone$!;$knone$!}}`,
-    ]);
+    const ps = [`:host([${PP}="1"])`, ...['$Cwin-blur="1"', 'data-ag-borealis-motion="off"', '$Cmotion="off"', '$Cperf-mode="performance"'].map((a) => `:host-context(html[${a}])`), `$Eroot[${PP}="1"]`].map((x) => `${x} ${Z},${x} ${E}::before`).join(',');
+    const rm = ':host-context(html:not([$Cignore-rm="1"]):not([data-ag-borealis-motion="full"]):not([$Cmotion="standard"]):not([$Cmotion="ultra"]))';
+    return imp(p,
+      '@keyframes agBrPeBreath{0%,100%{$escale(1);$r999px}50%{$escale(1.045);$r14px}}@keyframes agBrPeMorph{0%,100%{$r17px 14px 17px 14px;$escale(1)}50%{$r12px 17px 12px 17px;$escale(1.07)}}@keyframes agBrPeRing{0%,100%{$escale(.96);$o.48}50%{$escale(1.16);$o.9}}@keyframes agBrPeSpin{0%{$erotate(0deg) scale(1)}50%{$erotate(180deg) scale(.92)}100%{$erotate(360deg) scale(1)}}@keyframes agBrPeTwinkle{0%,100%{$o.45;$escale(.84)}50%{$o1;$escale(1.22)}}' +
+      `:host,:host([data-pe-theme]),$Eroot,$Eroot[data-pe-theme]{${vars(p, 'bg:sf|bg2:hi|sfc:sf|sheen:none|hov:hv|sel:wl|bdr:$t|bds:$t|bdh:$t|crs:$t|shd:e2|csh:e1|txt:i1|sec:i2|mut:i3', '--ag-prism-pe-')}}` +
+      `${R(`${E}-wrap`)}{left:calc(100% + 6px)$!;bottom:14px$!;$p0$!;gap:6px$!}${R('$Emenu')}{left:calc(100% + 46px)}` +
+      `${R(E)}{$Foverflow:visible$!;$w34px$!;$h34px$!;min-height:34px$!;$p0$!;$d$q$b^sf;$s^is;$c^i3;$o.84$!;$ktransform .28s $l,border-radius .28s $l,background-color .18s,color .18s,box-shadow .22s,opacity .18s$!}` +
+      `${E}::before{content:""$!;position:absolute$!;inset:-2px$!;$rinherit$!;$b^pa;$o0$!;pointer-events:none$!;z-index:-1$!;$escale(.86);$kopacity .2s,transform .28s $l$!}` +
+      `${R(`${E}[data-pe-has-draft="1"][data-pe-state="idle"]`)}{$o1$!;$b^pb;$c^pi;$s^e1;$aagBrPeBreath 3.6s $g$!}` +
+      `${R(`${E}:is(:hover,:focus-visible,$X)`)}{$o1$!;$b^pb;$c^pi;$r13px$!;$s^e2;$etranslate3d(2px,-1px,0) scale(1.07)$!;$anone$!}` +
+      `${E}:is(:hover,:focus-visible,$X)::before{$o.72$!;$escale(1.04)$!}` +
+      `${R(`${E}:active`)}{$etranslate3d(1px,0,0) scale(.94)$!;$r16px$!;transition-duration:80ms$!}${R(`${E}[$R]`)}{$o1$!;$b^pb;$c^pi;$s^e2;$aagBrPeMorph 1.8s $g$!}` +
+      `${E}[$R]::before{$o.78$!;$aagBrPeRing 1.8s $g$!}${T(E)}{$F$h28px$!;$p0 11px$!;$d$q$b^sf;$s^e1;$c^i2;$o.94$!}` +
+      `${T(`${E}:is(:hover,[data-pe-has-draft="1"],[$R])`)}{$b^pb;$c^pi;$o1$!}$Eundo{$d$q$b^sf;$s^e1;$c^i2}` +
+      `.$Astar{$w17px$!;$h17px$!;fill:currentColor$!;stroke:none$!;display:block$!;flex:none$!;overflow:visible$!;$anone$!}.$As1{transform-origin:10px 10px;$ktransform .3s $l}.$As2{transform-origin:15.8px 4.6px;$o.58;$ktransform .34s $l,opacity .2s}` +
+      `${E}:hover .$As1{$erotate(14deg) scale(1.06)}${E}:hover .$As2{$escale(1.24) rotate(-18deg);$o1}${E}[$R] .$As1{$aagBrPeSpin 2.2s cubic-bezier(.45,0,.55,1) infinite$!}${E}[$R] .$As2{$aagBrPeTwinkle 1.1s $g$!;$o1$!}` +
+      `$Emenu,$Epanel,$Etoast{$doutline:0$!;$b^sf;$f$s^e2;$c^i1}$Emenu,$Epanel{$y}$Emi{$z$d}$Esep{$o.12$!}` +
+      `$Esw{$d$b^hi}$Esw::after{$b^sf;$s0 1px 2px #00000038$!}$Emi[data-on="1"] $Esw{$b^i1}$Emi[data-on="1"] $Esw::after{$b^cv}` +
+      `$Epreview,$Ebtn,$Enotice{$d$b^wl;$z$c^i1}$Eerr{$d$b^cs;$c^cr;$z}$Epri{$d$q$b^i1;$c^sf;$j600$!}` +
+      `@media (max-width:1080px){${R(`${E}-wrap`)}{left:auto$!;right:10px$!;top:-38px$!;bottom:auto$!}${R('$Emenu')}{left:auto$!;right:0$!;bottom:calc(100% + 44px)$!}${R('$Eundo')}{left:auto$!;right:calc(100% + 6px)$!;top:5px$!}}` +
+      `${ps}{$anone$!;$knone$!}@media (prefers-reduced-motion:reduce){${rm} ${Z},${rm} ${E}::before{$anone$!;$knone$!}}`
+    );
   }
 
   function mkDock(L) {
-    const p = pal(L), F = '$Pfold$Sdrawer', LT = ':host([data-theme="light"])';
-    const h = ':host,:host([data-theme]),:host([data-dark-tone]),:host([data-theme][data-dark-tone]),:host(:not([data-theme="light"])[data-dark-tone])';
+    const p = pal(L), F = '$Pfold$Sdrawer', LT = ':host([$L])';
+    const h = ':host,:host([data-theme]),:host([data-dark-tone]),:host([data-theme][data-dark-tone]),:host(:not([$L])[data-dark-tone])';
     const vs = '--font-sans:"Google Sans Flex","Google Sans","Inter","Noto Sans SC","PingFang SC","Microsoft YaHei UI",sans-serif$!;--font-mono:"Google Sans Code","JetBrains Mono",ui-monospace,monospace$!;'
       + vars(p, 'shell:sh|canvas:cv|stage:wl|stage-inner:sf|stage-bar:sh|notice:sf|seam:$t|baseline:#80869638|tick:#80869647|tick-major:#80869685|cursor:i1|qpill:hv|qpill-hover:hf|signal-off:i3', '--swiss-')
       + vars(p, 'surf:sf|surf-bd:$t|surf-in:wl|sep:#8086961c|trk:wl|trk-bd:$t|thmb:pk|thmb-bd:$t|thmb-sh:e1|seg-ink:i2', '--sw-')
       + vars(p, 'rail-bg:sh|dock-bg:cv|dock-solid:cv|group-bg:sf|group-hover:hv|recessed:wl|recessed-focus:hi|mod-card-bg:sf|ink-primary:i1|ink-secondary:i2|ink-muted:i3|seg-active-bg:pk|seg-active-ink:i1|seg-active-shadow:e1|switch-track:hi|switch-track-on:i1|switch-thumb:sf|switch-thumb-on:cv|btn-primary-bg:i1|btn-primary-bg-hover:i2|btn-primary-border:$t|btn-primary-ink:sf|rail-active-bg:sa|rail-blade:i1|accent:ac|accent-soft:as|accent-edge:$t|ok:sg|ok-soft:ss|warn:am|warn-soft:ms|hairline:$t|hairline-strong:$t|sheen-opacity:0|prism-top-sheen:none|dock-blur:none|dock-shadow:e3|radius-group:16px|radius-control:10px');
-    return imp([
-      `${h}{color-scheme:${L ? 'light' : 'dark'}$!;${vs}}$Pdock{$b${p.cv}$!;$f-webkit-backdrop-filter:none$!;$dborder-top-left-radius:20px$!;$s${p.e3}$!}`,
-      '$Pdock::before,.rail-btn.is-active::before,$Srail-needle-fly,$Dsubtab-btn.is-active::after,$Sflip-line{$N}',
-      `$Dhead{$b${p.sh}$!;$d$p12px 16px 10px$!}.head-btn{$r9px$!;$c${p.i2}$!}$Dsearch-wrap{$h30px$!;$p0 10px$!;$d$z$b${p.sf}$!;$s${p.is}$!}`,
-      `$Drail{$b${p.sh}$!;$d$p12px 6px 10px$!}.rail-btn{$w36px$!;$h36px$!;$r11px$!;$m0 auto$!;$c${p.i2}$!}:is(.head-btn,.rail-btn,${F}>$Pfold-summary):hover{$b${p.hv}$!;$c${p.i1}$!}.rail-btn.is-active,${LT} .rail-btn.is-active{$b${p.sa}$!;$c${p.i1}$!;$s${p.is}$!}`,
-      `$Dmain{$b${p.cv}$!;scrollbar-width:thin$!;scrollbar-color:${p.rt} $t$!}$Dmain::-webkit-scrollbar{$w5px$!;$h5px$!}$Dmain::-webkit-scrollbar-track{$v}$Dmain::-webkit-scrollbar-thumb{$b${p.rt}$!;$q}$Dmain::-webkit-scrollbar-thumb:hover{$b${p.i3}$!}button:focus:not(:focus-visible),summary:focus:not(:focus-visible){outline:0$!}`,
-      `:is($Dgroup,$Pgroup,$Dcard,$Pcard,$Dprofile-card,$Dprofile-item,$Dmod-card,$Dguide-card,$Dshortcut-row,$Dmodal,$Dmodal-card,$Dtoast,$Dsearch-card,$Dmodified-row,$Dbridge-migrated,$Dbridge-ready,$Dbridge-fallback,$Dtab-ai $Dsubblock,${F}>$Pfold-body){$b${p.sf}$!;$d$y$s${p.is}$!}`,
-      '$Dtab-ai $Dcard,$Dtab-system :is([data-dock-section="modules-standalone"],[data-dock-section="modules-beta"],[data-dock-section="dlc-extras"]){$v$d$n}',
-      `${F},$Dgroup+${F}{$dmargin-top:8px$!}${F}>$Pfold-body{$m8px 16px 6px$!}${F}>$Pfold-summary{$m0 16px$!;$p11px 14px$!;$r12px$!;$b${p.sf}$!;$s${p.is}$!;$c${p.i2}$!}`,
-      `$Dsubtabs{$d$p8px 16px 4px$!;gap:4px$!}$Dsubtab-btn{$q$p6px 10px$!;$c${p.i2}$!}$Dsubtab-btn.is-active,${LT} $Dsubtab-btn.is-active{$b${p.pk}$!;$c${p.i1}$!;$s${p.e1}$!}`,
-      `:is(.seg-group,$Pseg,$Dsegment,$Dzoom-bar){$b${p.wl}$!;$d$q$p3px$!;$n}:is(.seg-btn,$Pseg-btn,$Dseg-btn,$Dzoom-btn){$d$q}`,
-      `:is(.seg-btn.is-active,$Pseg-btn.is-active,$Pseg-btn[data-active="1"],$Pseg-btn[aria-pressed="true"],$Dseg-btn.is-active,$Dzoom-val,$Sflip-thumb){$b${p.pk}$!;$d$q$s${p.e1}$!;$c${p.i1}$!}`,
-      `:is($Pselect,$Pinput,$Dinput,$Dtextarea){background-color:${p.wl}$!;$d$z$n$c${p.i1}$!}:is(.btn-subtle,$Dbtn,$Pbtn-ghost,$Ddlc-node,.micro-badge,$Dbadge,$Dbadge-subtle,$Dbadge-key){$b${p.wl}$!;$d$q$n$c${p.i1}$!}`,
-      `:is(.btn-primary,$Dbtn-primary,$Pbtn-accent){$b${p.i1}$!;$c${p.sf}$!;$d$q$n}:is($Pswitch,$Dswitch){$d$n$q}:is($Sspecimen,$Stype-plate,.wp-current-strip$Sviewfinder){$b${p.wl}$!;$d$y$n}$Sspec-ide{$b${p.sf}$!;$d$z$s${p.e1}$!}`,
-      `$Sspec-side,$Sspec-comp,$Sspec-user,$Sstatus-bar,$Dfooter-note,$Dfooter-quiet,$Pquiet-strip,$Dmod-dlc-tree{$d}.wp-strip-meta$Svf-hud,${LT} .wp-strip-meta$Svf-hud,:host([data-theme="light"][data-dark-tone="host"]) .wp-strip-meta$Svf-hud{left:8px$!;right:8px$!;bottom:8px$!;$d$z$b${p.sf}$!;$f$s${p.e1}$!}.rail-tooltip{$b${p.sf}$!;$d$z$s${p.e2}$!;$c${p.i1}$!}$Dmodal-backdrop{$b${p.sc}$!;$f}`,
-    ]);
+    return imp(p,
+      `${h}{color-scheme:${L ? 'light' : 'dark'}$!;${vs}}$Pdock{$b^cv;$f-webkit-backdrop-filter:none$!;$dborder-top-left-radius:20px$!;$s^e3}` +
+      `$Pdock::before,.rail-btn.$T::before,$Srail-needle-fly,$Dsubtab-btn.$T::after,$Sflip-line{$N}` +
+      `$Dhead{$b^sh;$d$p12px 16px 10px$!}.head-btn{$r9px$!;$c^i2}$Dsearch-wrap{$h30px$!;$p0 10px$!;$d$z$b^sf;$s^is}` +
+      `$Drail{$b^sh;$d$p12px 6px 10px$!}.rail-btn{$w36px$!;$h36px$!;$r11px$!;$m0 auto$!;$c^i2}:is(.head-btn,.rail-btn,${F}>$Pfold-summary):hover{$b^hv;$c^i1}.rail-btn.$T,${LT} .rail-btn.$T{$b^sa;$c^i1;$s^is}` +
+      `$Dmain{$b^cv;scrollbar-width:thin$!;scrollbar-color:${p.rt} $t$!}$Dmain::-webkit-scrollbar{$w5px$!;$h5px$!}$Dmain::-webkit-scrollbar-track{$v}$Dmain::-webkit-scrollbar-thumb{$b^rt;$q}$Dmain::-webkit-scrollbar-thumb:hover{$b^i3}button:focus:not(:focus-visible),summary:focus:not(:focus-visible){outline:0$!}` +
+      `:is($Dgroup,$Pgroup,$Dcard,$Pcard,$Dprofile-card,$Dprofile-item,$Dmod-card,$Dguide-card,$Dshortcut-row,$Dmodal,$Dmodal-card,$Dtoast,$Dsearch-card,$Dmodified-row,$Dbridge-migrated,$Dbridge-ready,$Dbridge-fallback,$Dtab-ai $Dsubblock,${F}>$Pfold-body){$b^sf;$d$y$s^is}` +
+      '$Dtab-ai $Dcard,$Dtab-system :is([data-dock-section="modules-standalone"],[data-dock-section="modules-beta"],[data-dock-section="dlc-extras"]){$v$d$n}' +
+      `${F},$Dgroup+${F}{$dmargin-top:8px$!}${F}>$Pfold-body{$m8px 16px 6px$!}${F}>$Pfold-summary{$m0 16px$!;$p11px 14px$!;$r12px$!;$b^sf;$s^is;$c^i2}` +
+      `$Dsubtabs{$d$p8px 16px 4px$!;gap:4px$!}$Dsubtab-btn{$q$p6px 10px$!;$c^i2}$Dsubtab-btn.$T,${LT} $Dsubtab-btn.$T{$b^pk;$c^i1;$s^e1}` +
+      ':is(.seg-group,$Pseg,$Dsegment,$Dzoom-bar){$b^wl;$d$q$p3px$!;$n}:is(.seg-btn,$Pseg-btn,$Dseg-btn,$Dzoom-btn){$d$q}' +
+      ':is(.seg-btn.$T,$Pseg-btn.$T,$Pseg-btn[data-active="1"],$Pseg-btn$Y,$Dseg-btn.$T,$Dzoom-val,$Sflip-thumb){$b^pk;$d$q$s^e1;$c^i1}' +
+      ':is($Pselect,$Pinput,$Dinput,$Dtextarea){background-color:^wl;$d$z$n$c^i1}:is(.btn-subtle,$Dbtn,$Pbtn-ghost,$Ddlc-node,.micro-badge,$Dbadge,$Dbadge-subtle,$Dbadge-key){$b^wl;$d$q$n$c^i1}' +
+      ':is(.btn-primary,$Dbtn-primary,$Pbtn-accent){$b^i1;$c^sf;$d$q$n}:is($Pswitch,$Dswitch){$d$n$q}:is($Sspecimen,$Stype-plate,.wp-current-strip$Sviewfinder){$b^wl;$d$y$n}$Sspec-ide{$b^sf;$d$z$s^e1}' +
+      `$Sspec-side,$Sspec-comp,$Sspec-user,$Sstatus-bar,$Dfooter-note,$Dfooter-quiet,$Pquiet-strip,$Dmod-dlc-tree{$d}.wp-strip-meta$Svf-hud,${LT} .wp-strip-meta$Svf-hud,:host([$L][data-dark-tone="host"]) .wp-strip-meta$Svf-hud{left:8px$!;right:8px$!;bottom:8px$!;$d$z$b^sf;$f$s^e1}.rail-tooltip{$b^sf;$d$z$s^e2;$c^i1}$Dmodal-backdrop{$b^sc;$f}`
+    );
   }
 
   const cCache = { light: null, dark: null };

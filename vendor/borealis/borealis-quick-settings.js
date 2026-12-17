@@ -12,16 +12,17 @@ const ACCOUNT_NAV_SEL = '[data-testid="settings-nav-item-Account"],[data-testid=
 const ACCOUNT_LABEL_RE = /\baccount\b|账户|帳戶|账号|帳號|アカウント|계정|cuenta|compte|konto|hesap|tài khoản|conta/i;
 const SCALES = [90, 100, 110, 120], LIGHT_PRESETS = new Set(['terracotta', 'porcelain', 'lilac_mint']);
 
-const QS_CSS = `html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_){#ag-br-qs-popover.ag-br-qs-popover{--q0:#1e1e22;--qs-on:#f2f3f5;--qs-oi:#18191c;--q3:rgb(24 25 28/.68);--q4:#27282e;--q5:#31333b;--q6:#f2f3f5;--q7:#a0a3ac;--q8:rgb(242 243 245/.42);--sp:var(--ag-borealis-spring-fast,cubic-bezier(.34,1.3,.64,1));--ez:var(--ag-borealis-ease-out,cubic-bezier(.31,.94,.34,1));--tc:background .18s ease,color .18s ease;position:fixed!important;left:10px;bottom:54px;width:min(296px,calc(100vw - 20px));max-height:min(calc(100vh - 70px),520px);z-index:95!important;display:flex;flex-direction:column;gap:3px;background:0 0!important;border:0!important;outline:0!important;border-radius:0;box-shadow:none!important;visibility:hidden;pointer-events:none;font-family:var(--ag-borealis-sans);transition:visibility 0s linear .14s;box-sizing:border-box;*{box-sizing:border-box}&[data-open="true"]{visibility:visible;pointer-events:auto;transition:visibility 0s linear 0s}:is(.ag-br-qs-sheet-top,.ag-br-qs-sheet-mid,.ag-br-qs-sheet-bot){background:var(--q0)!important;border:0!important;outline:0;box-shadow:var(--ag-borealis-shadow-e2)!important;transform-origin:14% 100%;opacity:0;transition:opacity .11s var(--ez),transform .12s var(--ez),background .15s var(--ez)}.ag-br-qs-sheet-top{width:100%;border-radius:20px 20px 6px 6px;padding:11px 12px;display:flex;align-items:center;gap:10px;text-align:left;color:var(--q6)!important;flex:0 0 auto;cursor:pointer;transform:translate3d(0,10px,0) scale(.95);&:hover{background:var(--q4)!important}&:active{transform:scale(.985);transition-duration:75ms}}.ag-br-qs-sheet-mid{border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:11px;flex:0 1 auto;min-height:0;overflow-y:auto;transform:translate3d(0,11px,0) scale(.95)}.ag-br-qs-sheet-bot{border-radius:6px 6px 20px 20px;padding:4px;display:flex;align-items:stretch;flex:0 0 auto;transform:translate3d(0,12px,0) scale(.95)}&[data-open="true"]{& :is(.ag-br-qs-sheet-top,.ag-br-qs-sheet-mid,.ag-br-qs-sheet-bot){opacity:1;transform:translate3d(0,0,0) scale(1)}& .ag-br-qs-sheet-top{transition:opacity .1s var(--ez),transform .38s var(--sp),background .15s var(--ez)}& .ag-br-qs-sheet-mid{transition:opacity .1s var(--ez) 18ms,transform .38s var(--sp) 28ms}& .ag-br-qs-sheet-bot{transition:opacity .1s var(--ez) 38ms,transform .38s var(--sp) 56ms}}:is(.qs-av-btn,.qs-av-rst,.ag-br-qs-stop,.ag-br-qs-tile,.qs-fu){appearance:none;cursor:pointer;font-family:inherit}:is(.qs-av-btn,.qs-av-rst,.ag-br-qs-stop,.ag-br-qs-slider,.ag-br-qs-tile,.qs-fu,.qs-kb){border:0!important;outline:0!important;box-shadow:none!important}:is(.ag-br-qs-sheet-top,.qs-av-btn,.qs-av-rst,.ag-br-qs-stop,.ag-br-qs-tile,.qs-fu):focus-visible{box-shadow:inset 0 0 0 1.5px var(--ag-borealis-accent)!important}:is(.qs-av,.qs-avc,.qs-av-cam,.qs-aa,.qs-ic,.qs-ch){display:inline-flex;align-items:center;justify-content:center}:is(.qs-an,.qs-as,.qs-tt,.qs-su){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:is(.qs-av,.qs-av-img,.qs-avc,.qs-av-rst,.qs-bd,.ag-br-qs-slider,.qs-th,.qs-dt){border-radius:999px}:is(.qs-av,.qs-bd,.qs-av-rst,.qs-sts,.qs-aa,.qs-ic){flex:none}.qs-av{position:relative;width:36px;height:36px;padding:2px;background:var(--q4)!important;overflow:hidden;transition:transform .22s var(--sp);&:hover{transform:scale(1.06);& .qs-av-cam{opacity:1}}&[data-has-img="1"]{.qs-av-img{display:block}.qs-avc{display:none}}&[data-priv="1"]{pointer-events:none;.qs-av-cam{display:none}}}.qs-av-img{width:100%;height:100%;object-fit:cover;display:none}.qs-avc{width:100%;height:100%;background:var(--qs-av-bg,var(--qs-on));color:var(--qs-av-fg,var(--qs-oi));font-size:13px;font-weight:640;letter-spacing:.01em}.qs-av-cam{position:absolute;inset:2px;border-radius:999px;background:rgb(16 17 22/.56);color:#fff;opacity:0;pointer-events:none;transition:opacity .14s var(--ez)}.qs-av-rst{display:none;padding:3px 6px;background:var(--q4)!important;color:var(--q7)!important;font-size:10.5px;font-weight:500;line-height:1;transition:var(--tc);&[data-show="1"]{display:inline-flex;align-items:center}&:hover{background:var(--q5)!important;color:var(--q6)!important}}:is(.qs-ai,.qs-tx){flex:1;min-width:0;display:flex;flex-direction:column;gap:1.5px}.qs-an{font-size:13px;font-weight:600;line-height:1.25;color:var(--q6)}.qs-as{font-size:11px;line-height:1.25;color:var(--q7)}.qs-bd{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:520;line-height:1;padding:4px 7px 4px 8px;background:var(--q4);color:var(--q7);white-space:nowrap}:is(.qs-sb,.qs-gr){display:flex;flex-direction:column;gap:7px}.qs-sh{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 1px;user-select:none}.qs-sl{display:inline-flex;align-items:baseline;gap:4px;font-size:11.5px;line-height:1.2;color:var(--q7);white-space:nowrap}.qs-sp{color:var(--q7);opacity:.65}.qs-lv{color:var(--q6);font-weight:580;font-variant-numeric:tabular-nums}.qs-sts{display:inline-flex;align-items:center}.ag-br-qs-stop{background:0 0!important;font-size:10.5px;line-height:1;padding:3px;border-radius:5px;color:var(--q7)!important;font-weight:480;font-variant-numeric:tabular-nums;transition:color .14s var(--ez),background .14s var(--ez);&:hover{color:var(--q6)!important;background:var(--q4)!important}&[aria-current="true"]{color:var(--q6)!important;font-weight:620}}.qs-sep{font-size:9.5px;color:var(--q7);opacity:.35;user-select:none;pointer-events:none}.ag-br-qs-slider{--r:var(--qs-ratio,.3333);position:relative;width:100%;height:28px;touch-action:none;user-select:none;cursor:pointer;background:0 0!important;&:focus-visible{box-shadow:0 0 0 2px var(--ag-borealis-accent)!important}&[data-dragging="true"]{.qs-fl{transition:var(--tc)}.qs-th{width:2.6px;height:32px;transition:width .11s var(--ez),height .11s var(--ez),background .18s ease}.qs-rs{transition:opacity .11s var(--ez),background .18s ease}}&[data-at-max="true"]{.qs-rs{opacity:0}.qs-dt{opacity:0;transform:translate3d(0,-50%,0) scale(.4)}}}:is(.qs-fl,.qs-th,.qs-rs,.qs-dt){position:absolute;top:50%;pointer-events:none}.qs-fl{left:0;transform:translateY(-50%);height:22px;width:calc(28px + var(--r) * (100% - 36px));border-radius:999px 6px 6px 999px;background:var(--qs-on);color:var(--qs-oi);display:flex;align-items:center;overflow:hidden;transition:width .38s var(--sp),var(--tc)}.qs-aa{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:16px;height:12px;color:var(--qs-oi)}.qs-th{left:calc(34px + var(--r) * (100% - 36px));width:4px;height:28px;background:var(--qs-on);transform:translate3d(-50%,-50%,0);transition:left .38s var(--sp),width .28s var(--sp),height .28s var(--sp),background .18s ease}.qs-rs{right:0;transform:translateY(-50%);height:10px;width:max(0px,calc((1 - var(--r)) * (100% - 36px) - 4px));border-radius:4px 999px 999px 4px;background:var(--q4);opacity:1;transition:width .38s var(--sp),opacity .15s var(--ez),background .18s ease}.qs-dt{right:4px;width:4px;height:4px;background:var(--q8);opacity:1;transform:translate3d(0,-50%,0) scale(1);transition:opacity .18s var(--ez),transform .26s var(--sp)}.qs-rw{display:flex;align-items:stretch;gap:7px}.ag-br-qs-tile{position:relative;height:52px;min-width:0;padding:0 13px;display:flex;align-items:center;gap:9px;overflow:hidden;text-align:left;border-radius:14px!important;background:var(--q4)!important;color:var(--q6)!important;flex:1 1 0px;transition:flex .38s var(--sp),border-radius .38s var(--sp),transform .38s var(--sp),var(--tc);&[data-flex="wide"]{flex:1.24 1 0px}&[data-flex="narrow"]{flex:.88 1 0px}&[data-flex="equal"]{flex:1 1 0px}&[aria-pressed="false"]:hover{background:var(--q5)!important;color:var(--q6)!important}&[aria-pressed="true"]{border-radius:999px!important;background:var(--qs-on)!important;color:var(--qs-oi)!important;&:hover{opacity:.94}.qs-il.is-o{opacity:0;transform:scale(.84)}.qs-il.is-f{opacity:1;transform:scale(1)}.qs-tt{font-weight:610;font-variation-settings:"wght" 610,"wdth" 102;color:var(--qs-oi)!important}.qs-su{color:var(--q3)!important}}&:active{transform:scale(.96);border-radius:18px!important;transition-duration:75ms}}.qs-ic{position:relative;width:18px;height:18px;color:inherit}.qs-il{position:absolute;inset:0;width:100%;height:100%;display:block;transition:opacity .18s ease,transform .32s var(--sp);&.is-o{opacity:1;transform:scale(1)}&.is-f{opacity:0;transform:scale(.84)}}.qs-tt{font-size:12px;line-height:1.25;font-weight:500;font-variation-settings:"wght" 500,"wdth" 100;color:var(--q6)!important;transition:font-variation-settings .32s var(--sp)}.qs-su{font-size:10.5px;line-height:1.2;color:var(--q7)!important;transition:color .18s ease}.qs-fu{width:100%;height:38px;padding:0 10px;border-radius:4px 4px 16px 16px!important;background:0 0!important;display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--q6)!important;font-size:12.5px;font-weight:500;transition:background .15s var(--ez),transform .38s var(--sp);&:hover{background:var(--q4)!important}&:active{transform:scale(.985);transition-duration:75ms}}.qs-flx{display:inline-flex;align-items:center;gap:8px;color:var(--q6)}.qs-frx{display:inline-flex;align-items:center;gap:6px;color:var(--q7)}.qs-kb{font-family:var(--ag-borealis-mono);font-size:10.5px;line-height:1;height:auto;min-width:0;padding:3px 6px;border-radius:6px;background:var(--q4)!important;color:var(--q7)!important}.qs-ch{color:var(--q7)}}&:is([data-ag-borealis-polarity="light"],[data-ag-cs-theme="light"],.theme-light) #ag-br-qs-popover.ag-br-qs-popover{--q0:#fff;--qs-on:#18191c;--qs-oi:#fff;--q3:rgb(255 255 255/.76);--q4:#f1f2f5;--q5:#e7e9ef;--q6:#18191c;--q7:#5a5e69;--q8:rgb(24 25 28/.34)}&:is([data-ag-cs-win-blur="1"],[data-ag-borealis-motion="off"],[data-ag-cs-motion="off"]) :is(#ag-br-qs-popover,#ag-br-qs-popover *){transition:none!important;animation:none!important}}@media (prefers-reduced-motion:reduce){html[data-ag-theme-id="borealis"]:not([data-ag-cs-ignore-rm="1"]):not([data-ag-borealis-motion="full"]):not([data-ag-cs-motion="standard"]):not([data-ag-cs-motion="ultra"]) :is(#ag-br-qs-popover,#ag-br-qs-popover *){transition:none!important;animation:none!important}}`;
+const QS_CSS = `html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_){#ag-br-qs-popover{--q0:#1e1e22;--qs-on:#f2f3f5;--qs-oi:#18191c;--q3:#18191cad;--q4:#27282e;--q5:#31333b;--q6:#f2f3f5;--q7:#a0a3ac;--q8:#f2f3f56b;--sp:var(--ag-borealis-spring-fast,cubic-bezier(.34,1.3,.64,1));--ez:var(--ag-borealis-ease-out,cubic-bezier(.31,.94,.34,1));--tc:background .18s ease,color .18s ease;--qw:calc(100% - 36px);position:fixed!important;left:10px;bottom:54px;width:min(296px,calc(100vw - 20px));max-height:min(calc(100vh - 70px),520px);z-index:95!important;display:flex;flex-direction:column;gap:3px;background:0 0!important;border:0!important;outline:0!important;border-radius:0;box-shadow:none!important;visibility:hidden;pointer-events:none;font-family:var(--ag-borealis-sans);transition:visibility 0s .14s;box-sizing:border-box;*{box-sizing:border-box}&[data-open="true"]{visibility:visible;pointer-events:auto;transition:visibility 0s}.ag-br-qs-sheet-top,.ag-br-qs-sheet-mid,.ag-br-qs-sheet-bot{background:var(--q0)!important;border:0!important;outline:0;box-shadow:var(--ag-borealis-shadow-e2)!important;transform-origin:14% 100%;opacity:0;transition:opacity .11s var(--ez),transform .12s var(--ez),background .15s var(--ez)}.ag-br-qs-sheet-top{width:100%;border-radius:20px 20px 6px 6px;padding:11px 12px;display:flex;align-items:center;gap:10px;text-align:left;color:var(--q6)!important;flex:0 0 auto;cursor:pointer;transform:translate3d(0,10px,0) scale(.95);&:hover{background:var(--q4)!important}&:active{transform:scale(.985);transition-duration:75ms}}.ag-br-qs-sheet-mid{border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:11px;flex:0 1 auto;min-height:0;overflow-y:auto;transform:translate3d(0,11px,0) scale(.95)}.ag-br-qs-sheet-bot{border-radius:6px 6px 20px 20px;padding:4px;display:flex;align-items:stretch;flex:0 0 auto;transform:translate3d(0,12px,0) scale(.95)}&[data-open="true"]{.ag-br-qs-sheet-top,.ag-br-qs-sheet-mid,.ag-br-qs-sheet-bot{opacity:1;transform:translate3d(0,0,0) scale(1)}.ag-br-qs-sheet-top{transition:opacity .1s var(--ez),transform .38s var(--sp),background .15s var(--ez)}.ag-br-qs-sheet-mid{transition:opacity .1s var(--ez) 18ms,transform .38s var(--sp) 28ms}.ag-br-qs-sheet-bot{transition:opacity .1s var(--ez) 38ms,transform .38s var(--sp) 56ms}}.qs-av-btn,.qs-av-rst,.ag-br-qs-stop,.ag-br-qs-tile,.qs-fu{appearance:none;cursor:pointer;font-family:inherit}.qs-av-btn,.qs-av-rst,.ag-br-qs-stop,.ag-br-qs-slider,.ag-br-qs-tile,.qs-fu,.qs-kb{border:0!important;outline:0!important;box-shadow:none!important}.ag-br-qs-sheet-top:focus-visible,.qs-av-btn:focus-visible,.qs-av-rst:focus-visible,.ag-br-qs-stop:focus-visible,.ag-br-qs-tile:focus-visible,.qs-fu:focus-visible{box-shadow:inset 0 0 0 1.5px var(--ag-borealis-accent)!important}.qs-av,.qs-avc,.qs-av-cam,.qs-aa,.qs-ic,.qs-ch{display:inline-flex;align-items:center;justify-content:center}.qs-an,.qs-as,.qs-tt,.qs-su{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qs-av,.qs-av-img,.qs-avc,.qs-av-rst,.qs-bd,.ag-br-qs-slider,.qs-th,.qs-dt{border-radius:999px}.qs-av,.qs-bd,.qs-av-rst,.qs-sts,.qs-aa,.qs-ic{flex:none}.qs-av{position:relative;width:36px;height:36px;padding:2px;background:var(--q4)!important;overflow:hidden;transition:transform .22s var(--sp);&:hover{transform:scale(1.06);.qs-av-cam{opacity:1}}&[data-has-img="1"]{.qs-av-img{display:block}.qs-avc{display:none}}&[data-priv="1"]{pointer-events:none;.qs-av-cam{display:none}}}.qs-av-img{width:100%;height:100%;object-fit:cover;display:none}.qs-avc{width:100%;height:100%;background:var(--qs-av-bg,var(--qs-on));color:var(--qs-av-fg,var(--qs-oi));font-size:13px;font-weight:640;letter-spacing:.01em}.qs-av-cam{position:absolute;inset:2px;border-radius:999px;background:#1011168f;color:#fff;opacity:0;pointer-events:none;transition:opacity .14s var(--ez)}.qs-av-rst{display:none;padding:3px 6px;background:var(--q4)!important;color:var(--q7)!important;font-size:10.5px;font-weight:500;line-height:1;transition:var(--tc);&[data-show="1"]{display:inline-flex;align-items:center}&:hover{background:var(--q5)!important;color:var(--q6)!important}}.qs-ai,.qs-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1.5px}.qs-an{font-size:13px;font-weight:600;line-height:1.25;color:var(--q6)}.qs-as{font-size:11px;line-height:1.25;color:var(--q7)}.qs-bd{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:520;line-height:1;padding:4px 7px 4px 8px;background:var(--q4);color:var(--q7);white-space:nowrap}.qs-sb,.qs-gr{display:flex;flex-direction:column;gap:7px}.qs-sh{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 1px;user-select:none}.qs-sl{display:inline-flex;align-items:baseline;gap:4px;font-size:11.5px;line-height:1.2;color:var(--q7);white-space:nowrap}.qs-sp{color:var(--q7);opacity:.65}.qs-lv{color:var(--q6);font-weight:580;font-variant-numeric:tabular-nums}.qs-sts{display:inline-flex;align-items:center}.ag-br-qs-stop{background:0 0!important;font-size:10.5px;line-height:1;padding:3px;border-radius:5px;color:var(--q7)!important;font-weight:480;font-variant-numeric:tabular-nums;transition:color .14s var(--ez),background .14s var(--ez);&:hover{color:var(--q6)!important;background:var(--q4)!important}&[aria-current="true"]{color:var(--q6)!important;font-weight:620}}.qs-sep{font-size:9.5px;color:var(--q7);opacity:.35;user-select:none;pointer-events:none}.ag-br-qs-slider{--r:var(--qs-ratio,.3333);position:relative;width:100%;height:28px;touch-action:none;user-select:none;cursor:pointer;background:0 0!important;&:focus-visible{box-shadow:0 0 0 2px var(--ag-borealis-accent)!important}&[data-dragging="true"]{.qs-fl{transition:var(--tc)}.qs-th{width:2.6px;height:32px;transition:width .11s var(--ez),height .11s var(--ez),background .18s ease}.qs-rs{transition:opacity .11s var(--ez),background .18s ease}}&[data-at-max="true"]{.qs-rs{opacity:0}.qs-dt{opacity:0;transform:translate3d(0,-50%,0) scale(.4)}}}.qs-fl,.qs-th,.qs-rs,.qs-dt{position:absolute;top:50%;pointer-events:none}.qs-fl{left:0;transform:translateY(-50%);height:22px;width:calc(28px + var(--r) * var(--qw));border-radius:999px 6px 6px 999px;background:var(--qs-on);color:var(--qs-oi);display:flex;align-items:center;overflow:hidden;transition:width .38s var(--sp),var(--tc)}.qs-aa{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:16px;height:12px;color:var(--qs-oi)}.qs-th{left:calc(34px + var(--r) * var(--qw));width:4px;height:28px;background:var(--qs-on);transform:translate3d(-50%,-50%,0);transition:left .38s var(--sp),width .28s var(--sp),height .28s var(--sp),background .18s ease}.qs-rs{right:0;transform:translateY(-50%);height:10px;width:max(0px,calc((1 - var(--r)) * var(--qw) - 4px));border-radius:4px 999px 999px 4px;background:var(--q4);transition:width .38s var(--sp),opacity .15s var(--ez),background .18s ease}.qs-dt{right:4px;width:4px;height:4px;background:var(--q8);transform:translate3d(0,-50%,0) scale(1);transition:opacity .18s var(--ez),transform .26s var(--sp)}.qs-rw{display:flex;align-items:stretch;gap:7px}.ag-br-qs-tile{position:relative;height:52px;min-width:0;padding:0 13px;display:flex;align-items:center;gap:9px;overflow:hidden;text-align:left;border-radius:14px!important;background:var(--q4)!important;color:var(--q6)!important;flex:1 1 0;transition:flex .38s var(--sp),border-radius .38s var(--sp),transform .38s var(--sp),var(--tc);&[data-flex="wide"]{flex:1.24 1 0}&[data-flex="narrow"]{flex:.88 1 0}&[data-flex="equal"]{flex:1 1 0}&[aria-pressed="false"]:hover{background:var(--q5)!important;color:var(--q6)!important}&[aria-pressed="true"]{border-radius:999px!important;background:var(--qs-on)!important;color:var(--qs-oi)!important;&:hover{opacity:.94}.qs-il.is-o{opacity:0;transform:scale(.84)}.qs-il.is-f{opacity:1;transform:scale(1)}.qs-tt{font-weight:610;font-variation-settings:"wght" 610,"wdth" 102;color:var(--qs-oi)!important}.qs-su{color:var(--q3)!important}}&:active{transform:scale(.96);border-radius:18px!important;transition-duration:75ms}}.qs-ic{position:relative;width:18px;height:18px;color:inherit}.qs-il{position:absolute;inset:0;width:100%;height:100%;display:block;transition:opacity .18s ease,transform .32s var(--sp);&.is-o{opacity:1;transform:scale(1)}&.is-f{opacity:0;transform:scale(.84)}}.qs-tt{font-size:12px;line-height:1.25;font-weight:500;font-variation-settings:"wght" 500,"wdth" 100;color:var(--q6)!important;transition:font-variation-settings .32s var(--sp)}.qs-su{font-size:10.5px;line-height:1.2;color:var(--q7)!important;transition:color .18s ease}.qs-fu{width:100%;height:38px;padding:0 10px;border-radius:4px 4px 16px 16px!important;background:0 0!important;display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--q6)!important;font-size:12.5px;font-weight:500;transition:background .15s var(--ez),transform .38s var(--sp);&:hover{background:var(--q4)!important}&:active{transform:scale(.985);transition-duration:75ms}}.qs-flx,.qs-frx{display:inline-flex;align-items:center}.qs-flx{gap:8px;color:var(--q6)}.qs-frx{gap:6px;color:var(--q7)}.qs-kb{font-family:var(--ag-borealis-mono);font-size:10.5px;line-height:1;height:auto;min-width:0;padding:3px 6px;border-radius:6px;background:var(--q4)!important;color:var(--q7)!important}.qs-ch{color:var(--q7)}}&[data-ag-borealis-polarity="light"] #ag-br-qs-popover,&[data-ag-cs-theme="light"] #ag-br-qs-popover,&.theme-light #ag-br-qs-popover{--q0:#fff;--qs-on:#18191c;--qs-oi:#fff;--q3:#ffffffc2;--q4:#f1f2f5;--q5:#e7e9ef;--q6:#18191c;--q7:#5a5e69;--q8:#18191c57}&:is([data-ag-cs-win-blur="1"],[data-ag-borealis-motion="off"],[data-ag-cs-motion="off"]){#ag-br-qs-popover,#ag-br-qs-popover *{transition:none!important;animation:none!important}}}@media (prefers-reduced-motion:reduce){html[data-ag-theme-id="borealis"]:not([data-ag-cs-ignore-rm="1"]):not([data-ag-borealis-motion="full"]):not([data-ag-cs-motion="standard"]):not([data-ag-cs-motion="ultra"]){#ag-br-qs-popover,#ag-br-qs-popover *{transition:none!important;animation:none!important}}}`;
 
-const clamp = (lo, v, hi) => Math.max(lo, Math.min(hi, v));
-const ga = (n, k) => n?.getAttribute?.(k) ?? null, sa = (n, k, v) => { try { n?.setAttribute?.(k, String(v)); } catch {} }, ra = (n, k) => { try { n?.removeAttribute?.(k); } catch {} };
-const qs = (n, s) => { try { return n?.querySelector?.(s) || null; } catch { return null; } }, qsa = (n, s) => { try { return n?.querySelectorAll?.(s) || []; } catch { return []; } };
-const cl = (n, s) => { try { return n?.closest?.(s) || null; } catch { return null; } }, rm = (n) => { try { n?.remove?.(); } catch {} }, app = (p, ...cs) => { for (const c of cs) if (c) p?.appendChild?.(c); return p; };
+const clamp = (lo, v, hi) => Math.max(lo, Math.min(hi, v)), isFn = (v) => typeof v === 'function', ok = (fn) => { try { return fn(); } catch { return null; } };
+const ga = (n, k) => n?.getAttribute?.(k) ?? null, sa = (n, k, v) => ok(() => n?.setAttribute?.(k, String(v))), ra = (n, k) => ok(() => n?.removeAttribute?.(k));
+const qs = (n, s) => ok(() => n?.querySelector?.(s)) || null, qsa = (n, s) => ok(() => n?.querySelectorAll?.(s)) || [];
+const cl = (n, s) => ok(() => n?.closest?.(s)) || null, rm = (n) => ok(() => n?.remove?.()), app = (p, ...cs) => { for (const c of cs) if (c) p?.appendChild?.(c); return p; };
+const sp = (n, k, v) => ok(() => (v == null ? n?.style?.removeProperty?.(k) : n?.style?.setProperty?.(k, v)));
 
 let svgSeq = 0;
 const mk = (doc, tag, cls, txt, attrs) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; if (attrs) for (const [k, v] of Object.entries(attrs)) { if (k === 'id') n.id = v; else if (k === 'type') n.type = v; else sa(n, k, v); } return n; };
-const mkSvg = (doc, tag, attrs) => { const n = typeof doc.createElementNS === 'function' ? doc.createElementNS(SVG_NS, tag) : doc.createElement(tag); if (attrs) for (const [k, v] of Object.entries(attrs)) sa(n, k, v); return n; };
+const mkSvg = (doc, tag, attrs) => { const n = isFn(doc.createElementNS) ? doc.createElementNS(SVG_NS, tag) : doc.createElement(tag); if (attrs) for (const [k, v] of Object.entries(attrs)) sa(n, k, v); return n; };
 const baseSvg = (doc, sz, vb, sw) => mkSvg(doc, 'svg', { width: sz, height: sz, viewBox: vb || '0 0 20 20', fill: 'none', stroke: 'currentColor', 'stroke-width': sw || 1.55, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
 const isZh = (doc) => String(ga(doc?.documentElement, 'data-ag-cs-lang') || doc?.documentElement?.lang || '').toLowerCase().startsWith('zh') || /[\u4e00-\u9fff]/.test(String(qs(doc, '[data-testid="new-conversation-button"]')?.textContent || ''));
 
@@ -50,109 +51,109 @@ function createTileIcon(doc, key) {
 
 const createAaSvg = (doc) => app(mkSvg(doc, 'svg', { width: 16, height: 12, viewBox: '0 0 20 14', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.65, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }), mkSvg(doc, 'path', { d: 'M2.3 11.5L5.9 2.5L9.5 11.5' }), mkSvg(doc, 'line', { x1: 3.55, y1: 8.65, x2: 8.25, y2: 8.65 }), mkSvg(doc, 'path', { d: 'M12.35 6.35C13 5.45 14.15 5.15 15.25 5.45C16.25 5.72 16.85 6.45 16.85 7.5V11.5' }), mkSvg(doc, 'path', { d: 'M16.85 8.45C15.9 7.95 14.15 7.95 13.05 8.48C12.05 8.95 11.85 10.2 12.55 10.98C13.25 11.75 15.2 11.72 16.85 10.35' }));
 const createCamSvg = (doc) => app(baseSvg(doc, 13, '0 0 24 24', 1.9), mkSvg(doc, 'path', { d: 'M4 8.5C4 7.4 4.9 6.5 6 6.5H8.2L9.6 4.8H14.4L15.8 6.5H18C19.1 6.5 20 7.4 20 8.5V17.5C20 18.6 19.1 19.5 18 19.5H6C4.9 19.5 4 18.6 4 17.5V8.5Z' }), mkSvg(doc, 'circle', { cx: 12, cy: 13, r: 3.2 }));
-const createGearSvg = (doc) => { const k = root.__agPrismBorealisKitEngine; if (typeof k?.iconSettings === 'function') { try { const s = k.iconSettings(15); if (s) return s; } catch {} } return app(baseSvg(doc, 15, '0 0 24 24', 1.7), mkSvg(doc, 'circle', { cx: 12, cy: 12, r: 3.2 }), mkSvg(doc, 'circle', { cx: 12, cy: 12, r: 8.5, 'stroke-dasharray': '3.5 3.2' })); };
-const readSavedScale = () => { try { const n = Number(root.localStorage?.getItem?.(SCALE_KEY)); if (SCALES.includes(n)) return n; } catch {} return 100; };
-const readSavedLightPreset = () => { try { const v = root.localStorage?.getItem?.(LAST_LIGHT_KEY); if (LIGHT_PRESETS.has(v)) return v; } catch {} return 'terracotta'; };
+const createGearSvg = (doc) => ok(() => root.__agPrismBorealisKitEngine?.iconSettings?.(15)) || app(baseSvg(doc, 15, '0 0 24 24', 1.7), mkSvg(doc, 'circle', { cx: 12, cy: 12, r: 3.2 }), mkSvg(doc, 'circle', { cx: 12, cy: 12, r: 8.5, 'stroke-dasharray': '3.5 3.2' }));
+const readSavedScale = () => { const n = Number(ok(() => root.localStorage?.getItem?.(SCALE_KEY))); return SCALES.includes(n) ? n : 100; };
+const readSavedLightPreset = () => { const v = ok(() => root.localStorage?.getItem?.(LAST_LIGHT_KEY)); return LIGHT_PRESETS.has(v) ? v : 'terracotta'; };
 
 function createQuickSettingsController(doc, opts) {
- let destroyed = false, isOpen = false, dragging = false, activePtr = null, passNativeClick = false, polarity = opts?.getPolarity?.() || 'dark';
- let readingScale = readSavedScale(), telOvr = null, telOvrUntil = 0, unsubAvatar = null;
- let styleEl = null, popEl = null, anchorEl = null, accAv = null, accImg = null, accCore = null, accName = null, accSub = null, accBadgeTxt = null, accRstBtn = null, sliderEl = null, sliderLvl = null, fullLabel = null, sliderLabelText = null;
- const stopBtns = new Map(), tileRefs = new Map(), listeners = [], navTimers = new Set();
+ let dead = false, isOpen = false, drag = false, ptr = null, passClk = false, pol = opts?.getPolarity?.() || 'dark';
+ let scVal = readSavedScale(), telOvr = null, telUntil = 0, unsubAv = null;
+ let stEl = null, popEl = null, ancEl = null, accAv = null, accImg = null, accCore = null, accName = null, accSub = null, accBd = null, accRst = null, slEl = null, slLvl = null, fullLbl = null, slLblT = null;
+ const stopBtns = new Map(), tileRefs = new Map(), lsns = [], navT = new Set();
 
- const persist = (entries) => (typeof opts?.persistSettingBatch === 'function' ? opts.persistSettingBatch(entries) : (typeof root.__agPrismSetting === 'function' ? (() => { try { root.__agPrismSetting(JSON.stringify({ action: 'patch-batch', entries })); return true; } catch { return false; } })() : false));
- const addL = (t, ev, fn, cap) => { if (t?.addEventListener) { t.addEventListener(ev, fn, cap); listeners.push([t, ev, fn, cap]); } };
- const clearNavTimers = () => { for (const id of navTimers) try { root.clearTimeout?.(id); } catch {} navTimers.clear(); };
+ const persist = (entries) => (isFn(opts?.persistSettingBatch) ? opts.persistSettingBatch(entries) : (isFn(root.__agPrismSetting) ? !!ok(() => (root.__agPrismSetting(JSON.stringify({ action: 'patch-batch', entries })), 1)) : false));
+ const addL = (t, ev, fn, cap) => { if (t?.addEventListener) { t.addEventListener(ev, fn, cap); lsns.push([t, ev, fn, cap]); } };
+ const clrNav = () => { for (const id of navT) ok(() => root.clearTimeout?.(id)); navT.clear(); };
 
- function readProfileInfo(zh) {
-  const upApi = mods.userProfile, preset = ga(doc?.documentElement, 'data-ag-borealis-preset') || 'terracotta';
+ const readProf = (zh) => {
+  const upA = mods.userProfile, pr = ga(doc?.documentElement, 'data-ag-borealis-preset') || 'terracotta';
   const pm = zh ? { terracotta: '暖陶画室', porcelain: '薄荷画室', lilac_mint: '丁香画室', deep_night: '深海夜' } : { terracotta: 'Terracotta', porcelain: 'Mint Studio', lilac_mint: 'Lilac Studio', deep_night: 'Deep Night' };
-  const fallbackSub = pm[preset] ? `Borealis · ${pm[preset]}` : 'Borealis';
-  if (typeof upApi?.getProfile === 'function') {
-   const up = upApi.getProfile(doc) || {};
-   let stHidden = false;
-   try { const st = upApi.getCachedStore?.(doc)?.getState?.(); stHidden = Boolean(st?.settings?.hideNameAndEmail || st?.preferences?.hideNameAndEmail); } catch {}
-   if (up.privacyHidden || stHidden) return { name: zh ? '已隐藏账户' : 'Hidden account', sub: zh ? '已开启隐私隐藏' : 'Name & email hidden', avatarUrl: '', initial: 'U', bg: '', hasCustom: false, hidden: true };
-   const hasReal = Boolean(up.name || up.email);
-   return { name: up.name || (up.email ? up.email.split('@')[0] : 'Antigravity'), sub: up.email || fallbackSub, avatarUrl: up.effectiveAvatarUrl || '', initial: up.initial1 || up.initials || 'A', bg: hasReal ? (up.tone || '') : '', hasCustom: Boolean(up.customAvatarUrl), hidden: false };
+  const fbSub = pm[pr] ? `Borealis · ${pm[pr]}` : 'Borealis';
+  if (isFn(upA?.getProfile)) {
+   const up = upA.getProfile(doc) || {};
+   const stH = !!ok(() => { const s = upA.getCachedStore?.(doc)?.getState?.(); return s?.settings?.hideNameAndEmail || s?.preferences?.hideNameAndEmail; });
+   if (up.privacyHidden || stH) return { name: zh ? '已隐藏账户' : 'Hidden account', sub: zh ? '已开启隐私隐藏' : 'Name & email hidden', avatarUrl: '', initial: 'U', bg: '', hasCustom: false, hidden: true };
+   const real = !!(up.name || up.email);
+   return { name: up.name || (up.email ? up.email.split('@')[0] : 'Antigravity'), sub: up.email || fbSub, avatarUrl: up.effectiveAvatarUrl || '', initial: up.initial1 || up.initials || 'A', bg: real ? (up.tone || '') : '', hasCustom: !!up.customAvatarUrl, hidden: false };
   }
-  let name = '';
-  try { const m = String(qs(doc, '[data-testid="home-greeting"]:not(.ag-prism-hero-h1)')?.textContent || '').trim().match(/[，,]\s*([^\s？?!！。]{1,32})[？?!！。]?$/); if (m?.[1]) name = m[1]; } catch {}
-  return { name: name || 'Antigravity', sub: fallbackSub, avatarUrl: '', initial: (name || 'A').slice(0, 1).toUpperCase(), bg: '', hasCustom: false, hidden: false };
- }
+  const m = ok(() => String(qs(doc, '[data-testid="home-greeting"]:not(.ag-prism-hero-h1)')?.textContent || '').trim().match(/[，,]\s*([^\s？?!！。]{1,32})[？?!！。]?$/));
+  const name = m?.[1] || '';
+  return { name: name || 'Antigravity', sub: fbSub, avatarUrl: '', initial: (name || 'A').slice(0, 1).toUpperCase(), bg: '', hasCustom: false, hidden: false };
+ };
 
- const applyScaleToRoot = (sc) => { const h = doc?.documentElement; if (!h) return; try { h.style?.setProperty?.('--v4-reading-scale', String(sc / 100)); } catch {} sa(h, SCALE_ATTR, sc); };
- const setReadingScale = (next) => { readingScale = SCALES.includes(Number(next)) ? Number(next) : 100; applyScaleToRoot(readingScale); try { root.localStorage?.setItem?.(SCALE_KEY, String(readingScale)); } catch {} renderState(); };
- const readLiveFlags = () => {
+ const applyScale = (sc) => { const h = doc?.documentElement; if (!h) return; sp(h, '--v4-reading-scale', String(sc / 100)); sa(h, SCALE_ATTR, sc); };
+ const setReadingScale = (nx) => { scVal = SCALES.includes(Number(nx)) ? Number(nx) : 100; applyScale(scVal); ok(() => root.localStorage?.setItem?.(SCALE_KEY, String(scVal))); renderState(); };
+ const readFlags = () => {
   const h = doc?.documentElement;
   let telemetry = telOvr !== null ? telOvr : true;
-  if (telOvr !== null && Date.now() < telOvrUntil) telemetry = telOvr;
+  if (telOvr !== null && Date.now() < telUntil) telemetry = telOvr;
   else if (qs(doc, '#ag-prism-pulse-bar,[data-ag-prism-pulse-bar],[data-ag-pulse-bar="true"]')) telemetry = true;
-  else if ('__agPrismTelemetry' in root) telemetry = Boolean(root.__agPrismTelemetry);
-  return { themeDark: polarity === 'dark', compact: ga(h, 'data-ag-cs-sidebar-compact') === 'on', silentPower: ga(h, 'data-ag-borealis-motion') === 'off', telemetry };
+  else if ('__agPrismTelemetry' in root) telemetry = !!root.__agPrismTelemetry;
+  return { themeDark: pol === 'dark', compact: ga(h, 'data-ag-cs-sidebar-compact') === 'on', silentPower: ga(h, 'data-ag-borealis-motion') === 'off', telemetry };
  };
  const ensureStyle = () => {
-  if (destroyed || !doc) return;
-  if (!styleEl || styleEl.isConnected === false) {
-   styleEl = doc.getElementById?.(STYLE_ID) || mk(doc, 'style', '', null, { id: STYLE_ID, [OWNED]: '1' });
-   styleEl.textContent = QS_CSS;
-   if (styleEl.isConnected === false) (doc.head || doc.documentElement)?.appendChild?.(styleEl);
+  if (dead || !doc) return;
+  if (!stEl || stEl.isConnected === false) {
+   stEl = doc.getElementById?.(STYLE_ID) || mk(doc, 'style', '', null, { id: STYLE_ID, [OWNED]: '1' });
+   stEl.textContent = QS_CSS;
+   if (stEl.isConnected === false) (doc.head || doc.documentElement)?.appendChild?.(stEl);
   }
  };
- const applySliderVisual = (ratio, idx) => {
-  if (!sliderEl) return;
+ const applySlider = (ratio, idx) => {
+  if (!slEl) return;
   const c = clamp(0, ratio, 1), val = SCALES[clamp(0, idx, 3)];
-  try { sliderEl.style?.setProperty?.('--qs-ratio', c.toFixed(4)); } catch {}
-  sa(sliderEl, 'data-at-max', c >= 0.96 ? 'true' : 'false'); sa(sliderEl, 'aria-valuenow', val); sa(sliderEl, 'aria-valuetext', `${val}%`);
-  if (sliderLvl) sliderLvl.textContent = `${val}%`;
+  sp(slEl, '--qs-ratio', c.toFixed(4));
+  sa(slEl, 'data-at-max', c >= 0.96 ? 'true' : 'false'); sa(slEl, 'aria-valuenow', val); sa(slEl, 'aria-valuetext', `${val}%`);
+  if (slLvl) slLvl.textContent = `${val}%`;
   for (const s of SCALES) sa(stopBtns.get(s), 'aria-current', s === val ? 'true' : 'false');
  };
- const ratioFromX = (x) => { const r = sliderEl?.getBoundingClientRect?.(); return !r || r.width <= 36 ? 1 / 3 : clamp(0, (x - r.left - 34) / (r.width - 36), 1); };
+ const ratioFromX = (x) => { const r = slEl?.getBoundingClientRect?.(); return !r || r.width <= 36 ? 1 / 3 : clamp(0, (x - r.left - 34) / (r.width - 36), 1); };
 
- function findAccountNavItem() {
+ const findAccNav = () => {
   const direct = qs(doc, ACCOUNT_NAV_SEL); if (direct) return direct;
   const scope = qs(doc, '[data-testid="settings-sidebar"],[data-ag-cs-settings-nav="1"],div[role="dialog"]'); if (!scope) return null;
   for (const el of qsa(scope, 'button,[role="tab"],a')) if (ACCOUNT_LABEL_RE.test(`${ga(el, 'data-testid') || ''} ${ga(el, 'aria-label') || ''} ${String(el.textContent || '').trim()}`)) return el;
   return null;
- }
+ };
 
- function triggerNativeSettings(targetBtn, targetTab) {
-  const btn = targetBtn || anchorEl || qs(doc, TRIGGER_SEL);
-  close(); clearNavTimers();
-  if (!qs(doc, SETTINGS_DLG_SEL) && typeof btn?.click === 'function') { passNativeClick = true; try { btn.click(); } finally { passNativeClick = false; } }
-  if (targetTab !== 'Account') return;
-  const trySelect = () => { if (destroyed) return true; const nav = findAccountNavItem(); if (typeof nav?.click !== 'function') return false; try { nav.click(); } catch {} clearNavTimers(); return true; };
-  if (trySelect() || typeof root.setTimeout !== 'function') return;
-  for (const ms of [30, 90, 180, 320, 500]) { const id = root.setTimeout(() => { navTimers.delete(id); trySelect(); }, ms); navTimers.add(id); }
- }
+ const openNative = (tBtn, tab) => {
+  const btn = tBtn || ancEl || qs(doc, TRIGGER_SEL);
+  close(); clrNav();
+  if (!qs(doc, SETTINGS_DLG_SEL) && isFn(btn?.click)) { passClk = true; try { btn.click(); } finally { passClk = false; } }
+  if (tab !== 'Account') return;
+  const pick = () => { if (dead) return true; const nav = findAccNav(); if (!isFn(nav?.click)) return false; ok(() => nav.click()); clrNav(); return true; };
+  if (pick() || !isFn(root.setTimeout)) return;
+  for (const ms of [30, 90, 180, 320, 500]) { const id = root.setTimeout(() => { navT.delete(id); pick(); }, ms); navT.add(id); }
+ };
 
- function handleTileClick(key, tileBtn) {
+ const onTile = (key, btn) => {
   if (key === 'themeDark') {
-   const nextPol = polarity === 'dark' ? 'light' : 'dark', targetPreset = nextPol === 'dark' ? 'deep_night' : readSavedLightPreset();
-   const r = tileBtn?.getBoundingClientRect?.(), cx = r ? Math.round(r.left + r.width / 2) : undefined, cy = r ? Math.round(r.top + r.height / 2) : undefined;
-   polarity = nextPol; sa(doc?.documentElement, 'data-ag-borealis-polarity', nextPol);
-   if (typeof root.__agPrismBorealis?.setHomePreset === 'function') root.__agPrismBorealis.setHomePreset(targetPreset, { originX: cx, originY: cy, syncPolarity: true });
-   else { opts?.toggleTheme?.(nextPol, cx, cy); persist({ themeOverride: nextPol, borealisHomePreset: targetPreset }); }
+   const np = pol === 'dark' ? 'light' : 'dark', tp = np === 'dark' ? 'deep_night' : readSavedLightPreset();
+   const r = btn?.getBoundingClientRect?.(), cx = r ? Math.round(r.left + r.width / 2) : undefined, cy = r ? Math.round(r.top + r.height / 2) : undefined;
+   pol = np; sa(doc?.documentElement, 'data-ag-borealis-polarity', np);
+   if (isFn(root.__agPrismBorealis?.setHomePreset)) root.__agPrismBorealis.setHomePreset(tp, { originX: cx, originY: cy, syncPolarity: true });
+   else { opts?.toggleTheme?.(np, cx, cy); persist({ themeOverride: np, borealisHomePreset: tp }); }
    return renderState();
   }
-  const next = !readLiveFlags()[key], h = doc?.documentElement;
-  if (key === 'compact') { sa(h, 'data-ag-cs-sidebar-compact', next ? 'on' : 'off'); persist({ sidebarCompact: next }); }
-  else if (key === 'silentPower') { sa(h, 'data-ag-borealis-motion', next ? 'off' : 'full'); persist({ motionLevel: next ? 'off' : 'standard' }); }
-  else if (key === 'telemetry') { telOvr = next; telOvrUntil = Date.now() + 1800; persist({ telemetryModule: next ? 'auto' : 'off' }); }
+  const nx = !readFlags()[key], h = doc?.documentElement;
+  if (key === 'compact') { sa(h, 'data-ag-cs-sidebar-compact', nx ? 'on' : 'off'); persist({ sidebarCompact: nx }); }
+  else if (key === 'silentPower') { sa(h, 'data-ag-borealis-motion', nx ? 'off' : 'full'); persist({ motionLevel: nx ? 'off' : 'standard' }); }
+  else if (key === 'telemetry') { telOvr = nx; telUntil = Date.now() + 1800; persist({ telemetryModule: nx ? 'auto' : 'off' }); }
   renderState();
- }
+ };
 
  const p = (s) => 'ag-br-qs-' + s, b = (s) => 'borealis-qs-' + s;
- function ensureDom() {
-  if (destroyed || !doc?.body) return;
+ const ensureDom = () => {
+  if (dead || !doc?.body) return;
   ensureStyle(); if (popEl && popEl.isConnected !== false) return;
-  const zh = isZh(doc), hid = { 'aria-hidden': 'true' }, el = (t, c, x, a) => mk(doc, t, c, x, a), on = (n, e, f) => n.addEventListener(e, f);
+  const zh = isZh(doc), tx = (a, c) => (zh ? a : c), hid = { 'aria-hidden': 'true' };
+  const el = (t, c, x, a) => mk(doc, t, c, x, a), on = (n, e, f) => n.addEventListener(e, f);
   const chev = (sz, sw) => app(el('span', 'qs-ch', null, hid), app(baseSvg(doc, sz, '0 0 24 24', sw), mkSvg(doc, 'path', { d: 'M9 6l6 6-6 6' })));
 
   popEl = el('section', p('popover'), null, { id: POPOVER_ID, [OWNED]: '1', 'data-testid': 'borealis-quick-settings', role: 'dialog', 'data-open': 'false', 'aria-hidden': 'true' });
 
   const top = el('div', p('sheet-top'), null, { role: 'button', tabindex: '0', 'data-testid': b('account-card') });
-  accAv = el('button', 'qs-av qs-av-btn', null, { type: 'button', 'data-testid': b('avatar-upload'), title: zh ? '点击更换本地头像' : 'Change avatar', 'aria-label': zh ? '更换本地头像' : 'Change avatar' });
+  accAv = el('button', 'qs-av qs-av-btn', null, { type: 'button', 'data-testid': b('avatar-upload'), title: tx('点击更换本地头像', 'Change avatar'), 'aria-label': tx('更换本地头像', 'Change avatar') });
   accImg = el('img', 'qs-av-img', null, { alt: '', referrerpolicy: 'no-referrer' });
   accImg.addEventListener?.('error', () => ra(accAv, 'data-has-img'));
   accCore = el('span', 'qs-avc', 'A');
@@ -160,31 +161,31 @@ function createQuickSettingsController(doc, opts) {
   on(accAv, 'click', (ev) => { ev.stopPropagation?.(); mods.userProfile?.pickCustomAvatar?.(doc); });
 
   accName = el('span', 'qs-an', 'Antigravity'); accSub = el('span', 'qs-as', '');
-  accRstBtn = el('button', 'qs-av-rst', zh ? '还原' : 'Reset', { type: 'button', 'data-testid': b('avatar-reset'), 'data-show': '0', title: zh ? '恢复默认头像' : 'Reset avatar' });
-  on(accRstBtn, 'click', (ev) => { ev.stopPropagation?.(); mods.userProfile?.clearCustomAvatar?.(doc); });
-  accBadgeTxt = el('span', '', zh ? '账户' : 'Account');
-  app(top, accAv, app(el('span', 'qs-ai'), accName, accSub), accRstBtn, app(el('span', 'qs-bd'), accBadgeTxt, chev(11, 2)));
-  on(top, 'click', () => triggerNativeSettings(anchorEl, 'Account'));
-  on(top, 'keydown', (ev) => { if (ev.target === top && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault?.(); triggerNativeSettings(anchorEl, 'Account'); } });
+  accRst = el('button', 'qs-av-rst', tx('还原', 'Reset'), { type: 'button', 'data-testid': b('avatar-reset'), 'data-show': '0', title: tx('恢复默认头像', 'Reset avatar') });
+  on(accRst, 'click', (ev) => { ev.stopPropagation?.(); mods.userProfile?.clearCustomAvatar?.(doc); });
+  accBd = el('span', '', tx('账户', 'Account'));
+  app(top, accAv, app(el('span', 'qs-ai'), accName, accSub), accRst, app(el('span', 'qs-bd'), accBd, chev(11, 2)));
+  on(top, 'click', () => openNative(ancEl, 'Account'));
+  on(top, 'keydown', (ev) => { if (ev.target === top && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault?.(); openNative(ancEl, 'Account'); } });
 
-  const mid = el('div', p('sheet-mid'));
-  sliderLabelText = el('span', '', zh ? '阅读缩放' : 'Reading scale'); sliderLvl = el('span', 'qs-lv', `${readingScale}%`);
-  const sLbl = app(el('span', 'qs-sl'), sliderLabelText, el('span', 'qs-sp', '·', hid), sliderLvl), stops = el('div', 'qs-sts');
+  const mid = el('div', p('sheet-mid')), scLbl = tx('阅读缩放', 'Reading scale');
+  slLblT = el('span', '', scLbl); slLvl = el('span', 'qs-lv', `${scVal}%`);
+  const sLbl = app(el('span', 'qs-sl'), slLblT, el('span', 'qs-sp', '·', hid), slLvl), stops = el('div', 'qs-sts');
   stopBtns.clear();
   SCALES.forEach((sc, idx) => {
    if (idx > 0) stops.appendChild(el('span', 'qs-sep', '/', hid));
-   const sb = el('button', p('stop'), `${sc}%`, { type: 'button', 'data-scale': sc, 'aria-label': `${zh ? '阅读缩放' : 'Reading scale'} ${sc}%` });
+   const sb = el('button', p('stop'), `${sc}%`, { type: 'button', 'data-scale': sc, 'aria-label': `${scLbl} ${sc}%` });
    on(sb, 'click', () => setReadingScale(sc)); stopBtns.set(sc, sb); stops.appendChild(sb);
   });
 
-  sliderEl = el('div', p('slider'), null, { role: 'slider', tabindex: '0', 'aria-valuemin': '90', 'aria-valuemax': '120', 'data-dragging': 'false' });
-  app(sliderEl, app(el('div', 'qs-fl'), app(el('span', 'qs-aa', null, hid), createAaSvg(doc))), el('div', 'qs-th', null, hid), el('div', 'qs-rs', null, hid), el('span', 'qs-dt', null, hid));
-  const trackDrag = (ev) => { const r = ratioFromX(ev.clientX); applySliderVisual(r, clamp(0, Math.round(r * 3), 3)); };
-  on(sliderEl, 'pointerdown', (ev) => { if (ev.button !== 0 && ev.pointerType === 'mouse') return; ev.preventDefault?.(); sliderEl.focus?.(); dragging = true; activePtr = ev.pointerId ?? 1; sa(sliderEl, 'data-dragging', 'true'); try { sliderEl.setPointerCapture?.(activePtr); } catch {} trackDrag(ev); });
-  on(sliderEl, 'pointermove', (ev) => { if (dragging && (activePtr === null || ev.pointerId === undefined || activePtr === ev.pointerId)) trackDrag(ev); });
-  const endDrag = (ev) => { if (!dragging || (activePtr !== null && ev.pointerId !== undefined && activePtr !== ev.pointerId)) return; dragging = false; try { if (sliderEl.hasPointerCapture?.(activePtr)) sliderEl.releasePointerCapture?.(activePtr); } catch {} activePtr = null; sa(sliderEl, 'data-dragging', 'false'); setReadingScale(SCALES[clamp(0, Math.round(ratioFromX(ev.clientX) * 3), 3)]); };
-  on(sliderEl, 'pointerup', endDrag); on(sliderEl, 'pointercancel', endDrag);
-  on(sliderEl, 'keydown', (ev) => { const cur = Math.max(0, SCALES.indexOf(readingScale)), nxt = ev.key === 'ArrowLeft' || ev.key === 'ArrowDown' ? clamp(0, cur - 1, 3) : ev.key === 'ArrowRight' || ev.key === 'ArrowUp' ? clamp(0, cur + 1, 3) : ev.key === 'Home' ? 0 : ev.key === 'End' ? 3 : null; if (nxt !== null) { ev.preventDefault?.(); setReadingScale(SCALES[nxt]); } });
+  slEl = el('div', p('slider'), null, { role: 'slider', tabindex: '0', 'aria-valuemin': '90', 'aria-valuemax': '120', 'data-dragging': 'false' });
+  app(slEl, app(el('div', 'qs-fl'), app(el('span', 'qs-aa', null, hid), createAaSvg(doc))), el('div', 'qs-th', null, hid), el('div', 'qs-rs', null, hid), el('span', 'qs-dt', null, hid));
+  const track = (ev) => { const r = ratioFromX(ev.clientX); applySlider(r, clamp(0, Math.round(r * 3), 3)); };
+  on(slEl, 'pointerdown', (ev) => { if (ev.button !== 0 && ev.pointerType === 'mouse') return; ev.preventDefault?.(); slEl.focus?.(); drag = true; ptr = ev.pointerId ?? 1; sa(slEl, 'data-dragging', 'true'); ok(() => slEl.setPointerCapture?.(ptr)); track(ev); });
+  on(slEl, 'pointermove', (ev) => { if (drag && (ptr === null || ev.pointerId === undefined || ptr === ev.pointerId)) track(ev); });
+  const endD = (ev) => { if (!drag || (ptr !== null && ev.pointerId !== undefined && ptr !== ev.pointerId)) return; drag = false; ok(() => slEl.hasPointerCapture?.(ptr) && slEl.releasePointerCapture?.(ptr)); ptr = null; sa(slEl, 'data-dragging', 'false'); setReadingScale(SCALES[clamp(0, Math.round(ratioFromX(ev.clientX) * 3), 3)]); };
+  on(slEl, 'pointerup', endD); on(slEl, 'pointercancel', endD);
+  on(slEl, 'keydown', (ev) => { const cur = Math.max(0, SCALES.indexOf(scVal)), nxt = ev.key === 'ArrowLeft' || ev.key === 'ArrowDown' ? clamp(0, cur - 1, 3) : ev.key === 'ArrowRight' || ev.key === 'ArrowUp' ? clamp(0, cur + 1, 3) : ev.key === 'Home' ? 0 : ev.key === 'End' ? 3 : null; if (nxt !== null) { ev.preventDefault?.(); setReadingScale(SCALES[nxt]); } });
 
   const grid = el('div', 'qs-gr'); tileRefs.clear();
   for (const pair of [['themeDark', 'compact'], ['silentPower', 'telemetry']]) {
@@ -193,100 +194,98 @@ function createQuickSettingsController(doc, opts) {
     const tb = el('button', p('tile'), null, { type: 'button', 'data-qs-key': key, 'aria-pressed': 'false', 'data-flex': 'equal' });
     const tEl = el('span', 'qs-tt', ''), sEl = el('span', 'qs-su', '');
     app(tb, createTileIcon(doc, key), app(el('span', 'qs-tx'), tEl, sEl));
-    on(tb, 'click', () => handleTileClick(key, tb)); tileRefs.set(key, { btn: tb, tEl, sEl }); rowEl.appendChild(tb);
+    on(tb, 'click', () => onTile(key, tb)); tileRefs.set(key, { btn: tb, tEl, sEl }); rowEl.appendChild(tb);
    }
    grid.appendChild(rowEl);
   }
-  app(mid, app(el('div', 'qs-sb'), app(el('div', 'qs-sh'), sLbl, stops), sliderEl), grid);
+  app(mid, app(el('div', 'qs-sb'), app(el('div', 'qs-sh'), sLbl, stops), slEl), grid);
 
   const fullBtn = el('button', 'qs-fu', null, { type: 'button', 'data-testid': 'borealis-open-full-settings' });
-  fullLabel = el('span', '', zh ? '打开完整设置…' : 'All settings...');
+  fullLbl = el('span', '', tx('打开完整设置…', 'All settings...'));
   const kbd = el('kbd', 'qs-kb', /mac/i.test(String(root.navigator?.platform || '')) ? '⌘,' : 'Ctrl+,');
-  app(fullBtn, app(el('span', 'qs-flx'), createGearSvg(doc), fullLabel), app(el('span', 'qs-frx'), kbd, chev(13, 1.8)));
-  on(fullBtn, 'click', () => triggerNativeSettings(anchorEl, null));
+  app(fullBtn, app(el('span', 'qs-flx'), createGearSvg(doc), fullLbl), app(el('span', 'qs-frx'), kbd, chev(13, 1.8)));
+  on(fullBtn, 'click', () => openNative(ancEl, null));
 
   app(popEl, top, mid, app(el('div', p('sheet-bot')), fullBtn));
   doc.body.appendChild(popEl);
- }
+ };
 
- function renderState() {
-  if (!popEl || destroyed) return;
-  const zh = isZh(doc), prof = readProfileInfo(zh);
-  if (accCore) { accCore.textContent = prof.initial; try { if (prof.bg) { accCore.style?.setProperty?.('--qs-av-bg', prof.bg); accCore.style?.setProperty?.('--qs-av-fg', '#ffffff'); } else { accCore.style?.removeProperty?.('--qs-av-bg'); accCore.style?.removeProperty?.('--qs-av-fg'); } } catch {} }
+ const renderState = () => {
+  if (!popEl || dead) return;
+  const zh = isZh(doc), tx = (a, c) => (zh ? a : c), prof = readProf(zh);
+  if (accCore) { accCore.textContent = prof.initial; sp(accCore, '--qs-av-bg', prof.bg || null); sp(accCore, '--qs-av-fg', prof.bg ? '#ffffff' : null); }
   if (accAv && accImg) {
-   sa(accAv, 'data-priv', prof.hidden ? '1' : '0'); sa(accAv, 'title', zh ? '点击更换本地头像' : 'Change avatar');
+   sa(accAv, 'data-priv', prof.hidden ? '1' : '0'); sa(accAv, 'title', tx('点击更换本地头像', 'Change avatar'));
    if (prof.avatarUrl) { if (ga(accImg, 'src') !== prof.avatarUrl) sa(accImg, 'src', prof.avatarUrl); sa(accAv, 'data-has-img', '1'); }
    else { ra(accAv, 'data-has-img'); ra(accImg, 'src'); }
   }
-  if (accRstBtn) { sa(accRstBtn, 'data-show', prof.hasCustom ? '1' : '0'); accRstBtn.hidden = !prof.hasCustom; accRstBtn.textContent = zh ? '还原' : 'Reset'; }
+  if (accRst) { sa(accRst, 'data-show', prof.hasCustom ? '1' : '0'); accRst.hidden = !prof.hasCustom; accRst.textContent = tx('还原', 'Reset'); }
   if (accName) accName.textContent = prof.name;
   if (accSub) accSub.textContent = prof.sub;
-  if (accBadgeTxt) accBadgeTxt.textContent = zh ? '账户' : 'Account';
-  if (sliderLabelText) sliderLabelText.textContent = zh ? '阅读缩放' : 'Reading scale';
-  if (fullLabel) fullLabel.textContent = zh ? '打开完整设置…' : 'All settings...';
-  sa(popEl, 'aria-label', zh ? '快捷设置' : 'Quick settings'); sa(sliderEl, 'aria-label', zh ? '阅读缩放' : 'Reading scale');
+  if (accBd) accBd.textContent = tx('账户', 'Account');
+  if (slLblT) slLblT.textContent = tx('阅读缩放', 'Reading scale');
+  if (fullLbl) fullLbl.textContent = tx('打开完整设置…', 'All settings...');
+  sa(popEl, 'aria-label', tx('快捷设置', 'Quick settings')); sa(slEl, 'aria-label', tx('阅读缩放', 'Reading scale'));
   sa(popEl, 'data-open', isOpen ? 'true' : 'false'); sa(popEl, 'aria-hidden', isOpen ? 'false' : 'true');
-  if (!dragging) { const i = Math.max(0, SCALES.indexOf(readingScale)); applySliderVisual(i / 3, i); }
+  if (!drag) { const i = Math.max(0, SCALES.indexOf(scVal)); applySlider(i / 3, i); }
 
-  const flags = readLiveFlags();
+  const flags = readFlags();
   const dict = zh ? { themeDark: ['外观主题', '纯净石墨', '清透净瓷'], compact: ['紧凑排布', '紧凑', '舒展'], silentPower: ['静默省电', '已开启', '关闭'], telemetry: ['遥测水位', '显示', '隐藏'] } : { themeDark: ['Appearance', 'Graphite', 'Porcelain'], compact: ['Density', 'Compact', 'Roomy'], silentPower: ['Silent power', 'On', 'Off'], telemetry: ['Telemetry', 'Shown', 'Hidden'] };
-  for (const [k, ref] of tileRefs.entries()) { const on = Boolean(flags[k]); sa(ref.btn, 'aria-pressed', on ? 'true' : 'false'); ref.tEl.textContent = dict[k][0]; ref.sEl.textContent = on ? dict[k][1] : dict[k][2]; }
+  for (const [k, ref] of tileRefs) { const on = !!flags[k]; sa(ref.btn, 'aria-pressed', on ? 'true' : 'false'); ref.tEl.textContent = dict[k][0]; ref.sEl.textContent = on ? dict[k][1] : dict[k][2]; }
   for (const [lk, rk] of [['themeDark', 'compact'], ['silentPower', 'telemetry']]) {
-   const lOn = Boolean(flags[lk]), rOn = Boolean(flags[rk]), lR = tileRefs.get(lk), rR = tileRefs.get(rk);
+   const lOn = !!flags[lk], rOn = !!flags[rk], lR = tileRefs.get(lk), rR = tileRefs.get(rk);
    if (!lR || !rR) continue;
    sa(lR.btn, 'data-flex', lOn === rOn ? 'equal' : (lOn ? 'wide' : 'narrow'));
    sa(rR.btn, 'data-flex', lOn === rOn ? 'equal' : (rOn ? 'wide' : 'narrow'));
   }
- }
+ };
 
- function reposition() {
-  if (!popEl || destroyed) return;
+ const reposition = () => {
+  if (!popEl || dead) return;
   const vw = root.innerWidth || 1280, vh = root.innerHeight || 800, pw = Math.min(296, Math.max(200, vw - 20)), ph = Math.min(popEl.offsetHeight || 296, Math.max(140, vh - 20));
-  const anc = anchorEl && anchorEl.isConnected !== false ? anchorEl : qs(doc, TRIGGER_SEL), r = anc?.getBoundingClientRect?.();
-  const vis = Boolean(r && r.width > 0 && r.height > 0 && r.right > 0 && r.left < vw && r.bottom > 0 && r.top < vh);
+  const anc = ancEl && ancEl.isConnected !== false ? ancEl : qs(doc, TRIGGER_SEL), r = anc?.getBoundingClientRect?.();
+  const vis = !!(r && r.width > 0 && r.height > 0 && r.right > 0 && r.left < vw && r.bottom > 0 && r.top < vh);
   const left = clamp(10, vis ? Math.max(10, r.left) : 14, Math.max(10, vw - pw - 10));
-  let bottom = vis ? Math.max(10, vh - r.top + 10) : Math.min(54, Math.max(10, vh - ph - 10));
-  if (vis && vh - bottom - ph < 10) bottom = Math.max(10, vh - ph - 10);
-  popEl.style.left = `${Math.round(left)}px`; popEl.style.bottom = `${Math.round(bottom)}px`;
- }
+  let bot = vis ? Math.max(10, vh - r.top + 10) : Math.min(54, Math.max(10, vh - ph - 10));
+  if (vis && vh - bot - ph < 10) bot = Math.max(10, vh - ph - 10);
+  popEl.style.left = `${Math.round(left)}px`; popEl.style.bottom = `${Math.round(bot)}px`;
+ };
 
- const syncTriggerAttr = () => { const b = anchorEl && anchorEl.isConnected !== false ? anchorEl : qs(doc, TRIGGER_SEL); if (b) { if (isOpen) sa(b, SETTINGS_OPEN, '1'); else ra(b, SETTINGS_OPEN); } };
- const open = (trigger) => { if (!destroyed) { if (trigger) anchorEl = trigger; ensureDom(); isOpen = true; renderState(); reposition(); syncTriggerAttr(); } };
- const close = () => { if (!isOpen && !popEl) return; isOpen = false; dragging = false; activePtr = null; if (popEl) { sa(popEl, 'data-open', 'false'); sa(popEl, 'aria-hidden', 'true'); } syncTriggerAttr(); };
- const toggle = (trigger) => { if (isOpen) close(); else open(trigger); };
+ const syncTrig = () => { const b = ancEl && ancEl.isConnected !== false ? ancEl : qs(doc, TRIGGER_SEL); if (b) { if (isOpen) sa(b, SETTINGS_OPEN, '1'); else ra(b, SETTINGS_OPEN); } };
+ const open = (tr) => { if (!dead) { if (tr) ancEl = tr; ensureDom(); isOpen = true; renderState(); reposition(); syncTrig(); } };
+ const close = () => { if (!isOpen && !popEl) return; isOpen = false; drag = false; ptr = null; if (popEl) { sa(popEl, 'data-open', 'false'); sa(popEl, 'aria-hidden', 'true'); } syncTrig(); };
+ const toggle = (tr) => { if (isOpen) close(); else open(tr); };
 
- function setupListeners() {
-  if (!unsubAvatar && typeof mods.userProfile?.onAvatarChange === 'function') unsubAvatar = mods.userProfile.onAvatarChange(() => { if (!destroyed && popEl) renderState(); });
-  if (listeners.length > 0 || !doc?.addEventListener) return;
-  addL(doc, 'click', (ev) => { if (destroyed || passNativeClick) return; const btn = cl(ev.target, TRIGGER_SEL); if (!btn || ev.shiftKey || ev.ctrlKey || ev.metaKey || ev.altKey) return; ev.preventDefault?.(); ev.stopPropagation?.(); ev.stopImmediatePropagation?.(); toggle(btn); }, true);
+ const setupListeners = () => {
+  if (!unsubAv && isFn(mods.userProfile?.onAvatarChange)) unsubAv = mods.userProfile.onAvatarChange(() => { if (!dead && popEl) renderState(); });
+  if (lsns.length || !doc?.addEventListener) return;
+  addL(doc, 'click', (ev) => { if (dead || passClk) return; const btn = cl(ev.target, TRIGGER_SEL); if (!btn || ev.shiftKey || ev.ctrlKey || ev.metaKey || ev.altKey) return; ev.preventDefault?.(); ev.stopPropagation?.(); ev.stopImmediatePropagation?.(); toggle(btn); }, true);
   addL(doc, 'pointerdown', (ev) => { if (isOpen && popEl && !popEl.contains?.(ev.target) && !cl(ev.target, TRIGGER_SEL)) close(); }, true);
-  addL(doc, 'keydown', (ev) => { if (!isOpen || ev.key !== 'Escape') return; ev.preventDefault?.(); ev.stopPropagation?.(); const ret = anchorEl; close(); try { ret?.focus?.(); } catch {} }, true);
-  addL(root, 'resize', () => { if (isOpen) reposition(); }, false);
-  addL(root, 'ag-borealis-sidebar-toggle', () => { if (isOpen) reposition(); }, false);
-  addL(root, 'ag-br-avatar-change', () => { if (!destroyed && popEl) renderState(); }, false);
- }
+  addL(doc, 'keydown', (ev) => { if (!isOpen || ev.key !== 'Escape') return; ev.preventDefault?.(); ev.stopPropagation?.(); const ret = ancEl; close(); ok(() => ret?.focus?.()); }, true);
+  for (const ev of ['resize', 'ag-borealis-sidebar-toggle']) addL(root, ev, () => { if (isOpen) reposition(); }, false);
+  addL(root, 'ag-br-avatar-change', () => { if (!dead && popEl) renderState(); }, false);
+ };
 
- function sync(nextPolarity) {
-  if (destroyed) return;
-  polarity = nextPolarity === 'light' ? 'light' : (nextPolarity === 'dark' ? 'dark' : (opts?.getPolarity?.() || polarity));
-  applyScaleToRoot(readingScale); setupListeners(); ensureStyle();
+ const sync = (np) => {
+  if (dead) return;
+  pol = np === 'light' ? 'light' : (np === 'dark' ? 'dark' : (opts?.getPolarity?.() || pol));
+  applyScale(scVal); setupListeners(); ensureStyle();
   if (popEl) { renderState(); if (isOpen) reposition(); }
- }
+ };
 
- function destroy() {
-  if (destroyed) return;
-  destroyed = true; close(); clearNavTimers();
-  try { unsubAvatar?.(); } catch {} unsubAvatar = null;
-  for (const [t, ev, fn, cap] of listeners) try { t.removeEventListener?.(ev, fn, cap); } catch {}
-  listeners.length = 0; rm(popEl); rm(styleEl);
-  popEl = styleEl = anchorEl = accAv = accImg = accCore = accName = accSub = accBadgeTxt = accRstBtn = sliderEl = sliderLvl = fullLabel = sliderLabelText = null;
+ const destroy = () => {
+  if (dead) return;
+  dead = true; close(); clrNav();
+  ok(() => unsubAv?.()); unsubAv = null;
+  for (const [t, ev, fn, cap] of lsns) ok(() => t.removeEventListener?.(ev, fn, cap));
+  lsns.length = 0; rm(popEl); rm(stEl);
+  popEl = stEl = ancEl = accAv = accImg = accCore = accName = accSub = accBd = accRst = slEl = slLvl = fullLbl = slLblT = null;
   stopBtns.clear(); tileRefs.clear();
-  try { doc?.documentElement?.style?.removeProperty?.('--v4-reading-scale'); } catch {}
-  ra(doc?.documentElement, SCALE_ATTR);
- }
+  sp(doc?.documentElement, '--v4-reading-scale', null); ra(doc?.documentElement, SCALE_ATTR);
+ };
 
- applyScaleToRoot(readingScale); setupListeners(); ensureStyle();
- return { sync, toggle, open, close, reposition, setReadingScale, destroy, getDebugState: () => ({ open: isOpen, polarity, readingScale, ...readLiveFlags() }) };
+ applyScale(scVal); setupListeners(); ensureStyle();
+ return { sync, toggle, open, close, reposition, setReadingScale, destroy, getDebugState: () => ({ open: isOpen, polarity: pol, readingScale: scVal, ...readFlags() }) };
 }
 
 mods.createQuickSettingsController = createQuickSettingsController;

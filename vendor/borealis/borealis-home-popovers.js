@@ -3,18 +3,23 @@
   if (!root) return;
   const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
 
-  const qs = (n, s) => n?.querySelector?.(s) || null;
-  const qsa = (n, s) => n?.querySelectorAll?.(s) || [];
-  const sa = (n, k, v) => n?.setAttribute?.(k, String(v));
-  const ga = (n, k) => n?.getAttribute?.(k) || '';
-  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
-  const fin = Number.isFinite, pnow = () => root.performance?.now?.() ?? Date.now();
+  const OWNED = 'data-ag-prism-theme-pack-owned', HOLE_SEL = '[data-has-browser-hole="true"],[data-has-drawer-browser-hole="true"]', fin = Number.isFinite;
+  const T = (s) => `[data-testid="${s}"]`, qs = (n, s) => n?.querySelector?.(s) || null, qsa = (n, s) => n?.querySelectorAll?.(s) || [];
+  const sa = (n, k, v) => n?.setAttribute?.(k, String(v)), ga = (n, k) => n?.getAttribute?.(k) || '', ra = (n, k) => n?.removeAttribute?.(k);
+  const sp = (n, k, v) => n?.style?.setProperty?.(k, String(v)), rect = (n) => n?.getBoundingClientRect?.() || null;
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v), pnow = () => root.performance?.now?.() ?? Date.now();
+  const addAll = (p, ks) => { for (const k of ks) p.appendChild(k); return p; };
+  const mkNode = (doc, t, c, a, txt) => { const n = doc.createElement(t); if (c) n.className = c; sa(n, OWNED, '1'); if (a) for (const [k, v] of Object.entries(a)) sa(n, k, v); if (txt != null) n.textContent = txt; return n; };
+  const hasH = (n) => ga(n, 'data-has-browser-hole') === 'true' || ga(n, 'data-has-drawer-browser-hole') === 'true';
+  const hasHole = (d) => Boolean(d && (hasH(d.documentElement) || hasH(d.body) || qs(d, HOLE_SEL)));
+  const isMOff = (d) => { const h = d?.documentElement; return Boolean(h && (ga(h, 'data-ag-borealis-motion') === 'off' || ga(h, 'data-ag-cs-motion') === 'off' || ga(h, 'data-ag-cs-perf-mode') === 'performance')); };
+  const u = { OWNED, fin, T, qs, qsa, sa, ga, ra, sp, rect, clamp, pnow, addAll, mkNode, hasH, hasHole, isMOff };
+
   const PERIOD_LABELS = { '7d': '近 7 天', '30d': '近 30 天', '26w': '近 26 周' }, WEEKDAY_SHORT = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
   const WINDOW_5H_MS = 18e6, Q_CLAUDE_RE = /claude|anthropic|gpt|openai/i, Q_GEMINI_RE = /gemini|google|neon|carbon|hydrogen|argon|orchestrator|wtu/i;
   const isoDateOffset = (daysAgo, baseMs) => { const d = new Date((baseMs ?? Date.now()) - daysAgo * 864e5); return { iso: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, label: `${d.getMonth() + 1}月${d.getDate()}日`, dowMon0: (d.getDay() + 6) % 7 }; };
   const formatTok = (n) => { const fn = mods.prismCompat?.formatCompactTokens; if (typeof fn === 'function') return fn(n) || '0'; return !fin(n) || n <= 0 ? '0' : n >= 1e6 ? `${(n / 1e6).toFixed(2).replace(/\.?0+$/, '')}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n)); };
   const poolStatusLabel = (p) => (p == null ? '等待同步' : p >= 50 ? '充裕' : p >= 20 ? '适中' : '偏紧');
-  const readPoolModelsFallback = (k) => (k === 'gemini' ? ['Gemini 4', 'Orchestrator'] : ['Claude / GPT']);
   const parseResetMsRaw = (raw) => (typeof raw === 'number' && fin(raw) ? (raw > 1e11 ? raw : raw * 1e3) : typeof raw === 'string' && raw.trim() ? (fin(Date.parse(raw)) ? Date.parse(raw) : NaN) : NaN);
   function parseEtaMs(etaText) {
     const s = String(etaText || '').trim(); if (!s) return NaN;
@@ -39,26 +44,21 @@
     return NaN;
   }
   function resolve5hCountdownRatio(poolKey, q, h5Val) {
-    if (!q || h5Val == null) return { ratio: 0, hasTime: false };
+    if (!q || h5Val == null) return { r: 0, ok: false };
     const direct = parseResetMsRaw(q.resetAt5h ?? q.resetMs5h ?? q.resetAt), rawReset = fin(direct) ? direct : findRawPoolReset5hMs(poolKey);
     const remMs = fin(rawReset) ? Math.max(0, rawReset - Date.now()) : parseEtaMs(q.eta5h);
-    return fin(remMs) ? { ratio: clamp(remMs / WINDOW_5H_MS, 0, 1), hasTime: true } : { ratio: 0, hasTime: false };
+    return fin(remMs) ? { r: clamp(remMs / WINDOW_5H_MS, 0, 1), ok: true } : { r: 0, ok: false };
   }
   function buildHeatmapSpecs(period, nowMs) {
     const today = isoDateOffset(0, nowMs), cells = [];
-    if (period === '7d') {
-      for (let col = 0; col < 7; col += 1) { const d = 6 - col, i = isoDateOffset(d, nowMs); cells.push({ col, row: 0, daysAgo: d, iso: i.iso, label: `${i.label} · ${WEEKDAY_SHORT[i.dowMon0]}`, future: false }); }
-      return { cols: 7, rows: 1, cells };
-    }
-    if (period === '26w') {
-      for (let row = 0; row < 7; row += 1) for (let col = 0; col < 26; col += 1) {
-        const d = (25 - col) * 7 + (today.dowMon0 - row);
-        if (d < 0) cells.push({ col, row, daysAgo: d, iso: '', label: WEEKDAY_SHORT[row], future: true });
-        else { const i = isoDateOffset(d, nowMs); cells.push({ col, row, daysAgo: d, iso: i.iso, label: `${i.label} · ${WEEKDAY_SHORT[row]}`, future: false }); }
-      }
-      return { cols: 26, rows: 7, cells };
-    }
-    for (let row = 0; row < 3; row += 1) for (let col = 0; col < 10; col += 1) { const d = 29 - (col * 3 + row), i = isoDateOffset(d, nowMs); cells.push({ col, row, daysAgo: d, iso: i.iso, label: i.label, future: false }); }
+    const push = (col, row, d, wd) => {
+      if (d < 0) return cells.push({ col, row, iso: '', lbl: WEEKDAY_SHORT[row], fut: true });
+      const i = isoDateOffset(d, nowMs);
+      cells.push({ col, row, iso: i.iso, lbl: wd ? `${i.label} · ${WEEKDAY_SHORT[wd === 1 ? i.dowMon0 : row]}` : i.label, fut: false });
+    };
+    if (period === '7d') { for (let c = 0; c < 7; c += 1) push(c, 0, 6 - c, 1); return { cols: 7, rows: 1, cells }; }
+    if (period === '26w') { for (let r = 0; r < 7; r += 1) for (let c = 0; c < 26; c += 1) push(c, r, (25 - c) * 7 + (today.dowMon0 - r), 2); return { cols: 26, rows: 7, cells }; }
+    for (let r = 0; r < 3; r += 1) for (let c = 0; c < 10; c += 1) push(c, r, 29 - (c * 3 + r), 0);
     return { cols: 10, rows: 3, cells };
   }
 
@@ -67,14 +67,14 @@
     if (!eng || typeof eng.createHomeV4StatsPopovers !== 'function' || !opts.hostEl) return null;
 
     let destroyed = false, activeKind = null;
-    const listeners = [], timers = new Set();
+    const listeners = [], timers = new Set(), vw = () => Number(root.innerWidth) || 1280;
     const addL = (t, ev, fn, cap) => { if (t?.addEventListener) { t.addEventListener(ev, fn, cap); listeners.push([t, ev, fn, cap]); } };
     const later = (fn, ms) => { if (typeof root.setTimeout !== 'function') return; const id = root.setTimeout(() => { timers.delete(id); if (!destroyed) fn(); }, ms); timers.add(id); };
 
     /* Pass isCaptureMode: () => true so internal hardcoded count-up timers NEVER overwrite real data */
     const raw = eng.createHomeV4StatsPopovers({
       hostEl: opts.hostEl,
-      getStageCenterX: typeof opts.getStageCenterX === 'function' ? opts.getStageCenterX : () => (Number(root.innerWidth) || 1280) * 0.5,
+      getStageCenterX: typeof opts.getStageCenterX === 'function' ? opts.getStageCenterX : () => vw() * 0.5,
       isReducedMotion: typeof opts.isReducedMotion === 'function' ? opts.isReducedMotion : () => false,
       isCaptureMode: () => true,
       onRequestClose() { close(); opts.onStateChange?.(null); },
@@ -82,14 +82,14 @@
 
     const qDock = qs(opts.hostEl, '.hv4-island-stack.is-quotas'), oDock = qs(opts.hostEl, '.hv4-island-stack.is-overview');
     const tipEl = qs(opts.hostEl, '.hv4-island-tooltip'), tipT = qs(tipEl, '.hv4-island-tooltip-title'), tipS = qs(tipEl, '.hv4-island-tooltip-sub');
-    for (const n of [qDock, oDock, tipEl]) sa(n, 'data-ag-prism-theme-pack-owned', '1');
+    for (const n of [qDock, oDock, tipEl]) sa(n, OWNED, '1');
 
     function showTip(title, sub, x, y) {
       if (!tipEl || destroyed) return;
       if (tipT) tipT.textContent = title || ''; if (tipS) tipS.textContent = sub || '';
       sa(tipEl, 'data-visible', 'true');
-      const vw = Number(root.innerWidth) || 1280, ew = Math.max(Number(tipEl.offsetWidth) || 168, 148), eh = Number(tipEl.offsetHeight) || 42;
-      tipEl.style.left = `${clamp(x, ew * 0.5 + 12, vw - ew * 0.5 - 12).toFixed(1)}px`;
+      const ew = Math.max(Number(tipEl.offsetWidth) || 168, 148), eh = Number(tipEl.offsetHeight) || 42;
+      tipEl.style.left = `${clamp(x, ew * 0.5 + 12, vw() - ew * 0.5 - 12).toFixed(1)}px`;
       tipEl.style.top = `${Math.max(eh + 14, y - 12).toFixed(1)}px`;
     }
     const hideTip = () => sa(tipEl, 'data-visible', 'false');
@@ -101,27 +101,26 @@
         const el = hit(ev?.target); if (!el) return;
         ev.stopImmediatePropagation?.(); ev.stopPropagation?.();
         const title = ga(el, 'data-real-tip-title'), sub = ga(el, 'data-real-tip-sub');
-        if (!title && !sub) { hideTip(); return; }
-        const r = el.getBoundingClientRect?.();
-        const cx = ev && typeof ev.clientX === 'number' && ev.clientX > 0 ? ev.clientX : (r ? r.left + r.width * 0.5 : (Number(root.innerWidth) || 1280) * 0.5);
+        if (!title && !sub) return hideTip();
+        const r = rect(el), cx = ev && typeof ev.clientX === 'number' && ev.clientX > 0 ? ev.clientX : (r ? r.left + r.width * 0.5 : vw() * 0.5);
         showTip(title, sub, cx, r ? r.top : (ev?.clientY || 200));
-        if (click && el.classList?.contains?.('hv4-m3e-wavy-bar')) { sa(el, 'data-tapped', 'true'); later(() => el.removeAttribute('data-tapped'), 240); }
+        if (click && el.classList?.contains?.('hv4-m3e-wavy-bar')) { sa(el, 'data-tapped', 'true'); later(() => ra(el, 'data-tapped'), 240); }
       };
       const onOut = (ev) => { if (!hit(ev?.target)) return; ev.stopImmediatePropagation?.(); ev.stopPropagation?.(); hideTip(); };
-      for (const e of ['pointerenter', 'pointerover', 'pointermove', 'focus', 'focusin']) addL(dockEl, e, (ev) => onShow(ev, false), true);
+      for (const e of 'pointerenter pointerover pointermove focus focusin'.split(' ')) addL(dockEl, e, (ev) => onShow(ev, false), true);
       addL(dockEl, 'click', (ev) => onShow(ev, true), true);
-      for (const e of ['pointerleave', 'pointerout', 'blur', 'focusout']) addL(dockEl, e, onOut, true);
+      for (const e of 'pointerleave pointerout blur focusout'.split(' ')) addL(dockEl, e, onOut, true);
     }
     bindTip(qDock); bindTip(oDock);
 
     function syncGeom() {
       if (destroyed) return;
       raw.syncPosition?.();
-      const sr = opts.hostEl?.getBoundingClientRect?.(); if (!sr || sr.width < 120) return;
+      const sr = rect(opts.hostEl); if (!sr || sr.width < 120) return;
       const cx = `${(sr.left + sr.width * 0.5).toFixed(1)}px`, w = `${Math.min(692, Math.max(280, Math.floor(sr.width - 28)))}px`;
       for (const d of [qDock, oDock]) if (d) { d.style.left = cx; d.style.width = w; }
     }
-    const toPct = (v) => (v != null && Number.isFinite(Number(v)) ? `${clamp(Number(v), 0, 100)}%` : '0%');
+    const toPct = (v) => (v != null && fin(Number(v)) ? `${clamp(Number(v), 0, 100)}%` : '0%');
 
     function hydrateQuotas() {
       if (!qDock || destroyed) return;
@@ -129,34 +128,34 @@
       const lm = qs(qDock, '.hv4-island-live-meta span:last-child');
       if (lm) lm.textContent = (quotas.gemini || quotas.partner) ? '5h / 周双窗 · 实时同步' : '5h / 周双窗 · 等待配额快照';
       const cards = qsa(qDock, '.hv4-island-card.is-pool');
-      const specs = [{ key: 'gemini', title: 'Gemini 共享池', data: quotas.gemini }, { key: 'partner', title: 'Claude / GPT 共享池', data: quotas.partner }];
+      const specs = [['gemini', 'Gemini 共享池', quotas.gemini, ['Gemini 4', 'Orchestrator']], ['partner', 'Claude / GPT 共享池', quotas.partner, ['Claude / GPT']]];
       for (let i = 0; i < cards.length && i < specs.length; i += 1) {
-        const card = cards[i], sp = specs[i], q = sp.data;
+        const card = cards[i], [key, title, q, names] = specs[i];
         const h5 = q && q.pct5h != null ? clamp(Number(q.pct5h), 0, 100) : null, wk = q && q.pctWeek != null ? clamp(Number(q.pctWeek), 0, 100) : null;
         const setT = (sel, txt) => { const n = qs(card, sel); if (n) n.textContent = txt; return n; };
-        setT('.hv4-pool-name', sp.title);
+        setT('.hv4-pool-name', title);
         setT('.hv4-pool-status span:last-child', poolStatusLabel(h5 != null ? h5 : wk));
         setT('.hv4-pool-reset-short', h5 != null ? (q.eta5h ? `${q.eta5h} 后重置` : '5h 窗口活跃') : (wk != null ? '仅周窗可用' : '—'));
         setT('.hv4-pool-win-tag', h5 != null ? '5h 滑动窗剩余' : (wk != null ? '5h 窗暂不可用' : '5h 滑动窗剩余'));
         const rf = qs(card, '.hv4-ring-fill'), rh = qs(card, '.hv4-ring-hand');
-        const r = Number(ga(rf, 'r')) || 10.5, cx = Number(ga(rf, 'cx')) || 14, cy = Number(ga(rf, 'cy')) || 14, circ = 2 * Math.PI * r, cd = resolve5hCountdownRatio(sp.key, q, h5);
-        if (rf) { sa(rf, 'stroke-dasharray', circ.toFixed(2)); sa(rf, 'stroke-dashoffset', (circ * (1 - cd.ratio)).toFixed(2)); }
-        if (rh) sa(rh, 'transform', `rotate(${(cd.hasTime ? (1 - cd.ratio) * 360 : 0).toFixed(1)} ${cx} ${cy})`);
+        const r = Number(ga(rf, 'r')) || 10.5, cx = Number(ga(rf, 'cx')) || 14, cy = Number(ga(rf, 'cy')) || 14, circ = 2 * Math.PI * r, cd = resolve5hCountdownRatio(key, q, h5);
+        if (rf) { sa(rf, 'stroke-dasharray', circ.toFixed(2)); sa(rf, 'stroke-dashoffset', (circ * (1 - cd.r)).toFixed(2)); }
+        if (rh) sa(rh, 'transform', `rotate(${(cd.ok ? (1 - cd.r) * 360 : 0).toFixed(1)} ${cx} ${cy})`);
         const pctTxt = h5 != null ? `${h5}%` : '—', pctEl = setT('.hv4-pool-hero-pct', pctTxt);
         if (pctEl?.dataset) pctEl.dataset.rollVal = pctTxt;
-        qs(card, '.hv4-wavy-fill')?.style?.setProperty?.('--pct', toPct(h5));
+        sp(qs(card, '.hv4-wavy-fill'), '--pct', toPct(h5));
         const bar = qs(card, '.hv4-m3e-wavy-bar');
         if (bar) {
           const tips = [];
           if (h5 != null) { tips.push(`5h 剩余 ${h5}%`); if (q?.eta5h) tips.push(`${q.eta5h} 后重置`); } else if (wk != null) tips.push('5h 滑动窗暂不可用');
           if (wk != null) tips.push(`周余量 ${wk}%${q?.etaWeek ? ` (${q.etaWeek} 后重置)` : ''}`);
           const ts = tips.length ? tips.join(' · ') : '等待 Antigravity 实时配额同步';
-          sa(bar, 'aria-label', `${sp.title} ${ts}`); sa(bar, 'data-real-tip-title', sp.title); sa(bar, 'data-real-tip-sub', ts);
+          sa(bar, 'aria-label', `${title} ${ts}`); sa(bar, 'data-real-tip-title', title); sa(bar, 'data-real-tip-sub', ts);
         }
-        setT('.hv4-pool-week-label', q && q.etaWeek ? `周累计窗 · ${q.etaWeek} 后重置` : '周累计窗');
+        setT('.hv4-pool-week-label', q?.etaWeek ? `周累计窗 · ${q.etaWeek} 后重置` : '周累计窗');
         setT('.hv4-pool-week-pct', wk != null ? `${wk}%` : '—');
-        qs(card, '.hv4-week-fill')?.style?.setProperty?.('--pct', toPct(wk));
-        const pills = qsa(card, '.hv4-pool-models .hv4-pool-model-pill'), names = readPoolModelsFallback(sp.key);
+        sp(qs(card, '.hv4-week-fill'), '--pct', toPct(wk));
+        const pills = qsa(card, '.hv4-pool-models .hv4-pool-model-pill');
         for (let m = 0; m < pills.length; m += 1) { pills[m].hidden = m >= names.length; const l = qs(pills[m], 'span:last-child'); if (m < names.length && l) l.textContent = names[m]; }
       }
     }
@@ -165,16 +164,17 @@
       if (!oDock || destroyed) return;
       const period = raw.getOverviewPeriod?.() || '30d', pLbl = PERIOD_LABELS[period] || '近 30 天';
       const usage = mods.prismCompat?.readRealUsageBreakdown?.() || null, gSpec = buildHeatmapSpecs(period, Date.now());
-      const rn = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Number(v)) : 0);
-      const rmt = (v) => (typeof v === 'number' ? rn(v) : rn(v?.total ?? v?.totalTokens ?? v?.tokens) || (rn(v?.input ?? v?.inputTokens) + rn(v?.output ?? v?.outputTokens) + rn(v?.cacheRead ?? v?.cacheReadTokens) + rn(v?.cacheWrite ?? v?.cacheWriteTokens)));
+      const rn = (v) => (fin(Number(v)) ? Math.max(0, Number(v)) : 0);
+      const pick = (o, a, b, c) => rn(o?.[a] ?? o?.[b] ?? o?.[c]);
+      const rmt = (v) => (typeof v === 'number' ? rn(v) : pick(v, 'total', 'totalTokens', 'tokens') || (pick(v, 'input', 'inputTokens') + pick(v, 'output', 'outputTokens') + pick(v, 'cacheRead', 'cacheReadTokens') + pick(v, 'cacheWrite', 'cacheWriteTokens')));
       let wTok = 0, wIn = 0, wCr = 0, sumSes = 0, maxTok = 0, actDays = 0, hasIds = false;
       const sesSet = new Set(), mMap = new Map(), cData = [];
       const hasDaily = Boolean(usage?.dailyMap && typeof usage.dailyMap.get === 'function' && usage.dailyMap.size > 0);
       for (const spec of gSpec.cells) {
-        const rec = (!spec.future && hasDaily) ? (usage.dailyMap.get(spec.iso) || null) : null;
-        const inp = rec ? rn(rec.input ?? rec.inputTokens) : 0, out = rec ? rn(rec.output ?? rec.outputTokens) : 0, cr = rec ? rn(rec.cacheRead ?? rec.cacheReadTokens) : 0, cw = rec ? rn(rec.cacheWrite ?? rec.cacheWriteTokens) : 0;
-        const tok = rec ? (rn(rec.total ?? rec.tokens ?? rec.totalTokens) || (inp + out + cr + cw)) : 0;
-        let ses = rec ? rn(rec.sessions) : 0;
+        const rec = (!spec.fut && hasDaily) ? (usage.dailyMap.get(spec.iso) || null) : null;
+        const inp = pick(rec, 'input', 'inputTokens'), out = pick(rec, 'output', 'outputTokens'), cr = pick(rec, 'cacheRead', 'cacheReadTokens'), cw = pick(rec, 'cacheWrite', 'cacheWriteTokens');
+        const tok = rec ? (pick(rec, 'total', 'tokens', 'totalTokens') || (inp + out + cr + cw)) : 0;
+        let ses = rn(rec?.sessions);
         if (rec?.sessionIds) {
           hasIds = true; const ids = Array.isArray(rec.sessionIds) ? rec.sessionIds : (typeof rec.sessionIds[Symbol.iterator] === 'function' ? [...rec.sessionIds] : []);
           if (ids.length) ses = ids.length; for (const id of ids) sesSet.add(String(id));
@@ -183,15 +183,15 @@
           for (const [k, v] of (rec.models instanceof Map ? [...rec.models.entries()] : Object.entries(rec.models))) { const nm = String(k || '').trim(), mt = rmt(v); if (nm && mt > 0) mMap.set(nm, (mMap.get(nm) || 0) + mt); }
         }
         if (tok > maxTok) maxTok = tok; if (tok > 0 || ses > 0) actDays += 1;
-        sumSes += ses; wTok += tok; wIn += inp; wCr += cr; cData.push({ spec, sessions: ses, tokens: tok });
+        sumSes += ses; wTok += tok; wIn += inp; wCr += cr; cData.push({ sp: spec, s: ses, t: tok });
       }
-      const cumS = rn(usage?.sessions), cumT = rn(usage?.totalTokens ?? usage?.tokens ?? usage?.total), hasCum = cumS > 0 || cumT > 0;
+      const cumS = rn(usage?.sessions), cumT = pick(usage, 'totalTokens', 'tokens', 'total'), hasCum = cumS > 0 || cumT > 0;
       const wSes = hasIds ? sesSet.size : (cumS > 0 ? Math.min(sumSes, cumS) : sumSes), hasPer = wSes > 0 || wTok > 0;
       const cDen = wIn + wCr, pCache = cDen > 0 ? Math.round((wCr / cDen) * 100) : null;
 
       let kpi, hSub, mTag, mItems = [], empLbl = `${pLbl}暂无模型用量`, empPct = '0%';
       if (!usage) {
-        kpi = [['—', '等待同步'], ['—', '等待同步'], ['—', '等待同步']]; hSub = '等待本地用量同步'; mTag = '等待同步'; empLbl = '等待本地用量同步'; empPct = '—';
+        kpi = [['—', '等待同步'], ['—', '等待同步'], ['—', '等待同步']]; hSub = empLbl = '等待本地用量同步'; mTag = '等待同步'; empPct = '—';
       } else if (hasPer) {
         kpi = [[String(wSes), pLbl], [formatTok(wTok), pLbl], [pCache != null ? `${pCache}%` : '—', pCache != null ? '实测命中' : '暂无']];
         hSub = `活跃 ${actDays} 天 · 共 ${formatTok(wTok)} tokens`;
@@ -214,18 +214,17 @@
 
       const grid = qs(oDock, '.hv4-pixel-heat-grid');
       if (grid && typeof doc?.createElement === 'function') {
-        sa(grid, 'data-period', period); grid.style?.setProperty?.('--heat-cols', String(gSpec.cols)); grid.style?.setProperty?.('--heat-rows', String(gSpec.rows));
+        sa(grid, 'data-period', period); sp(grid, '--heat-cols', gSpec.cols); sp(grid, '--heat-rows', gSpec.rows);
         const frag = typeof doc.createDocumentFragment === 'function' ? doc.createDocumentFragment() : null, out = [];
         for (const cd of cData) {
-          const sp = cd.spec, dot = doc.createElement('button');
-          dot.type = 'button'; dot.className = 'hv4-pixel-dot'; sa(dot, 'data-ag-prism-theme-pack-owned', '1'); sa(dot, 'data-col', sp.col); sa(dot, 'data-row', sp.row);
-          if (sp.iso) sa(dot, 'data-date', sp.iso);
+          const spc = cd.sp, dot = mkNode(doc, 'button', 'hv4-pixel-dot', { type: 'button', 'data-col': spc.col, 'data-row': spc.row });
+          if (spc.iso) sa(dot, 'data-date', spc.iso);
           let lv = 0, ts = '0 次本地会话';
-          if (sp.future) { sa(dot, 'data-future', 'true'); ts = '未来日期'; }
+          if (spc.fut) { sa(dot, 'data-future', 'true'); ts = '未来日期'; }
           else if (!usage) ts = '等待本地用量同步'; else if (!hasDaily) ts = '暂无按日明细';
-          else if (cd.tokens > 0 && maxTok > 0) { const rt = cd.tokens / maxTok; lv = rt > 0.75 ? 4 : rt > 0.45 ? 3 : rt > 0.2 ? 2 : 1; ts = `${cd.sessions} 次会话 · ${formatTok(cd.tokens)} tokens`; }
-          else if (cd.sessions > 0) { lv = 1; ts = `${cd.sessions} 次会话`; }
-          sa(dot, 'data-lv', lv); sa(dot, 'aria-label', `${sp.label}：${ts}`); sa(dot, 'data-real-tip-title', sp.label); sa(dot, 'data-real-tip-sub', ts);
+          else if (cd.t > 0 && maxTok > 0) { const rt = cd.t / maxTok; lv = rt > 0.75 ? 4 : rt > 0.45 ? 3 : rt > 0.2 ? 2 : 1; ts = `${cd.s} 次会话 · ${formatTok(cd.t)} tokens`; }
+          else if (cd.s > 0) { lv = 1; ts = `${cd.s} 次会话`; }
+          sa(dot, 'data-lv', lv); sa(dot, 'aria-label', `${spc.lbl}：${ts}`); sa(dot, 'data-real-tip-title', spc.lbl); sa(dot, 'data-real-tip-sub', ts);
           if (frag) frag.appendChild(dot); else out.push(dot);
         }
         if (frag && typeof grid.replaceChildren === 'function') grid.replaceChildren(frag); else grid.replaceChildren?.(...out);
@@ -233,16 +232,17 @@
 
       const mtEl = qs(oDock, '.hv4-subcard-pill'); if (mtEl) mtEl.textContent = mTag;
       const rows = qsa(oDock, '.hv4-model-bar-row'), mSum = mItems.reduce((a, m) => a + (m.tokens || 0), 0);
+      const setRow = (row, hid, nm, pct, w) => {
+        row.hidden = hid;
+        const nEl = qs(row, '.hv4-model-bar-name'), pEl = qs(row, '.hv4-model-bar-pct');
+        if (nEl) nEl.textContent = nm; if (pEl) { pEl.textContent = pct; if (pEl.dataset) pEl.dataset.rollVal = pct; }
+        sp(qs(row, '.hv4-model-bar-fill'), '--pct', w);
+      };
       for (let i = 0; i < rows.length; i += 1) {
-        const row = rows[i], nEl = qs(row, '.hv4-model-bar-name'), pEl = qs(row, '.hv4-model-bar-pct'), fEl = qs(row, '.hv4-model-bar-fill'), it = mItems[i] || null;
-        if (it && mSum > 0) {
-          row.hidden = false; const pct = Math.max(1, Math.round((it.tokens / mSum) * 100));
-          if (nEl) nEl.textContent = it.name; if (pEl) { pEl.textContent = `${pct}%`; if (pEl.dataset) pEl.dataset.rollVal = `${pct}%`; } fEl?.style?.setProperty?.('--pct', `${pct}%`);
-        } else if (i === 0 && mItems.length === 0) {
-          row.hidden = false; if (nEl) nEl.textContent = empLbl; if (pEl) { pEl.textContent = empPct; if (pEl.dataset) pEl.dataset.rollVal = empPct; } fEl?.style?.setProperty?.('--pct', '0%');
-        } else {
-          row.hidden = true; if (nEl) nEl.textContent = ''; if (pEl) { pEl.textContent = ''; if (pEl.dataset) pEl.dataset.rollVal = ''; } fEl?.style?.setProperty?.('--pct', '0%');
-        }
+        const it = mItems[i] || null;
+        if (it && mSum > 0) { const p = `${Math.max(1, Math.round((it.tokens / mSum) * 100))}%`; setRow(rows[i], false, it.name, p, p); }
+        else if (i === 0 && !mItems.length) setRow(rows[i], false, empLbl, empPct, '0%');
+        else setRow(rows[i], true, '', '', '0%');
       }
     }
 
@@ -273,24 +273,21 @@
 
   const PRESET_IDS = ['terracotta', 'lilac_mint', 'porcelain', 'deep_night'];
   const PRESET_ALIASES = { terracotta: 'terracotta', porcelain: 'porcelain', mint: 'porcelain', mint_frost: 'porcelain', lilac_mint: 'lilac_mint', lilac: 'lilac_mint', lilac_mist: 'lilac_mint', deep_night: 'deep_night', midnight: 'deep_night' };
-  const CLOCK_SHAPES = ['Cookie7Sided', 'Clover4Leaf', 'Square'];
-  const CLOCK_SHAPE_LABELS = { Cookie7Sided: '7 瓣曲奇', Clover4Leaf: '四叶瓣', Square: '柔方圆' };
+  const CLOCK_SHAPES = ['Cookie7Sided', 'Clover4Leaf', 'Square'], CLOCK_SHAPE_LABELS = { Cookie7Sided: '7 瓣曲奇', Clover4Leaf: '四叶瓣', Square: '柔方圆' };
   const SKIN_LIGHT_WHIP_RGB = { classic: [0.32, 0.59, 1.0], aurora: [0.56, 0.45, 1.0], mint_sky: [0.15, 0.82, 0.71], amber_gold: [1.0, 0.66, 0.21] };
-  const WING_CHAR_DEFS = [
-    { ch: 'M', gapBefore: false }, { ch: 'a', gapBefore: false }, { ch: 'k', gapBefore: false }, { ch: 'e', gapBefore: false },
-    { ch: 'i', gapBefore: true }, { ch: 't', gapBefore: false }, { ch: 'r', gapBefore: true }, { ch: 'e', gapBefore: false }, { ch: 'a', gapBefore: false }, { ch: 'l', gapBefore: false },
-  ];
   const normalizePresetId = (id) => PRESET_ALIASES[String(id || '').trim()] || 'terracotta';
-  const PRESET_SPECS = {
-    terracotta: { label: '暖陶阳光', swatch: '#ee9b6b', polarity: 'light', defaultSkin: 'classic', defaultClockShape: 0, studioId: 'terracotta', propsEnv: 'terracotta', leftArchRotDeg: 22, baseBg: '#f6efe7', leftArch: '#efd7b2', podiumColor: '#ee9b6b', surgeM3E: ['#ee9b6b', '#3a6fe6', '#efd7b2'], surgeRim: 'rgba(255, 251, 245, 0.72)', rimTint: [0.96, 0.72, 0.56], rimStrength: 0.36, wingRestRgba: [34, 26, 23, 0.98], wingDyeRgb: [58, 111, 230] },
-    lilac_mint: { label: '晴空丁香', swatch: '#b399f4', polarity: 'light', defaultSkin: 'mint_sky', defaultClockShape: 1, studioId: 'lilac', propsEnv: 'lilac', leftArchRotDeg: 24, baseBg: '#f3eefa', leftArch: '#ecc8dd', podiumColor: '#b399f4', surgeM3E: ['#b399f4', '#1da9a0', '#ecc8dd'], surgeRim: 'rgba(255, 255, 255, 0.72)', rimTint: [0.72, 0.66, 0.98], rimStrength: 0.34, wingRestRgba: [30, 23, 51, 0.98], wingDyeRgb: [29, 169, 160] },
-    porcelain: { label: '冰霜薄荷', swatch: '#6acbae', polarity: 'light', defaultSkin: 'classic', defaultClockShape: 2, studioId: 'mint', propsEnv: 'mint', leftArchRotDeg: 22, baseBg: '#ecf7f2', leftArch: '#eccdb8', podiumColor: '#6acbae', surgeM3E: ['#6acbae', '#3e78ea', '#eccdb8'], surgeRim: 'rgba(255, 255, 255, 0.72)', rimTint: [0.52, 0.86, 0.84], rimStrength: 0.34, wingRestRgba: [19, 43, 37, 0.98], wingDyeRgb: [62, 120, 234] },
-    deep_night: { label: '深海极光夜', swatch: '#2654f0', polarity: 'dark', defaultSkin: 'mint_sky', defaultClockShape: 0, studioId: 'midnight', propsEnv: 'midnight', leftArchRotDeg: 22, baseBg: '#060810', leftArch: '#113250', podiumColor: '#2654f0', surgeM3E: ['#2654f0', '#1ec2d6', '#705cf2'], surgeRim: 'rgba(190, 238, 255, 0.36)', rimTint: [0.22, 0.54, 0.92], rimStrength: 0.26, wingRestRgba: [244, 247, 255, 0.98], wingDyeRgb: [30, 194, 214] },
+  const mkPreset = (id, label, swatch, dSkin, dClk, sid, bg, lArch, sMid, rimTint, rimStrength, wRest, wDye, s3, sRim, rot = 22) => {
+    const polarity = id === 'deep_night' ? 'dark' : 'light', surgeM3E = [swatch, sMid, s3 || lArch], surgeRim = sRim || 'rgba(255, 255, 255, 0.72)';
+    const fluid = { studioId: sid, baseBg: bg, polarity, leftArch: lArch, leftArchRotDeg: rot, podiumColor: swatch, surgeM3E, surgeRim };
+    return { id, label, swatch, polarity, defaultSkin: dSkin, defaultClockShape: dClk, studioId: sid, propsEnv: sid, leftArchRotDeg: rot, baseBg: bg, leftArch: lArch, podiumColor: swatch, surgeM3E, surgeRim, rimTint, rimStrength, wingRestRgba: wRest, wingDyeRgb: wDye, fluid };
   };
-  function resolveStudio(id) {
-    const key = normalizePresetId(id), s = PRESET_SPECS[key] || PRESET_SPECS.terracotta;
-    return { id: key, label: s.label, polarity: s.polarity, defaultSkin: s.defaultSkin, studioId: s.studioId, baseBg: s.baseBg, rimTint: s.rimTint, rimStrength: s.rimStrength, propsEnv: s.propsEnv, defaultClockShape: s.defaultClockShape, wingRestRgba: s.wingRestRgba, wingDyeRgb: s.wingDyeRgb, fluid: { studioId: s.studioId, baseBg: s.baseBg, polarity: s.polarity, leftArch: s.leftArch, leftArchRotDeg: s.leftArchRotDeg, podiumColor: s.podiumColor, surgeM3E: s.surgeM3E, surgeRim: s.surgeRim } };
-  }
+  const PRESET_SPECS = {
+    terracotta: mkPreset('terracotta', '暖陶阳光', '#ee9b6b', 'classic', 0, 'terracotta', '#f6efe7', '#efd7b2', '#3a6fe6', [0.96, 0.72, 0.56], 0.36, [34, 26, 23, 0.98], [58, 111, 230], 0, 'rgba(255, 251, 245, 0.72)'),
+    lilac_mint: mkPreset('lilac_mint', '晴空丁香', '#b399f4', 'mint_sky', 1, 'lilac', '#f3eefa', '#ecc8dd', '#1da9a0', [0.72, 0.66, 0.98], 0.34, [30, 23, 51, 0.98], [29, 169, 160], 0, 0, 24),
+    porcelain: mkPreset('porcelain', '冰霜薄荷', '#6acbae', 'classic', 2, 'mint', '#ecf7f2', '#eccdb8', '#3e78ea', [0.52, 0.86, 0.84], 0.34, [19, 43, 37, 0.98], [62, 120, 234]),
+    deep_night: mkPreset('deep_night', '深海极光夜', '#2654f0', 'mint_sky', 0, 'midnight', '#060810', '#113250', '#1ec2d6', [0.22, 0.54, 0.92], 0.26, [244, 247, 255, 0.98], [30, 194, 214], '#705cf2', 'rgba(190, 238, 255, 0.36)'),
+  };
+  const resolveStudio = (id) => PRESET_SPECS[normalizePresetId(id)] || PRESET_SPECS.terracotta;
   const normalizeClockShape = (n) => (n === 'Cookie7Sided' || n === 'cookie7' ? 'Cookie7Sided' : n === 'Clover4Leaf' || n === 'clover4' ? 'Clover4Leaf' : 'Square');
   function sampleClockRadiusFallback(shapeName, angle) {
     const s = normalizeClockShape(shapeName);
@@ -304,12 +301,11 @@
     return interpolateClockPath(s, s, 1);
   }
   function interpolateClockPath(fromShape, toShape, t) {
-    const aN = normalizeClockShape(fromShape), bN = normalizeClockShape(toShape), p = Math.max(0, Math.min(1, t)), kit = root.__agPrismBorealisKitEngine;
+    const aN = normalizeClockShape(fromShape), bN = normalizeClockShape(toShape), p = clamp(t, 0, 1), kit = root.__agPrismBorealisKitEngine;
     if (typeof kit?.getMorphPathD === 'function') { try { const d = kit.getMorphPathD(aN, bN, p, 100); if (d) return d; } catch {} }
     const pts = [];
     for (let i = 0; i < 72; i += 1) {
-      const a = (i / 72) * Math.PI * 2 - Math.PI * 0.5;
-      const r = sampleClockRadiusFallback(aN, a) + (sampleClockRadiusFallback(bN, a) - sampleClockRadiusFallback(aN, a)) * p;
+      const a = (i / 72) * Math.PI * 2 - Math.PI * 0.5, ra0 = sampleClockRadiusFallback(aN, a), r = ra0 + (sampleClockRadiusFallback(bN, a) - ra0) * p;
       pts.push(`${(50 + Math.cos(a) * r).toFixed(2)},${(50 + Math.sin(a) * r).toFixed(2)}`);
     }
     return `M ${pts[0]} L ${pts.slice(1).join(' L ')} Z`;
@@ -320,85 +316,83 @@
   }
 
   function createWingPianoController(doc, titleEl, hooks) {
-    const wingChars = [], activeKeyRipples = [];
-    let wingPtrX = null, wingPtrY = null, typingCursor = 0, sweepStartMs = -99999, sweepAmp = 0, sweepDurSec = 0.95, rafId = 0, prevMs = 0, destroyed = false, coordsDirty = true;
-    for (let i = 0; i < WING_CHAR_DEFS.length; i += 1) {
-      const def = WING_CHAR_DEFS[i];
-      if (def.gapBefore) { const g = doc.createElement('span'); g.className = 'ag-br-word-gap'; g.setAttribute('data-ag-prism-theme-pack-owned', '1'); g.setAttribute('aria-hidden', 'true'); titleEl.appendChild(g); }
-      const ch = doc.createElement('span'); ch.className = i === WING_CHAR_DEFS.length - 1 ? 'ag-br-wing-char is-tail' : 'ag-br-wing-char';
-      ch.setAttribute('data-ag-prism-theme-pack-owned', '1'); ch.textContent = def.ch; titleEl.appendChild(ch);
-      wingChars.push({ el: ch, idx: i, act: 0, slntSign: -1, introOpacity: 1, introLiftY: 0, cx: 0, cy: 0, hasRect: false, settled: false });
+    const cs = [], rps = [];
+    let px = null, py = null, cur = 0, sw0 = -99999, swA = 0, swD = 0.95, raf = 0, pMs = 0, dead = false, dirty = true;
+    const txt = 'Make it real';
+    for (let i = 0; i < txt.length; i += 1) {
+      if (txt[i] === ' ') { titleEl.appendChild(mkNode(doc, 'span', 'ag-br-word-gap', { 'aria-hidden': 'true' })); continue; }
+      const ch = mkNode(doc, 'span', i === txt.length - 1 ? 'ag-br-wing-char is-tail' : 'ag-br-wing-char', null, txt[i]);
+      titleEl.appendChild(ch);
+      cs.push({ el: ch, i: cs.length, a: 0, sl: -1, op: 1, ly: 0, cx: 0, cy: 0, hr: false, st: false });
     }
-    const stop = () => { if (rafId) { root.cancelAnimationFrame?.(rafId); rafId = 0; } prevMs = 0; };
-    function measureCoords() {
-      coordsDirty = false;
-      for (const item of wingChars) {
-        if (typeof item.el.getBoundingClientRect !== 'function') { item.hasRect = false; continue; }
-        const r = item.el.getBoundingClientRect();
-        if (r && r.width > 0 && r.height > 0) { item.cx = r.left + r.width * 0.5; item.cy = r.top + r.height * 0.5 + item.act * 6.0 - item.introLiftY; item.hasRect = true; }
-        else item.hasRect = false;
+    const stop = () => { if (raf) { root.cancelAnimationFrame?.(raf); raf = 0; } pMs = 0; };
+    function measure() {
+      dirty = false;
+      for (const c of cs) {
+        const r = rect(c.el);
+        if (r && r.width > 0 && r.height > 0) { c.cx = r.left + r.width * 0.5; c.cy = r.top + r.height * 0.5 + c.a * 6 - c.ly; c.hr = true; }
+        else c.hr = false;
       }
     }
-    function step(nowMs, snap) {
-      if (destroyed || !wingChars.length) return false;
-      const dt = prevMs ? Math.max(0.001, Math.min(0.05, (nowMs - prevMs) / 1000)) : 0.016; prevMs = nowMs;
-      const spec = hooks.getSpec(), reduced = hooks.isReduced(), [rr, rg, rb, ra] = spec.wingRestRgba, [dr, dg, db] = spec.wingDyeRgb;
-      const sigma = (Number(root.innerWidth) || 1280) <= 820 ? 58 : 86, twoSigma2 = 2 * sigma * sigma;
-      for (let i = activeKeyRipples.length - 1; i >= 0; i -= 1) if ((nowMs - activeKeyRipples[i].startMs) / 1000 > activeKeyRipples[i].durSec) activeKeyRipples.splice(i, 1);
-      const swEl = (nowMs - sweepStartMs) / 1000, swOn = !reduced && swEl >= 0 && swEl < sweepDurSec, swFront = (swEl / sweepDurSec) * 9.6 - 0.8;
-      if (!snap && !reduced && wingPtrX !== null && wingPtrY !== null && coordsDirty) measureCoords();
-      let stillActive = activeKeyRipples.length > 0 || swOn || (wingPtrX !== null && !reduced);
-      for (const item of wingChars) {
-        let target = 0, slntSign = -1;
-        if (!snap && !reduced && wingPtrX !== null && wingPtrY !== null && item.hasRect) {
-          const dx = wingPtrX - item.cx, dy = (wingPtrY - item.cy) * 1.15, g = Math.exp(-(dx * dx + dy * dy) / twoSigma2);
-          if (g > target) { target = g; slntSign = dx >= 0 ? -1 : -0.82; }
+    function step(now, snap) {
+      if (dead || !cs.length) return false;
+      const dt = pMs ? clamp((now - pMs) / 1000, 0.001, 0.05) : 0.016; pMs = now;
+      const spc = hooks.getSpec(), red = hooks.isReduced(), [rr, rg, rb, ra0] = spc.wingRestRgba, [dr, dg, db] = spc.wingDyeRgb;
+      const sig = (Number(root.innerWidth) || 1280) <= 820 ? 58 : 86, ts2 = 2 * sig * sig;
+      for (let i = rps.length - 1; i >= 0; i -= 1) if ((now - rps[i].t0) / 1000 > rps[i].d) rps.splice(i, 1);
+      const swE = (now - sw0) / 1000, swOn = !red && swE >= 0 && swE < swD, swF = (swE / swD) * 9.6 - 0.8;
+      if (!snap && !red && px !== null && py !== null && dirty) measure();
+      let live = rps.length > 0 || swOn || (px !== null && !red);
+      for (const c of cs) {
+        let tg = 0, sl = -1;
+        if (!snap && !red && px !== null && py !== null && c.hr) {
+          const dx = px - c.cx, dy = (py - c.cy) * 1.15, g = Math.exp(-(dx * dx + dy * dy) / ts2);
+          if (g > tg) { tg = g; sl = dx >= 0 ? -1 : -0.82; }
         }
-        if (!snap && !reduced) {
-          for (const rp of activeKeyRipples) {
-            const elSec = (nowMs - rp.startMs) / 1000; if (elSec < 0 || elSec > rp.durSec) continue;
-            const p = elSec / rp.durSec, env = p < 0.14 ? p / 0.14 : Math.pow(1 - (p - 0.14) / 0.86, 1.35), sp = 0.72 + p * 0.95, dI = item.idx - rp.centerIdx;
-            const gk = Math.exp(-(dI * dI) / (2 * sp * sp)) * rp.amp * env;
-            if (gk > target) { target = gk; slntSign = dI >= 0 ? -1 : -0.78; }
+        if (!snap && !red) {
+          for (const rp of rps) {
+            const el = (now - rp.t0) / 1000; if (el < 0 || el > rp.d) continue;
+            const p = el / rp.d, env = p < 0.14 ? p / 0.14 : Math.pow(1 - (p - 0.14) / 0.86, 1.35), w = 0.72 + p * 0.95, dI = c.i - rp.c;
+            const gk = Math.exp(-(dI * dI) / (2 * w * w)) * rp.a * env;
+            if (gk > tg) { tg = gk; sl = dI >= 0 ? -1 : -0.78; }
           }
-          if (swOn) { const dI = item.idx - swFront, gs = Math.exp(-(dI * dI) / 1.55) * sweepAmp * (0.35 + 0.65 * Math.sin((swEl / sweepDurSec) * Math.PI)); if (gs > target) target = gs; }
+          if (swOn) { const dI = c.i - swF, gs = Math.exp(-(dI * dI) / 1.55) * swA * (0.35 + 0.65 * Math.sin((swE / swD) * Math.PI)); if (gs > tg) tg = gs; }
         }
-        item.act += (target - item.act) * (snap ? 1 : Math.min(1, dt * (target > item.act ? 16 : 7.5)));
-        item.slntSign += (slntSign - item.slntSign) * Math.min(1, dt * 10);
-        const atRest = item.act <= 0.004 && target === 0 && item.introOpacity >= 0.999 && Math.abs(item.introLiftY) < 0.01;
-        if (!atRest) stillActive = true;
-        if (atRest && item.settled && !snap) continue;
-        item.settled = atRest;
-        const a = atRest ? 0 : Math.max(0, Math.min(1, item.act)), dye = Math.pow(a, 0.85);
-        item.el.style.fontVariationSettings = `"wght" ${(620 + a * 52).toFixed(1)}, "ROND" ${(20 + a * 76).toFixed(1)}, "slnt" ${(a * 6 * item.slntSign).toFixed(2)}, "wdth" 99, "GRAD" ${(a * 128).toFixed(1)}, "opsz" 144`;
-        item.el.style.transform = `translate3d(0,${(-a * 6.0 + item.introLiftY).toFixed(2)}px,0)`;
-        item.el.style.color = `rgba(${Math.round(rr + (dr - rr) * dye)},${Math.round(rg + (dg - rg) * dye)},${Math.round(rb + (db - rb) * dye)},${(ra + (1 - ra) * dye).toFixed(3)})`;
-        if (item.introOpacity < 0.999) item.el.style.opacity = item.introOpacity.toFixed(3);
-        else if (item.el.style.opacity) item.el.style.opacity = '';
+        c.a += (tg - c.a) * (snap ? 1 : Math.min(1, dt * (tg > c.a ? 16 : 7.5)));
+        c.sl += (sl - c.sl) * Math.min(1, dt * 10);
+        const rest = c.a <= 0.004 && tg === 0 && c.op >= 0.999 && Math.abs(c.ly) < 0.01;
+        if (!rest) live = true;
+        if (rest && c.st && !snap) continue;
+        c.st = rest;
+        const a = rest ? 0 : clamp(c.a, 0, 1), dye = Math.pow(a, 0.85), s = c.el.style;
+        s.fontVariationSettings = `"wght" ${(620 + a * 52).toFixed(1)}, "ROND" ${(20 + a * 76).toFixed(1)}, "slnt" ${(a * 6 * c.sl).toFixed(2)}, "wdth" 99, "GRAD" ${(a * 128).toFixed(1)}, "opsz" 144`;
+        s.transform = `translate3d(0,${(-a * 6 + c.ly).toFixed(2)}px,0)`;
+        s.color = `rgba(${Math.round(rr + (dr - rr) * dye)},${Math.round(rg + (dg - rg) * dye)},${Math.round(rb + (db - rb) * dye)},${(ra0 + (1 - ra0) * dye).toFixed(3)})`;
+        if (c.op < 0.999) s.opacity = c.op.toFixed(3); else if (s.opacity) s.opacity = '';
       }
-      return stillActive;
+      return live;
     }
-    function ensureLoop() {
-      if (destroyed || hooks.isSuspended() || hooks.isReduced() || rafId) return;
-      if (typeof root.requestAnimationFrame !== 'function') { step(Date.now(), false); return; }
-      const tick = (ts) => { rafId = 0; if (destroyed || hooks.isSuspended() || hooks.isReduced()) return; if (step(ts, false)) rafId = root.requestAnimationFrame(tick); else prevMs = 0; };
-      rafId = root.requestAnimationFrame(tick);
+    function loop() {
+      if (dead || hooks.isSuspended() || hooks.isReduced() || raf) return;
+      if (typeof root.requestAnimationFrame !== 'function') return void step(Date.now(), false);
+      const tick = (ts) => { raf = 0; if (dead || hooks.isSuspended() || hooks.isReduced()) return; if (step(ts, false)) raf = root.requestAnimationFrame(tick); else pMs = 0; };
+      raf = root.requestAnimationFrame(tick);
     }
     return {
-      getCount: () => wingChars.length,
-      invalidateLayout() { coordsDirty = true; },
-      setPointer(x, y) { wingPtrX = x; wingPtrY = y; if (x !== null) ensureLoop(); },
-      setIntroAt(elapsedMs, easeFn) {
-        if (destroyed) return;
-        const ease = typeof easeFn === 'function' ? easeFn : (u) => 1 - Math.pow(1 - u, 3);
-        for (const item of wingChars) { const eCh = ease(clamp((elapsedMs - (280 + item.idx * 22)) / 220, 0, 1)); item.introOpacity = eCh; item.introLiftY = 24 * (1 - eCh); item.settled = false; }
+      getCount: () => cs.length,
+      invalidateLayout() { dirty = true; },
+      setPointer(x, y) { px = x; py = y; if (x !== null) loop(); },
+      setIntroAt(ms, easeFn) {
+        if (dead) return;
+        const ease = typeof easeFn === 'function' ? easeFn : (v) => 1 - Math.pow(1 - v, 3);
+        for (const c of cs) { const e = ease(clamp((ms - (280 + c.i * 22)) / 220, 0, 1)); c.op = e; c.ly = 24 * (1 - e); c.st = false; }
         step(pnow(), false);
       },
-      clearIntro() { coordsDirty = true; for (const item of wingChars) { item.introOpacity = 1; item.introLiftY = 0; item.settled = false; item.el.style.opacity = ''; } step(pnow(), true); },
-      triggerKey(amp = 1.0) { if (destroyed || hooks.isSuspended() || hooks.isReduced()) return; activeKeyRipples.push({ centerIdx: typingCursor, startMs: pnow(), amp, durSec: 0.62 }); typingCursor = (typingCursor + 1) % wingChars.length; while (activeKeyRipples.length > 6) activeKeyRipples.shift(); ensureLoop(); },
-      triggerSweep(amp = 0.85, durSec = 0.95) { if (destroyed || hooks.isSuspended() || hooks.isReduced()) return; sweepStartMs = pnow(); sweepAmp = Math.max(sweepAmp, amp); sweepDurSec = durSec; ensureLoop(); },
-      snapRest() { stop(); coordsDirty = true; for (const item of wingChars) item.settled = false; step(pnow(), true); },
-      stop, destroy() { destroyed = true; stop(); activeKeyRipples.length = 0; wingChars.length = 0; },
+      clearIntro() { dirty = true; for (const c of cs) { c.op = 1; c.ly = 0; c.st = false; c.el.style.opacity = ''; } step(pnow(), true); },
+      triggerKey(a = 1) { if (dead || hooks.isSuspended() || hooks.isReduced()) return; rps.push({ c: cur, t0: pnow(), a, d: 0.62 }); cur = (cur + 1) % cs.length; if (rps.length > 6) rps.shift(); loop(); },
+      triggerSweep(a = 0.85, d = 0.95) { if (dead || hooks.isSuspended() || hooks.isReduced()) return; sw0 = pnow(); swA = Math.max(swA, a); swD = d; loop(); },
+      snapRest() { stop(); dirty = true; for (const c of cs) c.st = false; step(pnow(), true); },
+      stop, destroy() { dead = true; stop(); rps.length = 0; cs.length = 0; },
     };
   }
 
@@ -407,21 +401,13 @@
     const docRef = () => (typeof getDoc === 'function' ? getDoc() : root.document);
     const LY = [[0, 8, 0.095, 0.2], [0.14, 6, 0.088, 1.1], [0.28, 10, 0.072, 2.0]];
     const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-    const c01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
     let cv = null, ctx = null, raf = 0, anim = null, lastPreset = 'terracotta', lastOrigin = null, triggers = 0;
 
-    function blocked(d) {
-      if (!d?.body || d.hidden) return true;
-      const h = d.documentElement, b = d.body, hole = (n) => ga(n, 'data-has-browser-hole') === 'true' || ga(n, 'data-has-drawer-browser-hole') === 'true';
-      return ga(h, 'data-ag-borealis-motion') === 'off' || ga(h, 'data-ag-cs-motion') === 'off'
-        || ga(h, 'data-ag-cs-perf-mode') === 'performance' || hole(h) || hole(b)
-        || Boolean(qs(d, '[data-has-browser-hole="true"],[data-has-drawer-browser-hole="true"]'));
-    }
+    const blocked = (d) => !d?.body || d.hidden || isMOff(d) || hasHole(d);
     function prep(d) {
       if (!d?.body) return null;
       if (!cv || cv.ownerDocument !== d) {
-        cv?.remove?.(); cv = d.createElement('canvas'); cv.id = 'ag-br-home-surge-canvas'; cv.className = 'ag-br-home-surge-global';
-        cv.setAttribute('data-ag-prism-theme-pack-owned', '1'); cv.setAttribute('aria-hidden', 'true');
+        cv?.remove?.(); cv = mkNode(d, 'canvas', 'ag-br-home-surge-global', { id: 'ag-br-home-surge-canvas', 'aria-hidden': 'true' });
         cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147482920;display:none;';
         ctx = cv.getContext?.('2d', { alpha: true }) || null;
       }
@@ -431,10 +417,10 @@
       if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
       return { vw, vh, dpr };
     }
-    function paintPetals(c, u, cols, cx, cy, vw, vh, rev) {
+    function paintPetals(c, t, cols, cx, cy, vw, vh, rev) {
       const maxR = Math.hypot(Math.max(cx, vw - cx), Math.max(cy, vh - cy)) + 160;
       for (let li = 0; li < 3; li += 1) {
-        const [dl, pet, amp, rot] = LY[li], raw = c01((u - dl) / (1 - dl)), lu = rev ? 1 - raw : raw;
+        const [dl, pet, amp, rot] = LY[li], raw = clamp((t - dl) / (1 - dl), 0, 1), lu = rev ? 1 - raw : raw;
         if (lu <= 0.005) continue;
         const rad = (rev ? 0.14 + 0.86 * ease(lu) : ease(lu)) * maxR, aS = (1 - lu * 0.62) * amp, pts = [];
         for (let i = 0; i < 48; i += 1) {
@@ -456,21 +442,20 @@
       if (ctx && cv) { try { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); } catch {} }
       if (cv?.style) cv.style.display = 'none';
     }
+    const finish = () => { const cb = anim?.cb; clear(); cb?.(); return false; };
     function draw(nowMs, forceU) {
       if (!anim) return false;
-      const d = docRef();
-      if (blocked(d)) { const cb = anim.cb; clear(); cb?.(); return false; }
+      const d = docRef(); if (blocked(d)) return finish();
       const dim = prep(d); if (!dim) { clear(); return false; }
-      const u = typeof forceU === 'number' ? forceU : c01((nowMs - anim.t0) / anim.dur);
+      const t = typeof forceU === 'number' ? forceU : clamp((nowMs - anim.t0) / anim.dur, 0, 1);
       if (ctx) {
         ctx.save(); ctx.setTransform(dim.dpr, 0, 0, dim.dpr, 0, 0); ctx.clearRect(0, 0, dim.vw, dim.vh);
-        if (anim.rev) { ctx.globalAlpha = (1 - ease(u)) * 0.92; paintPetals(ctx, u, anim.cols, anim.ox, anim.oy, dim.vw, dim.vh, true); }
-        else if (u < 0.54) { ctx.globalAlpha = 1; paintPetals(ctx, c01(u / 0.54), anim.cols, anim.ox, anim.oy, dim.vw, dim.vh, false); }
-        else { ctx.globalAlpha = 1 - ease(c01((u - 0.54) / 0.46)); paintPetals(ctx, 1, anim.cols, anim.ox, anim.oy, dim.vw, dim.vh, false); }
+        if (anim.rev) { ctx.globalAlpha = (1 - ease(t)) * 0.92; paintPetals(ctx, t, anim.cols, anim.ox, anim.oy, dim.vw, dim.vh, true); }
+        else if (t < 0.54) { ctx.globalAlpha = 1; paintPetals(ctx, clamp(t / 0.54, 0, 1), anim.cols, anim.ox, anim.oy, dim.vw, dim.vh, false); }
+        else { ctx.globalAlpha = 1 - ease(clamp((t - 0.54) / 0.46, 0, 1)); paintPetals(ctx, 1, anim.cols, anim.ox, anim.oy, dim.vw, dim.vh, false); }
         ctx.restore();
       }
-      if (u >= 1) { const cb = anim.cb; clear(); cb?.(); return false; }
-      return true;
+      return t >= 1 ? finish() : true;
     }
     function kick(rev, ox, oy, preset, opts) {
       const o = preset && typeof preset === 'object' ? preset : (opts || {}), pIn = typeof preset === 'string' ? preset : o.preset;
@@ -478,11 +463,11 @@
       lastPreset = pid;
       if (blocked(d)) { o.onComplete?.(); return false; }
       const dim = prep(d); if (!dim) { o.onComplete?.(); return false; }
-      const s = resolveStudio(pid), cx = Number.isFinite(ox) ? ox : (Number.isFinite(o.x) ? o.x : dim.vw * 0.6), cy = Number.isFinite(oy) ? oy : (Number.isFinite(o.y) ? o.y : dim.vh * 0.34);
+      const s = resolveStudio(pid), cx = fin(ox) ? ox : (fin(o.x) ? o.x : dim.vw * 0.6), cy = fin(oy) ? oy : (fin(o.y) ? o.y : dim.vh * 0.34);
       lastOrigin = { x: Math.round(cx), y: Math.round(cy) }; triggers += 1;
       if (raf) { root.cancelAnimationFrame?.(raf); raf = 0; }
       cv.style.display = 'block';
-      anim = { rev, ox: cx, oy: cy, t0: root.performance?.now?.() ?? Date.now(), dur: Math.max(200, Number(o.durationMs) || (rev ? 420 : 540)), cols: rev ? [s.fluid.leftArch, s.fluid.podiumColor, s.fluid.baseBg] : s.fluid.surgeM3E, cb: typeof o.onComplete === 'function' ? o.onComplete : null };
+      anim = { rev, ox: cx, oy: cy, t0: pnow(), dur: Math.max(200, Number(o.durationMs) || (rev ? 420 : 540)), cols: rev ? [s.fluid.leftArch, s.fluid.podiumColor, s.fluid.baseBg] : s.fluid.surgeM3E, cb: typeof o.onComplete === 'function' ? o.onComplete : null };
       draw(anim.t0, rev ? 0.02 : 0.06);
       if (typeof root.requestAnimationFrame === 'function') { const tick = (ts) => { raf = 0; if (draw(ts)) raf = root.requestAnimationFrame(tick); }; raf = root.requestAnimationFrame(tick); }
       else { clear(); o.onComplete?.(); }
@@ -497,7 +482,7 @@
     };
   }
 
-  mods.homeHelpers = { PRESET_IDS, PRESET_SPECS, CLOCK_SHAPES, CLOCK_SHAPE_LABELS, SKIN_LIGHT_WHIP_RGB, normalizePresetId, normalizeClockShape, resolveStudio, buildClockPath, interpolateClockPath, computeAnalogDotAvoidDeg, createWingPianoController, createHomeSurgeController };
+  mods.homeHelpers = { u, PRESET_IDS, PRESET_SPECS, CLOCK_SHAPES, CLOCK_SHAPE_LABELS, SKIN_LIGHT_WHIP_RGB, normalizePresetId, normalizeClockShape, resolveStudio, buildClockPath, interpolateClockPath, computeAnalogDotAvoidDeg, createWingPianoController, createHomeSurgeController };
   mods.homeSurge = mods.homeSurge || createHomeSurgeController();
   mods.createHomeStatsPopoversController = createHomeStatsPopoversController;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -2,40 +2,35 @@
   'use strict';
   if (!root) return;
   const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
-
-  const SVG_NS = 'http://www.w3.org/2000/svg', OWNED = 'data-ag-prism-theme-pack-owned', fin = Number.isFinite;
-  const T = (s) => `[data-testid="${s}"]`, qs = (n, s) => n?.querySelector?.(s) || null, qsa = (n, s) => n?.querySelectorAll?.(s) || [];
-  const sa = (n, k, v) => n?.setAttribute?.(k, String(v)), ga = (n, k) => n?.getAttribute?.(k) || '', ra = (n, k) => n?.removeAttribute?.(k);
-  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v), sp = (n, k, v) => n?.style?.setProperty?.(k, String(v));
-  const rect = (n) => n?.getBoundingClientRect?.() || null, pnow = () => root.performance?.now?.() ?? Date.now();
+  const hh = mods.homeHelpers || {}, u = hh.u || {};
+  const SVG_NS = 'http://www.w3.org/2000/svg', OWNED = u.OWNED || 'data-ag-prism-theme-pack-owned', fin = u.fin || Number.isFinite;
+  const T = u.T || ((s) => `[data-testid="${s}"]`), qs = u.qs, qsa = u.qsa, sa = u.sa, ga = u.ga, ra = u.ra, sp = u.sp, rect = u.rect, clamp = u.clamp, pnow = u.pnow, addAll = u.addAll, mkNode = u.mkNode;
   const rAF = (fn) => (typeof root.requestAnimationFrame === 'function' ? root.requestAnimationFrame(fn) : 0), cAF = (id) => { if (id) root.cancelAnimationFrame?.(id); };
   const isOff = (h) => Boolean(h?.isReduced?.() || h?.isSuspended?.());
-  const mkNode = (doc, t, c, a, txt) => { const n = doc.createElement(t); if (c) n.className = c; sa(n, OWNED, '1'); if (a) for (const [k, v] of Object.entries(a)) sa(n, k, v); if (txt != null) n.textContent = txt; return n; };
+  const clearT = (id) => { if (id) root.clearTimeout?.(id); return 0; };
   const WEEKDAYS_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-  const DEFAULT_SUBTITLE = '把想法丢给我，一起造出来';
-  const FOCUS_SUBTITLE = '键入 / 唤起技能、@ 引用文件，或直接回车跃入工作台';
+  const DEFAULT_SUBTITLE = '把想法丢给我，一起造出来', FOCUS_SUBTITLE = '键入 / 唤起技能、@ 引用文件，或直接回车跃入工作台';
   const CLOCK_SHAPE_KEY = 'borealis:v4:home-clock-shape', CLOCK_MODE_KEY = 'borealis:v4:home-clock-mode', SKIN_STORAGE_KEY = 'borealis:v4:skin', USAGE_CACHE_KEY = 'ag_br_last_real_usage_v1';
   const ORB_RETRY_MS = [160, 420, 950];
   const VELVET_FALLBACK_B64 = { pile: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaGj4DwAFhAKAjM1mJgAAAABJRU5ErkJggg==', normal: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaPj/HwAGggL/s75RMwAAAABJRU5ErkJggg==' };
   const PROP_HINTS = { prism_star: '缎面陶瓷四芒星 · 轻弹失重自转 · 按住 360° 悬浮翻滚把玩', brace_sculpture: '陶瓷花括号 · 轻弹失重自转 · 按住 360° 悬浮翻滚把玩', torus_pair: '双色陶瓷双环 · 轻掠极光球安全圈可激起张力丝带', glass_keycap: '陶瓷指令键帽 · 轻点让极光球转眸致意' };
   const INSPIRATION_BUBBLES = [
-    { id: 'insp-3d-concept', label: '搭建 3D 交互概念页', bead: '#cc8a64', promptSeed: '帮我设计一个融合建筑丝绸大波面与真 3D 物理雕塑的产品概念页' },
-    { id: 'insp-arch-audit', label: '体检仓库架构与性能', bead: '#5b75b8', promptSeed: '对当前仓库进行模块依赖与渲染帧率全面体检并给出优化清单' },
-    { id: 'insp-m3e-motion', label: '生成 M3E 动效规范', bead: '#6aa89a', promptSeed: '梳理一套 M3E 弹簧动效与零边框柔瓷色阶设计令牌文档' },
-    { id: 'insp-release-check', label: '梳理发版核对清单', bead: '#957fd4', promptSeed: '汇总本次版本改动并生成五防发版核对单与真机验收步骤' },
-  ];
+    ['insp-3d-concept', '搭建 3D 交互概念页', '#cc8a64', '帮我设计一个融合建筑丝绸大波面与真 3D 物理雕塑的产品概念页'],
+    ['insp-arch-audit', '体检仓库架构与性能', '#5b75b8', '对当前仓库进行模块依赖与渲染帧率全面体检并给出优化清单'],
+    ['insp-m3e-motion', '生成 M3E 动效规范', '#6aa89a', '梳理一套 M3E 弹簧动效与零边框柔瓷色阶设计令牌文档'],
+    ['insp-release-check', '梳理发版核对清单', '#957fd4', '汇总本次版本改动并生成五防发版核对单与真机验收步骤'],
+  ].map(([id, label, bead, promptSeed]) => ({ id, label, bead, promptSeed }));
   const CHIP_SEL = `${T('attached-context-pill')},${T('input-attachment')},${T('user-message-document-chip')},${T('quote-scope-pill')},[data-ag-attachment-chip="1"]`;
   const MENU_SEL = `${T('slash-command-menu')},${T('mention-menu')},${T('at-mention-menu')},${T('borealis-model-picker-popover')}[data-open="true"],[role="listbox"]:not([hidden])`;
   const ED_SEL = '[data-lexical-editor="true"],[contenteditable="true"],textarea,input';
   const SKIN_SW = { classic: 'linear-gradient(135deg,#456bd1 0%,#bba9f6 54%,#a0edf2 100%)', aurora: 'linear-gradient(135deg,#6254df 0%,#ca89ff 54%,#a8b4ff 100%)', mint_sky: 'linear-gradient(135deg,#15aab7 0%,#94dce5 54%,#fff9e9 100%)', amber_gold: '#f7e86d' };
-  const LIGHT_WHIP_RGB = { classic: [0.32, 0.59, 1.0], aurora: [0.56, 0.45, 1.0], mint_sky: [0.15, 0.82, 0.71], amber_gold: [1.0, 0.66, 0.21] };
 
-  const resolveWhipTintRgb = (pol, sid) => (pol === 'dark' ? [1, 1, 1] : ((mods.homeHelpers?.SKIN_LIGHT_WHIP_RGB || LIGHT_WHIP_RGB)[sid] || LIGHT_WHIP_RGB.classic));
+  const resolveWhipTintRgb = (pol, sid) => { const m = hh.SKIN_LIGHT_WHIP_RGB || {}; return pol === 'dark' ? [1, 1, 1] : (m[sid] || m.classic || [0.32, 0.59, 1.0]); };
   const readSt = (k) => { try { return root.localStorage?.getItem?.(k) || null; } catch { return null; } };
   const writeSt = (k, v) => { try { root.localStorage?.setItem?.(k, String(v)); } catch {} };
   const readClockPrefs = (shapes) => {
     const ls = Array.isArray(shapes) && shapes.length ? shapes : ['Cookie7Sided', 'Clover4Leaf', 'Square'], raw = readSt(CLOCK_SHAPE_KEY);
-    const idx = raw ? ls.indexOf(mods.homeHelpers?.normalizeClockShape ? mods.homeHelpers.normalizeClockShape(raw) : raw) : -1;
+    const idx = raw ? ls.indexOf(hh.normalizeClockShape ? hh.normalizeClockShape(raw) : raw) : -1;
     return { shapeIdx: idx >= 0 ? idx : null, analog: readSt(CLOCK_MODE_KEY) === 'analog' };
   };
   const writeClockShape = (s) => { if (s) writeSt(CLOCK_SHAPE_KEY, s); };
@@ -109,7 +104,7 @@
     for (let i = 0; i < INSPIRATION_BUBBLES.length; i += 1) {
       const d = INSPIRATION_BUBBLES[i], b = mkNode(doc, 'button', 'hv4-inspire-bubble ag-br-inspire-bubble', { type: 'button', 'data-inspire-id': d.id });
       sp(b, '--idx', i); const dot = mkNode(doc, 'span', 'ag-br-inspire-bead', { 'aria-hidden': 'true' }); dot.style.background = d.bead;
-      b.appendChild(dot); b.appendChild(mkNode(doc, 'span', '', null, d.label));
+      addAll(b, [dot, mkNode(doc, 'span', '', null, d.label)]);
       attachMagnetic6px(b, { maxPx: 6, isDisabled: hooks.isDisabled, listen: hooks.listen });
       b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); });
       b.addEventListener('click', (ev) => { ev.stopPropagation(); hooks.onSelect?.(d); });
@@ -119,9 +114,9 @@
       el: row, getCount: () => btns.length, isVisible: () => ga(row, 'data-bloom') === 'true',
       syncPosition(stg, box, bar) {
         if (!stg || !row.isConnected) return; const sr = rect(stg); if (!sr || sr.height < 120) return;
-        const br = rect(box), bR = rect(bar), maxT = bR && bR.top > sr.top ? Math.max(24, bR.top - sr.top - 42) : Math.max(24, sr.height - 96);
-        if (br && br.height > 10) { row.style.top = `${Math.min(br.bottom - sr.top + 10, maxT).toFixed(1)}px`; row.style.left = `${(br.left + br.width * 0.5 - sr.left).toFixed(1)}px`; row.style.width = `${Math.min(692, Math.max(260, Math.round(br.width)))}px`; }
-        else { row.style.top = `${maxT.toFixed(1)}px`; row.style.left = '50%'; row.style.width = 'min(692px, calc(100% - 48px))'; }
+        const br = rect(box), bR = rect(bar), maxT = bR && bR.top > sr.top ? Math.max(24, bR.top - sr.top - 42) : Math.max(24, sr.height - 96), s = row.style;
+        if (br && br.height > 10) { s.top = `${Math.min(br.bottom - sr.top + 10, maxT).toFixed(1)}px`; s.left = `${(br.left + br.width * 0.5 - sr.left).toFixed(1)}px`; s.width = `${Math.min(692, Math.max(260, Math.round(br.width)))}px`; }
+        else { s.top = `${maxT.toFixed(1)}px`; s.left = '50%'; s.width = 'min(692px, calc(100% - 48px))'; }
       },
       syncBloom({ introReady, islandOpen, hasPayload, focused } = {}) { sa(row, 'data-bloom', Boolean(introReady && !islandOpen && !hasPayload)); sa(row, 'data-composer-focused', Boolean(focused)); },
       destroy() { row.remove?.(); },
@@ -134,14 +129,13 @@
     const stop = () => { cAF(raf); raf = 0; };
     function clear() {
       sa(h.getStage?.(), 'data-intro', 'done'); h.setFluidIntro?.({ archScale: 1, podiumScale: 1, podiumRotDeg: 0 });
-      const od = h.getOrbDrop?.(); if (od?.style) { od.style.opacity = ''; od.style.transform = ''; }
-      for (const el of h.getComposerEls?.() || []) if (el?.style) { el.style.opacity = ''; el.style.transform = ''; }
+      for (const el of [h.getOrbDrop?.(), ...(h.getComposerEls?.() || [])]) if (el?.style) { el.style.opacity = ''; el.style.transform = ''; }
       for (const el of h.getChromeEls?.() || []) if (el?.style) el.style.opacity = '';
       h.clearPianoIntro?.();
     }
     const finish = () => { stop(); done = true; clear(); if (!cRdy) { cRdy = true; h.onComposerReady?.(); } h.onDone?.(); };
     function applyAt(ms) {
-      if (dead) return; if (ms >= DUR) { finish(); return; }
+      if (dead) return; if (ms >= DUR) return finish();
       sa(h.getStage?.(), 'data-intro', 'active'); const t = Math.max(0, ms), uF = clamp(t / 340, 0, 1);
       h.setFluidIntro?.({ archScale: 0.56 + 0.44 * eCub(uF), podiumScale: 0.08 + 0.92 * eBack(uF, 1.35), podiumRotDeg: -14 * (1 - eCub(uF)) });
       const od = h.getOrbDrop?.();
@@ -157,9 +151,9 @@
     }
     function start() {
       if (dead) return; stop(); done = cRdy = false;
-      if (isOff(h) || doc?.hidden || typeof root.requestAnimationFrame !== 'function') { finish(); return; }
+      if (isOff(h) || doc?.hidden || typeof root.requestAnimationFrame !== 'function') return finish();
       t0 = pnow(); applyAt(0);
-      const tick = (now) => { raf = 0; if (dead) return; if (doc?.hidden || isOff(h)) { finish(); return; } applyAt(now - t0); if (!done) raf = rAF(tick); };
+      const tick = (now) => { raf = 0; if (dead) return; if (doc?.hidden || isOff(h)) return finish(); applyAt(now - t0); if (!done) raf = rAF(tick); };
       raf = rAF(tick);
     }
     return { start, finish, applyAt, isDone: () => done, getState: () => ({ done, active: Boolean(raf), durationMs: DUR }), destroy() { dead = true; stop(); clear(); } };
@@ -171,24 +165,25 @@
     const ms = (p, w, z) => ({ p, v: 0, t: p, w, z }), tS = ms(56, 11.4, 0.64), mS = ms(56, 15, 0.61), bS = ms(56, 10.6, 0.66), rS = ms(24, 12.6, 0.7), sS = ms(0, 9.8, 0.68), cS = ms(0, 14.2, 0.68);
     let raf = 0, pMs = 0, t0 = 0, exp = false, dead = false, sbEl = null, lB = 0, mEB = 0, mCB = 0, mBr = 1;
     const st = (s, dt) => { s.v += (-s.w * s.w * (s.p - s.t) - 2 * s.z * s.w * s.v) * dt; s.p += s.v * dt; if (Math.abs(s.p - s.t) < 0.32 && Math.abs(s.v) < 0.85) { s.p = s.t; s.v = 0; return 0; } return 1; };
+    const setV = (stg, x, sc, cx) => { sp(stg, '--ag-br-stage-x', x); sp(stg, '--ag-br-stage-scale', sc); sp(stg, '--ag-br-clock-x', cx); };
     function mkP(xt, xm, xb, rad, ht) {
-      const xT = Math.max(44, xt), xM = Math.max(36, xm), xB = Math.max(44, xb), H = Math.max(120, ht), r = Math.max(10, Math.min(rad, xT * 0.49, xB * 0.49, H * 0.25)), yM = H * 0.43, u = Math.max(12, yM - r), d = Math.max(12, H - r - yM);
-      return `M 0,${f2(r)} Q 0,0 ${f2(r)},0 L ${f2(xT - r)},0 Q ${f2(xT)},0 ${f2(xT)},${f2(r)} C ${f2(xT)},${f2(r + u * 0.48)} ${f2(xM)},${f2(yM - u * 0.48)} ${f2(xM)},${f2(yM)} C ${f2(xM)},${f2(yM + d * 0.48)} ${f2(xB)},${f2(H - r - d * 0.48)} ${f2(xB)},${f2(H - r)} Q ${f2(xB)},${f2(H)} ${f2(xB - r)},${f2(H)} L ${f2(r)},${f2(H)} Q 0,${f2(H)} 0,${f2(H - r)} Z`;
+      const xT = Math.max(44, xt), xM = Math.max(36, xm), xB = Math.max(44, xb), H = Math.max(120, ht), r = Math.max(10, Math.min(rad, xT * 0.49, xB * 0.49, H * 0.25)), yM = H * 0.43, u0 = Math.max(12, yM - r), d0 = Math.max(12, H - r - yM);
+      return `M 0,${f2(r)} Q 0,0 ${f2(r)},0 L ${f2(xT - r)},0 Q ${f2(xT)},0 ${f2(xT)},${f2(r)} C ${f2(xT)},${f2(r + u0 * 0.48)} ${f2(xM)},${f2(yM - u0 * 0.48)} ${f2(xM)},${f2(yM)} C ${f2(xM)},${f2(yM + d0 * 0.48)} ${f2(xB)},${f2(H - r - d0 * 0.48)} ${f2(xB)},${f2(H - r)} Q ${f2(xB)},${f2(H)} ${f2(xB - r)},${f2(H)} L ${f2(r)},${f2(H)} Q 0,${f2(H)} 0,${f2(H - r)} Z`;
     }
-    function clr() { if (sbEl?.style) { try { sbEl.style.clipPath = ''; } catch {} } sbEl = null; sa(svg, 'data-active', 'false'); const stg = h.getStage?.(); sp(stg, '--ag-br-stage-x', '0px'); sp(stg, '--ag-br-stage-scale', '1'); sp(stg, '--ag-br-clock-x', '0px'); }
+    function clr() { if (sbEl?.style) { try { sbEl.style.clipPath = ''; } catch {} } sbEl = null; sa(svg, 'data-active', 'false'); setV(h.getStage?.(), '0px', '1', '0px'); }
     const stop = () => { cAF(raf); raf = 0; clr(); };
     function trigger(nx) {
-      if (dead || isOff(h) || doc?.hidden || (Number(root.innerWidth) || 1280) <= 820) { stop(); return; }
+      if (dead || isOff(h) || doc?.hidden || (Number(root.innerWidth) || 1280) <= 820) return stop();
       const stg = h.getStage?.(); if (!stg) return;
       const sb = qs(doc, `${T('sidebar-split')} > div:first-child`), sbW = rect(sb)?.width || 0; exp = Boolean(nx);
       const sW = sbW > 20 ? sbW : (exp ? 56 : 252), tW = exp ? Math.max(236, sbW > 180 ? sbW : 252) : 56;
-      for (const s of [tS, mS, bS]) { s.p = sW; s.v = 0; s.t = tW; }
+      const cfg = exp ? [[11.4, 0.64], [15, 0.61], [10.6, 0.66]] : [[11.8, 0.66], [14.4, 0.64], [11.2, 0.67]];
+      [tS, mS, bS].forEach((s, i) => { s.p = sW; s.v = 0; s.t = tW; [s.w, s.z] = cfg[i]; });
       rS.p = exp ? 24 : 22; rS.v = 0; rS.t = exp ? 22 : 24;
-      mS.w = exp ? 15 : 14.4; mS.z = exp ? 0.61 : 0.64; tS.w = exp ? 11.4 : 11.8; tS.z = exp ? 0.64 : 0.66; bS.w = exp ? 10.6 : 11.2; bS.z = exp ? 0.66 : 0.67;
       sS.p = exp ? -16 : 16; sS.v = exp ? 190 : -190; sS.t = 0; cS.p = exp ? -20 : 20; cS.v = exp ? 220 : -220; cS.t = 0;
-      mBr = 1; t0 = pMs = pnow(); sbEl = sb; if (typeof root.requestAnimationFrame !== 'function') { stop(); return; } cAF(raf);
+      mBr = 1; t0 = pMs = pnow(); sbEl = sb; if (typeof root.requestAnimationFrame !== 'function') return stop(); cAF(raf);
       const tick = (now) => {
-        raf = 0; if (dead || doc?.hidden || isOff(h) || now - t0 > 860) { stop(); return; }
+        raf = 0; if (dead || doc?.hidden || isOff(h) || now - t0 > 860) return stop();
         const dt = clamp((now - pMs) / 1000, 0.001, 0.04); pMs = now;
         let mv = st(tS, dt) | st(mS, dt) | st(bS, dt) | st(rS, dt);
         if (now - t0 >= 14) mv |= st(cS, dt); if (now - t0 >= 38) mv |= st(sS, dt);
@@ -198,7 +193,7 @@
         if (sr && sbr) { svg.style.left = `${(sbr.left - sr.left).toFixed(1)}px`; svg.style.top = `${(sbr.top - sr.top).toFixed(1)}px`; svg.style.height = `${ht.toFixed(1)}px`; }
         sa(svg, 'data-active', exp); if (sbEl?.style) { try { sbEl.style.clipPath = exp ? '' : `path("${d}")`; } catch {} }
         const br = 1 - 0.008 * Math.min(1, Math.abs(sS.v) / 360); if (br < mBr) mBr = br;
-        sp(stg, '--ag-br-stage-x', `${f2(sS.p)}px`); sp(stg, '--ag-br-stage-scale', br.toFixed(5)); sp(stg, '--ag-br-clock-x', `${f2(cS.p)}px`);
+        setV(stg, `${f2(sS.p)}px`, br.toFixed(5), `${f2(cS.p)}px`);
         h.onStep?.(); if (mv) raf = rAF(tick); else clr();
       };
       raf = rAF(tick);
@@ -206,7 +201,6 @@
     return { el: svg, trigger, stop, getStats: () => ({ active: Boolean(raf), lastBulgePx: Number(f2(lB)), maxExpandBulgePx: Number(f2(mEB)), minCollapseBulgePx: Number(f2(mCB)), minBreathScale: Number(mBr.toFixed(5)) }), destroy() { dead = true; stop(); svg.remove?.(); } };
   }
 
-  const clearT = (id) => { if (id) root.clearTimeout?.(id); return 0; };
   function createOrbGazeController(hooks = {}) {
     const ORDER = ['drag', 'popover', 'typing', 'hover', 'rail', 'idle'], slots = Object.create(null);
     let rTmr = 0, locked = false, active = null, lx = null, ly = null;
@@ -228,7 +222,7 @@
     let urls = [];
     function fb(rel) {
       const b64 = String(rel).includes('normal') ? VELVET_FALLBACK_B64.normal : VELVET_FALLBACK_B64.pile;
-      try { if (typeof root.atob === 'function' && typeof root.Blob === 'function' && typeof root.URL?.createObjectURL === 'function') { const bin = root.atob(b64), bs = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i += 1) bs[i] = bin.charCodeAt(i); const u = root.URL.createObjectURL(new root.Blob([bs], { type: 'image/png' })); urls.push(u); return u; } } catch {}
+      try { if (typeof root.atob === 'function' && typeof root.Blob === 'function' && typeof root.URL?.createObjectURL === 'function') { const bin = root.atob(b64), bs = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i += 1) bs[i] = bin.charCodeAt(i); const ur = root.URL.createObjectURL(new root.Blob([bs], { type: 'image/png' })); urls.push(ur); return ur; } } catch {}
       return `data:image/png;base64,${b64}`;
     }
     return {
@@ -240,12 +234,12 @@
             if (!alive()) return;
             const rty = () => { if (!alive()) return; if (n < ORB_RETRY_MS.length && typeof after === 'function') return after(() => run(n + 1), ORB_RETRY_MS[n]); res(fb(rel)); };
             const b = root.__agPrismBorealisAssetBridge; if (!b?.loadAssetObjectUrl) return rty();
-            Promise.resolve().then(() => b.loadAssetObjectUrl(rel, 'borealis')).then((u) => { if (alive()) { if (u) res(u); else rty(); } }, rty);
+            Promise.resolve().then(() => b.loadAssetObjectUrl(rel, 'borealis')).then((ur) => { if (alive()) { if (ur) res(ur); else rty(); } }, rty);
           };
           run(0);
         });
       },
-      revokeFallbacks() { for (const u of urls) { try { root.URL?.revokeObjectURL?.(u); } catch {} } urls = []; },
+      revokeFallbacks() { for (const ur of urls) { try { root.URL?.revokeObjectURL?.(ur); } catch {} } urls = []; },
     };
   }
   function createIdleTheaterController(doc, hooks = {}) {
@@ -279,33 +273,35 @@
     else for (let i = 0; i < items.length; i += 1) {
       const it = items[i]; if (i > 0 && it.sepBefore) btn.appendChild(mk('span', 'ag-br-ruler-sep', '·'));
       const seg = mk('span', 'ag-br-home-stat-seg'); if (it.dot) seg.appendChild(mk('span', `ag-br-home-stat-dot ${it.dot}`));
-      if (it.valFirst) { if (it.value) seg.appendChild(mk('strong', 'ag-br-home-stat-val', it.value)); if (it.label) seg.appendChild(mk('span', 'ag-br-home-stat-lbl', it.label)); }
-      else { if (it.label) seg.appendChild(mk('span', 'ag-br-home-stat-lbl', it.label)); if (it.value) seg.appendChild(mk('strong', 'ag-br-home-stat-val', it.value)); }
+      const vE = it.value ? mk('strong', 'ag-br-home-stat-val', it.value) : null, lE = it.label ? mk('span', 'ag-br-home-stat-lbl', it.label) : null;
+      for (const el of it.valFirst ? [vE, lE] : [lE, vE]) if (el) seg.appendChild(el);
       btn.appendChild(seg);
     }
     btn.appendChild(mk('span', 'ag-br-ruler-chev', '›')); return true;
   }
 
   function createClockController(doc, h = {}) {
-    const hh = mods.homeHelpers || {}, sh = hh.CLOCK_SHAPES || ['Cookie7Sided', 'Clover4Leaf', 'Square'], lbs = hh.CLOCK_SHAPE_LABELS || {};
+    const sh = hh.CLOCK_SHAPES || ['Cookie7Sided', 'Clover4Leaf', 'Square'], lbs = hh.CLOCK_SHAPE_LABELS || {};
     const { buildClockPath, interpolateClockPath, computeAnalogDotAvoidDeg } = hh, saved = readClockPrefs(sh);
     let idx = saved.shapeIdx !== null ? saved.shapeIdx : 0, pin = saved.shapeIdx !== null, an = Boolean(saved.analog), raf = 0, dir = 1, dIdx = null, dAt = 0, tmr = 0, dead = false;
-    const mk = (t, c, a, txt) => mkNode(doc, t, c, a, txt), add = (p, ks) => { for (const k of ks) p.appendChild(k); return p; };
+    const mk = (t, c, a, txt) => mkNode(doc, t, c, a, txt);
     const ms = (t, a) => { const n = doc.createElementNS(SVG_NS, t); if (a) for (const [k, v] of Object.entries(a)) sa(n, k, v); return n; };
+    const mkSvg = (cls, kids) => addAll(ms('svg', { class: cls, viewBox: '0 0 100 100', 'aria-hidden': 'true' }), kids);
+    const rotG = (deg, child) => addAll(ms('g', { transform: `rotate(${deg} 50 50)` }), [child]);
     const btn = mk('button', 'ag-br-clock', { type: 'button', 'data-testid': 'borealis-living-clock', 'aria-label': 'Living M3E clock', title: '单击切换 M3E 形状（7瓣曲奇 · 四叶瓣 · 柔方圆）· 双击切换模拟双针' });
     const pEl = ms('path', { class: 'ag-br-clock-body', d: buildClockPath ? buildClockPath(sh[idx]) : '' });
-    const sEl = add(ms('svg', { class: 'ag-br-clock-svg', viewBox: '0 0 100 100', 'aria-hidden': 'true' }), [add(ms('g', { class: 'ag-br-clock-spin' }), [pEl])]);
+    const sEl = mkSvg('ag-br-clock-svg', [addAll(ms('g', { class: 'ag-br-clock-spin' }), [pEl])]);
     const hhEl = mk('span', 'hv4-roll-num'), mmEl = mk('span', 'hv4-roll-num'), dayEl = mk('span', 'ag-br-clock-day');
-    const face = add(mk('div', 'ag-br-clock-face'), [add(mk('div', 'ag-br-clock-time'), [hhEl, mk('span', 'ag-br-clock-colon', null, ':'), mmEl]), dayEl]);
-    const dG = add(ms('g', { transform: 'rotate(180 50 50)' }), [ms('circle', { class: 'ag-br-clock-analog-dot', cx: 50, cy: 20.5, r: 3.8 })]);
-    const hG = add(ms('g', { transform: 'rotate(0 50 50)' }), [ms('rect', { class: 'ag-br-clock-analog-hour-rect', x: 46.2, y: 28.8, width: 7.6, height: 25, rx: 3.8, ry: 3.8 })]);
-    const mG = add(ms('g', { transform: 'rotate(0 50 50)' }), [ms('rect', { class: 'ag-br-clock-analog-minute-rect', x: 47.3, y: 17.5, width: 5.4, height: 35.2, rx: 2.7, ry: 2.7 })]);
-    add(btn, [sEl, face, add(ms('svg', { class: 'ag-br-clock-analog', viewBox: '0 0 100 100', 'aria-hidden': 'true' }), [dG, hG, mG, ms('circle', { class: 'ag-br-clock-analog-pivot', cx: 50, cy: 50, r: 3.1 })])]);
+    const face = addAll(mk('div', 'ag-br-clock-face'), [addAll(mk('div', 'ag-br-clock-time'), [hhEl, mk('span', 'ag-br-clock-colon', null, ':'), mmEl]), dayEl]);
+    const dG = rotG(180, ms('circle', { class: 'ag-br-clock-analog-dot', cx: 50, cy: 20.5, r: 3.8 }));
+    const hG = rotG(0, ms('rect', { class: 'ag-br-clock-analog-hour-rect', x: 46.2, y: 28.8, width: 7.6, height: 25, rx: 3.8, ry: 3.8 }));
+    const mG = rotG(0, ms('rect', { class: 'ag-br-clock-analog-minute-rect', x: 47.3, y: 17.5, width: 5.4, height: 35.2, rx: 2.7, ry: 2.7 }));
+    addAll(btn, [sEl, face, mkSvg('ag-br-clock-analog', [dG, hG, mG, ms('circle', { class: 'ag-br-clock-analog-pivot', cx: 50, cy: 50, r: 3.1 })])]);
     const pad2 = (n) => String(n).padStart(2, '0'), r50 = (el, deg) => sa(el, 'transform', `rotate(${deg.toFixed(2)} 50 50)`);
     function roll(el, txt, force) {
       if (!el) return; const prev = ga(el, 'data-val') || el.textContent || ''; if (prev === txt && !force) return; sa(el, 'data-val', txt);
       if (isOff(h) || (!prev && !force)) { el.textContent = txt; return; }
-      el.replaceChildren(); el.appendChild(add(mk('span', 'hv4-roll-slot'), [mk('span', 'hv4-roll-out', null, prev || txt), mk('span', 'hv4-roll-in', null, txt)]));
+      el.replaceChildren(); el.appendChild(addAll(mk('span', 'hv4-roll-slot'), [mk('span', 'hv4-roll-out', null, prev || txt), mk('span', 'hv4-roll-in', null, txt)]));
       h.after?.(() => { if (ga(el, 'data-val') === txt) el.textContent = txt; }, 340);
     }
     function sync(force) {
@@ -321,11 +317,11 @@
       if (inst || from === to || isOff(h) || typeof interpolateClockPath !== 'function' || typeof root.requestAnimationFrame !== 'function') { sa(pEl, 'd', buildClockPath(to)); sEl.style.transform = ''; return to; }
       const t0 = pnow(); dir = -dir; const sgn = dir;
       const step = (now) => {
-        if (dead) { raf = 0; return; } const u = clamp((now - t0) / 440, 0, 1);
-        sa(pEl, 'd', interpolateClockPath(from, to, 1 - Math.pow(1 - u, 3)));
-        const b = Math.sin(u * Math.PI) * Math.exp(-u * 1.65), rot = Math.sin(u * Math.PI) * 18 * sgn * (1 - u * 0.42);
+        if (dead) { raf = 0; return; } const u0 = clamp((now - t0) / 440, 0, 1);
+        sa(pEl, 'd', interpolateClockPath(from, to, 1 - Math.pow(1 - u0, 3)));
+        const b = Math.sin(u0 * Math.PI) * Math.exp(-u0 * 1.65), rot = Math.sin(u0 * Math.PI) * 18 * sgn * (1 - u0 * 0.42);
         sEl.style.transform = `scale(${(1 + b * 0.12).toFixed(4)}) rotate(${rot.toFixed(2)}deg)`;
-        if (u < 1) raf = rAF(step); else { raf = 0; sa(pEl, 'd', buildClockPath(to)); sEl.style.transform = ''; }
+        if (u0 < 1) raf = rAF(step); else { raf = 0; sa(pEl, 'd', buildClockPath(to)); sEl.style.transform = ''; }
       };
       raf = rAF(step); return to;
     }
@@ -350,9 +346,11 @@
   const RAIL_HIDE_SEL = `[data-ag-br-nav-btn="1"],${T('nav-back-button')},${T('nav-forward-button')},${T('sidebar-search-button')},${T('conversation-filter-button')}`;
   const RIGHT_GUARD_SEL = `${T('toggle-aux-sidebar')},${T('ag-prism-dock-trigger')},${T('titlebar-more-actions')},${T('toggle-overview-panel')},${T('toggle-maximize-pane')},${T('side-question-toolbar-button')},#ag-prism-theme-toggle,${T('conversation-list-sidebar')},${T('new-conversation-button')}`;
   const TOP_CHROME_SEL = `${T('title-menu-bar')},${T('pane-titlebar-toolbar')},.agy-titlebar,div.shrink-0[style*="height: 46px"],${T('sidebar-split')} > div:first-child`;
-  const RAIL_HIDE_LBL = /^(?:后退|前进|返回|back|forward|search|搜索|查找|筛选)/i;
+  const RAIL_HIDE_LBL = /^(?:后退|前进|返回|back|forward|search|搜索|查找|筛选)/i, B_SEL = 'button,a,[role="button"]';
 
   const setIf = (el, a, v = '1') => { if (el && ga(el, a) !== v) sa(el, a, v); };
+  const isBtnHide = (b) => b.matches?.(RAIL_HIDE_SEL) || RAIL_HIDE_LBL.test(`${ga(b, 'aria-label')} ${ga(b, 'title')}`.trim());
+  const isWS = (n) => n.matches?.(WS_ITEM_SEL) || qs(n, WS_ITEM_SEL);
   function syncRailWidth(doc, ui, rw) {
     const h = doc?.documentElement; if (!h || !ui) return;
     const col = ga(h, 'data-ag-borealis-sidebar-collapsed') === '1' || ga(h, 'data-ag-cs-sidebar-collapsed') === '1';
@@ -390,7 +388,7 @@
       if (cur !== card && cur !== ui.stage && cur.parentElement !== homeEl) nSh.add(cur);
       if (!wsBar) for (let s = cur.previousElementSibling; s; s = s.previousElementSibling) {
         if (s === ui.stage || s === ui.greetWrap || s.classList?.contains?.('ag-cs-home-panel-seat') || qs(s, `${T('home-greeting')},${T('agent-input-box')},.surface-composer-card`)) continue;
-        if (s.matches?.(WS_ITEM_SEL) || qs(s, WS_ITEM_SEL)) { wsBar = s; break; }
+        if (isWS(s)) { wsBar = s; break; }
       }
       cur = cur.parentElement;
     }
@@ -405,7 +403,7 @@
     if (!wsBar) for (const host of [card, ib]) {
       for (const k of host?.children || []) {
         if (k === card || qs(k, ED_SEL)) break;
-        if (!k.classList?.contains?.('agy-composer-footer') && ga(k, 'data-testid') !== 'input-box-bottom-toolbar' && (k.matches?.(WS_ITEM_SEL) || qs(k, WS_ITEM_SEL))) { wsBar = k; break; }
+        if (!k.classList?.contains?.('agy-composer-footer') && ga(k, 'data-testid') !== 'input-box-bottom-toolbar' && isWS(k)) { wsBar = k; break; }
       }
       if (wsBar) break;
     }
@@ -425,21 +423,21 @@
         for (let h = 0, p; h < 3 && (p = cl.parentElement) && p !== doc.body && p !== rail; h += 1) {
           if (qs(p, RIGHT_GUARD_SEL) || p.matches?.(`${T('sidebar-split')},.agy-home`) || qsa(p, 'button').length > 8) break; cl = p;
         }
-        for (const b of qsa(cl, 'button,a,[role="button"]')) if (b !== brand && b !== toggle && !skip(b) && !b.contains?.(brand) && !b.contains?.(toggle) && !brand?.contains?.(b) && !toggle?.contains?.(b)) addH(b);
+        for (const b of qsa(cl, B_SEL)) if (b !== brand && b !== toggle && !skip(b) && !b.contains?.(brand) && !b.contains?.(toggle) && !brand?.contains?.(b) && !toggle?.contains?.(b)) addH(b);
         for (const h of cl === lca ? [lca] : [lca, cl]) for (const ch of h.children || []) {
           if (ch === brand || ch === toggle || ch === lca || ch.contains?.(brand) || ch.contains?.(toggle)) continue;
-          const bs = Array.from(qsa(ch, 'button,a,[role="button"]')); if (bs.length && bs.every((x) => nHd.has(x))) addH(ch);
+          const bs = Array.from(qsa(ch, B_SEL)); if (bs.length && bs.every((x) => nHd.has(x))) addH(ch);
         }
         topRow = lca;
       } else {
         const maxL = Math.max(320, rw > 140 ? rw + 64 : 320);
         for (const b of qsa(lca, 'button')) if (b !== brand && b !== toggle && !skip(b)) {
-          const r = rect(b); if (b.matches?.(RAIL_HIDE_SEL) || RAIL_HIDE_LBL.test(`${ga(b, 'aria-label')} ${ga(b, 'title')}`.trim()) || (r && r.width > 0 && r.left < maxL)) addH(b);
+          const r = rect(b); if (isBtnHide(b) || (r && r.width > 0 && r.left < maxL)) addH(b);
         }
       }
     }
     for (const el of qsa(doc, RAIL_HIDE_SEL)) if (!skip(el)) addH(el);
-    for (const bar of qsa(doc, TOP_CHROME_SEL)) for (const b of qsa(bar, 'button')) if (b !== brand && b !== toggle && !skip(b) && (b.matches?.(RAIL_HIDE_SEL) || RAIL_HIDE_LBL.test(`${ga(b, 'aria-label')} ${ga(b, 'title')}`.trim()))) addH(b);
+    for (const bar of qsa(doc, TOP_CHROME_SEL)) for (const b of qsa(bar, 'button')) if (b !== brand && b !== toggle && !skip(b) && isBtnHide(b)) addH(b);
     ui.homeHidden = syncAttrSet(ui.homeHidden, nHd, 'data-ag-br-home-hide');
 
     if (ui.railTop && ui.railTop !== topRow) ra(ui.railTop, 'data-ag-br-home-rail-top');
