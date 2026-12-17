@@ -10,8 +10,8 @@ const SWAPPED = 'data-ag-br-icon-swapped';
 const LEAD_SWAPPED = 'data-ag-br-icon-lead';
 const BRAND_SWAPPED = 'data-ag-br-brand-swapped';
 const NAV_BTN = 'data-ag-br-nav-btn';
-const KIT_SVG = 'data-ag-br-kit-svg';
-const ICON_WRAP = 'data-ag-br-icon-wrap';
+const KIT_SVG = 'data-ag-br-kit-svg', ICON_WRAP = 'data-ag-br-icon-wrap', AL = 'aria-label', TTL = 'title', TID = 'data-testid';
+const NSH = 'data-ag-br-native-send-hidden', SAV = 'data-ag-br-settings-avatar';
 
 const T = (s) => `[data-testid="${s}"]`;
 const BRAND_SEL = `${T('app-logo-menu-trigger')},${T('app-icon-new-conversation-button')}`;
@@ -298,7 +298,7 @@ function createIconKitController(doc) {
   if (ga(host, 'data-ag-br-proj-open') !== val) sa(host, 'data-ag-br-proj-open', val);
  }
 
- function mountOnHost(host, isMicro, key, size, mode) {
+ function mountOnHost(host, isMicro, key, size, mode, lbl) {
   if (isExcludedHost(host)) { if (host && mIcons.has(host)) unmountHost(host); return; }
   if (mode === 1 && ga(host, NAV_BTN) !== '1') { sa(host, NAV_BTN, '1'); mNavs.add(host); }
   const specKey = `${isMicro}:${key}:${size}`;
@@ -307,13 +307,14 @@ function createIconKitController(doc) {
   if (cur && cur.wrap.parentNode && cur.specKey === specKey) {
    if (key === 'folder-arrow') syncProjectIconState(host);
    if (cur.wrap.parentElement && cur.wrap.parentElement !== host && ga(cur.wrap.parentElement, ICON_WRAP) !== '1') markWrap(host, cur.wrap);
-   // O(1) short-circuit when DOM children are unchanged
-   if (cLen >= 0 && cur.childCount === cLen) return;
+   if (cLen >= 0 && cur.childCount === cLen && (!cur.origSvg || cur.origSvg.isConnected !== false)) { cur.lbl = lbl; cur.parent = host.parentElement; return; }
    if (mode === 0 || mode === 1) sa(host, SWAPPED, '1');
    keepVisible(cur.wrap);
-   hideOrigSvgs(host, mode === 2 || mode === 3);
+   const hOrig = hideOrigSvgs(host, mode === 2 || mode === 3);
+   if (hOrig) cur.origSvg = hOrig;
    markWrap(host, cur.wrap);
    cur.childCount = host.children ? host.children.length : -1;
+   cur.lbl = lbl; cur.parent = host.parentElement;
    return;
   }
   if (cur) unmountHost(host);
@@ -336,7 +337,7 @@ function createIconKitController(doc) {
   else if (host.firstChild) host.insertBefore(wrap, host.firstChild);
   else host.appendChild(wrap);
   markWrap(host, wrap);
-  mIcons.set(host, { wrap, specKey, mode, childCount: host.children ? host.children.length : -1 });
+  mIcons.set(host, { wrap, specKey, mode, childCount: host.children ? host.children.length : -1, origSvg: first || null, parent: host.parentElement, isProj: key === 'folder-arrow', lbl });
  }
 
  function syncModelChevron(scope) {
@@ -388,68 +389,87 @@ function createIconKitController(doc) {
   }
  }
 
+ const isFresh = (host, lbl) => {
+  const cur = mIcons.get(host);
+  if (!cur || !cur.wrap.parentNode) return false;
+  const cLen = host.children ? host.children.length : -1;
+  return cLen >= 0 && cur.childCount === cLen && (!cur.origSvg || cur.origSvg.isConnected !== false) && (lbl === undefined || cur.lbl === lbl) && !host.hidden && cur.parent === host.parentElement && ga(host, NSH) !== '1' && ga(host, SAV) !== '1';
+ };
+
  function sync(nextPolarity, scopeRoot) {
   if (destroyed || !doc?.querySelectorAll) return;
   polarity = nextPolarity === 'light' ? 'light' : 'dark';
   const scope = scopeRoot && typeof scopeRoot.querySelectorAll === 'function' ? scopeRoot : doc;
+  const inSc = (sel) => (scope === doc ? qsa(doc, sel) : (scope.nodeType === 1 && (scope.matches?.(sel) || cl(scope, sel)) ? [scope] : qsa(scope, sel)));
   if (scope === doc) {
    for (const [k, v] of Array.from(mIcons.entries())) {
     if (dead(k) || dead(v.wrap)) { rm(v.wrap); mIcons.delete(k); }
-    else if (isExcludedHost(k)) unmountHost(k);
+    else if ((k.hidden || k.parentElement !== v.parent || ga(k, NSH) === '1' || ga(k, SAV) === '1') && isExcludedHost(k)) unmountHost(k);
    }
    for (const s of [mNavs, hidSvgs]) for (const el of Array.from(s)) if (dead(el)) s.delete(el);
   }
 
   syncBrandMarks(scope);
 
-  // Single-pass static specs query (26x fewer DOM traversals)
   for (const raw of queryScope(scope, STATIC_COMBINED_SEL)) {
    if (!raw) continue;
+   if (isFresh(raw)) { if (mIcons.get(raw).isProj) syncProjectIconState(raw); continue; }
    for (const spec of STATIC_SPECS) {
     let hit = false;
     try { hit = Boolean(raw.matches?.(spec[0])); } catch {}
     if (!hit) continue;
     const tag = String(raw.tagName || '').toUpperCase();
     const host = spec[4] === 0 && tag !== 'BUTTON' && tag !== 'A' && tag !== 'SPAN' && qs(raw, 'button') ? qs(raw, 'button') : raw;
+    if (host !== raw && isFresh(host)) break;
     mountOnHost(host, spec[1], spec[2], spec[3], spec[4]);
     break;
    }
   }
 
+  const bLbl = (b, ex) => `${ga(b, AL) || ''}|${ga(b, TTL) || ''}|${ga(b, ex) || ''}`;
   for (const btn of queryScope(scope, T('toggle-maximize-pane'))) {
+   const lbl = bLbl(btn, 'aria-pressed');
+   if (isFresh(btn, lbl)) continue;
    const sig = readBtnSignal(btn);
    const isMax = /restore|unmax|exit|minimize|还原|退出/.test(sig) || ga(btn, 'aria-pressed') === 'true';
-   mountOnHost(btn, isMax ? 1 : 0, isMax ? 'collapse' : 'expand', 15, 0);
+   mountOnHost(btn, isMax ? 1 : 0, isMax ? 'collapse' : 'expand', 15, 0, lbl);
   }
 
   for (const btn of queryScope(scope, `.agy-row-actions button,.ag-prism-part-icon-btn,${T('cascade-system-message-toolbar')} button,[data-ag-br-msg-footer="1"] button,${T('user-message-actions')} button`)) {
-   if (!btn || cl(btn, `[${OWNED}="1"]`)) continue;
+   if (!btn) continue;
+   const lbl = bLbl(btn, TID);
+   if (isFresh(btn, lbl) || cl(btn, `[${OWNED}="1"]`)) continue;
    const hit = classifyActionBtn(btn);
-   if (!hit) continue;
-   const sz = cl(btn, '.agy-row-actions,.ag-prism-part-icon-btn') ? 13 : 15;
-   mountOnHost(btn, hit[0], hit[1], sz, 0);
+   if (hit) mountOnHost(btn, hit[0], hit[1], cl(btn, '.agy-row-actions,.ag-prism-part-icon-btn') ? 13 : 15, 0, lbl);
   }
 
-  const cv = T('conversation-view');
-  for (const btn of queryScope(scope, `${cv} pre button,${cv} .code-block button,${cv} .agy-code-block button,${cv} button[data-testid*="copy" i]`)) {
-   if (!btn || cl(btn, `[${OWNED}="1"]`)) continue;
-   const hit = classifyActionBtn(btn);
-   if (hit && (hit[1] === 'copy' || hit[1] === 'check')) mountOnHost(btn, hit[0], hit[1], 14, 0);
+  for (const cvEl of inSc(T('conversation-view'))) {
+   for (const btn of queryScope(cvEl, `pre button,.code-block button,.agy-code-block button,button[data-testid*="copy" i]`)) {
+    if (!btn) continue;
+    const lbl = bLbl(btn, TID);
+    if (isFresh(btn, lbl) || cl(btn, `[${OWNED}="1"]`)) continue;
+    const hit = classifyActionBtn(btn);
+    if (hit && (hit[1] === 'copy' || hit[1] === 'check')) mountOnHost(btn, hit[0], hit[1], 14, 0, lbl);
+   }
   }
 
   syncModelChevron(scope);
 
-  for (const row of queryScope(scope, `${T('overview-panel')} [data-testid^="overview-panel-row-"],[data-side-panel-body] [data-testid^="overview-panel-row-"]`)) {
-   const key = classifyOverviewRow(row);
-   if (key) mountOnHost(row, 0, key, 14, 2);
+  for (const ov of inSc(`${T('overview-panel')},[data-side-panel-body]`)) {
+   for (const row of queryScope(ov, '[data-testid^="overview-panel-row-"]')) {
+    if (!row || isFresh(row)) continue;
+    const key = classifyOverviewRow(row);
+    if (key) mountOnHost(row, 0, key, 14, 2);
+   }
   }
 
-  // V3-10: mode=3 actively prepends dual-state icon even on pure-text Settings nav buttons
   const sNav = 'div[role="dialog"][data-ag-cs-settings-dlg="1"] [data-ag-cs-settings-nav="1"]', sSide = T('settings-sidebar');
-  for (const item of queryScope(scope, `[data-testid^="settings-nav-item-"],${sNav} button,${sNav} a,${sNav} [role="tab"],${sSide} button,${sSide} a,${sSide} [role="tab"]`)) {
-   if (item && qs(item, 'img,[data-ag-br-settings-profile="1"]')) continue;
-   const key = classifySettingsNav(item);
-   if (key) mountOnHost(item, 0, key, 15, 3);
+  if (qs(scope, `div[role="dialog"][data-ag-cs-settings-dlg="1"],${sSide},[data-testid^="settings-nav-item-"]`)) {
+   for (const item of queryScope(scope, `[data-testid^="settings-nav-item-"],${sNav} button,${sNav} a,${sNav} [role="tab"],${sSide} button,${sSide} a,${sSide} [role="tab"]`)) {
+    if (!item || isFresh(item) || qs(item, 'img,[data-ag-br-settings-profile="1"]')) continue;
+    const key = classifySettingsNav(item);
+    if (key) mountOnHost(item, 0, key, 15, 3);
+   }
   }
  }
 

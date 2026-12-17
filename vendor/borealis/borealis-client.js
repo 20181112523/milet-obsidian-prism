@@ -11,7 +11,7 @@
   const SUSPS = ['homeStage', 'prismCompat', 'iconKit', 'iconsStatus', 'accountHero', 'conversationFx'];
   const S = {
     status: 'idle', destroyed: false, config: null, preset: 'terracotta', lastLight: 'terracotta', polarity: 'dark',
-    motionOff: false, suspended: false, supUntil: 0, rafs: new Set(), obs: new Set(), lsns: [], rTimer: 0, pMask: 0,
+    motionOff: false, suspended: false, supUntil: 0, rafs: new Set(), obs: new Set(), lsns: [], rTimer: 0, pMask: 0, pScope: undefined,
     fPend: false, fScopes: new Set(), routeTelemetry: { fullScans: 0, zonedScans: 0, fastFlushes: 0 },
     fFace: null, fLoad: false, fDone: false,
     actionOrb: null, modelPicker: null, quickSettings: null, sessionMasthead: null, workspaceFx: null, homeStage: null,
@@ -47,21 +47,27 @@
 
   function scan(doc, mask = Z_ALL, sc = null) {
     if (S.destroyed || !doc) return;
-    if (mask === Z_ALL) S.routeTelemetry.fullScans += 1; else S.routeTelemetry.zonedScans += 1;
     if (mask & Z_PL) {
       const np = getPol(doc, S.config);
-      if (np !== S.polarity) { S.polarity = np; doc.documentElement?.setAttribute?.('data-ag-borealis-polarity', np); }
+      if (np !== S.polarity) {
+        S.polarity = np; doc.documentElement?.setAttribute?.('data-ag-borealis-polarity', np);
+        mask = Z_ALL; sc = null;
+      } else if (mask !== Z_ALL) {
+        mask &= ~Z_PL;
+      }
       S.modelPicker?.refreshPolarity?.(S.polarity); S.quickSettings?.sync?.(S.polarity); setPause(doc);
     }
+    if (!mask) return;
+    if (mask === Z_ALL) S.routeTelemetry.fullScans += 1; else S.routeTelemetry.zonedScans += 1;
     if (mask & (Z_PL | Z_CP | Z_ST)) S.prismCompat?.sync?.(S.polarity, S.suspended);
     if (mask & (Z_PL | Z_HOME | Z_SB)) { S.homeStage?.setPolarity?.(S.polarity); S.homeStage?.syncVisibility?.(); }
-    if (mask & (Z_PL | Z_SB | Z_OV | Z_CV | Z_CP | Z_ST)) S.iconKit?.sync?.(S.polarity, mask === Z_ALL ? null : sc);
+    if (mask & (Z_PL | Z_SB | Z_OV | Z_CV | Z_CP | Z_ST)) S.iconKit?.sync?.(S.polarity, mask === Z_ALL ? null : (sc && sc.isConnected !== false ? sc : null));
     if (mask & (Z_PL | Z_SB | Z_OV)) S.iconsStatus?.sync?.(S.polarity, S.suspended);
     if (mask & (Z_PL | Z_ST)) S.accountHero?.sync?.(S.polarity, S.suspended);
     if (mask & (Z_PL | Z_CP | Z_HOME)) S.actionOrb?.syncDom?.();
     if (mask & (Z_PL | Z_CP)) S.composerAttachments?.sync?.();
     if (mask & (Z_PL | Z_CV)) { S.workspaceFx?.sync?.(); S.conversationFx?.sync?.(S.polarity, S.suspended); }
-    if (mask & (Z_PL | Z_OV | Z_CV)) S.sessionMasthead?.sync?.(S.polarity, S.suspended);
+    if (mask & (Z_PL | Z_OV | Z_CV)) S.sessionMasthead?.sync?.(S.polarity, S.suspended, !(mask & (Z_PL | Z_CV)) ? { glyphsOnly: true } : undefined);
     if (mask === Z_ALL) setPause(doc);
   }
 
@@ -74,8 +80,8 @@
     for (let i = 0; i < scs.length; i += 1) {
       const sc = scs[i]; if (!sc || sc.isConnected === false) continue;
       S.iconKit?.sync?.(S.polarity, sc);
-      if (sc.closest?.('[data-testid="overview-panel"], [data-side-panel-body], [data-testid="aux-pane-split"]')) m |= Z_OV;
-      if (sc.closest?.('[data-testid="sidebar-split"] > div:first-child, [data-testid="conversation-list-sidebar"], .ag-prism-partitions-root')) m |= Z_SB;
+      if (sc.closest?.(S_OV) || sc.closest?.('[data-testid="aux-pane-split"]')) m |= Z_OV;
+      if (sc.closest?.(S_SB)) m |= Z_SB;
     }
     if (m & Z_OV) S.sessionMasthead?.sync?.(S.polarity, S.suspended, { glyphsOnly: true });
     if (m & Z_SB) S.iconsStatus?.sync?.(S.polarity, S.suspended);
@@ -93,25 +99,36 @@
     else fn();
   }
 
+  const S_ST = '[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[role="dialog"],[role="alertdialog"]';
+  const S_OV = '[data-testid="overview-panel"],[data-ag-cs-overview-shell="1"],.animate-overview-panel,[data-side-panel-body]';
+  const S_SB = '[data-testid="sidebar-split"]>div:first-child,[data-testid="conversation-list-sidebar"],[data-testid="title-menu-bar"],.ag-prism-partitions-root,[data-hover-card-popup],[data-radix-popper-content-wrapper]';
+  const S_CP = '[data-testid="agent-input-box"],.surface-composer,[data-testid="model-selector-trigger"],[data-ag-prism-pulse-bar],#ag-prism-pulse-bar';
+  const S_CV = '[data-testid="conversation-view"],[data-testid="autoscroll-viewport"]';
+  const SC_SEL = `${S_OV},${S_SB},${S_CV},${S_CP},${S_ST}`;
   function zoneOf(el, doc) {
     if (!el || el.nodeType !== 1) return 0;
     if (el === doc?.documentElement) return Z_PL | Z_HOME | Z_ST;
-    if (el === doc?.body) return Z_ALL;
+    if (el === doc?.body) return 0;
     const cl = typeof el.closest === 'function' ? el.closest.bind(el) : null;
     if (!cl) return Z_ALL;
-    if (cl('[data-testid="settings-main-scroller"], [data-testid="settings-sidebar"], div[role="dialog"][data-ag-cs-settings-dlg="1"], [role="dialog"]')) return Z_ST;
-    if (cl('[data-testid="overview-panel"], [data-side-panel-body], [data-testid="aux-pane-split"]')) return Z_OV;
-    if (cl('[data-testid="sidebar-split"] > div:first-child, [data-testid="conversation-list-sidebar"], [data-testid="title-menu-bar"], .ag-prism-partitions-root')) return Z_SB;
-    if (cl('[data-testid="agent-input-box"], .surface-composer, [data-testid="model-selector-trigger"], [data-ag-prism-pulse-bar], #ag-prism-pulse-bar')) return Z_CP;
+    if (cl(S_ST)) return Z_ST;
+    if (cl(S_OV)) return Z_OV;
+    if (cl(S_CP)) return Z_CP;
     if (cl('.agy-home')) return Z_HOME | Z_CP;
-    return cl('[data-testid="conversation-view"], [data-testid="autoscroll-viewport"]') ? Z_CV : 0;
+    if (cl(S_CV)) return Z_CV;
+    if (cl(S_SB)) return Z_SB;
+    if (cl('[data-testid="aux-pane-split"]')) return Z_OV;
+    return cl('[data-testid="sidebar-split"]') ? Z_SB : 0;
   }
 
-  function schedScan(doc, mask = Z_ALL) {
+  function schedScan(doc, mask = Z_ALL, sc = null) {
     if (S.destroyed) return;
     S.pMask |= (mask || Z_ALL);
+    if (mask === Z_ALL || !sc) S.pScope = null;
+    else if (S.pScope === undefined) S.pScope = sc;
+    else if (S.pScope !== sc) S.pScope = null;
     if (S.rTimer) return;
-    const run = () => { S.rTimer = 0; const m = S.pMask || Z_ALL; S.pMask = 0; scan(doc, m); };
+    const run = () => { S.rTimer = 0; const m = S.pMask || Z_ALL, sr = S.pScope || null; S.pMask = 0; S.pScope = undefined; scan(doc, m, sr); };
     if (typeof root.setTimeout !== 'function') { run(); return; }
     S.rTimer = root.setTimeout(run, 80);
   }
@@ -181,33 +198,61 @@
     if (!S.sessionMasthead && typeof m.createSessionMastheadController === 'function') S.sessionMasthead = m.createSessionMastheadController(doc, { isSuspended: isS, getPolarity: gp });
 
     if (S.obs.size === 0 && typeof root.MutationObserver === 'function') {
+      const routeNode = (an) => {
+        if (!an || an.nodeType !== 1) return 0;
+        if (an.matches?.('.agy-home')) return Z_HOME | Z_CP | Z_SB;
+        if (an.matches?.('[data-testid="conversation-view"]')) return Z_CV | Z_CP | Z_OV;
+        if (an.matches?.(S_ST) || an.querySelector?.('[data-testid="settings-main-scroller"]')) return Z_ST;
+        if (an.matches?.(S_OV) || an.querySelector?.('[data-testid="overview-panel"]')) return Z_OV;
+        if (an.matches?.(S_SB) || an.querySelector?.('[data-hover-card-popup]')) return Z_SB;
+        return zoneOf(an, doc);
+      };
       const o = new root.MutationObserver((muts) => {
-        let mk = 0;
+        let mk = 0, sc = undefined;
+        const addSc = (n) => {
+          const r = n?.closest?.(SC_SEL) || null;
+          if (!r) { sc = null; return; }
+          if (sc === undefined) sc = r; else if (sc !== r) sc = null;
+        };
         for (let i = 0; i < muts.length; i += 1) {
           const mt = muts[i], t = mt.target;
           if (!t || t.nodeType !== 1 || t.closest?.('[data-ag-prism-theme-pack-owned="1"]')) continue;
           if (t === doc.documentElement) {
             if (mt.attributeName === 'data-ag-cs-win-blur') { setPause(doc); continue; }
-            mk |= (mt.attributeName === 'data-ag-cs-theme' || mt.attributeName === 'data-ag-cs-theme-override' || mt.attributeName === 'data-agy-theme') ? Z_ALL : (Z_PL | Z_HOME);
+            if (mt.attributeName === 'data-has-browser-hole') { mk |= Z_HOME; continue; }
+            mk |= Z_PL; sc = null; continue;
+          }
+          if (t === doc.body) {
+            if (mt.type === 'attributes') {
+              if (mt.attributeName === 'data-has-browser-hole' || mt.attributeName === 'data-has-drawer-browser-hole') mk |= Z_HOME;
+              else if (mt.attributeName === 'data-agy-theme' || mt.attributeName === 'class') { mk |= Z_PL; sc = null; }
+              continue;
+            }
+            const ns = mt.addedNodes?.length ? mt.addedNodes : mt.removedNodes;
+            let bz = 0;
+            if (ns?.length) {
+              for (let j = 0; j < ns.length && j < 4; j += 1) {
+                const nz = routeNode(ns[j]);
+                if (nz) { bz |= nz; addSc(ns[j]); }
+              }
+            }
+            if (bz) mk |= bz;
             continue;
           }
           let z = zoneOf(t, doc);
           if (!z && mt.type === 'childList' && mt.addedNodes?.length) {
-            for (let j = 0; j < mt.addedNodes.length && j < 4; j += 1) {
-              const an = mt.addedNodes[j]; if (!an || an.nodeType !== 1) continue;
-              if (an.matches?.('.agy-home, [data-testid="conversation-view"], [role="dialog"]')) { z = Z_ALL; break; }
-              z |= zoneOf(an, doc);
-            }
+            for (let j = 0; j < mt.addedNodes.length && j < 4; j += 1) z |= routeNode(mt.addedNodes[j]);
           }
           if (!z) { if (mt.attributeName === 'disabled') z = Z_CP; else continue; }
           if (mt.type === 'childList' && mt.addedNodes?.length && (z & (Z_OV | Z_SB))) schedFast(doc, t);
+          addSc(t);
           mk |= z;
         }
-        if (mk) schedScan(doc, mk);
+        if (mk) schedScan(doc, mk, sc || null);
       });
       try {
-        o.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-ag-cs-theme', 'data-ag-cs-theme-override', 'data-ag-cs-win-blur', 'data-agy-theme', 'data-has-browser-hole', 'class', 'style'] });
-        o.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-agy-theme', 'data-has-browser-hole', 'disabled', 'data-selected', 'data-ag-cs-row-running', 'data-ag-sub-running', 'data-state', 'aria-expanded', 'hidden'] });
+        o.observe(doc.documentElement, { attributes: true, attributeFilter: ['data-ag-cs-theme', 'data-ag-cs-theme-override', 'data-ag-cs-win-blur', 'data-agy-theme', 'data-has-browser-hole', 'class'] });
+        o.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-agy-theme', 'data-has-browser-hole', 'data-has-drawer-browser-hole', 'disabled', 'data-selected', 'data-ag-cs-row-running', 'data-ag-sub-running', 'data-state', 'aria-expanded', 'hidden'] });
         S.obs.add(o);
       } catch {}
     }
@@ -268,7 +313,7 @@
     if (S.destroyed) return;
     S.destroyed = true; S.status = 'destroyed';
     if (S.rTimer) { root.clearTimeout?.(S.rTimer); S.rTimer = 0; }
-    S.pMask = 0; S.fPend = false; S.fScopes.clear();
+    S.pMask = 0; S.pScope = undefined; S.fPend = false; S.fScopes.clear();
     for (const id of S.rafs) root.cancelAnimationFrame?.(id); S.rafs.clear();
     for (const o of S.obs) o.disconnect?.(); S.obs.clear();
     for (const [tg, nm, fn, op] of S.lsns) tg.removeEventListener?.(nm, fn, op); S.lsns.length = 0;

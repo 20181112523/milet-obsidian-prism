@@ -1068,3 +1068,33 @@ test('Wave 1.1 Clean Boot: Ch1 skips 201KB style.css on external theme with 0-re
   assert.ok(uiSrc.includes('teardown: td || isExtTheme()'));
   assert.ok(uiSrc.includes('if (isExtTheme()) return cur && (dstr(cur), delete W.__agPrismSnowEnhancer)'));
 });
+
+test('Wave 5 Sol P1 regression lock: dark cold-boot home polarity, >body token bridge vs body.dark leak, and body drawer-browser-hole guards', () => {
+  const readBorealis = (name) => fs.readFileSync(path.join(ROOT, 'vendor', 'borealis', name), 'utf8');
+  const homeCss = readBorealis('borealis-styles-home.css');
+  const homeStageJs = readBorealis('borealis-home-stage.js');
+  const tokensCss = readBorealis('borealis-styles-tokens.css');
+  const hostNativeCss = readBorealis('borealis-styles-host-native.css');
+  const workspaceCss = readBorealis('borealis-styles-workspace.css');
+  const sidebarCss = readBorealis('borealis-styles-sidebar.css');
+
+  // Sol-P1-1: Light home presets are scoped under light polarity, dark polarity locks deep_night
+  const lightBlockMatch = homeCss.match(/&\[data-ag-borealis-polarity="light"\]\{([\s\S]*?)\n\s*\}\n\s*&:is\(\[data-ag-borealis-preset="deep_night"\],\[data-ag-borealis-polarity="dark"\]\)/);
+  assert.ok(lightBlockMatch, 'home.css must nest light presets inside &[data-ag-borealis-polarity="light"] and fallback dark polarity to deep_night');
+  for (const preset of ['terracotta', 'porcelain', 'lilac_mint']) {
+    assert.ok(lightBlockMatch[1].includes(`&[data-ag-borealis-preset="${preset}"]`), `${preset} must stay inside light polarity block`);
+  }
+  assert.match(homeStageJs, /effPreset\s*=\s*\(\)\s*=>\s*\(st\.polarity\s*===\s*'dark'\s*\?\s*'deep_night'\s*:\s*st\.presetId\)/);
+
+  // Sol-P1-2: tokens.css bridges core Host/Tailwind vars onto &,&>body and catches body.theme-light
+  assert.match(tokensCss, /&,&>body\{[\s\S]*--background:var\(--b-cv\)!important[\s\S]*--card:var\(--b-sf\)!important[\s\S]*--foreground:var\(--b-i1\)!important[\s\S]*--border:#0000!important/);
+  assert.ok(tokensCss.includes('>body.theme-light{'), 'tokens.css must include >body.theme-light first-frame light guard');
+
+  // Sol-P1-3: all 5 CSS layers enforce body-ancestor drawer-browser-hole cutout protection
+  assert.ok(tokensCss.includes('[data-browser-hole]:not([data-browser-hole="false"])'));
+  assert.ok(tokensCss.includes('&>body[data-has-drawer-browser-hole="true"]'));
+  assert.match(homeCss, /body\[data-has-drawer-browser-hole="true"\][\s\S]*\.ag-br-home-stage-layer\{display:none!important\}/);
+  assert.ok(hostNativeCss.includes('&>body:not([data-has-drawer-browser-hole="true"])'));
+  assert.ok(workspaceCss.includes('body:not([data-has-drawer-browser-hole="true"]):not([data-has-browser-hole="true"])'));
+  assert.ok(sidebarCss.includes('body:not([data-has-browser-hole="true"]):not([data-has-drawer-browser-hole="true"])'));
+});

@@ -59,7 +59,13 @@
   }
 
   function hasLiveNativeSpinner(node) {
-    if (!node || typeof node.querySelectorAll !== 'function') return false;
+    if (!node) return false;
+    if (typeof node.querySelector === 'function') {
+      const first = node.querySelector(NATIVE_SPIN_SEL);
+      if (!first) return false;
+      if (isNativeSpinnerAlive(first)) return true;
+    }
+    if (typeof node.querySelectorAll !== 'function') return false;
     const list = node.querySelectorAll(NATIVE_SPIN_SEL);
     for (let i = 0; i < list.length; i += 1) if (isNativeSpinnerAlive(list[i])) return true;
     return false;
@@ -71,12 +77,11 @@
 
   function isSubagentLaunchRow(el) {
     if (!el || el.nodeType === 3) return false;
+    const tid = String(el.getAttribute?.('data-testid') || '').toLowerCase();
+    if (tid === 'worked-for-collapsible' || tid === 'thinking-collapsible-trigger' || tid === 'step-plan-item' || tid === 'subagent-stop' || tid === 'subagent-group-collapsible') return false;
     const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
     if (isExpandMoreButton(txt)) return false;
-    const tid = String(el.getAttribute?.('data-testid') || '').toLowerCase();
-    if (tid === 'subagent-node' || tid === 'subagent-row' || tid === 'subagent-call-row') return true;
-    if (tid === 'worked-for-collapsible' || tid === 'thinking-collapsible-trigger' || tid === 'step-plan-item') return false;
-    if (tid.includes('subagent')) return true;
+    if (tid === 'subagent-node' || tid === 'subagent-row' || tid === 'subagent-call-row' || tid.includes('subagent')) return true;
     if (txt.length < 4 || txt.length > 180 || SUBAGENT_SUMMARY_RE.test(txt)) return false;
     if (LAUNCH_START_RE.test(txt) && !LAUNCH_NON_SUB_RE.test(txt)) return true;
     return /\bsubagent\b|\u5b50\u4ee3\u7406|\u5b50\u667a\u80fd\u4f53/i.test(txt) && hasLiveNativeSpinner(el);

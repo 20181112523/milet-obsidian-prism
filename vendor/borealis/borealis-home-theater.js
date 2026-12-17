@@ -366,7 +366,7 @@
   function clearHomeAuxDom(ui) {
     if (!ui) return;
     ra(ui.greetWrap, 'data-ag-br-home-greeting-wrap'); ra(ui.wsBar, 'data-ag-br-home-ws-bar'); ra(ui.railTop, 'data-ag-br-home-rail-top');
-    const rs = ui.doc?.documentElement?.style; if (typeof rs?.removeProperty === 'function') rs.removeProperty('--ag-br-home-rail-w');
+    const rs = ui.doc?.documentElement?.style; if (ui.railW != null && typeof rs?.removeProperty === 'function') rs.removeProperty('--ag-br-home-rail-w');
     for (const n of ui.shells || []) ra(n, 'data-ag-br-home-composer-shell');
     for (const n of ui.homeHidden || []) ra(n, 'data-ag-br-home-hide');
     ui.shells = []; ui.homeHidden = []; ui.railTop = null; ui.railW = null;
@@ -375,6 +375,7 @@
   function tagHomeAuxDom(doc, homeEl, ui) {
     if (!homeEl || !ui) return;
     ui.doc = doc;
+    const rail = qs(doc, `${T('sidebar-split')} > div:first-child`), sr = rect(rail), rw = sr?.width || 0;
     const nSh = new Set(), nHd = new Set(), ib = qs(homeEl, T('agent-input-box'));
     const card = qs(homeEl, '.surface-composer-card') || qs(ib, '.surface-composer-card'), anc = card || ib, gr = qs(homeEl, T('home-greeting'));
     if (gr && anc) {
@@ -410,7 +411,6 @@
     if (wsBar) { nSh.delete(wsBar); setIf(wsBar, 'data-ag-br-home-ws-bar'); ui.wsBar = wsBar; } else ui.wsBar = null;
     ui.shells = syncAttrSet(ui.shells, nSh, 'data-ag-br-home-composer-shell');
 
-    const rail = qs(doc, `${T('sidebar-split')} > div:first-child`), sr = rect(rail), rw = sr?.width || 0;
     const list = qs(doc, T('conversation-list-sidebar')), nav = qs(doc, T('sidebar-navigation-items'));
     const skip = (el) => !el || el.matches?.(RAIL_KEEP_SEL) || el.matches?.(RIGHT_GUARD_SEL) || list?.contains?.(el) || nav?.contains?.(el) || homeEl.contains?.(el);
     const addH = (el) => { if (el && !el.matches?.(RAIL_KEEP_SEL) && !el.matches?.(RIGHT_GUARD_SEL)) nHd.add(el); };

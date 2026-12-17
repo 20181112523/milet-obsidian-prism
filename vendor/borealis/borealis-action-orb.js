@@ -223,12 +223,11 @@ fragColor=vec4(outC*aB*(1.-rip)+vec3(.38,.68,1.)*rip,aB*(1.-rip)+rip);
     if (scope) {
       const liveEl = scope.querySelector?.(LIVE_STREAM_SEL);
       if (liveEl && !liveEl.closest?.('[data-testid="overview-panel"]')) return true;
-      const spinners = scope.querySelectorAll?.(NATIVE_SPIN_SEL);
-      if (spinners) {
-        for (let i = 0; i < spinners.length; i += 1) {
-          const sp = spinners[i];
-          if (isSpinnerRunning(sp) && !sp.closest?.('[data-testid="overview-panel"]')) return true;
-        }
+      const fSp = scope.querySelector?.(NATIVE_SPIN_SEL);
+      if (fSp) {
+        if (isSpinnerRunning(fSp) && !fSp.closest?.('[data-testid="overview-panel"]')) return true;
+        const sps = scope.querySelectorAll?.(NATIVE_SPIN_SEL);
+        if (sps) for (let i = 0; i < sps.length; i += 1) if (sps[i] !== fSp && isSpinnerRunning(sps[i]) && !sps[i].closest?.('[data-testid="overview-panel"]')) return true;
       }
     }
     const selRow = doc?.querySelector?.('[data-testid="conversation-row-sidebar"][data-selected="true"]');
@@ -274,8 +273,8 @@ fragColor=vec4(outC*aB*(1.-rip)+vec3(.38,.68,1.)*rip,aB*(1.-rip)+rip);
     if (raw === 'paused' || pill.getAttribute?.('data-paused') === 'true' || /\bpaused\b|\u5df2\u6682\u505c/.test(txt)) phase = 'paused';
     else if (raw === 'transcribing' || pill.getAttribute?.('data-transcribing') === 'true' || /transcrib|\u8f6c\u5199|\u8bc6\u522b\u4e2d/.test(txt)) phase = 'transcribing';
     else if (raw === 'recording' || pill.getAttribute?.('data-recording') === 'true' || pill.classList?.contains('bg-red-600')) phase = 'recording';
-    if (phase !== 'idle') pill.setAttribute('data-ag-br-voice-phase', phase);
-    else pill.removeAttribute('data-ag-br-voice-phase');
+    if (phase !== 'idle') { if (pill.getAttribute?.('data-ag-br-voice-phase') !== phase) pill.setAttribute('data-ag-br-voice-phase', phase); }
+    else if (pill.hasAttribute?.('data-ag-br-voice-phase')) pill.removeAttribute('data-ag-br-voice-phase');
     return phase;
   }
 
@@ -286,377 +285,280 @@ fragColor=vec4(outC*aB*(1.-rip)+vec3(.38,.68,1.)*rip,aB*(1.-rip)+rip);
   }
 
   function createActionOrbController(ctx) {
-    const doc = root.document;
-    const instances = new Map();
-    const timers = new Set();
-    let rafId = 0;
-    let lastMs = 0;
-    let drawCount = 0;
-    let destroyed = false;
+    const doc = root.document, insts = new Map(), tms = new Set();
+    let rafId = 0, lastMs = 0, drawCount = 0, dead = false;
 
-    function triggerLaunchOut(inst) {
-      if (!inst || !inst.slot) return;
-      inst.slot.setAttribute('data-launch-out', 'true');
-      const tid = root.setTimeout?.(() => {
-        timers.delete(tid);
-        inst.slot?.removeAttribute?.('data-launch-out');
-      }, 280);
-      if (tid) timers.add(tid);
+    function launchOut(s) {
+      if (!s || !s.sl) return;
+      s.sl.setAttribute('data-launch-out', 'true');
+      const tid = root.setTimeout?.(() => { tms.delete(tid); s.sl?.removeAttribute?.('data-launch-out'); }, 280);
+      if (tid) tms.add(tid);
     }
 
-    function createSlot(box) {
-      const slot = sa(doc.createElement('div'), { class: 'ag-br-orb-slot', 'data-ag-prism-theme-pack-owned': 1, 'data-ag-br-orb-slot': 1, 'data-orb-state': 'idle', 'data-hovered': 'false', 'data-pressed': 'false' });
+    function mkSlot(box) {
+      const sl = sa(doc.createElement('div'), { class: 'ag-br-orb-slot', 'data-ag-prism-theme-pack-owned': 1, 'data-ag-br-orb-slot': 1, 'data-orb-state': 'idle', 'data-hovered': 'false', 'data-pressed': 'false' });
       const btn = sa(doc.createElement('button'), { type: 'button', class: 'ag-br-orb-btn', 'data-testid': 'borealis-action-orb', 'aria-label': 'Send', title: 'Send (Enter)' });
-      const canvas = sa(doc.createElement('canvas'), { class: 'ag-br-orb-canvas' });
-      const ctx2d = typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
-      btn.appendChild(canvas); btn.appendChild(buildGlyphLayer(doc)); slot.appendChild(btn);
+      const cv = sa(doc.createElement('canvas'), { class: 'ag-br-orb-canvas' });
+      const c2 = typeof cv.getContext === 'function' ? cv.getContext('2d') : null;
+      btn.appendChild(cv); btn.appendChild(buildGlyphLayer(doc)); sl.appendChild(btn);
 
-      const inst = {
-        box, slot, btn, canvas, ctx2d, state: 'idle', settleReason: 'done', settledAt: 0, pulseAt: -9999, phase: 4.3,
-        cur: { ...TARGETS.idle }, isHome: Boolean(box.closest?.('.agy-home')), nativeBtn: null, hiddenVoiceEls: [],
-        hovered: false, pressed: false, reachX: 0, reachY: 0, targetReachX: 0, targetReachY: 0,
-        transKind: null, transStartAt: -9999, transClickRipple: false, pendingApprovalEl: null, settleTimer: 0, paintedIdleKey: '',
+      const s = {
+        box, sl, btn, cv, c2, st: 'idle', sr: 'done', saT: 0, pAt: -9999, ph: 4.3,
+        cur: { ...TARGETS.idle }, isH: Boolean(box.closest?.('.agy-home')), nb: null, hv: [],
+        hov: false, prs: false, rx: 0, ry: 0, tx: 0, ty: 0,
+        tk: null, tAt: -9999, tCr: false, pa: null, sTm: 0, pKey: '',
       };
 
-      const onEnter = () => { inst.hovered = true; slot.setAttribute('data-hovered', 'true'); ensureLoop(); };
-      const onMove = (ev) => {
-        if (inst.state === 'idle' || ctx.isReducedMotion()) { inst.targetReachX = 0; inst.targetReachY = 0; return; }
+      const onEn = () => { s.hov = true; sl.setAttribute('data-hovered', 'true'); eLp(); };
+      const onMv = (ev) => {
+        if (s.st === 'idle' || ctx.isReducedMotion()) { s.tx = 0; s.ty = 0; return; }
         const r = btn.getBoundingClientRect?.();
         if (!r || !r.width || !r.height) return;
-        inst.targetReachX = Math.max(-1, Math.min(1, ((ev.clientX - r.left) / r.width) * 2 - 1)) * 0.16;
-        inst.targetReachY = Math.max(-1, Math.min(1, ((ev.clientY - r.top) / r.height) * 2 - 1)) * 0.16;
-        ensureLoop();
+        s.tx = Math.max(-1, Math.min(1, ((ev.clientX - r.left) / r.width) * 2 - 1)) * 0.16;
+        s.ty = Math.max(-1, Math.min(1, ((ev.clientY - r.top) / r.height) * 2 - 1)) * 0.16;
+        eLp();
       };
-      const onLeave = () => { inst.hovered = false; inst.pressed = false; inst.targetReachX = 0; inst.targetReachY = 0; slot.setAttribute('data-hovered', 'false'); slot.setAttribute('data-pressed', 'false'); ensureLoop(); };
-      const onDown = () => { if (inst.state === 'idle') return; inst.pressed = true; slot.setAttribute('data-pressed', 'true'); };
-      const onUp = () => { inst.pressed = false; slot.setAttribute('data-pressed', 'false'); };
-      const onClick = (ev) => {
+      const onLv = () => { s.hov = false; s.prs = false; s.tx = 0; s.ty = 0; sl.setAttribute('data-hovered', 'false'); sl.setAttribute('data-pressed', 'false'); eLp(); };
+      const onDn = () => { if (s.st === 'idle') return; s.prs = true; sl.setAttribute('data-pressed', 'true'); };
+      const onUp = () => { s.prs = false; sl.setAttribute('data-pressed', 'false'); };
+      const onCk = (ev) => {
         ev.preventDefault(); ev.stopPropagation();
-        if (inst.state === 'idle') { box.querySelector?.('[contenteditable="true"], textarea')?.focus?.(); return; }
-        if (inst.state === 'waiting') {
-          const card = (inst.pendingApprovalEl && inst.pendingApprovalEl.isConnected !== false && !inst.pendingApprovalEl.hidden) ? inst.pendingApprovalEl : findPendingApprovalCard(box, doc);
-          if (card) {
-            card.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
-            (card.matches?.('button, [tabindex]') ? card : card.querySelector?.('button:not([disabled]), [tabindex]'))?.focus?.();
+        if (s.st === 'idle') { box.querySelector?.('[contenteditable="true"], textarea')?.focus?.(); return; }
+        if (s.st === 'waiting') {
+          const cd = (s.pa && s.pa.isConnected !== false && !s.pa.hidden) ? s.pa : findPendingApprovalCard(box, doc);
+          if (cd) {
+            cd.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+            (cd.matches?.('button, [tabindex]') ? cd : cd.querySelector?.('button:not([disabled]), [tabindex]'))?.focus?.();
           }
           return;
         }
-        inst.pulseAt = nowMs();
-        if (inst.state === 'voice') {
-          const pill = box.querySelector?.('[data-testid="voice-live-pill"]');
-          const stopBtn = pill?.querySelector?.('[data-action="stop"], button[aria-label*="stop" i], button[aria-label*="\u505c\u6b62"], button[aria-label*="\u5b8c\u6210"], button:last-of-type') || pill;
-          if (isBtnClickable(stopBtn)) { stopBtn.click(); ctx.triggerSendRipple?.(box); }
+        s.pAt = nowMs();
+        if (s.st === 'voice') {
+          const pl = box.querySelector?.('[data-testid="voice-live-pill"]');
+          const sb = pl?.querySelector?.('[data-action="stop"], button[aria-label*="stop" i], button[aria-label*="\u505c\u6b62"], button[aria-label*="\u5b8c\u6210"], button:last-of-type') || pl;
+          if (isBtnClickable(sb)) { sb.click(); ctx.triggerSendRipple?.(box); }
           return;
         }
-        if (inst.state === 'running') {
-          const cancelBtn = box.querySelector?.(CANCEL_BTN_SEL);
-          if (!isBtnClickable(cancelBtn)) return;
-          inst.settleReason = 'abort'; cancelBtn.click(); setInstState(inst, 'settling', 'abort'); return;
+        if (s.st === 'running') {
+          const cb = box.querySelector?.(CANCEL_BTN_SEL);
+          if (!isBtnClickable(cb)) return;
+          s.sr = 'abort'; cb.click(); setSt(s, 'settling', 'abort'); return;
         }
-        if (inst.state === 'ready' || inst.state === 'steer') {
-          const sendBtn = box.querySelector?.('[data-testid="send-button"]');
-          if (sendBtn && !isBtnClickable(sendBtn)) return;
+        if (s.st === 'ready' || s.st === 'steer') {
+          const sb = box.querySelector?.('[data-testid="send-button"]');
+          if (sb && !isBtnClickable(sb)) return;
           ctx.triggerSendRipple?.(box);
-          if (sendBtn) sendBtn.click();
+          if (sb) sb.click();
           else {
             const ed = box.querySelector?.('[contenteditable="true"], textarea');
             if (ed && typeof KeyboardEvent === 'function') ed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
           }
-          if (inst.state === 'steer') {
+          if (s.st === 'steer') {
             const ed = box.querySelector?.('[contenteditable="true"], textarea');
             if (ed) { if (ed.value !== undefined) ed.value = ''; else ed.textContent = ''; }
-            setInstState(inst, 'running');
+            setSt(s, 'running');
           }
         }
       };
 
-      const evs = [['pointerenter', onEnter], ['pointermove', onMove, { passive: true }], ['pointerleave', onLeave], ['pointerdown', onDown], ['pointerup', onUp], ['click', onClick]];
+      const evs = [['pointerenter', onEn], ['pointermove', onMv, { passive: true }], ['pointerleave', onLv], ['pointerdown', onDn], ['pointerup', onUp], ['click', onCk]];
       for (let i = 0; i < evs.length; i += 1) btn.addEventListener(evs[i][0], evs[i][1], evs[i][2]);
-      inst.cleanup = () => {
-        if (inst.settleTimer) { root.clearTimeout?.(inst.settleTimer); timers.delete(inst.settleTimer); inst.settleTimer = 0; }
+      s.cleanup = () => {
+        if (s.sTm) { root.clearTimeout?.(s.sTm); tms.delete(s.sTm); s.sTm = 0; }
         for (let i = 0; i < evs.length; i += 1) btn.removeEventListener(evs[i][0], evs[i][1]);
-        if (inst.nativeBtn) { inst.nativeBtn.removeAttribute(HIDE_ATTR); inst.nativeBtn.hidden = false; }
-        for (let i = 0; i < inst.hiddenVoiceEls.length; i += 1) inst.hiddenVoiceEls[i]?.removeAttribute?.(HIDE_ATTR);
-        inst.hiddenVoiceEls = []; slot.remove();
+        if (s.nb) { s.nb.removeAttribute(HIDE_ATTR); s.nb.hidden = false; }
+        for (let i = 0; i < s.hv.length; i += 1) s.hv[i]?.removeAttribute?.(HIDE_ATTR);
+        s.hv = []; sl.remove();
       };
-      return inst;
+      return s;
     }
 
-    function setInstState(inst, next, reason) {
-      if (reason) inst.settleReason = reason;
-      const prev = inst.state;
-      if (prev === next) return;
-      inst.paintedIdleKey = '';
-      const now = nowMs();
-      const tk = transKindFor(prev, next);
-      if (tk) {
-        inst.transKind = tk;
-        inst.transStartAt = now;
-        inst.transClickRipple = now - inst.pulseAt < 450;
-      }
-      inst.state = next;
-      if ((prev === 'ready' || prev === 'voice') && next === 'running') {
-        triggerLaunchOut(inst);
-      } else if (next !== 'running') {
-        inst.slot.removeAttribute('data-launch-out');
-      }
-      if (inst.settleTimer) { root.clearTimeout?.(inst.settleTimer); timers.delete(inst.settleTimer); inst.settleTimer = 0; }
-      if (next === 'settling') {
-        inst.settledAt = now;
-        inst.slot.removeAttribute('data-settle-anim');
-        inst.slot.setAttribute('data-settle-reason', inst.settleReason);
-        inst.slot.setAttribute('data-settle-anim', inst.settleReason);
-        const stid = root.setTimeout?.(() => {
-          timers.delete(stid);
-          if (inst.settleTimer === stid) inst.settleTimer = 0;
-          if (!destroyed && inst.state === 'settling') { setInstState(inst, 'idle'); detectInstState(inst); }
+    function setSt(s, nx, rsn) {
+      if (rsn) s.sr = rsn;
+      const pv = s.st;
+      if (pv === nx) return;
+      s.pKey = '';
+      const now = nowMs(), tk = transKindFor(pv, nx);
+      if (tk) { s.tk = tk; s.tAt = now; s.tCr = now - s.pAt < 450; }
+      s.st = nx;
+      if ((pv === 'ready' || pv === 'voice') && nx === 'running') launchOut(s);
+      else if (nx !== 'running') s.sl.removeAttribute('data-launch-out');
+      if (s.sTm) { root.clearTimeout?.(s.sTm); tms.delete(s.sTm); s.sTm = 0; }
+      if (nx === 'settling') {
+        s.saT = now; s.sl.removeAttribute('data-settle-anim');
+        s.sl.setAttribute('data-settle-reason', s.sr); s.sl.setAttribute('data-settle-anim', s.sr);
+        const id = root.setTimeout?.(() => {
+          tms.delete(id); if (s.sTm === id) s.sTm = 0;
+          if (!dead && s.st === 'settling') { setSt(s, 'idle'); detSt(s); }
         }, SETTLE_MS + 20);
-        if (stid) { inst.settleTimer = stid; timers.add(stid); }
-      } else {
-        inst.slot.removeAttribute('data-settle-anim');
-        inst.slot.removeAttribute('data-settle-reason');
-      }
-      inst.slot.setAttribute('data-orb-state', next);
-      const titles = {
+        if (id) { s.sTm = id; tms.add(id); }
+      } else { s.sl.removeAttribute('data-settle-anim'); s.sl.removeAttribute('data-settle-reason'); }
+      s.sl.setAttribute('data-orb-state', nx);
+      const ts = {
         idle: 'Type a message to send', ready: 'Send message (Enter)', voice: 'Stop voice recording and send',
         running: 'Stop generation', steer: 'Steer / queue follow-up (Enter)', waiting: 'Pending approval card',
-        settling: inst.settleReason === 'abort' ? 'Stopped' : 'Completed',
+        settling: s.sr === 'abort' ? 'Stopped' : 'Completed',
       };
-      inst.btn.title = titles[next] || 'Send'; inst.btn.setAttribute('aria-label', inst.btn.title);
+      const nt = ts[nx] || 'Send';
+      if (s.btn.title !== nt) { s.btn.title = nt; s.btn.setAttribute('aria-label', nt); }
     }
 
-    function detectInstState(inst) {
-      const box = inst.box;
-      const cancelEl = box.querySelector?.(CANCEL_BTN_SEL);
-      const hasCancel = Boolean(cancelEl && !cancelEl.hidden);
-      const text = getComposerText(box);
-      const hasDraft = text.length > 0 || hasComposerAttachments(box);
-      const voicePhase = detectVoicePhase(box);
-      inst.isHome = Boolean(box.closest?.('.agy-home'));
-      inst.pendingApprovalEl = null;
-      const streaming = hasCancel || (!inst.isHome && isConversationStreaming(box, doc));
-
-      if (hasCancel) { setInstState(inst, hasDraft ? 'steer' : 'running'); return; }
-      if (streaming && hasDraft) { setInstState(inst, 'steer'); return; }
-      if (streaming) {
-        const blk = findPendingApprovalCard(box, doc);
-        if (blk && blk.matches?.(BLOCKING_APPROVAL_SEL)) { inst.pendingApprovalEl = blk; setInstState(inst, 'waiting'); return; }
-        setInstState(inst, 'running');
-        return;
+    function detSt(s, vpA) {
+      const b = s.box, ce = b.querySelector?.(CANCEL_BTN_SEL), hc = Boolean(ce && !ce.hidden);
+      const hd = getComposerText(b).length > 0 || hasComposerAttachments(b), vp = vpA !== undefined ? vpA : detectVoicePhase(b);
+      s.isH = Boolean(b.closest?.('.agy-home')); s.pa = null;
+      const str = hc || (!s.isH && isConversationStreaming(b, doc));
+      if (hc) { setSt(s, hd ? 'steer' : 'running'); return; }
+      if (str && hd) { setSt(s, 'steer'); return; }
+      if (str) {
+        const blk = findPendingApprovalCard(b, doc);
+        if (blk && blk.matches?.(BLOCKING_APPROVAL_SEL)) { s.pa = blk; setSt(s, 'waiting'); return; }
+        setSt(s, 'running'); return;
       }
-      if (inst.state === 'running' || inst.state === 'steer') { setInstState(inst, 'settling', 'done'); return; }
-      if (voicePhase === 'recording' || voicePhase === 'paused' || voicePhase === 'transcribing') { setInstState(inst, 'voice'); return; }
-      if (hasDraft) { setInstState(inst, 'ready'); return; }
-      const approvalCard = !inst.isHome ? findPendingApprovalCard(box, doc) : null;
-      if (approvalCard) { inst.pendingApprovalEl = approvalCard; setInstState(inst, 'waiting'); return; }
-      if (inst.state === 'settling') return;
-      setInstState(inst, 'idle');
+      if (s.st === 'running' || s.st === 'steer') { setSt(s, 'settling', 'done'); return; }
+      if (vp === 'recording' || vp === 'paused' || vp === 'transcribing') { setSt(s, 'voice'); return; }
+      if (hd) { setSt(s, 'ready'); return; }
+      const ac = !s.isH ? findPendingApprovalCard(b, doc) : null;
+      if (ac) { s.pa = ac; setSt(s, 'waiting'); return; }
+      if (s.st === 'settling') return;
+      setSt(s, 'idle');
     }
 
     function syncDom() {
-      if (destroyed || !doc?.querySelectorAll) return;
-      const boxes = Array.from(doc.querySelectorAll('[data-testid="agent-input-box"]')), alive = new Set(boxes);
-      for (const [b, inst] of instances) if (!alive.has(b) || !b.isConnected) { inst.cleanup(); instances.delete(b); }
-      for (const box of boxes) {
-        const nativeBtn = box.querySelector?.('[data-testid="input-cancel-button"], [data-testid="stop-button"], [data-testid="send-button"]');
-        const voicePill = box.querySelector?.('[data-testid="voice-live-pill"]'), voiceStart = box.querySelector?.('[data-testid="voice-start-button"]');
-        const anchorEl = nativeBtn || voicePill || voiceStart;
-        if (!anchorEl || !anchorEl.parentElement) continue;
-        let inst = instances.get(box);
-        if (!inst) { inst = createSlot(box); instances.set(box, inst); }
-        if (inst.nativeBtn && inst.nativeBtn !== nativeBtn) { inst.nativeBtn.removeAttribute(HIDE_ATTR); inst.nativeBtn.hidden = false; }
-        inst.nativeBtn = nativeBtn || null;
-        if (nativeBtn) { nativeBtn.setAttribute(HIDE_ATTR, '1'); nativeBtn.hidden = true; }
-        const hideIdleVoice = detectVoicePhase(box) === 'idle';
-        for (let i = 0; i < inst.hiddenVoiceEls.length; i += 1) inst.hiddenVoiceEls[i]?.removeAttribute?.(HIDE_ATTR);
-        inst.hiddenVoiceEls = [];
-        if (hideIdleVoice) {
-          if (voicePill) { voicePill.setAttribute(HIDE_ATTR, '1'); inst.hiddenVoiceEls.push(voicePill); }
-          if (voiceStart) { voiceStart.setAttribute(HIDE_ATTR, '1'); inst.hiddenVoiceEls.push(voiceStart); }
-        }
-        if (inst.slot.parentElement !== anchorEl.parentElement) anchorEl.parentElement.appendChild(inst.slot);
-        detectInstState(inst);
+      if (dead || !doc?.querySelectorAll) return;
+      const bxs = Array.from(doc.querySelectorAll('[data-testid="agent-input-box"]')), al = new Set(bxs);
+      for (const [b, s] of insts) if (!al.has(b) || !b.isConnected) { s.cleanup(); insts.delete(b); }
+      for (const b of bxs) {
+        const nb = b.querySelector?.('[data-testid="input-cancel-button"], [data-testid="stop-button"], [data-testid="send-button"]');
+        const vp = b.querySelector?.('[data-testid="voice-live-pill"]'), vs = b.querySelector?.('[data-testid="voice-start-button"]');
+        const anc = nb || vp || vs;
+        if (!anc || !anc.parentElement) continue;
+        let s = insts.get(b);
+        if (!s) { s = mkSlot(b); insts.set(b, s); }
+        if (s.nb && s.nb !== nb) { if (s.nb.hasAttribute?.(HIDE_ATTR)) s.nb.removeAttribute(HIDE_ATTR); if (s.nb.hidden) s.nb.hidden = false; }
+        s.nb = nb || null;
+        if (nb) { if (nb.getAttribute?.(HIDE_ATTR) !== '1') nb.setAttribute(HIDE_ATTR, '1'); if (!nb.hidden) nb.hidden = true; }
+        const vPh = detectVoicePhase(b), wh = vPh === 'idle' ? [vp, vs].filter(Boolean) : [];
+        for (let i = 0; i < s.hv.length; i += 1) { const pe = s.hv[i]; if (pe && !wh.includes(pe) && pe.hasAttribute?.(HIDE_ATTR)) pe.removeAttribute(HIDE_ATTR); }
+        for (let i = 0; i < wh.length; i += 1) if (wh[i].getAttribute?.(HIDE_ATTR) !== '1') wh[i].setAttribute(HIDE_ATTR, '1');
+        s.hv = wh;
+        if (s.sl.parentElement !== anc.parentElement) anc.parentElement.appendChild(s.sl);
+        detSt(s, vPh);
       }
-      renderOnce(nowMs(), 0); ensureLoop();
+      renderOnce(nowMs(), 0); eLp();
     }
 
-    function drawInst(inst, nowMs, dtMs, reduced) {
-      if (inst.state === 'settling' && nowMs - inst.settledAt >= SETTLE_MS) {
-        setInstState(inst, 'idle');
-        detectInstState(inst);
-      }
-      const target = TARGETS[inst.state] || TARGETS.idle;
-      const alpha = reduced || dtMs <= 0 ? 1 : 1 - Math.exp(-dtMs / 160);
-      const cur = inst.cur;
-      for (const k of Object.keys(target)) cur[k] += (target[k] - cur[k]) * alpha;
-      if (!reduced) inst.phase = (inst.phase + (dtMs / 7200) * TAU * cur.speed) % TAU;
-
-      const tr = reduced ? sampleTransient(null, 0, false) : sampleTransient(inst.transKind, nowMs - inst.transStartAt, inst.transClickRipple);
-      let pulse = 0;
-      const pAge = nowMs - inst.pulseAt;
-      if (!reduced && !tr.active && pAge >= 0 && pAge < 280) {
-        const u = pAge / 280;
-        pulse = -0.16 * Math.sin(u * Math.PI) * (1 - u * 0.35);
-      }
-      const breath = !reduced && inst.state === 'waiting'
-        ? 0.028 * Math.sin(nowMs * 0.0022)
-        : (!reduced && inst.state === 'voice' ? 0.022 * Math.sin(nowMs * 0.0068) : 0);
-      const effScale = Math.max(0.2, cur.scale + tr.scaleOffset + pulse + breath);
-      const effAspectX = Math.max(0.8, cur.aspectX + tr.aspectOffset);
-      const effSquashY = Math.max(0.7, tr.squashY);
-
-      const isWide = inst.state === 'steer' || effAspectX > 1.04;
-      const wideVal = isWide ? '1' : '0';
-      if (inst.slot.getAttribute?.('data-orb-wide') !== wideVal) inst.slot.setAttribute('data-orb-wide', wideVal);
-      const cssW = isWide ? 54 : 38;
-      const cssH = 38;
-      const preset = ctx.getPreset();
-      const pol = inst.isHome && preset === 'deep_night' ? 'dark' : ctx.getPolarity();
-      const homeMap = DORMANT_HOME[pol] || DORMANT_HOME.dark;
-      const dormPair = inst.isHome ? (homeMap[preset] || homeMap.terracotta) : (DORMANT_WS[pol] || DORMANT_WS.dark);
-      const rAlpha = reduced || dtMs <= 0 ? 1 : 1 - Math.exp(-dtMs / 110);
-      inst.reachX += (inst.targetReachX - inst.reachX) * rAlpha; inst.reachY += (inst.targetReachY - inst.reachY) * rAlpha;
+    function drawS(s, now, dt, red) {
+      if (s.st === 'settling' && now - s.saT >= SETTLE_MS) { setSt(s, 'idle'); detSt(s); }
+      const tgt = TARGETS[s.st] || TARGETS.idle, al = red || dt <= 0 ? 1 : 1 - Math.exp(-dt / 160), c = s.cur;
+      for (const k of Object.keys(tgt)) c[k] += (tgt[k] - c[k]) * al;
+      if (!red) s.ph = (s.ph + (dt / 7200) * TAU * c.speed) % TAU;
+      const tr = red ? sampleTransient(null, 0, false) : sampleTransient(s.tk, now - s.tAt, s.tCr);
+      let pls = 0;
+      const pAge = now - s.pAt;
+      if (!red && !tr.active && pAge >= 0 && pAge < 280) { const u = pAge / 280; pls = -0.16 * Math.sin(u * Math.PI) * (1 - u * 0.35); }
+      const br = !red && s.st === 'waiting' ? 0.028 * Math.sin(now * 0.0022) : (!red && s.st === 'voice' ? 0.022 * Math.sin(now * 0.0068) : 0);
+      const eSc = Math.max(0.2, c.scale + tr.scaleOffset + pls + br), eAx = Math.max(0.8, c.aspectX + tr.aspectOffset), eSq = Math.max(0.7, tr.squashY);
+      const isW = s.st === 'steer' || eAx > 1.04, wv = isW ? '1' : '0';
+      if (s.sl.getAttribute?.('data-orb-wide') !== wv) s.sl.setAttribute('data-orb-wide', wv);
+      const cw = isW ? 54 : 38, ch = 38, pr = ctx.getPreset(), pol = s.isH && pr === 'deep_night' ? 'dark' : ctx.getPolarity();
+      const hm = DORMANT_HOME[pol] || DORMANT_HOME.dark, dp = s.isH ? (hm[pr] || hm.terracotta) : (DORMANT_WS[pol] || DORMANT_WS.dark);
+      const rA = red || dt <= 0 ? 1 : 1 - Math.exp(-dt / 110);
+      s.rx += (s.tx - s.rx) * rA; s.ry += (s.ty - s.ry) * rA;
       const dpr = Math.min(Number(root.devicePixelRatio) || 1, 2);
-      const isStaticIdle = inst.state === 'idle' && !tr.active && !(pAge >= 0 && pAge < 360)
-        && Math.abs(cur.dormant - 1) <= 0.005 && Math.abs(cur.aspectX - 1) <= 0.005
-        && Math.abs(inst.reachX) <= 0.002 && Math.abs(inst.reachY) <= 0.002
-        && Math.abs(inst.targetReachX) <= 0.002 && Math.abs(inst.targetReachY) <= 0.002;
-      const idleKey = isStaticIdle ? `${pol}:${preset}:${inst.isHome ? 1 : 0}:${wideVal}:${dpr}` : '';
-      if (idleKey && inst.paintedIdleKey === idleKey) return;
+      const stIdl = s.st === 'idle' && !tr.active && !(pAge >= 0 && pAge < 360)
+        && Math.abs(c.dormant - 1) <= 0.005 && Math.abs(c.aspectX - 1) <= 0.005
+        && Math.abs(s.rx) <= 0.002 && Math.abs(s.ry) <= 0.002 && Math.abs(s.tx) <= 0.002 && Math.abs(s.ty) <= 0.002;
+      const ik = stIdl ? `${pol}:${pr}:${s.isH ? 1 : 0}:${wv}:${dpr}` : '';
+      if (ik && s.pKey === ik) return;
 
       const sr = getSharedGl(doc);
-      if (!sr || !inst.ctx2d) {
-        if (inst.ctx2d) {
-          if (inst.canvas.width !== cssW || inst.canvas.height !== cssH) {
-            inst.canvas.width = cssW;
-            inst.canvas.height = cssH;
-          }
-          inst.ctx2d.clearRect(0, 0, cssW, cssH);
-          inst.ctx2d.fillStyle = cur.dormant > 0.7 ? dormPair[0] : '#246BFD';
-          inst.ctx2d.beginPath();
-          inst.ctx2d.ellipse(cssW / 2, cssH / 2, 14.5 * cur.aspectX * effScale, 14.5 * effScale, 0, 0, TAU);
-          inst.ctx2d.fill();
-          inst.paintedIdleKey = idleKey;
-          drawCount += 1;
+      if (!sr || !s.c2) {
+        if (s.c2) {
+          if (s.cv.width !== cw || s.cv.height !== ch) { s.cv.width = cw; s.cv.height = ch; }
+          s.c2.clearRect(0, 0, cw, ch); s.c2.fillStyle = c.dormant > 0.7 ? dp[0] : '#246BFD';
+          s.c2.beginPath(); s.c2.ellipse(cw / 2, ch / 2, 14.5 * c.aspectX * eSc, 14.5 * eSc, 0, 0, TAU); s.c2.fill();
+          s.pKey = ik; drawCount += 1;
         }
         return;
       }
-
-      const w = Math.max(2, Math.round(cssW * dpr));
-      const h = Math.max(2, Math.round(cssH * dpr));
-      const gl = sr.gl;
-      if (sr.canvas.width < w || sr.canvas.height < h) {
-        sr.canvas.width = Math.max(sr.canvas.width, w);
-        sr.canvas.height = Math.max(sr.canvas.height, h);
-      }
+      const w = Math.max(2, Math.round(cw * dpr)), h = Math.max(2, Math.round(ch * dpr)), gl = sr.gl;
+      if (sr.canvas.width < w || sr.canvas.height < h) { sr.canvas.width = Math.max(sr.canvas.width, w); sr.canvas.height = Math.max(sr.canvas.height, h); }
       const U = sr.U, u1 = (k, v) => gl.uniform1f(U[k], v);
       gl.useProgram(sr.prog); gl.viewport(0, 0, w, h); gl.uniform2f(U.uRes, w, h);
-      gl.uniform3fv(U.uLab, sr.labByTheme[pol]); gl.uniform3fv(U.uDormantLab, packHexes(dormPair));
-      u1('uGlow', pol === 'dark' ? 0.18 : 0.12); u1('uDormant', cur.dormant); u1('uScale', 1 / effScale); u1('uPhase', inst.phase);
-      u1('uAspectX', effAspectX); u1('uWobble', reduced ? 0 : cur.wobble); u1('uChroma', cur.chroma); u1('uShift', cur.shift);
-      u1('uInner', cur.inner); u1('uRim', cur.rim); u1('uSpec', cur.spec); u1('uAberr', cur.aberr); u1('uSquashY', effSquashY);
-      gl.uniform2f(U.uReach, reduced ? 0 : (inst.reachX + tr.reachX), reduced ? 0 : (inst.reachY + tr.reachY));
-      const ripActive = !reduced && (tr.rippleAlpha > 0.001 || (pAge >= 0 && pAge < 360));
-      u1('uRippleR', tr.rippleAlpha > 0.001 ? tr.rippleR : (ripActive ? 1.02 + 0.42 * (pAge / 360) : 0));
-      u1('uRippleAlpha', tr.rippleAlpha > 0.001 ? tr.rippleAlpha : (ripActive ? 0.34 * Math.sin((pAge / 360) * Math.PI) : 0));
+      gl.uniform3fv(U.uLab, sr.labByTheme[pol]); gl.uniform3fv(U.uDormantLab, packHexes(dp));
+      u1('uGlow', pol === 'dark' ? 0.18 : 0.12); u1('uDormant', c.dormant); u1('uScale', 1 / eSc); u1('uPhase', s.ph);
+      u1('uAspectX', eAx); u1('uWobble', red ? 0 : c.wobble); u1('uChroma', c.chroma); u1('uShift', c.shift);
+      u1('uInner', c.inner); u1('uRim', c.rim); u1('uSpec', c.spec); u1('uAberr', c.aberr); u1('uSquashY', eSq);
+      gl.uniform2f(U.uReach, red ? 0 : (s.rx + tr.reachX), red ? 0 : (s.ry + tr.reachY));
+      const rip = !red && (tr.rippleAlpha > 0.001 || (pAge >= 0 && pAge < 360));
+      u1('uRippleR', tr.rippleAlpha > 0.001 ? tr.rippleR : (rip ? 1.02 + 0.42 * (pAge / 360) : 0));
+      u1('uRippleAlpha', tr.rippleAlpha > 0.001 ? tr.rippleAlpha : (rip ? 0.34 * Math.sin((pAge / 360) * Math.PI) : 0));
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (inst.canvas.width !== w || inst.canvas.height !== h) { inst.canvas.width = w; inst.canvas.height = h; }
-      inst.ctx2d.clearRect(0, 0, w, h); inst.ctx2d.drawImage(sr.canvas, 0, sr.canvas.height - h, w, h, 0, 0, w, h);
-      inst.paintedIdleKey = idleKey;
-      drawCount += 1;
+      if (s.cv.width !== w || s.cv.height !== h) { s.cv.width = w; s.cv.height = h; }
+      s.c2.clearRect(0, 0, w, h); s.c2.drawImage(sr.canvas, 0, sr.canvas.height - h, w, h, 0, 0, w, h);
+      s.pKey = ik; drawCount += 1;
     }
 
-    function renderOnce(nowMs, dtMs) {
-      const reduced = ctx.isReducedMotion();
-      for (const inst of instances.values()) {
-        drawInst(inst, nowMs, dtMs, reduced);
-      }
-    }
-
-    function needsAnimation() {
-      if (destroyed || ctx.isSuspended() || instances.size === 0) return false;
+    function renderOnce(now, dt) { const red = ctx.isReducedMotion(); for (const s of insts.values()) drawS(s, now, dt, red); }
+    function needsAnim() {
+      if (dead || ctx.isSuspended() || insts.size === 0) return false;
       const now = nowMs();
-      for (const inst of instances.values()) {
-        const transDur = inst.transKind ? (ORB_TRANSIENT_MS[inst.transKind] || 0) : 0;
-        if (inst.state !== 'idle' || Math.abs(inst.cur.dormant - 1) > 0.01 || Math.abs(inst.cur.aspectX - 1) > 0.01 ||
-            (transDur > 0 && now - inst.transStartAt < transDur) ||
-            Math.abs(inst.reachX - inst.targetReachX) > 0.002 || Math.abs(inst.reachY - inst.targetReachY) > 0.002) {
-          return true;
-        }
+      for (const s of insts.values()) {
+        const td = s.tk ? (ORB_TRANSIENT_MS[s.tk] || 0) : 0;
+        if (s.st !== 'idle' || Math.abs(s.cur.dormant - 1) > 0.01 || Math.abs(s.cur.aspectX - 1) > 0.01 || (td > 0 && now - s.tAt < td) || Math.abs(s.rx - s.tx) > 0.002 || Math.abs(s.ry - s.ty) > 0.002) return true;
       }
       return false;
     }
-
-    function tick(nowMs) {
-      rafId = 0;
-      if (destroyed || ctx.isSuspended()) return;
-      const dt = lastMs ? Math.min(100, Math.max(0, nowMs - lastMs)) : 16;
-      lastMs = nowMs;
-      renderOnce(nowMs, dt);
-      if (needsAnimation() && typeof root.requestAnimationFrame === 'function') {
-        rafId = root.requestAnimationFrame(tick);
-      }
+    function tick(now) {
+      rafId = 0; if (dead || ctx.isSuspended()) return;
+      const dt = lastMs ? Math.min(100, Math.max(0, now - lastMs)) : 16; lastMs = now;
+      renderOnce(now, dt);
+      if (needsAnim() && typeof root.requestAnimationFrame === 'function') rafId = root.requestAnimationFrame(tick);
     }
-
-    function ensureLoop() {
-      if (rafId || !needsAnimation() || typeof root.requestAnimationFrame !== 'function') return;
-      lastMs = nowMs();
-      rafId = root.requestAnimationFrame(tick);
-    }
-
+    function eLp() { if (rafId || !needsAnim() || typeof root.requestAnimationFrame !== 'function') return; lastMs = nowMs(); rafId = root.requestAnimationFrame(tick); }
     function pause() { if (rafId) { root.cancelAnimationFrame?.(rafId); rafId = 0; } }
 
-    const onInput = () => syncDom();
-    const onVoiceKey = (ev) => {
-      if (destroyed || ev.isComposing || ev.keyCode === 229 || ev.defaultPrevented) return;
+    const onIn = () => syncDom();
+    const onVk = (ev) => {
+      if (dead || ev.isComposing || ev.keyCode === 229 || ev.defaultPrevented) return;
       if (ev.key === 'Escape' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
-        for (const [box, inst] of instances) {
-          if (inst.state !== 'voice') continue;
-          const pill = box.querySelector?.('[data-testid="voice-live-pill"]');
-          const cancelBtn = pill?.querySelector?.('[data-action="cancel"], button[aria-label*="cancel" i], button[aria-label*="\u53d6\u6d88"], button[aria-label*="\u5173\u95ed"]');
-          if (isBtnClickable(cancelBtn)) { ev.preventDefault?.(); ev.stopPropagation?.(); cancelBtn.click(); syncDom(); return; }
+        for (const [b, s] of insts) {
+          if (s.st !== 'voice') continue;
+          const pl = b.querySelector?.('[data-testid="voice-live-pill"]');
+          const cb = pl?.querySelector?.('[data-action="cancel"], button[aria-label*="cancel" i], button[aria-label*="\u53d6\u6d88"], button[aria-label*="\u5173\u95ed"]');
+          if (isBtnClickable(cb)) { ev.preventDefault?.(); ev.stopPropagation?.(); cb.click(); syncDom(); return; }
         }
         return;
       }
       if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && String(ev.key || '').toLowerCase() === 'm') {
-        const tgtBox = ev.target?.closest?.('[data-testid="agent-input-box"]') || doc.activeElement?.closest?.('[data-testid="agent-input-box"]') || instances.keys().next().value;
-        if (!tgtBox) return;
-        const inst = instances.get(tgtBox);
-        const pill = tgtBox.querySelector?.('[data-testid="voice-live-pill"]');
-        const actBtn = inst?.state === 'voice'
-          ? (pill?.querySelector?.('[data-action="pause"], [data-action="resume"], button[aria-label*="pause" i], button[aria-label*="resume" i], button[aria-label*="\u6682\u505c"], button[aria-label*="\u7ee7\u7eed"], button') || pill)
-          : (tgtBox.querySelector?.('[data-testid="voice-start-button"]') || pill);
-        if (isBtnClickable(actBtn)) {
-          ev.preventDefault?.(); ev.stopPropagation?.();
-          pill?.removeAttribute?.(HIDE_ATTR);
-          actBtn.removeAttribute?.(HIDE_ATTR);
-          actBtn.click(); syncDom();
-        }
+        const tb = ev.target?.closest?.('[data-testid="agent-input-box"]') || doc.activeElement?.closest?.('[data-testid="agent-input-box"]') || insts.keys().next().value;
+        if (!tb) return;
+        const s = insts.get(tb), pl = tb.querySelector?.('[data-testid="voice-live-pill"]');
+        const ab = s?.st === 'voice'
+          ? (pl?.querySelector?.('[data-action="pause"], [data-action="resume"], button[aria-label*="pause" i], button[aria-label*="resume" i], button[aria-label*="\u6682\u505c"], button[aria-label*="\u7ee7\u7eed"], button') || pl)
+          : (tb.querySelector?.('[data-testid="voice-start-button"]') || pl);
+        if (isBtnClickable(ab)) { ev.preventDefault?.(); ev.stopPropagation?.(); pl?.removeAttribute?.(HIDE_ATTR); ab.removeAttribute?.(HIDE_ATTR); ab.click(); syncDom(); }
       }
     };
-    doc?.addEventListener?.('input', onInput, true);
-    doc?.addEventListener?.('keyup', onInput, true);
-    doc?.addEventListener?.('ag-borealis-draft-change', onInput, true);
-    doc?.addEventListener?.('keydown', onVoiceKey, true);
+    doc?.addEventListener?.('input', onIn, true); doc?.addEventListener?.('keyup', onIn, true);
+    doc?.addEventListener?.('ag-borealis-draft-change', onIn, true); doc?.addEventListener?.('keydown', onVk, true);
 
     return {
-      syncDom,
-      pause,
-      resume: () => { syncDom(); ensureLoop(); },
+      syncDom, pause, resume: () => { syncDom(); eLp(); },
       getStateSummary() {
         const states = [];
-        for (const inst of instances.values()) states.push(inst.state);
-        const glErr = sharedGl && sharedGl.gl ? sharedGl.gl.getError() : 0;
-        return { count: instances.size, states, drawCount, rafActive: rafId !== 0, glError: glErr };
+        for (const s of insts.values()) states.push(s.st);
+        return { count: insts.size, states, drawCount, rafActive: rafId !== 0, glError: sharedGl?.gl ? sharedGl.gl.getError() : 0 };
       },
       destroy() {
-        destroyed = true; pause();
-        for (const tid of timers) root.clearTimeout?.(tid);
-        timers.clear();
-        doc?.removeEventListener?.('input', onInput, true); doc?.removeEventListener?.('keyup', onInput, true);
-        doc?.removeEventListener?.('ag-borealis-draft-change', onInput, true); doc?.removeEventListener?.('keydown', onVoiceKey, true);
-        for (const inst of instances.values()) inst.cleanup();
-        instances.clear(); destroySharedGl();
+        dead = true; pause();
+        for (const tid of tms) root.clearTimeout?.(tid);
+        tms.clear();
+        doc?.removeEventListener?.('input', onIn, true); doc?.removeEventListener?.('keyup', onIn, true);
+        doc?.removeEventListener?.('ag-borealis-draft-change', onIn, true); doc?.removeEventListener?.('keydown', onVk, true);
+        for (const s of insts.values()) s.cleanup();
+        insts.clear(); destroySharedGl();
       },
     };
   }

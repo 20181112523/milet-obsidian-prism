@@ -58,7 +58,7 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_){
   & :is(.ag-cs-code-fold-btn,.ag-cs-nav-fold-steps-btn){appearance:none;display:inline-flex;align-items:center;height:20px;padding:0 7px;font:500 11px/1 var(--b-fn);cursor:pointer;white-space:nowrap;border:0!important;border-radius:999px!important;background:var(--b-hi)!important;color:var(--b-i2)!important;box-shadow:none!important}
 
   /* Ch2 Omni & Ch3 Sidebar Studio */
-  & :is(.ag-omni-aux-overlay,#ag-omni-aux-overlay,[data-testid="omni-viewer-shell"]):not([data-has-browser-hole="true"],[data-has-drawer-browser-hole="true"]){background:var(--b-cv)!important;border:0!important;color:var(--b-i1)!important}
+  &>body:not([data-has-drawer-browser-hole="true"]) :is(.ag-omni-aux-overlay,#ag-omni-aux-overlay,[data-testid="omni-viewer-shell"]):not([data-has-browser-hole="true"]){background:var(--b-cv)!important;border:0!important;color:var(--b-i1)!important}
   & :is(.ag-omni-menu-header,.ag-art-toc-head){border:0!important;color:var(--b-i3)!important}& .ag-omni-menu-sep{background:var(--b-bd2)!important;border:0!important}& .ag-omni-autolink{color:var(--b-ac)!important;border-radius:8px!important}
   & .ag-prism-chat-policy-chip{background:var(--b-sf)!important;backdrop-filter:none!important;border:0!important;box-shadow:var(--b-e1)!important;color:var(--b-i2)!important}
   & .ag-prism-chat-policy-dot{background:var(--b-i2)!important}& .ag-prism-chat-policy-chip[data-kind="spark"] .ag-prism-chat-policy-dot{background:var(--b-ac)!important}
@@ -96,7 +96,7 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_){
   & .ag-cs-inline-diff-ln{color:var(--b-i3)!important}& :is(.ag-cs-inline-diff-plus,.ag-cs-inline-diff-ann-badge){background:var(--b-hi)!important;color:var(--b-i1)!important;&:hover{background:var(--b-i1)!important;color:var(--b-sf)!important}}
   & :is(.ag-cs-inline-diff-ann-input,.ag-cs-inline-diff-ann-chip){background:var(--b-hi)!important;border:0!important;border-radius:var(--b-rx)!important;box-shadow:none!important;color:var(--b-i1)!important}& .ag-cs-inline-diff-ann-chip{box-shadow:inset 2px 0 0 var(--b-i3)!important}
   & .ag-dt-kw{color:#78c2a2!important}& .ag-dt-str{color:#d49a89!important}& .ag-dt-cmt{color:#7c8392!important}& .ag-dt-num{color:#dfb87a!important}& .ag-dt-fn{color:#8fb8f2!important}
-  &:is([data-ag-borealis-polarity="light"],[data-ag-cs-theme="light"],.theme-light){& .ag-dt-kw{color:#1f7a53!important}& .ag-dt-str{color:#a84136!important}& .ag-dt-cmt{color:#686e7c!important}& .ag-dt-num{color:#9a6216!important}& .ag-dt-fn{color:#2458b8!important}}
+  &:is([data-ag-borealis-polarity="light"],[data-ag-cs-theme="light"],.theme-light),&:not([data-ag-borealis-polarity="dark"])>body.theme-light{& .ag-dt-kw{color:#1f7a53!important}& .ag-dt-str{color:#a84136!important}& .ag-dt-cmt{color:#686e7c!important}& .ag-dt-num{color:#9a6216!important}& .ag-dt-fn{color:#2458b8!important}}
 
   /* Ch9 Legacy Settings Fold, Chevron, Brand Mark, Warnings & Font Controls */
   & #ag-cs-settings-sec{
@@ -151,7 +151,7 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_){
   & .ag-cs-ctx-item:is([data-danger="1"],[data-tone="danger"],[data-action*="delete" i],[data-action*="remove" i],[data-action*="discard" i],[data-action*="clear" i]):is(:hover,[data-active="1"],:focus-visible){background:var(--b-cs)!important;color:var(--b-cr)!important;& svg{color:var(--b-cr)!important}}
 
   /* Ch18 Vertical Tabs */
-  & :is([data-side-panel-strip],[data-ag-vtabs-strip="1"]):not([data-has-browser-hole="true"],[data-has-drawer-browser-hole="true"]){background:var(--b-sh)!important;backdrop-filter:none!important;border:0!important;box-shadow:none!important}
+  &>body:not([data-has-drawer-browser-hole="true"]) :is([data-side-panel-strip],[data-ag-vtabs-strip="1"]):not([data-has-browser-hole="true"]){background:var(--b-sh)!important;backdrop-filter:none!important;border:0!important;box-shadow:none!important}
   & :is([data-side-panel-strip] button,[data-ag-vtabs-strip="1"] [data-ag-vtabs-tab="1"],.ag-cs-vtabs-toggle,.ag-cs-vtabs-ctx-item){border:0!important;border-radius:10px!important;color:var(--b-i2)!important;box-shadow:none!important;&:not(.ag-cs-vtabs-ctx-item):is([aria-selected="true"],[data-active="true"],[data-selected="true"],.is-active){background:var(--b-sa)!important;color:var(--b-i1)!important;box-shadow:var(--b-is)!important}}
   & :is([data-side-panel-strip] button,.ag-cs-vtabs-toggle):hover{background:var(--b-sa)!important;color:var(--b-i1)!important;box-shadow:var(--b-is)!important}
   & [data-ag-vtabs-strip="1"]{

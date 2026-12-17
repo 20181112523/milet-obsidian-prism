@@ -81,13 +81,14 @@
       if (tid) timers.add(tid);
     }
 
-    function runSurvivorFlip(nowChips, prevRects) {
+    function runSurvivorFlip(nowChips, prevRects, nowRects) {
       if (destroyed || isSusp() || !prevRects?.size) return;
+      const rects = nowRects || snapshotRects(nowChips);
       for (let i = 0; i < nowChips.length; i += 1) {
-        const c = nowChips[i], prev = prevRects.get(c);
-        if (!prev || typeof c.getBoundingClientRect !== 'function' || typeof c.animate !== 'function') continue;
+        const c = nowChips[i], prev = prevRects.get(c), n = rects.get(c);
+        if (!prev || !n || typeof c.animate !== 'function') continue;
         try {
-          const n = c.getBoundingClientRect(), dx = prev.left - n.left, dy = prev.top - n.top;
+          const dx = prev.left - n.left, dy = prev.top - n.top;
           if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
           c.animate([{ transform: `translate3d(${dx.toFixed(1)}px,${dy.toFixed(1)}px,0)` }, { transform: 'translate3d(0,0,0)' }], { duration: 220, easing: FLIP_EASING });
           flipCount += 1;
@@ -103,13 +104,15 @@
       const prevSet = new Set(prevChips), nowSet = new Set(nowChips), added = new Set();
       for (let i = 0; i < nowChips.length; i += 1) if (!prevSet.has(nowChips[i])) added.add(nowChips[i]);
       const removed = prevChips.some((c) => !nowSet.has(c));
+      /* Read-Then-Write: capture post-mutation chip rects BEFORE writing shape/enter attributes */
+      const nowRects = nowChips.length ? snapshotRects(nowChips) : new Map();
       if (armedChip && !nowSet.has(armedChip)) disarm();
       prune(); tagChipShapes(nowChips, added, allowFx);
       if (allowFx && (nowChips.length || prevChips.length)) {
         if (added.size) triggerAttachCatch(box);
-        if (removed && nowChips.length) runSurvivorFlip(nowChips, e.rects);
+        if (removed && nowChips.length) runSurvivorFlip(nowChips, e.rects, nowRects);
       }
-      e.chips = nowChips; e.rects = snapshotRects(nowChips);
+      e.chips = nowChips; e.rects = nowRects;
       if ((added.size || removed) && typeof root.CustomEvent === 'function' && typeof box.dispatchEvent === 'function') {
         try { box.dispatchEvent(new root.CustomEvent('ag-borealis-draft-change', { bubbles: true, detail: { count: nowChips.length } })); } catch {}
       }
@@ -118,8 +121,9 @@
     function attachBox(box) {
       if (!box || boxes.has(box)) return;
       const chips = queryChips(box);
+      const rects = chips.length ? snapshotRects(chips) : new Map();
       tagChipShapes(chips, null, false);
-      const e = { chips, rects: chips.length ? snapshotRects(chips) : new Map(), observer: null, moTimer: 0 };
+      const e = { chips, rects, observer: null, moTimer: 0 };
       if (typeof root.MutationObserver === 'function') {
         const obs = new root.MutationObserver((muts) => {
           if (destroyed) return;
@@ -155,7 +159,10 @@
         if (!boxes.has(box)) attachBox(box);
         else {
           const e = boxes.get(box), nowChips = queryChips(box);
-          if (!sameChips(e.chips, nowChips)) { e.chips = nowChips; tagChipShapes(nowChips, null, false); e.rects = nowChips.length ? snapshotRects(nowChips) : new Map(); }
+          if (!sameChips(e.chips, nowChips)) {
+            const nextRects = nowChips.length ? snapshotRects(nowChips) : new Map();
+            e.chips = nowChips; tagChipShapes(nowChips, null, false); e.rects = nextRects;
+          }
         }
       }
       for (const box of Array.from(boxes.keys())) if (!live.has(box) || box.isConnected === false) detachBox(box);

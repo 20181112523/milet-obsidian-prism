@@ -412,10 +412,10 @@
 
     function blocked(d) {
       if (!d?.body || d.hidden) return true;
-      const h = d.documentElement;
+      const h = d.documentElement, b = d.body, hole = (n) => ga(n, 'data-has-browser-hole') === 'true' || ga(n, 'data-has-drawer-browser-hole') === 'true';
       return ga(h, 'data-ag-borealis-motion') === 'off' || ga(h, 'data-ag-cs-motion') === 'off'
-        || ga(h, 'data-ag-cs-perf-mode') === 'performance' || ga(h, 'data-has-browser-hole') === 'true'
-        || Boolean(qs(d, '[data-has-browser-hole="true"]'));
+        || ga(h, 'data-ag-cs-perf-mode') === 'performance' || hole(h) || hole(b)
+        || Boolean(qs(d, '[data-has-browser-hole="true"],[data-has-drawer-browser-hole="true"]'));
     }
     function prep(d) {
       if (!d?.body) return null;
@@ -474,7 +474,7 @@
     }
     function kick(rev, ox, oy, preset, opts) {
       const o = preset && typeof preset === 'object' ? preset : (opts || {}), pIn = typeof preset === 'string' ? preset : o.preset;
-      const d = docRef(), pid = normalizePresetId(pIn || d?.documentElement?.getAttribute?.('data-ag-borealis-preset') || lastPreset);
+      const d = docRef(), pid = ga(d?.documentElement, 'data-ag-borealis-polarity') === 'dark' ? 'deep_night' : normalizePresetId(pIn || ga(d?.documentElement, 'data-ag-borealis-preset') || lastPreset);
       lastPreset = pid;
       if (blocked(d)) { o.onComplete?.(); return false; }
       const dim = prep(d); if (!dim) { o.onComplete?.(); return false; }

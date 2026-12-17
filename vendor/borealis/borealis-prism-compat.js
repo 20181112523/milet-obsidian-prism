@@ -246,9 +246,9 @@
     return imp([
       '@keyframes agBrPeBreath{0%,100%{$escale(1);$r999px}50%{$escale(1.045);$r14px}}@keyframes agBrPeMorph{0%,100%{$r17px 14px 17px 14px;$escale(1)}50%{$r12px 17px 12px 17px;$escale(1.07)}}@keyframes agBrPeRing{0%,100%{$escale(.96);$o.48}50%{$escale(1.16);$o.9}}@keyframes agBrPeSpin{0%{$erotate(0deg) scale(1)}50%{$erotate(180deg) scale(.92)}100%{$erotate(360deg) scale(1)}}@keyframes agBrPeTwinkle{0%,100%{$o.45;$escale(.84)}50%{$o1;$escale(1.22)}}',
       `:host,:host([data-pe-theme]),$Eroot,$Eroot[data-pe-theme]{${vars(p, 'bg:sf|bg2:hi|sfc:sf|sheen:none|hov:hv|sel:wl|bdr:$t|bds:$t|bdh:$t|crs:$t|shd:e2|csh:e1|txt:i1|sec:i2|mut:i3', '--ag-prism-pe-')}}`,
-      `${R(`${E}-wrap`)}{left:calc(100% + 8px)$!;bottom:14px$!;$p0$!;gap:6px$!}${R('$Emenu')}{left:calc(100% + 48px)}`,
+      `${R(`${E}-wrap`)}{left:calc(100% + 6px)$!;bottom:14px$!;$p0$!;gap:6px$!}${R('$Emenu')}{left:calc(100% + 46px)}`,
       `${R(E)}{position:relative$!;overflow:visible$!;$w34px$!;$h34px$!;min-height:34px$!;$p0$!;$d$q$b${p.sf}$!;$s${p.is}$!;$c${p.i3}$!;$o.84$!;$ktransform .28s $l,border-radius .28s $l,background-color .18s,color .18s,box-shadow .22s,opacity .18s$!}`,
-      `${E}::before{content:""$!;position:absolute$!;inset:-4px$!;$rinherit$!;$b${p.pa}$!;$o0$!;pointer-events:none$!;z-index:-1$!;$escale(.86);$kopacity .2s,transform .28s $l$!}`,
+      `${E}::before{content:""$!;position:absolute$!;inset:-2px$!;$rinherit$!;$b${p.pa}$!;$o0$!;pointer-events:none$!;z-index:-1$!;$escale(.86);$kopacity .2s,transform .28s $l$!}`,
       `${R(`${E}[data-pe-has-draft="1"][data-pe-state="idle"]`)}{$o1$!;$b${p.pb}$!;$c${p.pi}$!;$s${p.e1}$!;$aagBrPeBreath 3.6s $g$!}`,
       `${R(`${E}:is(:hover,:focus-visible,[aria-expanded="true"])`)}{$o1$!;$b${p.pb}$!;$c${p.pi}$!;$r13px$!;$s${p.e2}$!;$etranslate3d(2px,-1px,0) scale(1.07)$!;$anone$!}`,
       `${E}:is(:hover,:focus-visible,[aria-expanded="true"])::before{$o.72$!;$escale(1.04)$!}`,
@@ -260,6 +260,7 @@
       `$Emenu,$Epanel,$Etoast{$doutline:0$!;$b${p.sf}$!;$f$s${p.e2}$!;$c${p.i1}$!}$Emenu,$Epanel{$y}$Emi{$z$d}$Esep{$o.12$!}`,
       `$Esw{$d$b${p.hi}$!}$Esw::after{$b${p.sf}$!;$s0 1px 2px #00000038$!}$Emi[data-on="1"] $Esw{$b${p.i1}$!}$Emi[data-on="1"] $Esw::after{$b${p.cv}$!}`,
       `$Epreview,$Ebtn,$Enotice{$d$b${p.wl}$!;$z$c${p.i1}$!}$Eerr{$d$b${p.cs}$!;$c${p.cr}$!;$z}$Epri{$d$q$b${p.i1}$!;$c${p.sf}$!;$j600$!}`,
+      `@media (max-width:1080px){${R(`${E}-wrap`)}{left:auto$!;right:10px$!;top:-38px$!;bottom:auto$!}${R('$Emenu')}{left:auto$!;right:0$!;bottom:calc(100% + 44px)$!}${R('$Eundo')}{left:auto$!;right:calc(100% + 6px)$!;top:5px$!}}`,
       `${ps}{$anone$!;$knone$!}@media (prefers-reduced-motion:reduce){${rm} ${Z},${rm} ${E}::before{$anone$!;$knone$!}}`,
     ]);
   }
