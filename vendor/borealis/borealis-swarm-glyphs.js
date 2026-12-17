@@ -13,10 +13,17 @@
     cobalt, cobaltRgb: rgb, cobaltSoft: `rgba(${rgb},${sa})`, cobaltSoftA: sa, cobaltMuted: `rgba(${rgb},${ma})`, cobaltMutedA: ma,
     coreInk: core, dormantInk: `rgba(${dm},${da})`, standbyBead: `rgba(${dm},${ba})`, hexHairline: hh, hexDormant: `rgba(${dm},${hd})`, sage,
   });
-  const PALETTE = Object.freeze({
-    dark: mkPal('#5B9BFF', [91, 155, 255], 0.44, 0.26, '#F2F3F5', '200,204,214', 0.54, 0.34, 'rgba(255,255,255,0.06)', 0.24, '#52C48A'),
-    light: mkPal('#2563EB', [37, 99, 235], 0.36, 0.22, '#18191C', '43,46,54', 0.48, 0.28, 'rgba(24,25,28,0.06)', 0.20, '#249A64'),
-  });
+  const PRESET_ACCENT = { 'dark:deep_night': '#4FC3E8', 'dark:terracotta': '#E6915C', 'dark:porcelain': '#5EC4A6', 'dark:lilac_mint': '#A98EF5', 'light:terracotta': '#C25E28', 'light:porcelain': '#1D836B', 'light:lilac_mint': '#7350C4', 'light:deep_night': '#2B76A8' };
+  const palCache = new Map();
+  const resolvePal = (pol, pr) => {
+    const isD = pol === 'dark', d = isD ? 'dark' : 'light', fb = isD ? 'deep_night' : 'terracotta', cur = pr || root?.document?.documentElement?.getAttribute?.('data-ag-borealis-preset') || fb;
+    const key = PRESET_ACCENT[`${d}:${cur}`] ? `${d}:${cur}` : `${d}:${fb}`;
+    if (palCache.has(key)) return palCache.get(key);
+    const hx = PRESET_ACCENT[key], n = parseInt(hx.slice(1), 16), rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    const p = isD ? mkPal(hx, rgb, 0.44, 0.26, '#F2F3F5', '200,204,214', 0.54, 0.34, 'rgba(255,255,255,0.06)', 0.24, '#52C48A') : mkPal(hx, rgb, 0.36, 0.22, '#18191C', '43,46,54', 0.48, 0.28, 'rgba(24,25,28,0.06)', 0.20, '#249A64');
+    palCache.set(key, p); return p;
+  };
+  const PALETTE = Object.freeze({ get dark() { return resolvePal('dark'); }, get light() { return resolvePal('light'); } });
 
   const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
   const smoothstep = (e0, e1, x) => { if (e1 === e0) return x < e0 ? 0 : 1; const t = clamp01((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); };
@@ -59,10 +66,11 @@
 
   const isExpandMoreButton = (txt) => EXPAND_MORE_RE.test(String(txt || '').replace(/\s+/g, ' ').trim());
 
+  const SKIP_TID = new Set(['worked-for-collapsible', 'thinking-collapsible-trigger', 'step-plan-item', 'subagent-stop', 'subagent-group-collapsible']);
   function isSubagentLaunchRow(el) {
     if (!el || el.nodeType === 3) return false;
     const tid = String(ga(el, 'data-testid') || '').toLowerCase();
-    if (tid === 'worked-for-collapsible' || tid === 'thinking-collapsible-trigger' || tid === 'step-plan-item' || tid === 'subagent-stop' || tid === 'subagent-group-collapsible') return false;
+    if (SKIP_TID.has(tid)) return false;
     const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
     if (isExpandMoreButton(txt)) return false;
     if (tid === 'subagent-node' || tid === 'subagent-row' || tid === 'subagent-call-row' || tid.includes('subagent')) return true;
@@ -97,29 +105,30 @@
     c.lineTo(x1 + px, y1 + py); c.arc(x1, y1, r, a + Math.PI / 2, a - Math.PI / 2, false); c.closePath();
   }
 
+  const dot = (c, p, r, col) => drawPill(c, p.x, p.y, p.x, p.y, r, col);
   const T1_PTS = [{ x: 3.65, y: 3.65 }, { x: 9.35, y: 3.65 }, { x: 9.35, y: 9.35 }, { x: 3.65, y: 9.35 }];
   const T1_EDGES = [[T1_PTS[0], T1_PTS[1]], [T1_PTS[1], T1_PTS[2]], [T1_PTS[2], T1_PTS[3]], [T1_PTS[3], T1_PTS[0]]];
   function drawT1Matrix(c, activeCount, tSec, pal, reduced) {
-    if (activeCount <= 0) { for (let i = 0; i < 4; i += 1) drawPill(c, T1_PTS[i].x, T1_PTS[i].y, T1_PTS[i].x, T1_PTS[i].y, 1.85, pal.standbyBead); return; }
+    const [p0, p1, p2, p3] = T1_PTS;
+    if (activeCount <= 0) { for (let i = 0; i < 4; i += 1) dot(c, T1_PTS[i], 1.85, pal.standbyBead); return; }
     if (activeCount === 1) {
       if (reduced) {
-        drawPill(c, T1_PTS[2].x, T1_PTS[2].y, T1_PTS[2].x, T1_PTS[2].y, 2, pal.cobaltMuted);
-        drawPill(c, T1_PTS[3].x, T1_PTS[3].y, T1_PTS[3].x, T1_PTS[3].y, 2, pal.cobaltMuted);
-        drawPill(c, T1_PTS[0].x, T1_PTS[0].y, T1_PTS[1].x, T1_PTS[1].y, 2, pal.cobalt);
+        dot(c, p2, 2, pal.cobaltMuted); dot(c, p3, 2, pal.cobaltMuted);
+        drawPill(c, p0.x, p0.y, p1.x, p1.y, 2, pal.cobalt);
         return;
       }
       const ef = (tSec / FLOW_PERIOD_SEC) * 4, idx = ((Math.floor(ef) % 4) + 4) % 4, f = ef - Math.floor(ef);
-      const hd = smoothstep(0, 0.55, f), tl = smoothstep(0.45, 1, f), [a, b] = T1_EDGES[idx], f1 = T1_PTS[(idx + 2) % 4], f2 = T1_PTS[(idx + 3) % 4];
-      drawPill(c, f1.x, f1.y, f1.x, f1.y, 2, pal.cobaltMuted); drawPill(c, f2.x, f2.y, f2.x, f2.y, 2, pal.cobaltMuted);
+      const hd = smoothstep(0, 0.55, f), tl = smoothstep(0.45, 1, f), [a, b] = T1_EDGES[idx];
+      dot(c, T1_PTS[(idx + 2) % 4], 2, pal.cobaltMuted); dot(c, T1_PTS[(idx + 3) % 4], 2, pal.cobaltMuted);
       const aA = smoothstep(0.58, 0.96, f) * pal.cobaltMutedA, aB = (1 - smoothstep(0.04, 0.42, f)) * pal.cobaltMutedA;
-      if (aA > 0.01) drawPill(c, a.x, a.y, a.x, a.y, 2, cobaltRgba(pal, aA));
-      if (aB > 0.01) drawPill(c, b.x, b.y, b.x, b.y, 2, cobaltRgba(pal, aB));
+      if (aA > 0.01) dot(c, a, 2, cobaltRgba(pal, aA));
+      if (aB > 0.01) dot(c, b, 2, cobaltRgba(pal, aB));
       drawPill(c, a.x + (b.x - a.x) * tl, a.y + (b.y - a.y) * tl, a.x + (b.x - a.x) * hd, a.y + (b.y - a.y) * hd, 2, pal.cobalt);
       return;
     }
     const u = reduced ? 0.25 : (tSec / FLOW_PERIOD_SEC + 0.25) % 1, isH = u < 0.5, sv = Math.sin((isH ? u : u - 0.5) * TWO_PI), ext = sv * sv, hl = 2.85 * ext;
     const cm = smoothstep(-0.12, 0.12, isH ? ext : -ext), p1A = pal.cobaltSoftA + (1 - pal.cobaltSoftA) * cm, p3A = 1 + (pal.cobaltSoftA - 1) * cm;
-    const [p0, p1, p2, p3] = T1_PTS, dx = isH ? hl : 0, dy = isH ? 0 : hl;
+    const dx = isH ? hl : 0, dy = isH ? 0 : hl;
     const qA = isH ? p3 : p1, qB = isH ? p1 : p3, aA = isH ? p3A : p1A, aB = isH ? p1A : p3A;
     if (ext < 0.12) {
       drawPill(c, qA.x, qA.y, qA.x + dx, qA.y + dy, 2, cobaltRgba(pal, aA));

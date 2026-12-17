@@ -219,6 +219,7 @@
   }
 
   function toDone(h, r) {
+   ra(h, 'data-ag-br-thinking-live');
    try { r.th?.destroy?.(); } catch {}
    rm(r.pw);
    const wr = r.wr;
@@ -268,7 +269,7 @@
       try { r.th.tick(ts, dt, false); } catch {}
       const np = r.th.getPhase?.() || 'done';
       if (np === 'done') toDone(h, r);
-      else { sa(r.pw, 'data-phase', np); if (r.wr) sa(r.wr, 'data-active', 'true'); run = true; }
+      else { sa(h, 'data-ag-br-thinking-live', '1'); sa(r.pw, 'data-phase', np); if (r.wr) sa(r.wr, 'data-active', 'true'); run = true; }
      }
     }
     if (run) rafId = root.requestAnimationFrame(step);
@@ -310,10 +311,15 @@
    for (let i = 0; i < tgts.length; i += 1) {
     const h = tgts[i], lv = lSet.has(h), r = ths.get(h);
     if (r && r.lw && !lv && r.pw.parentNode === h && h.firstChild === r.pw && kl(h) === r.hk && !h.hasAttribute?.('data-ag-br-thinking-live')) continue;
-    sa(h, 'data-ag-br-thinking-live', lv ? '1' : null);
-    if (!r) { ths.set(h, (lv && mtLive(h, fe)) || mtDone(h)); continue; }
+    if (!r) {
+     const nr = (lv && mtLive(h, fe)) || mtDone(h);
+     const act = Boolean(lv || (nr.th && nr.th.getPhase?.() !== 'done'));
+     sa(h, 'data-ag-br-thinking-live', act ? '1' : null);
+     ths.set(h, nr); continue;
+    }
     if (r.lw) {
-     if (lv) { const lr = mtLive(h, fe); if (lr) { try { r.pw?.remove?.(); r.wr?.remove?.(); } catch {} ths.set(h, lr); continue; } }
+     if (lv) { const lr = mtLive(h, fe); if (lr) { try { r.pw?.remove?.(); r.wr?.remove?.(); } catch {} sa(h, 'data-ag-br-thinking-live', '1'); ths.set(h, lr); continue; } }
+     sa(h, 'data-ag-br-thinking-live', null);
      hideNat(h);
      if (r.pw.parentNode === h && h.firstChild !== r.pw) h.insertBefore(r.pw, h.firstChild);
      r.hk = kl(h); continue;
@@ -331,7 +337,7 @@
     r.wl = lv;
     const np = r.th?.getPhase?.() || 'done';
     if (!lv && np === 'done') toDone(h, r);
-    else { sa(r.pw, 'data-phase', np); if (r.wr) sa(r.wr, 'data-active', np === 'done' ? 'false' : 'true'); }
+    else { sa(h, 'data-ag-br-thinking-live', '1'); sa(r.pw, 'data-phase', np); if (r.wr) sa(r.wr, 'data-active', np === 'done' ? 'false' : 'true'); }
    }
    const act = hasAct();
    if (act) { runRaf(); onTObs(cvs[0]); } else { stopRaf(); offTObs(); }

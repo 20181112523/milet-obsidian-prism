@@ -3,11 +3,10 @@
   if (!root) return;
 
   const PRESETS = new Set(['terracotta', 'porcelain', 'lilac_mint', 'deep_night']);
-  const LP = new Set(['terracotta', 'porcelain', 'lilac_mint']);
   const P_POL = Object.freeze({ terracotta: 'light', porcelain: 'light', lilac_mint: 'light', deep_night: 'dark' });
-  const LL_KEY = 'ag_br_last_light_preset_v1';
+  const PR_KEY = 'ag_br_preset_v1';
   const Z_HOME = 1, Z_SB = 2, Z_CV = 4, Z_CP = 8, Z_OV = 16, Z_ST = 32, Z_PL = 64, Z_ALL = 127;
-  let status = 'idle', destroyed = false, config = null, preset = 'terracotta', lastLight = 'terracotta', polarity = 'dark';
+  let status = 'idle', destroyed = false, config = null, preset = 'terracotta', polarity = 'dark';
   let motionOff = false, suspended = false, supUntil = 0, animUntil = 0, polLock = null, pendingPreset = null, pendingTimer = 0;
   let rTimer = 0, pMask = 0, pScope, fPend = false, fFace = null, fLoad = false, fDone = false, hadBind = false, missBind = 0, wdTimer = 0;
   const rafs = new Set(), obs = new Set(), lsns = [], fScopes = new Set(), rt = { fullScans: 0, zonedScans: 0, fastFlushes: 0 };
@@ -90,7 +89,7 @@
       iconKit?.sync?.(polarity, sc);
       if (clOf(sc, S_OV) || clOf(sc, '[data-testid="aux-pane-split"]')) {
         m |= Z_OV;
-        if (mtOf(sc, S_CP) || qsOf(sc, '#ag-prism-pulse-bar,[data-ag-prism-pulse-bar],[data-testid="subagent-tab-composer"],#antigravity\\.agentSidePanelInputBox')) m |= Z_CP;
+        if (mtOf(sc, S_CP) || qsOf(sc, CP_IN)) m |= Z_CP;
       } else if (!clOf(sc, S_MENU) && clOf(sc, S_SB)) m |= Z_SB;
     }
     if (m & Z_CP) { prismCompat?.sync?.(polarity, suspended); actionOrb?.syncDom?.(); }
@@ -110,13 +109,16 @@
     else fn();
   }
 
+  const S_CList = '[data-testid="conversation-list-sidebar"]';
   const S_ST = '[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[role="dialog"],[role="alertdialog"]';
   const S_OV = '[data-testid="overview-panel"],[data-ag-cs-overview-shell="1"],.animate-overview-panel,[data-side-panel-body]';
   const S_MENU = '[data-base-ui-portal],[role="menu"],[data-radix-menu-content],[data-testid*="context-menu"],.ag-cs-ctx-menu,.ag-prism-part-popup';
-  const S_SB = '[data-testid="sidebar-split"]>div:first-child,[data-testid="conversation-list-sidebar"],[data-testid="title-menu-bar"],.ag-prism-partitions-root,[data-hover-card-popup],[data-radix-popper-content-wrapper]';
-  const S_CP = '[data-testid="agent-input-box"],[data-testid="subagent-tab-composer"],#antigravity\\.agentSidePanelInputBox,.surface-composer,[data-testid="model-selector-trigger"],[data-ag-prism-pulse-bar],#ag-prism-pulse-bar';
+  const S_SB = `[data-testid="sidebar-split"]>div:first-child,${S_CList},[data-testid="title-menu-bar"],.ag-prism-partitions-root,[data-hover-card-popup],[data-radix-popper-content-wrapper]`;
+  const CP_IN = '#ag-prism-pulse-bar,[data-ag-prism-pulse-bar],[data-testid="subagent-tab-composer"],#antigravity\\.agentSidePanelInputBox';
+  const S_CP = `[data-testid="agent-input-box"],.surface-composer,[data-testid="model-selector-trigger"],${CP_IN}`;
   const S_CV = '[data-testid="conversation-view"],[data-testid="autoscroll-viewport"],[data-testid="subagent-tab-conversation"]';
-  const SC_SEL = '[data-testid="overview-panel"],[data-ag-cs-overview-shell="1"],.animate-overview-panel,[data-side-panel-body],[data-testid="sidebar-split"]>div:first-child,[data-testid="conversation-list-sidebar"],[data-testid="title-menu-bar"],.ag-prism-partitions-root,[data-hover-card-popup],[data-radix-popper-content-wrapper],[data-testid="conversation-view"],[data-testid="autoscroll-viewport"],[data-testid="subagent-tab-conversation"],[data-testid="agent-input-box"],[data-testid="subagent-tab-composer"],#antigravity\\.agentSidePanelInputBox,.surface-composer,[data-testid="model-selector-trigger"],[data-ag-prism-pulse-bar],#ag-prism-pulse-bar,[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[role="dialog"],[role="alertdialog"]';
+  const IGN_SEL = '[data-ag-prism-theme-pack-owned="1"],[data-testid*="overlay-scrollbar"]';
+  const SC_SEL = `${S_OV},${S_SB},${S_CV},${S_CP},${S_ST}`;
   function zoneOf(el, doc) {
     if (!el || el.nodeType !== 1) return 0;
     if (el === de(doc)) return Z_PL | Z_HOME | Z_ST;
@@ -147,12 +149,11 @@
     rTimer = root.setTimeout(run, delay);
   }
 
-  const readLL = () => {
-    if (LP.has(lastLight)) return lastLight;
-    try { const sv = root.localStorage?.getItem?.(LL_KEY); if (LP.has(sv)) { lastLight = sv; return sv; } } catch {}
-    return 'terracotta';
+  const readPr = () => {
+    try { const sv = root.localStorage?.getItem?.(PR_KEY); if (PRESETS.has(sv)) return sv; } catch {}
+    return '';
   };
-  const saveLL = (p) => { if (!LP.has(p)) return; lastLight = p; try { root.localStorage?.setItem?.(LL_KEY, p); } catch {} };
+  const savePr = (p) => { if (!PRESETS.has(p)) return; try { root.localStorage?.setItem?.(PR_KEY, p); } catch {} };
   const patchSet = (entries) => {
     if (typeof root.__agPrismSetting !== 'function') return false;
     try { root.__agPrismSetting(JSON.stringify({ action: 'patch-batch', entries })); return true; } catch { return false; }
@@ -188,8 +189,8 @@
 
   function applyPreset(doc, np, meta = null) {
     if (destroyed || !PRESETS.has(np)) return false;
-    saveLL(np);
-    const sp = meta?.syncPolarity !== false, tp = sp ? (P_POL[np] || polarity) : polarity;
+    savePr(np);
+    const sp = meta?.syncPolarity === true, tp = sp ? (P_POL[np] || polarity) : polarity;
     if (pendingTimer) { ct(pendingTimer); pendingTimer = 0; }
     pendingPreset = null;
     if (sp) {
@@ -239,25 +240,25 @@
     if (!sessionMasthead && typeof m.createSessionMastheadController === 'function') sessionMasthead = m.createSessionMastheadController(doc, { isSuspended: isS, getPolarity: gp, onSwarmCountChange: syncSw });
 
     if (obs.size === 0 && typeof root.MutationObserver === 'function') {
-      const isIgn = (n) => !n || n.nodeType !== 1 || mtOf(n, '[data-ag-prism-theme-pack-owned="1"],[data-testid*="overlay-scrollbar"]');
-      const isMenuN = (n) => !!(n && !(mtOf(n, S_ST) || qsOf(n, '[role="dialog"],[role="alertdialog"],[data-testid="settings-main-scroller"]')) && (mtOf(n, S_MENU) || qsOf(n, '[role="menu"],[data-testid*="context-menu"],.ag-cs-ctx-menu,.ag-prism-part-popup')));
+      const hit = (n, s) => mtOf(n, s) || qsOf(n, s);
+      const isIgn = (n) => !n || n.nodeType !== 1 || mtOf(n, IGN_SEL);
+      const isMenuN = (n) => !!(n && !hit(n, S_ST) && hit(n, S_MENU));
       const routeNode = (an) => {
         if (isIgn(an)) return 0;
         if (mtOf(an, '.agy-home')) return Z_HOME | Z_CP | Z_SB;
         if (mtOf(an, '[data-testid="conversation-view"]')) return Z_CV | Z_CP | Z_OV;
-        if (mtOf(an, S_ST) || qsOf(an, '[data-testid="settings-main-scroller"]')) return Z_ST;
-        if (mtOf(an, S_OV) || qsOf(an, '[data-testid="overview-panel"],[data-side-panel-body]')) {
+        if (hit(an, S_ST)) return Z_ST;
+        if (hit(an, S_OV)) {
           let m = Z_OV;
-          if (mtOf(an, S_CP) || qsOf(an, '#ag-prism-pulse-bar,[data-ag-prism-pulse-bar],[data-testid="subagent-tab-composer"],#antigravity\\.agentSidePanelInputBox')) m |= Z_CP;
-          if (mtOf(an, S_CV) || qsOf(an, '[data-testid="subagent-tab-conversation"],[data-testid="conversation-view"]')) m |= Z_CV;
+          if (mtOf(an, S_CP) || qsOf(an, CP_IN)) m |= Z_CP;
+          if (hit(an, S_CV)) m |= Z_CV;
           return m;
         }
-        if (mtOf(an, S_SB) || qsOf(an, '[data-hover-card-popup],[data-radix-popper-content-wrapper]')) return Z_SB;
+        if (hit(an, S_SB)) return Z_SB;
         return zoneOf(an, doc);
       };
       const mountHomeNow = (node) => {
-        if (!node || isIgn(node)) return false;
-        if (!mtOf(node, '.agy-home') && !qsOf(node, '.agy-home')) return false;
+        if (!node || isIgn(node) || !hit(node, '.agy-home')) return false;
         if (typeof root.queueMicrotask === 'function') {
           root.queueMicrotask(() => { if (!destroyed && homeStage) { homeStage.setPolarity?.(polarity); homeStage.syncVisibility?.(); } });
         }
@@ -268,7 +269,7 @@
         for (let j = 0; j < nodes.length; j += 1) {
           const rn = nodes[j];
           if (!rn || rn.nodeType !== 1 || isIgn(rn)) continue;
-          if (mtOf(rn, '.agy-home') || qsOf(rn, '.agy-home')) {
+          if (hit(rn, '.agy-home')) {
             try { homeStage.syncVisibility?.(); } catch {}
             return true;
           }
@@ -284,7 +285,7 @@
         };
         for (let i = 0; i < muts.length; i += 1) {
           const mt = muts[i], t = mt.target, adds = mt.addedNodes, rems = mt.removedNodes;
-          if (!t || t.nodeType !== 1 || clOf(t, '[data-ag-prism-theme-pack-owned="1"],[data-testid*="overlay-scrollbar"]')) continue;
+          if (!t || t.nodeType !== 1 || clOf(t, IGN_SEL)) continue;
           if (t === de(doc)) {
             if (mt.attributeName === 'data-ag-cs-win-blur') { setPause(doc); continue; }
             if (mt.attributeName === 'data-has-browser-hole') { mk |= Z_HOME; continue; }
@@ -314,7 +315,7 @@
             if (bz) mk |= bz;
             continue;
           }
-          if (mt.type === 'attributes' && (mt.attributeName === 'class' || mt.attributeName === 'style') && clOf(t, '[data-testid="conversation-list-sidebar"]') && !mtOf(t, 'button,a,[role="button"],[data-testid*="conversation-row"],[data-testid*="project-header"],.ag-prism-part-conv-row')) continue;
+          if (mt.type === 'attributes' && (mt.attributeName === 'class' || mt.attributeName === 'style') && clOf(t, S_CList) && !mtOf(t, 'button,a,[role="button"],[data-testid*="conversation-row"],[data-testid*="project-header"],.ag-prism-part-conv-row')) continue;
           if (mt.type === 'childList' && (adds?.length || rems?.length)) {
             let real = false;
             if (adds?.length) { for (let j = 0; j < adds.length && j < 8; j += 1) if (!isIgn(adds[j])) { real = true; break; } }
@@ -333,7 +334,7 @@
           }
           if (!z) { if (mt.attributeName === 'disabled') z = Z_CP; else continue; }
           if (mt.type === 'childList') {
-            const inSb = z === Z_SB ? clOf(t, '[data-testid="conversation-list-sidebar"]') : null;
+            const inSb = z === Z_SB ? clOf(t, S_CList) : null;
             if (inSb) {
               if (adds?.length) {
                 for (let j = 0; j < adds.length && j < 6; j += 1) {
@@ -377,13 +378,9 @@
           sa(de(doc), 'data-ag-borealis-polarity', np);
           return;
         }
-        let pr = '';
-        if (np === 'dark' && preset !== 'deep_night') { saveLL(preset); pr = 'deep_night'; }
-        else if (np === 'light' && preset === 'deep_night') pr = readLL();
-        const tp = pr || preset;
+        const tp = preset || readPr() || (np === 'dark' ? 'deep_night' : 'terracotta');
         polLock.preset = tp;
         commitPresetVisuals(doc, tp, np, true);
-        if (pr) patchSet({ borealisHomePreset: pr });
       };
       const addL = (tg, nm, fn, cap) => { if (typeof tg?.addEventListener === 'function') { tg.addEventListener(nm, fn, cap); lsns.push([tg, nm, fn, cap]); } };
       addL(doc, 'visibilitychange', onP); addL(doc, 'click', onTog, true);
@@ -410,9 +407,10 @@
     if (destroyed) return { ok: false, status: 'destroyed' };
     const doc = root.document, h = de(doc);
     if (polLock && (now() >= polLock.until || (cfg.themeOverride && cfg.themeOverride === polLock.pol))) polLock = null;
-    let pr = PRESETS.has(cfg.borealisHomePreset) ? cfg.borealisHomePreset : preset || 'terracotta';
+    const initPol = getPol(doc, cfg);
+    let pr = PRESETS.has(cfg.borealisHomePreset) ? cfg.borealisHomePreset : (readPr() || preset || (initPol === 'dark' ? 'deep_night' : 'terracotta'));
     if (polLock && now() < polLock.until && polLock.preset && cfg.themeOverride && cfg.themeOverride !== polLock.pol) pr = polLock.preset;
-    saveLL(pr); preset = pr;
+    savePr(pr); preset = pr;
     motionOff = cfg.motionLevel === 'off' || cfg.performanceMode === true || cfg.performanceMode === 'performance';
     config = { ...cfg, borealisHomePreset: pr };
     if (!h) return { ok: false, status: 'no-document' };

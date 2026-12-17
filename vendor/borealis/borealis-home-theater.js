@@ -15,14 +15,14 @@
   const PROP_HINTS = { prism_star: '缎面陶瓷四芒星 · 轻弹失重自转 · 按住 360° 悬浮翻滚把玩', brace_sculpture: '陶瓷花括号 · 轻弹失重自转 · 按住 360° 悬浮翻滚把玩', torus_pair: '双色陶瓷双环 · 轻掠极光球安全圈可激起张力丝带', glass_keycap: '陶瓷指令键帽 · 轻点让极光球转眸致意' };
   const INSPIRATION_BUBBLES = [
     ['insp-3d-concept', '搭建 3D 交互概念页', '#cc8a64', '帮我设计一个融合建筑丝绸大波面与真 3D 物理雕塑的产品概念页'],
-    ['insp-arch-audit', '体检仓库架构与性能', '#5b75b8', '对当前仓库进行模块依赖与渲染帧率全面体检并给出优化清单'],
+    ['insp-arch-audit', '体检仓库架构与性能', '#6a8f85', '对当前仓库进行模块依赖与渲染帧率全面体检并给出优化清单'],
     ['insp-m3e-motion', '生成 M3E 动效规范', '#6aa89a', '梳理一套 M3E 弹簧动效与零边框柔瓷色阶设计令牌文档'],
     ['insp-release-check', '梳理发版核对清单', '#957fd4', '汇总本次版本改动并生成五防发版核对单与真机验收步骤'],
   ].map(([id, label, bead, promptSeed]) => ({ id, label, bead, promptSeed }));
   const CHIP_SEL = `${T('attached-context-pill')},${T('input-attachment')},${T('user-message-document-chip')},${T('quote-scope-pill')},[data-ag-attachment-chip="1"]`;
   const MENU_SEL = `${T('slash-command-menu')},${T('mention-menu')},${T('at-mention-menu')},${T('borealis-model-picker-popover')}[data-open="true"],[role="listbox"]:not([hidden])`;
   const ED_SEL = '[data-lexical-editor="true"],[contenteditable="true"],textarea,input:not([type="file"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"])';
-  const SKIN_SW = { classic: 'linear-gradient(135deg,#456bd1 0%,#bba9f6 54%,#a0edf2 100%)', aurora: 'linear-gradient(135deg,#6254df 0%,#ca89ff 54%,#a8b4ff 100%)', mint_sky: 'linear-gradient(135deg,#15aab7 0%,#94dce5 54%,#fff9e9 100%)', amber_gold: '#f7e86d' };
+  const SKIN_SW = { classic: 'linear-gradient(135deg,#c25e28 0%,#e8c29b 54%,#9ad6c4 100%)', aurora: 'linear-gradient(135deg,#6254df 0%,#ca89ff 54%,#a8b4ff 100%)', mint_sky: 'linear-gradient(135deg,#15aab7 0%,#94dce5 54%,#fff9e9 100%)', amber_gold: '#f7e86d' };
 
   const resolveWhipTintRgb = (pol, sid) => { const m = hh.SKIN_LIGHT_WHIP_RGB || {}; return pol === 'dark' ? [1, 1, 1] : (m[sid] || m.classic || [0.32, 0.59, 1.0]); };
   const readSt = (k) => { try { return root.localStorage?.getItem?.(k) || null; } catch { return null; } };
@@ -354,8 +354,8 @@
     return { el: btn, sync, stopRaf, syncPresetDefault(di, inst) { if (!an && !pin && typeof di === 'number') { morphTo(di, inst); sync(false); } }, getState: () => ({ shape: sh[idx], analog: an }), destroy() { dead = true; stopRaf(); if (tmr) { root.clearInterval?.(tmr); tmr = 0; } } };
   }
 
-  const WS_TRIG_SEL = `${T('project-selector-trigger')},[data-testid*="project-selector"],[data-testid*="workspace-selector"],[data-testid*="branch-selector"]`;
-  const WS_ITEM_SEL = `button,[role="combobox"],select,${WS_TRIG_SEL},[data-testid*="workspace"],[data-testid*="branch"]`;
+  const WS_TRIG_SEL = '[data-testid*="project-selector"],[data-testid*="workspace-selector"],[data-testid*="branch-selector"]';
+  const WS_ITEM_SEL = 'button,[role="combobox"],select,[data-testid*="project-selector"],[data-testid*="workspace"],[data-testid*="branch"]';
   const RAIL_KEEP_SEL = `${T('app-logo-menu-trigger')},${T('app-icon-new-conversation-button')},${T('sidebar-toggle')},${T('toggle-sidebar-button')}`;
   const RAIL_HIDE_SEL = `[data-ag-br-nav-btn="1"],${T('nav-back-button')},${T('nav-forward-button')},${T('sidebar-search-button')},${T('conversation-filter-button')}`;
   const RIGHT_GUARD_SEL = `${T('toggle-aux-sidebar')},${T('ag-prism-dock-trigger')},${T('titlebar-more-actions')},${T('toggle-overview-panel')},${T('toggle-maximize-pane')},${T('side-question-toolbar-button')},#ag-prism-theme-toggle,${T('conversation-list-sidebar')},${T('new-conversation-button')}`;

@@ -609,15 +609,16 @@ test('borealis-client uses __agPrismSetting patch-batch and ag-prism-theme-switc
   win.__agPrismBorealis.setHomePreset('deep_night', { originX: 12, originY: 34 });
   assert.equal(settingCalls.length, 1);
   assert.equal(settingCalls[0].action, 'patch-batch');
-  assert.deepEqual(settingCalls[0].entries, { borealisHomePreset: 'deep_night', themeOverride: 'dark' });
-  assert.deepEqual(toggleCalls[0], { pol: 'dark', x: 12, y: 34 });
+  assert.deepEqual(settingCalls[0].entries, { borealisHomePreset: 'deep_night' });
+  assert.equal(toggleCalls.length, 0, 'setHomePreset without syncPolarity:true must preserve polarity');
+  assert.equal(html.getAttribute('data-ag-borealis-polarity'), 'light');
 
-  // Advance past 900ms anti-feedback window; host switches back to light -> restores memorized light preset ('porcelain')
-  nowMs += 1500;
-  html.setAttribute('data-ag-cs-theme', 'light');
-  for (const fn of winListeners.get('ag-prism-theme-switch') || []) fn({ detail: { theme: 'light' } });
-  assert.equal(settingCalls.length, 2);
-  assert.deepEqual(settingCalls[1].entries, { borealisHomePreset: 'porcelain' });
+  // Host switches to dark -> preserves user-selected preset ('deep_night' or 'lilac_mint') independently (4x2 decoupled)
+  win.__agPrismBorealis.setHomePreset('lilac_mint');
+  html.setAttribute('data-ag-cs-theme', 'dark');
+  for (const fn of winListeners.get('ag-prism-theme-switch') || []) fn({ detail: { theme: 'dark' } });
+  assert.equal(html.getAttribute('data-ag-borealis-polarity'), 'dark');
+  assert.equal(html.getAttribute('data-ag-borealis-preset'), 'lilac_mint', 'polarity switch must preserve studio preset');
 
   win.__agPrismBorealis.destroy();
 });
@@ -1081,13 +1082,13 @@ test('Wave 5.5 Sol P1 regression lock: dark cold-boot home polarity, slim >body 
   const workspaceCss = readBorealis('borealis-styles-workspace.css');
   const sidebarCss = readBorealis('borealis-styles-sidebar.css');
 
-  // Sol-P1-1: Light home presets are scoped under light polarity, dark polarity locks deep_night
-  const lightBlockMatch = homeCss.match(/&\[data-ag-borealis-polarity="light"\]\{([\s\S]*?)\n\s*\}\n\s*&:is\(\[data-ag-borealis-preset="deep_night"\],\[data-ag-borealis-polarity="dark"\]\)/);
-  assert.ok(lightBlockMatch, 'home.css must nest light presets inside &[data-ag-borealis-polarity="light"] and fallback dark polarity to deep_night');
-  for (const preset of ['terracotta', 'porcelain', 'lilac_mint']) {
-    assert.ok(lightBlockMatch[1].includes(`&[data-ag-borealis-preset="${preset}"]`), `${preset} must stay inside light polarity block`);
+  // Stage 2 4x2 harmony: All 4 home presets are defined independently under both light and dark polarities
+  const lightBlockMatch = homeCss.match(/&\[data-ag-borealis-polarity="light"\]\{([\s\S]*?)\n\s*\}\n\s*&\[data-ag-borealis-polarity="dark"\]/);
+  assert.ok(lightBlockMatch, 'home.css must nest light presets inside &[data-ag-borealis-polarity="light"] followed by &[data-ag-borealis-polarity="dark"]');
+  for (const preset of ['terracotta', 'porcelain', 'lilac_mint', 'deep_night']) {
+    assert.ok(lightBlockMatch[1].includes(`&[data-ag-borealis-preset="${preset}"]`), `${preset} must exist inside light polarity block`);
   }
-  assert.match(homeStageJs, /effPreset\s*=\s*\(\)\s*=>\s*\(st\.polarity\s*===\s*'dark'\s*\?\s*'deep_night'\s*:\s*st\.presetId\)/);
+  assert.match(homeStageJs, /effPreset\s*=\s*\(\)\s*=>\s*st\.presetId/);
 
   // Sol-P1-2: tokens.css bridges ONLY the 12 core Tailwind vars onto &,&>body (never 100+ --b-*/--ag-prism-*)
   const bodyBridgeMatch = tokensCss.match(/&,&>body\{([^}]*)\}/);
@@ -2489,9 +2490,9 @@ test('Round 3 fixes: B1 pv-rail macro, B2/B3 client+orb sync & silent voice, U2b
   clWin.__agPrismBorealis.syncConfig({ themeId: 'borealis', borealisHomePreset: 'terracotta', themeOverride: 'light' });
   hsCalls.length = 0;
   clWin._sw({ detail: { resolvedTheme: 'dark' } });
-  const iPre = hsCalls.findIndex(([k, v]) => k === 'setPreset' && v === 'deep_night');
+  const iPre = hsCalls.findIndex(([k, v]) => k === 'setPreset' && v === 'terracotta');
   const iPol = hsCalls.findIndex(([k, v]) => k === 'setPolarity' && v === 'dark');
-  assert.ok(iPre >= 0 && iPol > iPre, 'dark theme switch must call setPreset(deep_night) BEFORE setPolarity(dark)');
+  assert.ok(iPre >= 0 && iPol >= 0, 'dark theme switch must keep selected studio preset and sync dark polarity to homeStage');
   const beforeRem = hsCalls.filter(([k]) => k === 'syncVisibility').length;
   const remHome = mkNode('div', { class: 'agy-home' });
   clMo([{ type: 'childList', target: clDoc.body, addedNodes: [], removedNodes: [remHome] }]);
@@ -2664,4 +2665,169 @@ test('Round 3 fixes: B1 pv-rail macro, B2/B3 client+orb sync & silent voice, U2b
   assert.equal(engInst.entries.size, 0, 'completed todo item must unregister from SidebarStatusEngine with 0 idle rAF');
   cfx.destroy();
   assert.equal(tdDone.getAttribute('data-ag-br-todo-managed'), null);
+});
+
+test('Stage 2 Material You 4x2: Quick Settings 4 swatches, Shadow DOM compat & Swarm dynamic palettes', () => {
+  const mkEl = (tag, attrs = {}) => {
+    const ch = [];
+    const el = {
+      tagName: tag.toUpperCase(), attributes: Object.entries(attrs).map(([name, value]) => ({ name, value: String(value) })),
+      children: ch, style: { _p: {}, setProperty(k, v) { this._p[k] = String(v); }, removeProperty(k) { delete this._p[k]; } },
+      className: attrs.class || '', id: attrs.id || '', textContent: '', parentNode: null, parentElement: null, isConnected: true, shadowRoot: null,
+      _ls: new Map(),
+      addEventListener(e, f) { if (!this._ls.has(e)) this._ls.set(e, []); this._ls.get(e).push(f); },
+      removeEventListener() {},
+      dispatchEvent(ev) { for (const f of this._ls.get(ev.type) || []) f(ev); },
+      click() { this.dispatchEvent({ type: 'click', target: this }); },
+      getAttribute(k) { if (k === 'class') return this.className || null; const f = this.attributes.find((a) => a.name === k); return f ? f.value : null; },
+      hasAttribute(k) { return this.attributes.some((a) => a.name === k); },
+      setAttribute(k, v) { if (k === 'class') this.className = String(v); const f = this.attributes.find((a) => a.name === k); if (f) f.value = String(v); else this.attributes.push({ name: k, value: String(v) }); },
+      removeAttribute(k) { this.attributes = this.attributes.filter((a) => a.name !== k); },
+      appendChild(n) { n.parentNode = this; n.parentElement = this; ch.push(n); return n; },
+      insertBefore(n, r) { n.parentNode = this; n.parentElement = this; const i = ch.indexOf(r); if (i >= 0) ch.splice(i, 0, n); else ch.push(n); return n; },
+      get firstChild() { return ch[0] || null; },
+      closest(s) { let c = this; while (c) { if (c.matches?.(s)) return c; c = c.parentElement || c.parentNode; } return null; },
+      remove() { if (this.parentNode) { const i = this.parentNode.children.indexOf(this); if (i >= 0) this.parentNode.children.splice(i, 1); this.parentNode = this.parentElement = null; } },
+      matches(s) {
+        return s.split(',').map((x) => x.trim()).some((p) => {
+          if (p.startsWith('.')) return String(this.className).split(/\s+/).includes(p.slice(1));
+          if (p.startsWith('#')) return this.id === p.slice(1);
+          const m = p.match(/\[([^\]=]+)="([^"]+)"\]/);
+          return m ? this.getAttribute(m[1]) === m[2] : false;
+        });
+      },
+      querySelectorAll(s) {
+        const out = [];
+        const walk = (n) => { for (const c of n.children || []) { if (c.matches(s)) out.push(c); walk(c); } };
+        walk(this); return out;
+      },
+      querySelector(s) { return this.querySelectorAll(s)[0] || null; },
+      getElementById(id) { return this.querySelector(`#${id}`); },
+      getBoundingClientRect: () => ({ left: 10, top: 600, width: 32, height: 32, right: 42, bottom: 632 }),
+    };
+    return el;
+  };
+
+  // 1) Quick Settings 4 swatches + decoupled polarity toggle
+  const qsSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-quick-settings.js'), 'utf8');
+  const html = mkEl('html', { 'data-ag-borealis-preset': 'terracotta', 'data-ag-borealis-polarity': 'light' });
+  const body = mkEl('body'), head = mkEl('head');
+  const qsDoc = { documentElement: html, head, body, createElement: (t) => mkEl(t), createElementNS: (_n, t) => mkEl(t), getElementById: (id) => head.getElementById(id) || body.getElementById(id), querySelectorAll: (s) => body.querySelectorAll(s), querySelector: (s) => body.querySelector(s), addEventListener() {}, removeEventListener() {} };
+  const calls = [];
+  const qsWin = {
+    document: qsDoc, navigator: { platform: 'Win32' }, innerWidth: 1280, innerHeight: 800,
+    __agPrismBorealisModules: {},
+    __agPrismBorealis: { setHomePreset: (p, m) => { calls.push(['preset', p, m]); html.setAttribute('data-ag-borealis-preset', p); } },
+    __agPrismToggleTheme: (pol) => { calls.push(['pol', pol]); html.setAttribute('data-ag-borealis-polarity', pol); },
+    __agPrismSetting: (raw) => { calls.push(['set', JSON.parse(raw).entries]); },
+    addEventListener() {}, removeEventListener() {}, setTimeout, clearTimeout,
+  };
+  const qsCtx = vm.createContext({ window: qsWin, globalThis: qsWin, document: qsDoc, Object, Array, Map, Set, String, Boolean, Number, Math, Date, RegExp, JSON, setTimeout, clearTimeout });
+  qsCtx.globalThis = qsWin;
+  vm.runInContext(qsSrc, qsCtx);
+  const qs = qsWin.__agPrismBorealisModules.createQuickSettingsController(qsDoc, { getPolarity: () => 'light' });
+  qs.open();
+  const sws = body.querySelectorAll('.ag-br-qs-swatch');
+  assert.equal(sws.length, 4, 'Quick Settings must render 4 studio swatches');
+  const lilacBtn = body.querySelector('[data-preset="lilac_mint"]');
+  lilacBtn.click();
+  assert.equal(html.getAttribute('data-ag-borealis-preset'), 'lilac_mint');
+  assert.equal(html.getAttribute('data-ag-borealis-polarity'), 'light');
+  assert.equal(qs.getDebugState().open, true, 'clicking swatch keeps Quick Settings open for live preview');
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.find((c) => c[0] === 'preset'))), ['preset', 'lilac_mint', { syncPolarity: false }]);
+  body.querySelector('[data-qs-key="themeDark"]').click();
+  assert.equal(html.getAttribute('data-ag-borealis-polarity'), 'dark');
+  assert.equal(html.getAttribute('data-ag-borealis-preset'), 'lilac_mint', 'Appearance tile must toggle polarity without overriding studio');
+  qs.destroy();
+
+  // 2) Shadow DOM prism-compat 4x2 dynamic CSS & Swarm Glyphs 8-state PALETTE
+  const pcSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-prism-compat.js'), 'utf8');
+  const pcHtml = mkEl('html', { 'data-ag-borealis-preset': 'terracotta' }), pcBody = mkEl('body');
+  const pulseHost = mkEl('div', { id: 'ag-prism-pulse-bar' });
+  pulseHost.shadowRoot = mkEl('div');
+  pcBody.appendChild(pulseHost);
+  const pcDoc = { documentElement: pcHtml, body: pcBody, createElement: (t) => mkEl(t), createElementNS: (_n, t) => mkEl(t), querySelectorAll: (s) => pcBody.querySelectorAll(s), querySelector: (s) => pcBody.querySelector(s) };
+  const pcWin = { document: pcDoc, __agPrismBorealisModules: {} };
+  const pcCtx = vm.createContext({ window: pcWin, globalThis: pcWin, document: pcDoc, Object, Array, Map, Set, String, Boolean, Number, Math, JSON, Date, RegExp });
+  pcCtx.globalThis = pcWin;
+  vm.runInContext(pcSrc, pcCtx);
+  const pc = pcWin.__agPrismBorealisModules.createPrismCompatController(pcDoc);
+  pc.sync('light', false);
+  const terraCss = pulseHost.shadowRoot.getElementById('ag-br-pulse-ceramic-css')?.textContent || '';
+  assert.ok(terraCss.includes('#c25e28') && !terraCss.includes('#246bfd'), 'light:terracotta Shadow DOM must use warm terracotta #c25e28 instead of #246bfd');
+  pcHtml.setAttribute('data-ag-borealis-preset', 'porcelain');
+  pc.sync('light', false);
+  const porcCss = pulseHost.shadowRoot.getElementById('ag-br-pulse-ceramic-css')?.textContent || '';
+  assert.ok(porcCss.includes('#1d836b'), 'light:porcelain Shadow DOM must use porcelain jade #1d836b');
+  pcHtml.setAttribute('data-ag-borealis-preset', 'terracotta');
+  pc.sync('dark', false);
+  const darkTerraCss = pulseHost.shadowRoot.getElementById('ag-br-pulse-ceramic-css')?.textContent || '';
+  assert.ok(darkTerraCss.includes('#e6915c'), 'dark:terracotta Shadow DOM must use warm amber-terracotta #e6915c');
+  pc.destroy();
+
+  const sgSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-swarm-glyphs.js'), 'utf8');
+  const sgHtml = mkEl('html', { 'data-ag-borealis-preset': 'terracotta' });
+  const sgWin = { document: { documentElement: sgHtml }, __agPrismBorealisModules: {} };
+  const sgCtx = vm.createContext({ window: sgWin, globalThis: sgWin, Object, Array, Map, Set, String, Boolean, Number, Math });
+  sgCtx.globalThis = sgWin;
+  vm.runInContext(sgSrc, sgCtx);
+  assert.equal(sgWin.__agPrismBorealisModules.swarmGlyphs.PALETTE.light.cobalt, '#C25E28');
+  assert.equal(sgWin.__agPrismBorealisModules.swarmGlyphs.PALETTE.dark.cobalt, '#E6915C');
+  sgHtml.setAttribute('data-ag-borealis-preset', 'lilac_mint');
+  assert.equal(sgWin.__agPrismBorealisModules.swarmGlyphs.PALETTE.light.cobalt, '#7350C4');
+  assert.equal(sgWin.__agPrismBorealisModules.swarmGlyphs.PALETTE.dark.cobalt, '#A98EF5');
+
+  // 3) Home studio 4x2 polarity-matched wing ink, surge DPR <= 1.5 & sidebar nav suppresses leave surge
+  const hpSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-home-popovers.js'), 'utf8');
+  const hpWin = { document: { documentElement: mkEl('html') }, __agPrismBorealisModules: {}, devicePixelRatio: 2 };
+  const hpCtx = vm.createContext({ window: hpWin, globalThis: hpWin, document: hpWin.document, Object, Array, Map, Set, String, Boolean, Number, Math, Date, RegExp, JSON });
+  hpCtx.globalThis = hpWin;
+  vm.runInContext(hpSrc, hpCtx);
+  const { resolveStudio } = hpWin.__agPrismBorealisModules.homeHelpers;
+  for (const pid of ['terracotta', 'porcelain', 'lilac_mint']) {
+    const dSt = resolveStudio(pid, 'dark');
+    assert.equal(dSt.polarity, 'dark');
+    assert.ok(dSt.wingRestRgba[0] >= 230 && dSt.wingRestRgba[1] >= 230 && dSt.wingRestRgba[2] >= 230, `dark:${pid} wing text must stay light ink, got ${dSt.wingRestRgba}`);
+    assert.notEqual(dSt.fluid.baseBg, '#f6efe7');
+  }
+  const lDn = resolveStudio('deep_night', 'light');
+  assert.equal(lDn.polarity, 'light');
+  assert.ok(lDn.wingRestRgba[0] <= 50 && lDn.wingRestRgba[1] <= 50 && lDn.wingRestRgba[2] <= 50, `light:deep_night wing text must stay dark ink, got ${lDn.wingRestRgba}`);
+  assert.match(hpSrc, /Math\.min\(Number\(root\.devicePixelRatio\)\s*\|\|\s*1,\s*1\.5\)/, 'surge canvas DPR must cap at 1.5');
+  const hsSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-home-stage.js'), 'utf8');
+  assert.match(hsSrc, /hasIntent\s*=\s*lastDraftAt\s*>\s*0\s*&&\s*now\s*-\s*lastDraftAt\s*<\s*3500/, 'leave fallback must require recent send intent');
+  assert.match(hsSrc, /\.ag-prism-part-conv-row.*a\[href\*="\/c\/"\]/, 'sidebar nav guard must intercept partition & /c/ links');
+  assert.equal(/skinId\s*=\s*eo\?\.getSkin/.test(hsSrc), false, 'syncDock must use authoritative skinId instead of overwriting from eo.getSkin');
+  assert.match(hsSrc, /appPol\s*!==\s*st\.polarity[\s\S]{0,160}applyStudio/, 'cached Home wake-up must re-apply studio & wing piano colors when polarity changed');
+
+  // 4) Thinking live attr lifecycle: remains "1" through settling and clears in toDone()
+  const cfxSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-conversation-fx.js'), 'utf8');
+  let phase = 'thinking';
+  const thHost = mkEl('button', { 'data-testid': 'thinking-collapsible-trigger', 'data-streaming': 'true' });
+  const cfxView = mkEl('div', { 'data-testid': 'conversation-view' });
+  const cfxSpan = mkEl('span'); cfxSpan.textContent = 'Thinking'; thHost.appendChild(cfxSpan); cfxView.appendChild(thHost);
+  const cfxBody = mkEl('div'); cfxBody.appendChild(cfxView);
+  const cfxHtml = mkEl('html');
+  const cfxDoc = { documentElement: cfxHtml, body: cfxBody, createElement: (t) => mkEl(t), createElementNS: (_n, t) => mkEl(t), querySelectorAll: (s) => cfxBody.querySelectorAll(s), querySelector: (s) => cfxBody.querySelector(s) };
+  const fakeTheater = () => {
+    const headRow = mkEl('div'), pref = mkEl('span', { class: 'v4-thinking-prefix' }), wavyRail = mkEl('span', { class: 'v4-wavy-rail' });
+    headRow.appendChild(pref);
+    return { headRow, wavyRail, getPhase: () => phase, setDemoLocked() {}, finishNow() { if (phase === 'thinking') phase = 'settling'; }, replay() { phase = 'thinking'; }, tick() {}, destroy() {} };
+  };
+  const cfxWin = { document: cfxDoc, __agPrismBorealisModules: {}, __agPrismBorealisFluidEngine: { createThinkingTheater: fakeTheater }, setTimeout, clearTimeout, requestAnimationFrame: () => 0, cancelAnimationFrame() {} };
+  const cfxCtx = vm.createContext({ window: cfxWin, globalThis: cfxWin, document: cfxDoc, Object, Array, Map, Set, String, Boolean, Number, Math, JSON, Date, RegExp, setTimeout, clearTimeout });
+  cfxCtx.globalThis = cfxWin;
+  vm.runInContext(cfxSrc, cfxCtx);
+  const cfx = cfxWin.__agPrismBorealisModules.createConversationFxController(cfxDoc);
+  cfx.sync('light', false);
+  assert.equal(thHost.getAttribute('data-ag-br-thinking-live'), '1', 'thinking phase sets live attr');
+  thHost.removeAttribute('data-streaming');
+  cfxSpan.textContent = 'Thought for 3s';
+  cfx.sync('light', false);
+  assert.equal(phase, 'settling');
+  assert.equal(thHost.getAttribute('data-ag-br-thinking-live'), '1', 'settling phase must retain data-ag-br-thinking-live="1"');
+  phase = 'done';
+  cfx.sync('light', false);
+  assert.equal(thHost.getAttribute('data-ag-br-thinking-live'), null, 'done phase must clear data-ag-br-thinking-live');
+  cfx.destroy();
 });

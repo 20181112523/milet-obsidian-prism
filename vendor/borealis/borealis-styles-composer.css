@@ -2,26 +2,23 @@
 html[data-ag-theme-id="borealis"]:not(#_):not(#_){
 --cP:translate(-50%,-50%);--t1:.15s var(--b-eo);--s38:.38s var(--b-sp);--cb:cubic-bezier(.22,1,.36,1);
 --ct:background-color var(--t1),color var(--t1),transform .22s var(--b-sp);--cma:ag-br-menu-in .24s var(--b-sp) both;
---cmh:#353842;--cmi:#eceef4;--cci:#b2b7c4;
+--cmh:var(--b-hv);--cmi:var(--b-i1);--cci:var(--b-i2);
 --csw:0 16px 38px -10px #00000080,0 3px 10px -2px #00000047;
 --cswh:0 19px 44px -10px #0000008f,0 4px 12px -2px #00000052;
 --cswf:0 24px 54px -12px #0000009e,0 5px 14px -3px #0000005c;
---crp:#5b9bff21;--ag-br-comp-drag-bg:#1e2636;--ag-br-comp-drag-dash:#8ab8ff70;
+--crp:var(--b-as);--ag-br-comp-drag-bg:var(--b-sb);--ag-br-comp-drag-dash:var(--b-ab);
 --cmsh:0 18px 44px -10px #0000008f,0 4px 12px -2px #0000004d;
---cmrh:#ffffff0c;--cmkb:#5b9bff1c;--ceid:#28282d;--ceab:#e8eaee;--ceai:#141416;
---cbt:#ffffff17;--cba:#d8dbe2;--csb:#1e2636;--csi:#b9d3ff;--cab:#eceef2;--cai:#141518;
---cvb:#292c35;--cvs:inset 0 0 0 1px #ffffff17,0 2px 6px #00000047;--cvi:#d8dde8
+--cmrh:#ffffff0c;--cmkb:var(--b-as);--ceid:var(--b-hi);--ceab:var(--b-i1);--ceai:var(--b-pf);
+--cbt:#ffffff17;--cba:var(--b-ib);--csb:var(--b-cb);--csi:var(--b-sai);--cab:var(--b-i1);--cai:var(--b-pf);
+--cvb:var(--b-hv);--cvs:inset 0 0 0 1px #ffffff17,0 2px 6px #00000047;--cvi:var(--b-ib)
 }
 html[data-ag-theme-id="borealis"]:is([data-ag-borealis-polarity="light"],[data-ag-cs-theme="light"],.theme-light):not(#_):not(#_){
---cmh:#e3e2dc;--cmi:#1f1e1c;--cci:#4a4844;
 --csw:0 14px 36px -10px #1f1e1c21,0 3px 10px -2px #1f1e1c0f;
 --cswh:0 17px 42px -10px #1f1e1c28,0 4px 12px -2px #1f1e1c12;
 --cswf:0 22px 50px -12px #1f1e1c30,0 5px 14px -3px #1f1e1c15;
---crp:#2563eb18;--ag-br-comp-drag-bg:#e4edfe;--ag-br-comp-drag-dash:#2563eb61;
 --cmsh:0 16px 40px -10px #1f1e1c26,0 4px 12px -2px #1f1e1c10;
---cmrh:#1f1e1c0b;--cmkb:#2563eb13;--ceid:#eae9e3;--ceab:#1f1e1c;--ceai:#fff;
---cbt:#1f1e1c16;--cba:#33312e;--csb:#dce7fa;--csi:#153e99;--cab:#1f1e1c;--cai:#f7f6f3;
---cvb:#e5e3dc;--cvs:inset 0 0 0 1px #1f1e1c14,0 1px 3px #1f1e1c0f;--cvi:#3d3b37
+--cmrh:#1f1e1c0b;--cbt:#1f1e1c16;
+--cvs:inset 0 0 0 1px #1f1e1c14,0 1px 3px #1f1e1c0f
 }
 @keyframes ag-br-composer-send-recoil{0%,to{transform:scale(var(--ag-br-comp-scale,1))}28%{transform:translate(1px,.5px) scale(calc(var(--ag-br-comp-scale,1)*.993))}68%{transform:translateY(-.5px) scale(calc(var(--ag-br-comp-scale,1)*1.005))}}
 @keyframes ag-br-composer-attach-catch{0%,to{transform:scale(var(--ag-br-comp-scale,1))}32%{transform:translateY(1.5px) scale(calc(var(--ag-br-comp-scale,1)*.992),calc(var(--ag-br-comp-scale,1)*.986))}70%{transform:translateY(-.5px) scale(calc(var(--ag-br-comp-scale,1)*1.004),calc(var(--ag-br-comp-scale,1)*1.005))}}

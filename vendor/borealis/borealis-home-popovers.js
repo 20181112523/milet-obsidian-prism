@@ -25,10 +25,9 @@
   };
   const u = { OWNED, fin, T, qs, qsa, sa, ga, ra, sp, rect, clamp, pnow, rAF, cAF, fx, sT, addAll, mkNode, hasH, hasHole, hasMainHole, isMOff, bindTpSurge };
 
-  const PERIOD_LABELS = { '7d': '近 7 天', '30d': '近 30 天', '26w': '近 26 周' }, WEEKDAY_SHORT = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-  const WINDOW_5H_MS = 18e6, Q_CLAUDE_RE = /claude|anthropic|gpt|openai/i, Q_GEMINI_RE = /gemini|google|neon|carbon|hydrogen|argon|orchestrator|wtu/i;
+  const PERIOD_LABELS = { '7d': '近 7 天', '30d': '近 30 天', '26w': '近 26 周' }, WEEKDAY_SHORT = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'], WINDOW_5H_MS = 18e6;
   const isoDateOffset = (daysAgo, baseMs) => { const d = new Date((baseMs ?? Date.now()) - daysAgo * 864e5); return { iso: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, label: `${d.getMonth() + 1}月${d.getDate()}日`, dowMon0: (d.getDay() + 6) % 7 }; };
-  const formatTok = (n) => { const fn = mods.prismCompat?.formatCompactTokens; if (typeof fn === 'function') return fn(n) || '0'; return !fin(n) || n <= 0 ? '0' : n >= 1e6 ? `${(n / 1e6).toFixed(2).replace(/\.?0+$/, '')}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(Math.round(n)); };
+  const formatTok = (n) => mods.prismCompat?.formatCompactTokens?.(n) || (!fin(n) || n <= 0 ? '0' : String(Math.round(n)));
   const poolStatusLabel = (p) => (p == null ? '等待同步' : p >= 50 ? '充裕' : p >= 20 ? '适中' : '偏紧');
   const parseResetMsRaw = (raw) => (typeof raw === 'number' && fin(raw) ? (raw > 1e11 ? raw : raw * 1e3) : typeof raw === 'string' && raw.trim() ? (fin(Date.parse(raw)) ? Date.parse(raw) : NaN) : NaN);
   function parseEtaMs(etaText) {
@@ -37,25 +36,9 @@
     for (const [re, mul] of [[/(\d+)\s*d/i, 864e5], [/(\d+)\s*h/i, 36e5], [/(\d+)\s*m/i, 6e4]]) { const m = re.exec(s); if (m) { total += Number(m[1]) * mul; hit = true; } }
     return hit ? total : NaN;
   }
-  function findRawPoolReset5hMs(poolKey) {
-    let snap = null; try { snap = root.__agPrismTelemetry?.getLatestSnapshot?.() || null; } catch {}
-    if ((!snap || !Array.isArray(snap.groups)) && root.__agPrismMetricsLast?.values) {
-      let bestAt = -1;
-      try { for (const e of root.__agPrismMetricsLast.values()) { const s = e && typeof e === 'object' ? (e.snap || e) : null; if (!s || !Array.isArray(s.groups) || !s.groups.length) continue; const at = Number(e.at || s.at || 0); if (at >= bestAt) { bestAt = at; snap = s; } } } catch {}
-    }
-    if (!snap || !Array.isArray(snap.groups)) return NaN;
-    for (const g of snap.groups) {
-      if (!g || typeof g !== 'object') continue;
-      const txt = [g.id, g.groupId, g.name, g.label, g.displayName, g.description, g.windows?.['5h']?.id, g.fiveHour?.id].filter(Boolean).join(' ');
-      if ((Q_CLAUDE_RE.test(txt) ? 'partner' : Q_GEMINI_RE.test(txt) ? 'gemini' : 'other') !== poolKey) continue;
-      const b5 = g.windows?.['5h'] || g.fiveHour;
-      return !b5 || b5.available === false || b5.disabled ? NaN : parseResetMsRaw(b5.resetAt ?? b5.resetTime);
-    }
-    return NaN;
-  }
-  function resolve5hCountdownRatio(poolKey, q, h5Val) {
+  function resolve5hCountdownRatio(_poolKey, q, h5Val) {
     if (!q || h5Val == null) return { r: 0, ok: false };
-    const direct = parseResetMsRaw(q.resetAt5h ?? q.resetMs5h ?? q.resetAt), rawReset = fin(direct) ? direct : findRawPoolReset5hMs(poolKey);
+    const rawReset = parseResetMsRaw(q.resetAt5h ?? q.resetMs5h ?? q.resetAt);
     const remMs = fin(rawReset) ? Math.max(0, rawReset - Date.now()) : parseEtaMs(q.eta5h);
     return fin(remMs) ? { r: clamp(remMs / WINDOW_5H_MS, 0, 1), ok: true } : { r: 0, ok: false };
   }
@@ -175,17 +158,17 @@
       const usage = mods.prismCompat?.readRealUsageBreakdown?.() || null, gSpec = buildHeatmapSpecs(period, Date.now());
       const rn = (v) => (fin(Number(v)) ? Math.max(0, Number(v)) : 0);
       const pick = (o, a, b, c) => rn(o?.[a] ?? o?.[b] ?? o?.[c]);
-      const rmt = (v) => (typeof v === 'number' ? rn(v) : pick(v, 'total', 'totalTokens', 'tokens') || (pick(v, 'input', 'inputTokens') + pick(v, 'output', 'outputTokens') + pick(v, 'cacheRead', 'cacheReadTokens') + pick(v, 'cacheWrite', 'cacheWriteTokens')));
+      const sumT = (o) => pick(o, 'total', 'totalTokens', 'tokens') || (pick(o, 'input', 'inputTokens') + pick(o, 'output', 'outputTokens') + pick(o, 'cacheRead', 'cacheReadTokens') + pick(o, 'cacheWrite', 'cacheWriteTokens'));
+      const rmt = (v) => (typeof v === 'number' ? rn(v) : sumT(v));
       let wTok = 0, wIn = 0, wCr = 0, sumSes = 0, maxTok = 0, actDays = 0, hasIds = false;
       const sesSet = new Set(), mMap = new Map(), cData = [];
       const hasDaily = Boolean(usage?.dailyMap && typeof usage.dailyMap.get === 'function' && usage.dailyMap.size > 0);
       for (const spec of gSpec.cells) {
         const rec = (!spec.fut && hasDaily) ? (usage.dailyMap.get(spec.iso) || null) : null;
-        const inp = pick(rec, 'input', 'inputTokens'), out = pick(rec, 'output', 'outputTokens'), cr = pick(rec, 'cacheRead', 'cacheReadTokens'), cw = pick(rec, 'cacheWrite', 'cacheWriteTokens');
-        const tok = rec ? (pick(rec, 'total', 'tokens', 'totalTokens') || (inp + out + cr + cw)) : 0;
+        const inp = pick(rec, 'input', 'inputTokens'), cr = pick(rec, 'cacheRead', 'cacheReadTokens'), tok = rec ? sumT(rec) : 0;
         let ses = rn(rec?.sessions);
         if (rec?.sessionIds) {
-          hasIds = true; const ids = Array.isArray(rec.sessionIds) ? rec.sessionIds : (typeof rec.sessionIds[Symbol.iterator] === 'function' ? [...rec.sessionIds] : []);
+          hasIds = true; const ids = Array.isArray(rec.sessionIds) ? rec.sessionIds : (rec.sessionIds?.[Symbol.iterator] ? [...rec.sessionIds] : []);
           if (ids.length) ses = ids.length; for (const id of ids) sesSet.add(String(id));
         }
         if (rec?.models && typeof rec.models === 'object') {
@@ -291,12 +274,22 @@
     return { id, label, swatch, polarity, defaultSkin: dSkin, defaultClockShape: dClk, studioId: sid, propsEnv: sid, leftArchRotDeg: rot, baseBg: bg, leftArch: lArch, podiumColor: swatch, surgeM3E, surgeRim, rimTint, rimStrength, wingRestRgba: wRest, wingDyeRgb: wDye, fluid };
   };
   const PRESET_SPECS = {
-    terracotta: mkPreset('terracotta', '暖陶阳光', '#ee9b6b', 'classic', 0, 'terracotta', '#f6efe7', '#efd7b2', '#3a6fe6', [0.96, 0.72, 0.56], 0.36, [34, 26, 23, 0.98], [58, 111, 230], 0, 'rgba(255, 251, 245, 0.72)'),
+    terracotta: mkPreset('terracotta', '暖陶阳光', '#ee9b6b', 'classic', 0, 'terracotta', '#f6efe7', '#efd7b2', '#c25e28', [0.96, 0.72, 0.56], 0.36, [34, 26, 23, 0.98], [194, 94, 40], 0, 'rgba(255, 251, 245, 0.72)'),
     lilac_mint: mkPreset('lilac_mint', '晴空丁香', '#b399f4', 'mint_sky', 1, 'lilac', '#f3eefa', '#ecc8dd', '#1da9a0', [0.72, 0.66, 0.98], 0.34, [30, 23, 51, 0.98], [29, 169, 160], 0, 0, 24),
-    porcelain: mkPreset('porcelain', '冰霜薄荷', '#6acbae', 'classic', 2, 'mint', '#ecf7f2', '#eccdb8', '#3e78ea', [0.52, 0.86, 0.84], 0.34, [19, 43, 37, 0.98], [62, 120, 234]),
+    porcelain: mkPreset('porcelain', '冰霜薄荷', '#6acbae', 'classic', 2, 'mint', '#ecf7f2', '#eccdb8', '#1d836b', [0.52, 0.86, 0.84], 0.34, [19, 43, 37, 0.98], [29, 131, 107]),
     deep_night: mkPreset('deep_night', '深海极光夜', '#2654f0', 'mint_sky', 0, 'midnight', '#060810', '#113250', '#1ec2d6', [0.22, 0.54, 0.92], 0.26, [244, 247, 255, 0.98], [30, 194, 214], '#705cf2', 'rgba(190, 238, 255, 0.36)'),
   };
-  const resolveStudio = (id) => PRESET_SPECS[normalizePresetId(id)] || PRESET_SPECS.terracotta;
+  const hexRgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const POL_OV = { 'dark:terracotta': ['#151211', '#3a261c', '#e6915c', '#c25e28'], 'dark:porcelain': ['#101514', '#19332b', '#5ec4a6', '#24967b'], 'dark:lilac_mint': ['#131118', '#281f3d', '#a98ef5', '#7c5ee2'], 'light:deep_night': ['#edf4fa', '#cfe4f5', '#2b76a8', '#5ba4d6'] };
+  const resolveStudio = (id, pol) => {
+    const base = PRESET_SPECS[normalizePresetId(id)] || PRESET_SPECS.terracotta;
+    const t = pol ? POL_OV[`${pol}:${base.id}`] : null;
+    if (!t) return base;
+    const rgb = hexRgb(t[2]), s3 = [t[2], t[3], t[1]], sRim = pol === 'dark' ? 'rgba(240,246,255,0.36)' : 'rgba(255,255,255,0.72)';
+    const wRest = pol === 'dark' ? [244, 245, 250, 0.98] : [21, 32, 43, 0.98], rt = rgb.map((v) => +(v / 255).toFixed(2));
+    const ov = { baseBg: t[0], leftArch: t[1], podiumColor: t[2], polarity: pol, wingRestRgba: wRest, wingDyeRgb: rgb, surgeM3E: s3, surgeRim: sRim, rimTint: rt };
+    return { ...base, ...ov, fluid: { ...base.fluid, baseBg: t[0], leftArch: t[1], podiumColor: t[2], polarity: pol, surgeM3E: s3, surgeRim: sRim } };
+  };
   const normalizeClockShape = (n) => (n === 'Cookie7Sided' || n === 'cookie7' ? 'Cookie7Sided' : n === 'Clover4Leaf' || n === 'clover4' ? 'Clover4Leaf' : 'Square');
   function sampleClockRadiusFallback(shapeName, angle) {
     const s = normalizeClockShape(shapeName);
@@ -435,26 +428,26 @@
         ctx = cv.getContext?.('2d', { alpha: true }) || null;
       }
       if (!cv.isConnected) d.body.appendChild(cv);
-      const vw = Math.max(320, Number(root.innerWidth) || 1280), vh = Math.max(240, Number(root.innerHeight) || 800), dpr = Math.min(Number(root.devicePixelRatio) || 1, 2);
+      const vw = Math.max(320, Number(root.innerWidth) || 1280), vh = Math.max(240, Number(root.innerHeight) || 800), dpr = Math.min(Number(root.devicePixelRatio) || 1, 1.5);
       const pw = Math.round(vw * dpr), ph = Math.round(vh * dpr);
       if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
       return { vw, vh, dpr, clip: stageClip(d, vw, vh) };
     }
     function paintPetals(c, t, cols, finalBg, cx, cy, cl, rev) {
-      const maxR = Math.hypot(Math.max(cx - cl.x, cl.x + cl.w - cx), Math.max(cy - cl.y, cl.y + cl.h - cy)) + 160;
+      const maxR = Math.hypot(Math.max(cx - cl.x, cl.x + cl.w - cx), Math.max(cy - cl.y, cl.y + cl.h - cy)) + 160, N = 32;
       const lys = rev ? LY : [...LY, [0.42, 8, 0.052, 2.9]];
       for (let li = 0; li < lys.length; li += 1) {
         const [dl, pet, amp, rot] = lys[li], raw = clamp((t - dl) / (1 - dl), 0, 1), lu = rev ? 1 - raw : raw;
         if (lu <= 0.005) continue;
         const rad = (rev ? 0.14 + 0.86 * ease(lu) : ease(lu)) * maxR, aS = (1 - lu * 0.62) * amp, ph = rev ? -raw * 1.2 : lu * 1.4, pts = [];
-        for (let i = 0; i < 48; i += 1) {
-          const a = (i / 48) * Math.PI * 2, pw = Math.pow(Math.abs(Math.cos(a * pet * 0.5 + rot + ph)), 0.65);
+        for (let i = 0; i < N; i += 1) {
+          const a = (i / N) * Math.PI * 2, pw = Math.pow(Math.abs(Math.cos(a * pet * 0.5 + rot + ph)), 0.65);
           const r = rad * (1 - aS * 0.55 + aS * 1.25 * pw);
           pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
         }
         c.fillStyle = li < 3 ? (cols[li] || cols[0]) : finalBg; c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
-        for (let i = 0; i < 48; i += 1) {
-          const p0 = pts[(i + 47) % 48], p1 = pts[i], p2 = pts[(i + 1) % 48], p3 = pts[(i + 2) % 48];
+        for (let i = 0; i < N; i += 1) {
+          const p0 = pts[(i + N - 1) % N], p1 = pts[i], p2 = pts[(i + 1) % N], p3 = pts[(i + 2) % N];
           c.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
         }
         c.closePath(); c.fill();
@@ -494,15 +487,15 @@
     function kick(rev, ox, oy, preset, opts) {
       const o = preset && typeof preset === 'object' ? preset : (opts || {}), pIn = typeof preset === 'string' ? preset : o.preset;
       const d = docRef(), h = d?.documentElement, isDark = ga(h, 'data-ag-borealis-polarity') === 'dark';
-      const pid = isDark ? 'deep_night' : normalizePresetId(pIn || ga(h, 'data-ag-borealis-preset') || lastPreset);
+      const pid = normalizePresetId(pIn || ga(h, 'data-ag-borealis-preset') || lastPreset);
       lastPreset = pid;
       if (blocked(d)) { o.onComplete?.(); return false; }
       const dim = prep(d); if (!dim) { o.onComplete?.(); return false; }
-      const cl = (lastClip = dim.clip), s = resolveStudio(pid);
+      const cl = (lastClip = dim.clip), s = resolveStudio(pid, isDark ? 'dark' : 'light');
       const cx = fin(ox) ? ox : (fin(o.x) ? o.x : cl.x + cl.w * 0.56), cy = fin(oy) ? oy : (fin(o.y) ? o.y : cl.y + cl.h * 0.34);
       lastOrigin = { x: Math.round(cx), y: Math.round(cy) }; triggers += 1; lastSurgeAt = Date.now();
       cAF(raf); raf = 0; cv.style.display = 'block'; sa(h, 'data-ag-br-surge', rev ? 'return' : 'send');
-      const finalBg = o.finalBg || (isDark || pid === 'deep_night' ? '#0e111a' : '#faf9f7');
+      const finalBg = o.finalBg || s.baseBg || (isDark ? '#0e111a' : '#faf9f7');
       anim = { rev, ox: cx, oy: cy, t0: pnow(), dur: Math.max(200, Number(o.durationMs) || (rev ? 440 : 580)), cols: rev ? [s.fluid.leftArch, s.fluid.podiumColor, s.fluid.baseBg] : s.fluid.surgeM3E, finalBg, cb: typeof o.onComplete === 'function' ? o.onComplete : null };
       draw(anim.t0, rev ? 0.02 : 0.08);
       if (typeof root.requestAnimationFrame === 'function') { const tick = (ts) => { raf = 0; if (draw(ts)) raf = rAF(tick); }; raf = rAF(tick); }

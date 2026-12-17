@@ -9,16 +9,17 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_){
   --ag-borealis-ease-out:cubic-bezier(.31,.94,.34,1);
   --ag-borealis-radius-xs:8px;--ag-borealis-radius-sm:10px;--ag-borealis-radius-md:14px;--ag-borealis-radius-lg:20px;--ag-borealis-radius-pill:999px;
 
-  /* Dark Pure Graphite Chassis */
-  --ag-borealis-shell:#121316;--ag-borealis-canvas:#1a1a1d;--ag-borealis-surface:#222328;--ag-borealis-overview-bg:#1c1d22;--ag-borealis-surface-high:#2c2e36;
-  --ag-borealis-well:#17181c;--ag-borealis-well-bar:#1c1e24;--ag-borealis-hover:#292b32;--ag-borealis-hover-fog:#ffffff11;
-  --ag-borealis-pill-active:#252730;--ag-borealis-side-active:#1f2b44;--ag-borealis-side-new:#1e2027;--ag-borealis-side-new-hover:#282b34;--ag-borealis-bubble-user:#25262d;
-  --ag-borealis-ink-1:#f2f3f5;--ag-borealis-ink-body:#cfd2da;--ag-borealis-ink-2:#a4a8b4;--ag-borealis-ink-3:#828896;
-  --ag-borealis-accent:#5b9bff;--ag-borealis-accent-soft:#5b9bff29;--ag-borealis-accent-ink:#9cc4ff;
+  /* Dark Default Studio: Deep Night (Starry Graphite) */
+  --b-sh:#101318;--b-cv:#171b22;--b-sf:#1f242e;--b-ov:#1a1f28;--b-hi:#282f3c;
+  --b-wl:#141820;--b-wb:#1a1f29;--b-hv:#252c38;--b-hf:#ffffff11;
+  --b-pa:var(--b-hi);--b-sa:#1c2d3d;--b-sai:#bfe7ff;--ag-borealis-side-new:var(--b-sf);--ag-borealis-side-new-hover:var(--b-hv);--b-bu:#212834;
+  --b-i1:#f0f4f8;--b-ib:#cbd4df;--b-i2:#9ba8b8;--b-i3:#7b8899;
+  --b-ac:#4fc3e8;--b-as:#4fc3e826;--b-ai:#9ee0f8;
+  --b-cb:#1b2a38;--b-ch:#223648;--b-ab:#4fc3e84f;--b-sb:#182430;--b-qt:#4fc3e878;--b-acg:#4fc3e842;
   --ag-borealis-sage:#52c48a;--ag-borealis-sage-soft:#52c48a24;
   --ag-borealis-coral:#ec8a94;--ag-borealis-coral-soft:#ec8a9424;
   --ag-borealis-amber:#e3a74f;--ag-borealis-amber-soft:#e3a74f26;
-  --ag-borealis-caret:#5b9bff;--ag-borealis-send-ripple:#5b9bff2e;
+  --ag-borealis-caret:var(--b-ac);--ag-borealis-send-ripple:var(--b-as);
   --ag-borealis-scroll-thumb:#f2f3f52b;--ag-borealis-scroll-hover:#f2f3f561;
   --ag-borealis-island-shadow:0 2px 10px #0000003d,0 1px 2px #00000029;
   --ag-borealis-shadow-e1:0 6px 18px -6px #0000006b,0 2px 5px -1px #0000003d;
@@ -26,19 +27,19 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_){
   --ag-borealis-shadow-e3:0 22px 50px -12px #000000a3,0 5px 14px -2px #00000057;
 
   /* Dark Polarity Literal Tokens & V4.5 Kit Status / Toast */
-  --b-ab:#5b9bff57;--b-bd1:#ffffff14;--b-bd2:#ffffff24;--b-bd3:#ffffff3d;--b-ok:#2c2e36;--b-pf:#0e121b;--b-sc:#08090c9e;--b-nd:#4c505a;--b-s8:#f2f3f538;--b-s9:#f2f3f56b;--b-di:#52c48a38;--b-dr:#ec8a9438;--b-dd:#94a3b81a;--b-sb:#232836;--b-sr:inset 0 0 0 1.5px #6aa6ffcc,var(--H);
-  --v4-wavy-track:#ffffff21;--v4-wavy-dot:#ffffff38;--v4-status-mono:#c8ccd6;--v4-status-gold:#f6b94e;--v4-status-coral:#f26b74;--v4-status-blue:#5b9bff;--v4-status-sage:#52c48a;--v4-reading-scale:1;
-  --v4-toast-bg:#22242b;--v4-toast-ink:#f2f3f5;--v4-toast-shadow:0 12px 30px #00000070,0 2px 6px #00000042;
+  --b-bd1:#ffffff14;--b-bd2:#ffffff24;--b-bd3:#ffffff3d;--b-ok:var(--b-hi);--b-pf:#0e121b;--b-sc:#08090c9e;--b-nd:#4c505a;--b-s8:#f2f3f538;--b-s9:#f2f3f56b;--b-di:#52c48a38;--b-dr:#ec8a9438;--b-dd:#94a3b81a;--b-sr:inset 0 0 0 1.5px var(--b-qt),0 6px 18px -6px var(--b-acg),var(--H);
+  --v4-wavy-track:#ffffff21;--v4-wavy-dot:#ffffff38;--v4-status-mono:#c8ccd6;--v4-status-gold:#f6b94e;--v4-status-coral:#f26b74;--v4-status-blue:var(--b-ac);--v4-status-sage:#52c48a;--v4-reading-scale:1;
+  --v4-toast-bg:var(--b-sf);--v4-toast-ink:var(--b-i1);--v4-toast-shadow:0 12px 30px #00000070,0 2px 6px #00000042;
   --v4-toast-action-bg:#eceef2;--v4-toast-action-bg-hover:#fff;--v4-toast-action-ink:#141518;
-  --v4-toast-success-bg:#1d352b;--v4-toast-success-ink:#5ce0a0;--v4-toast-info-bg:#1e2636;--v4-toast-info-ink:#8ab8ff;
+  --v4-toast-success-bg:#1d352b;--v4-toast-success-ink:#5ce0a0;--v4-toast-info-bg:var(--b-cb);--v4-toast-info-ink:var(--b-ai);
   --v4-toast-warn-bg:#35291a;--v4-toast-warn-ink:#f6b94e;--v4-toast-error-bg:#361e22;--v4-toast-error-ink:#f28b95;
 
-  /* Dynamic Ceramic Shorthands, L1 --ag-prism-* & Host/SDK Bridge (Single Root Layer on html) */
-  --b-sh:var(--ag-borealis-shell);--b-cv:var(--ag-borealis-canvas);--b-sf:var(--ag-borealis-surface);--b-ov:var(--ag-borealis-overview-bg);--b-hi:var(--ag-borealis-surface-high);
-  --b-wl:var(--ag-borealis-well);--b-wb:var(--ag-borealis-well-bar);--b-hv:var(--ag-borealis-hover);--b-hf:var(--ag-borealis-hover-fog);
-  --b-pa:var(--ag-borealis-pill-active);--b-sa:var(--ag-borealis-side-active);--b-bu:var(--ag-borealis-bubble-user);
-  --b-i1:var(--ag-borealis-ink-1);--b-ib:var(--ag-borealis-ink-body);--b-i2:var(--ag-borealis-ink-2);--b-i3:var(--ag-borealis-ink-3);
-  --b-ac:var(--ag-borealis-accent);--b-as:var(--ag-borealis-accent-soft);--b-ai:var(--ag-borealis-accent-ink);
+  /* Semantic --ag-borealis-* Public Contract, L1 --ag-prism-* & Host/SDK Bridge (Single Root Layer on html) */
+  --ag-borealis-shell:var(--b-sh);--ag-borealis-canvas:var(--b-cv);--ag-borealis-surface:var(--b-sf);--ag-borealis-overview-bg:var(--b-ov);--ag-borealis-surface-high:var(--b-hi);
+  --ag-borealis-well:var(--b-wl);--ag-borealis-well-bar:var(--b-wb);--ag-borealis-hover:var(--b-hv);--ag-borealis-hover-fog:var(--b-hf);
+  --ag-borealis-pill-active:var(--b-pa);--ag-borealis-side-active:var(--b-sa);--ag-borealis-side-active-ink:var(--b-sai);--ag-borealis-bubble-user:var(--b-bu);
+  --ag-borealis-ink-1:var(--b-i1);--ag-borealis-ink-body:var(--b-ib);--ag-borealis-ink-2:var(--b-i2);--ag-borealis-ink-3:var(--b-i3);
+  --ag-borealis-accent:var(--b-ac);--ag-borealis-accent-soft:var(--b-as);--ag-borealis-accent-ink:var(--b-ai);
   --b-sg:var(--ag-borealis-sage);--b-ss:var(--ag-borealis-sage-soft);--b-cr:var(--ag-borealis-coral);--b-cs:var(--ag-borealis-coral-soft);--b-am:var(--ag-borealis-amber);--b-ms:var(--ag-borealis-amber-soft);
   --b-st:var(--ag-borealis-scroll-thumb);--b-shv:var(--ag-borealis-scroll-hover);
   --b-is:var(--ag-borealis-island-shadow);--b-e1:var(--ag-borealis-shadow-e1);--b-e2:var(--ag-borealis-shadow-e2);--b-e3:var(--ag-borealis-shadow-e3);
@@ -83,27 +84,50 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_){
   /* Minimal 12-Var >body Seal (Only Core Tailwind Tokens Redeclared by Host body.dark) */
   &,&>body{--background:var(--6)!important;--card:var(--3)!important;--popover:var(--3)!important;--foreground:var(--0)!important;--card-foreground:var(--0)!important;--popover-foreground:var(--0)!important;--secondary:var(--7)!important;--secondary-foreground:var(--1)!important;--muted:var(--4)!important;--muted-foreground:var(--2)!important;--border:#0000!important;--accent:var(--5)!important}
 
-  /* Default Home Preset: Dark Terracotta */
-  --ag-borealis-home-bg:#171312;--ag-borealis-home-ink-1:#f5ede8;--ag-borealis-home-ink-2:#f5ede8b3;--ag-borealis-home-ink-3:#f5ede875;
-  --ag-borealis-home-composer:#231d1b;--ag-borealis-home-pill:#2d2522;--ag-borealis-home-clock-bg:#2d221d;--ag-borealis-home-clock-ink:#f7efe9;--ag-borealis-home-clock-sub:#f7efe9ad;
-  --ag-borealis-home-clock-accent:#ee9b6b;--ag-borealis-home-accent:#ee9b6b;
-  --ag-borealis-home-shadow-e2:0 18px 42px -12px #0403038f,0 3px 10px -2px #0403034d;
-  --ag-borealis-home-shadow-e3:0 26px 56px -12px #040303ad,0 5px 14px -2px #04030361;
+  /* Default Dark Home Preset: Deep Night (aliased via --k0..--kc for 0-loss Ch30 budget) */
+  --ag-borealis-home-bg:var(--k0);--ag-borealis-home-ink-1:var(--k1);--ag-borealis-home-ink-2:var(--k2);--ag-borealis-home-ink-3:var(--k3);
+  --ag-borealis-home-composer:var(--k4);--ag-borealis-home-pill:var(--k5);--ag-borealis-home-clock-bg:var(--k6);--ag-borealis-home-clock-ink:var(--k7);--ag-borealis-home-clock-sub:var(--k8);
+  --ag-borealis-home-clock-accent:var(--k9);--ag-borealis-home-accent:var(--ka);--ag-borealis-home-shadow-e2:var(--kb);--ag-borealis-home-shadow-e3:var(--kc);
+  --k0:#060810;--k1:#f4f7ff;--k2:#f4f7ffb3;--k3:#f4f7ff75;--k4:#141b30;--k5:#10172b;--k6:#16244a;--k7:#eef3ff;--k8:#dce8ffb8;--k9:#5ce1f6;--ka:#1ec2d6;
+  --kb:0 18px 44px -10px #02061499,0 2px 8px #02061457;--kc:0 26px 56px -10px #020614b8,0 4px 14px -2px #0206146b;
 
-  /* Light Daylight Porcelain Polarity (HTML + Body.theme-light First-Frame Guard) */
-  &:is([data-ag-borealis-polarity="light"],[data-ag-cs-theme="light"],.theme-light),
-  &:not([data-ag-borealis-polarity="dark"],[data-ag-cs-theme="dark"])>body.theme-light{
+  /* Dark Studio Presets (Terracotta / Porcelain / Lilac Mint) */
+  &[data-ag-borealis-preset="terracotta"]{
+    --b-sh:#151211;--b-cv:#1c1816;--b-sf:#25201d;--b-ov:#201b19;--b-hi:#302925;--b-wl:#191513;--b-wb:#201b18;--b-hv:#2c2522;--b-bu:#27211e;
+    --b-i1:#f5efea;--b-ib:#d6ccc5;--b-i2:#aea29a;--b-i3:#8a7e76;--b-sa:#35251c;--b-sai:#f9d7bf;--b-ac:#e6915c;--b-as:#e6915c26;--b-ai:#f5b88f;
+    --b-cb:#31231b;--b-ch:#3e2c22;--b-ab:#e6915c4f;--b-sb:#2a1f19;--b-qt:#e6915c78;--b-acg:#e6915c42;
+    --k0:#171312;--k1:#f5ede8;--k2:#f5ede8b3;--k3:#f5ede875;--k4:#231d1b;--k5:#2d2522;--k6:#2d221d;--k7:#f7efe9;--k8:#f7efe9ad;--k9:#ee9b6b;--ka:#ee9b6b;
+    --kb:0 18px 42px -12px #0403038f,0 3px 10px -2px #0403034d;--kc:0 26px 56px -12px #040303ad,0 5px 14px -2px #04030361;
+  }
+  &[data-ag-borealis-preset="porcelain"]{
+    --b-sh:#101514;--b-cv:#161d1b;--b-sf:#1e2724;--b-ov:#1a2220;--b-hi:#27332f;--b-wl:#131a18;--b-wb:#19221f;--b-hv:#242f2b;--b-bu:#202926;
+    --b-i1:#edf5f2;--b-ib:#c8d6d1;--b-i2:#9cb0a9;--b-i3:#788e86;--b-sa:#1a302a;--b-sai:#bceee0;--b-ac:#5ec4a6;--b-as:#5ec4a626;--b-ai:#9be2cd;
+    --b-cb:#192c27;--b-ch:#213932;--b-ab:#5ec4a64f;--b-sb:#162622;--b-qt:#5ec4a678;--b-acg:#5ec4a642;
+    --k0:#0f1917;--k1:#ecf7f3;--k2:#ecf7f3b3;--k3:#ecf7f375;--k4:#182622;--k5:#20322d;--k6:#1c312b;--k7:#e8faf4;--k8:#dcf6eead;--k9:#6acbae;--ka:#6acbae;
+    --kb:0 18px 42px -12px #040c0a94,0 3px 10px -2px #040c0a4d;--kc:0 26px 56px -12px #040c0ab3,0 5px 14px -2px #040c0a61;
+  }
+  &[data-ag-borealis-preset="lilac_mint"]{
+    --b-sh:#131118;--b-cv:#1a1721;--b-sf:#231f2c;--b-ov:#1e1a26;--b-hi:#2e293a;--b-wl:#17141d;--b-wb:#1e1a26;--b-hv:#2a2535;--b-bu:#252030;
+    --b-i1:#f2eff9;--b-ib:#cfc9dc;--b-i2:#a49cb7;--b-i3:#827a96;--b-sa:#2b2240;--b-sai:#e0d3ff;--b-ac:#a98ef5;--b-as:#a98ef526;--b-ai:#cbb8ff;
+    --b-cb:#27203a;--b-ch:#33294b;--b-ab:#a98ef54f;--b-sb:#221c33;--b-qt:#a98ef578;--b-acg:#a98ef542;
+    --k0:#15121d;--k1:#f2eefc;--k2:#f2eefcb3;--k3:#f2eefc75;--k4:#201c2d;--k5:#2a243b;--k6:#28213e;--k7:#f2ecff;--k8:#e8e0fcb3;--k9:#b399f4;--ka:#4ecdc4;
+    --kb:0 18px 42px -12px #06041094,0 3px 10px -2px #0604104d;--kc:0 26px 56px -12px #060410b3,0 5px 14px -2px #06041061;
+  }
+
+  /* Light Daylight Polarity (Default Studio: Terracotta + HTML & Body.theme-light First-Frame Guard) */
+  &:not([data-ag-borealis-polarity="dark"]):is([data-ag-borealis-polarity="light"],[data-ag-cs-theme="light"],.theme-light),
+  &:not([data-ag-borealis-polarity],[data-ag-cs-theme="dark"])>body.theme-light{
     color-scheme:light!important;
-    --ag-borealis-shell:#efeee9;--ag-borealis-canvas:#f7f6f3;--ag-borealis-surface:#ffffff;--ag-borealis-overview-bg:#ffffff;--ag-borealis-surface-high:#eae9e3;
-    --ag-borealis-well:#ecebe6;--ag-borealis-well-bar:#e6e5df;--ag-borealis-hover:#e3e2dc;--ag-borealis-hover-fog:#4a484418;
-    --ag-borealis-pill-active:#ffffff;--ag-borealis-side-active:#dfeaff;--ag-borealis-side-new:#ffffff;--ag-borealis-side-new-hover:#e5e4de;--ag-borealis-bubble-user:#e7e6e0;
-    --ag-borealis-ink-1:#1f1e1c;--ag-borealis-ink-body:#2f2e2b;--ag-borealis-ink-2:#4a4844;--ag-borealis-ink-3:#6b6862;
-    --ag-borealis-accent:#246bfd;--ag-borealis-accent-soft:#246bfd1a;--ag-borealis-accent-ink:#1d4ed8;--b-ab:#246bfd4d;
+    --b-sh:#f1ece6;--b-cv:#f8f5f0;--b-sf:#fff;--b-ov:#fff;--b-hi:#ebe4dc;
+    --b-wl:#eee8e0;--b-wb:#e7dfd6;--b-hv:#e6ddd3;--b-hf:#584c4418;
+    --b-pa:#fff;--b-sa:#f3e2d3;--b-sai:#8a4319;--ag-borealis-side-new:#fff;--b-bu:#eae2d9;
+    --b-i1:#241d19;--b-ib:#362d27;--b-i2:#584c44;--b-i3:#786b61;
+    --b-ac:#c25e28;--b-as:#c25e281c;--b-ai:#8a4319;
+    --b-cb:#f4e7da;--b-ch:#ecd7c4;--b-ab:#c25e2847;--b-sb:#fbf5ef;--b-qt:#c25e2878;--b-acg:#c25e2833;
     --ag-borealis-sage:#249a64;--ag-borealis-sage-soft:#249a641c;
     --ag-borealis-coral:#d93846;--ag-borealis-coral-soft:#d9384617;
     --ag-borealis-amber:#d98218;--ag-borealis-amber-soft:#d982181c;
     --b-bd1:#161a2414;--b-bd2:#161a2424;--b-bd3:#161a243d;
-    --ag-borealis-caret:#246bfd;--ag-borealis-send-ripple:#246bfd21;
     --ag-borealis-scroll-thumb:#18191c24;--ag-borealis-scroll-hover:#18191c57;
     --ag-borealis-island-shadow:0 2px 12px -4px #18191c11,0 1px 3px #18191c09;
     --ag-borealis-shadow-e1:0 4px 14px -4px #161a2418,0 1px 3px #161a240e;
@@ -111,57 +135,37 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_){
     --ag-borealis-shadow-e3:0 22px 50px -12px #161a2432,0 5px 14px -2px #161a2418,0 0 0 1px #161a240b;
 
     --v4-wavy-track:#18191c1c;--v4-wavy-dot:#18191c33;
-    --v4-status-mono:#2b2e36;--v4-status-gold:#d98218;--v4-status-coral:#d93846;--v4-status-blue:#2563eb;--v4-status-sage:#249a64;
-    --v4-toast-bg:#fff;--v4-toast-ink:#18191c;--v4-toast-shadow:0 10px 26px #18191c1c,0 2px 6px #18191c0d;
+    --v4-status-mono:#2b2e36;--v4-status-gold:#d98218;--v4-status-coral:#d93846;--v4-status-sage:#249a64;
+    --v4-toast-shadow:0 10px 26px #18191c1c,0 2px 6px #18191c0d;
     --v4-toast-action-bg:#18191c;--v4-toast-action-bg-hover:#282a30;--v4-toast-action-ink:#fafafc;
-    --v4-toast-success-bg:#dff3e8;--v4-toast-success-ink:#16794b;--v4-toast-info-bg:#dce7fa;--v4-toast-info-ink:#1e4e9e;
+    --v4-toast-success-bg:#dff3e8;--v4-toast-success-ink:#16794b;
     --v4-toast-warn-bg:#faeedb;--v4-toast-warn-ink:#9a5a0a;--v4-toast-error-bg:#fce4e6;--v4-toast-error-ink:#b91c2b;
     --b-ok:#fff;--b-pf:#fff;--b-sc:#12162057;--b-nd:#b7bcc7;--b-s8:#18191c33;--b-s9:#18191c61;
-    --b-di:#249a642e;--b-dr:#d9384629;--b-dd:#64748b1c;--b-sb:#f2f7ff;--b-sr:inset 0 0 0 1.5px #246bfd9e,0 6px 18px -6px #246bfd29,var(--H);
-    &[data-ag-borealis-preset="terracotta"]{
-      --ag-borealis-home-bg:#f6efe7;--ag-borealis-home-ink-1:#221a17;--ag-borealis-home-ink-2:#221a17a8;--ag-borealis-home-ink-3:#221a1775;
-      --ag-borealis-home-composer:#fff;--ag-borealis-home-pill:#f5ede4;--ag-borealis-home-clock-bg:#f0d5bc;--ag-borealis-home-clock-ink:#2d1d17;--ag-borealis-home-clock-sub:#2d1d17ad;
-      --ag-borealis-home-clock-accent:#3a6fe6;--ag-borealis-home-accent:#3a6fe6;
-      --ag-borealis-home-shadow-e2:0 16px 38px -14px #38241824,0 2px 8px #3824180d;
-      --ag-borealis-home-shadow-e3:0 24px 52px -14px #38241833,0 4px 12px #3824180f;
-    }
+    --b-di:#249a642e;--b-dr:#d9384629;--b-dd:#64748b1c;
+    --k0:#f6efe7;--k1:#221a17;--k2:#221a17a8;--k3:#221a1775;--k4:#fff;--k5:#f5ede4;--k6:#f0d5bc;--k7:#2d1d17;--k8:#2d1d17ad;--k9:#c25e28;--ka:#c25e28;
+    --kb:0 16px 38px -14px #38241824,0 2px 8px #3824180d;--kc:0 24px 52px -14px #38241833,0 4px 12px #3824180f;
+
     &[data-ag-borealis-preset="porcelain"]{
-      --ag-borealis-home-bg:#ecf7f2;--ag-borealis-home-ink-1:#132b25;--ag-borealis-home-ink-2:#132b25a8;--ag-borealis-home-ink-3:#132b2573;
-      --ag-borealis-home-composer:#fff;--ag-borealis-home-pill:#e4f3ec;--ag-borealis-home-clock-bg:#c6ebdd;--ag-borealis-home-clock-ink:#14352b;--ag-borealis-home-clock-sub:#14352bad;
-      --ag-borealis-home-clock-accent:#3e78ea;--ag-borealis-home-accent:#3e78ea;
-      --ag-borealis-home-shadow-e2:0 16px 38px -14px #132b251f,0 2px 8px #132b250b;
-      --ag-borealis-home-shadow-e3:0 24px 52px -14px #132b252e,0 4px 12px #132b250f;
+      --b-sh:#eaf1ee;--b-cv:#f4f8f6;--b-hi:#e1ebe7;--b-wl:#e6efeb;--b-wb:#dce8e3;--b-hv:#dbe7e2;--b-bu:#e0ebe6;
+      --b-i1:#162420;--b-ib:#263832;--b-i2:#465b54;--b-i3:#657a72;--b-sa:#d9efe7;--b-sai:#115e4b;--b-ac:#1d836b;--b-as:#1d836b1c;--b-ai:#115e4b;
+      --b-cb:#dff2eb;--b-ch:#cde8de;--b-ab:#1d836b47;--b-sb:#f1faf6;--b-qt:#1d836b78;--b-acg:#1d836b33;
+      --k0:#ecf7f2;--k1:#132b25;--k2:#132b25a8;--k3:#132b2573;--k5:#e4f3ec;--k6:#c6ebdd;--k7:#14352b;--k8:#14352bad;--k9:#1d836b;--ka:#1d836b;
+      --kb:0 16px 38px -14px #132b251f,0 2px 8px #132b250b;--kc:0 24px 52px -14px #132b252e,0 4px 12px #132b250f;
     }
     &[data-ag-borealis-preset="lilac_mint"]{
-      --ag-borealis-home-bg:#f3eefa;--ag-borealis-home-ink-1:#1e1733;--ag-borealis-home-ink-2:#1e1733a8;--ag-borealis-home-ink-3:#1e173373;
-      --ag-borealis-home-composer:#fff;--ag-borealis-home-pill:#f1ebf9;--ag-borealis-home-clock-bg:#dfd1fa;--ag-borealis-home-clock-ink:#24193d;--ag-borealis-home-clock-sub:#24193dad;
-      --ag-borealis-home-clock-accent:#6d4de8;--ag-borealis-home-accent:#1da9a0;
-      --ag-borealis-home-shadow-e2:0 16px 38px -14px #2d245821,0 2px 8px #2d24580d;
-      --ag-borealis-home-shadow-e3:0 24px 52px -14px #2d245830,0 4px 12px #2d24580f;
+      --b-sh:#efecf6;--b-cv:#f7f5fb;--b-hi:#e7e2f2;--b-wl:#ece7f5;--b-wb:#e3dcf0;--b-hv:#e2dbf0;--b-bu:#e6e0f2;
+      --b-i1:#201a2e;--b-ib:#322a42;--b-i2:#534968;--b-i3:#736889;--b-sa:#e8dff9;--b-sai:#58369e;--b-ac:#7350c4;--b-as:#7350c41c;--b-ai:#58369e;
+      --b-cb:#ede5fa;--b-ch:#dfd2f6;--b-ab:#7350c447;--b-sb:#f7f3fd;--b-qt:#7350c478;--b-acg:#7350c433;
+      --k0:#f3eefa;--k1:#1e1733;--k2:#1e1733a8;--k3:#1e173373;--k5:#f1ebf9;--k6:#dfd1fa;--k7:#24193d;--k8:#24193dad;--k9:#6d4de8;--ka:#1da9a0;
+      --kb:0 16px 38px -14px #2d245821,0 2px 8px #2d24580d;--kc:0 24px 52px -14px #2d245830,0 4px 12px #2d24580f;
     }
-  }
-
-  /* Dark Home Studio Presets */
-  &[data-ag-borealis-polarity="dark"][data-ag-borealis-preset="porcelain"]{
-    --ag-borealis-home-bg:#0f1917;--ag-borealis-home-ink-1:#ecf7f3;--ag-borealis-home-ink-2:#ecf7f3b3;--ag-borealis-home-ink-3:#ecf7f375;
-    --ag-borealis-home-composer:#182622;--ag-borealis-home-pill:#20322d;--ag-borealis-home-clock-bg:#1c312b;--ag-borealis-home-clock-ink:#e8faf4;--ag-borealis-home-clock-sub:#dcf6eead;
-    --ag-borealis-home-clock-accent:#6acbae;--ag-borealis-home-accent:#6acbae;
-    --ag-borealis-home-shadow-e2:0 18px 42px -12px #040c0a94,0 3px 10px -2px #040c0a4d;
-    --ag-borealis-home-shadow-e3:0 26px 56px -12px #040c0ab3,0 5px 14px -2px #040c0a61;
-  }
-  &[data-ag-borealis-polarity="dark"][data-ag-borealis-preset="lilac_mint"]{
-    --ag-borealis-home-bg:#15121d;--ag-borealis-home-ink-1:#f2eefc;--ag-borealis-home-ink-2:#f2eefcb3;--ag-borealis-home-ink-3:#f2eefc75;
-    --ag-borealis-home-composer:#201c2d;--ag-borealis-home-pill:#2a243b;--ag-borealis-home-clock-bg:#28213e;--ag-borealis-home-clock-ink:#f2ecff;--ag-borealis-home-clock-sub:#e8e0fcb3;
-    --ag-borealis-home-clock-accent:#b399f4;--ag-borealis-home-accent:#4ecdc4;
-    --ag-borealis-home-shadow-e2:0 18px 42px -12px #06041094,0 3px 10px -2px #0604104d;
-    --ag-borealis-home-shadow-e3:0 26px 56px -12px #060410b3,0 5px 14px -2px #06041061;
-  }
-  &[data-ag-borealis-preset="deep_night"]{
-    --ag-borealis-home-bg:#060810;--ag-borealis-home-ink-1:#f4f7ff;--ag-borealis-home-ink-2:#f4f7ffb3;--ag-borealis-home-ink-3:#f4f7ff75;
-    --ag-borealis-home-composer:#141b30;--ag-borealis-home-pill:#10172b;--ag-borealis-home-clock-bg:#16244a;--ag-borealis-home-clock-ink:#eef3ff;--ag-borealis-home-clock-sub:#dce8ffb8;
-    --ag-borealis-home-clock-accent:#5ce1f6;--ag-borealis-home-accent:#1ec2d6;
-    --ag-borealis-home-shadow-e2:0 18px 44px -10px #02061499,0 2px 8px #02061457;
-    --ag-borealis-home-shadow-e3:0 26px 56px -10px #020614b8,0 4px 14px -2px #0206146b;
+    &[data-ag-borealis-preset="deep_night"]{
+      --b-sh:#ebf0f5;--b-cv:#f4f7fa;--b-hi:#e1e9f2;--b-wl:#e6edf4;--b-wb:#dce5ef;--b-hv:#dbe5f0;--b-bu:#e0e9f2;
+      --b-i1:#15202b;--b-ib:#253445;--b-i2:#47586b;--b-i3:#66788c;--b-sa:#dceaf6;--b-sai:#1a5276;--b-ac:#2b76a8;--b-as:#2b76a81c;--b-ai:#1a5276;
+      --b-cb:#e2eef8;--b-ch:#d0e3f4;--b-ab:#2b76a847;--b-sb:#f1f7fc;--b-qt:#2b76a878;--b-acg:#2b76a833;
+      --k0:#edf4fa;--k1:#132232;--k2:#132232a8;--k3:#13223273;--k5:#e4eef7;--k6:#cfe4f5;--k7:#132b42;--k8:#132b42ad;--k9:#2b76a8;--ka:#2b76a8;
+      --kb:0 16px 38px -14px #1322321f,0 2px 8px #1322320b;--kc:0 24px 52px -14px #1322322e,0 4px 12px #1322320f;
+    }
   }
   /* Dual-Polarity PrismJS / Review Diff Syntax Seal (!important Beats Host Runtime Inline body.style --syntax-*) */
   &:is([data-ag-borealis-polarity="light"],[data-ag-cs-theme="light"],.theme-light){&>body,.theme-dark,.theme-light{--code-foreground:#1e293b!important;--syntax-default-fg:#16171a!important;--syntax-comment:#4f5666!important;--syntax-punctuation:#474e5e!important;--syntax-property:#9a174f!important;--syntax-deleted:#9a174f!important;--syntax-tag:#9a174f!important;--syntax-constant:#9a174f!important;--syntax-number:#9a174f!important;--syntax-inserted:#11633d!important;--syntax-string:#11633d!important;--syntax-attr-name:#11633d!important;--syntax-builtin:#11633d!important;--syntax-operator:#6b421f!important;--syntax-variable:#8a3c00!important;--syntax-regex:#8a3c00!important;--syntax-attr-value:#0a4da2!important;--syntax-keyword:#0a4da2!important;--syntax-function:#5e22b5!important;--syntax-class-name:#5e22b5!important}}

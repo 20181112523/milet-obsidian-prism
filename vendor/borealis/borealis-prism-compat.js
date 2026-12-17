@@ -173,12 +173,13 @@
   }
 
   /* 100% Pure-ASCII Shadow DOM CSS Builders (Compact Macro Codec, Exact Output) */
-  const PK = 'sh,cv,sf,wl,hi,hv,hf,pk,sa,i1,i2,i3,ac,sg,oi,am,ms,cr,cs,ri,rt,bf,s1,s2,bt,q1,q2,pb,pi,sc,as,ss,ob,qt,pa'.split(',');
-  const PL = 'eff0f3 fafafc fff f1f3f7 eff1f5 e5e8ef 888a9218 fff fff 18191c 5a5e69 8c919e 246bfd 249a64 2b7a56 d98218 d982181f d93846 d938461a 5a5e69 18191c1f 18191c 6d727e aeb3bf 18191c16 3b78f6 7caeff ebf1ff 246bfd 12162057 246bfd1a 249a641c 249a6416 246bfd1c 246bfd26'.split(' ');
-  const PD = '131315 1a1a1d 222328 17181c 2c2e36 292b32 ffffff11 2c2e36 24252b f2f3f5 a0a3ac 6c707a 5b9bff 52c48a 7cc9a0 e3a74f e3a74f26 ec8a94 ec8a9424 a0a3ac f2f3f526 e4e6ec 979ca8 5d616c ffffff17 5b9bff 8ec0ff 232c42 84b6ff 08090c9e 5b9bff29 52c48a24 52c48a1a 5b9bff24 5b9bff33'.split(' ');
-  const pal = (L) => {
+  const { k: PK_S, l: PL_S, d: PD_S, o: OV_K_S, m: OV_M } = JSON.parse('{"k":"sh,cv,sf,wl,hi,hv,hf,pk,sa,i1,i2,i3,ac,sg,oi,am,ms,cr,cs,ri,rt,bf,s1,s2,bt,q1,q2,pb,pi,sc,as,ss,ob,qt,pa","l":"f1ece6 f8f5f0 fff eee8e0 ebe4dc e6ddd3 888a9218 fff f3e2d3 241d19 584c44 786b61 c25e28 249a64 2b7a56 d98218 d982181f d93846 d938461a 5a5e69 18191c1f 18191c 6d727e aeb3bf 18191c16 c25e28 e08b58 f4e7da 8a4319 12162057 c25e281c 249a641c 249a6416 c25e281f c25e2829","d":"101318 171b22 1f242e 141820 282f3c 252c38 ffffff11 282f3c 1c2d3d f0f4f8 9ba8b8 7b8899 4fc3e8 52c48a 7cc9a0 e3a74f e3a74f26 ec8a94 ec8a9424 a0a3ac f2f3f526 e4e6ec 979ca8 5d616c ffffff17 4fc3e8 8adcf5 1b2a38 9ee0f8 08090c9e 4fc3e826 52c48a24 52c48a1a 4fc3e824 4fc3e833","o":"sh,cv,sf,wl,hi,hv,sa,i1,i2,i3,ac,pb,pi","m":{"1p":"eaf1ee f4f8f6 fff e6efeb e1ebe7 dbe7e2 d9efe7 162420 465b54 657a72 1d836b dff2eb 115e4b","1l":"efecf6 f7f5fb fff ece7f5 e7e2f2 e2dbf0 e8dff9 201a2e 534968 736889 7350c4 ede5fa 58369e","1d":"ebf0f5 f4f7fa fff e6edf4 e1e9f2 dbe5f0 dceaf6 15202b 47586b 66788c 2b76a8 e2eef8 1a5276","0t":"151211 1c1816 25201d 191513 302925 2c2522 35251c f5efea aea29a 8a7e76 e6915c 31231b f5b88f","0p":"101514 161d1b 1e2724 131a18 27332f 242f2b 1a302a edf5f2 9cb0a9 788e86 5ec4a6 192c27 9be2cd","0l":"131118 1a1721 231f2c 17141d 2e293a 2a2535 2b2240 f2eff9 a49cb7 827a96 a98ef5 27203a cbb8ff"}}');
+  const PK = PK_S.split(','), PL = PL_S.split(' '), PD = PD_S.split(' '), OV_K = OV_K_S.split(','), MK = { porcelain: 'p', lilac_mint: 'l', deep_night: 'd', terracotta: 't' };
+  const pal = (L, pr) => {
     const g = (a) => L ? `rgba(22,26,36,${a})` : `rgba(0,0,0,${a})`, v = L ? PL : PD, o = {};
     for (let i = 0; i < PK.length; i += 1) o[PK[i]] = `#${v[i]}`;
+    const ov = OV_M[`${L ? 1 : 0}${MK[pr] || ''}`];
+    if (ov) { const vs = ov.split(' '); for (let i = 0; i < OV_K.length; i += 1) o[OV_K[i]] = `#${vs[i]}`; o.q1 = o.ac; o.q2 = o.pi; o.as = o.ac + (L ? '1c' : '26'); o.qt = o.ac + (L ? '1f' : '24'); o.pa = o.ac + (L ? '29' : '33'); if (!L) o.pk = o.hi; }
     const r = (a) => L ? `,0 0 0 1px ${g(a)}` : '';
     return Object.assign(o, {
       is: L ? '0 2px 12px -4px #18191c11,0 1px 3px #18191c09' : '0 2px 10px #0000003d,0 1px 2px #00000029',
@@ -209,8 +210,8 @@
   const imp = (p, s) => s.replace(/\$([!a-zA-Z0-9])|\^([a-z0-9]{2})|\?([a-z0-9]{2})/g, (_, a, b, c) => (a ? M[a] : (b ? `${p[b]}!important` : p[c])));
   const vars = (p, s, pr = '--') => s.split('|').map((e) => { const i = e.indexOf(':'), k = e.slice(0, i), v = e.slice(i + 1); return `${pr}${k}:${p[v] ?? v}$!;`; }).join('');
 
-  function mkPulse(L) {
-    const p = pal(L);
+  function mkPulse(L, pr) {
+    const p = pal(L, pr);
     return imp(p,
       ':host,:host([data-pv-light="1"]){' + vars(p, 'ch:i2|mu:i3|f:i1|lb:i2|card:sf|bg:sf|ct:wl|b:$t|d:$t|ac:bf|em:s1|pv-tint:bf|g0:bf') + 'font-family:"Google Sans Flex","Google Sans","Inter",sans-serif$!}' +
       ':host([data-br-ctx-level="warn"]){--pv-tint:^am;--g0:^am}:host([data-br-ctx-level="crit"]){--pv-tint:^cr;--g0:^cr}' +
@@ -245,8 +246,8 @@
     );
   }
 
-  function mkPe(L) {
-    const p = pal(L), Z = ':is($Eear,.$Astar,.$As1,.$As2)';
+  function mkPe(L, pr) {
+    const p = pal(L, pr), Z = ':is($Eear,.$Astar,.$As1,.$As2)';
     const ps = [':host([' + PP + '="1"])', ...['$Cwin-blur="1"', 'data-ag-borealis-motion="off"', '$Cmotion="off"', '$Cperf-mode="performance"'].map((a) => ':host-context(html[' + a + '])'), '$Eroot[' + PP + '="1"]'].map((x) => `${x} ${Z},${x} $Eear::before`).join(',');
     const rm = ':host-context(html:not([$Cignore-rm="1"]):not([data-ag-borealis-motion="full"]):not([$Cmotion="standard"]):not([$Cmotion="ultra"]))';
     return imp(p,
@@ -271,8 +272,8 @@
     );
   }
 
-  function mkDock(L) {
-    const p = pal(L);
+  function mkDock(L, pr) {
+    const p = pal(L, pr);
     const h = ':host,:host([data-theme]),:host([data-dark-tone]),:host([data-theme][data-dark-tone]),:host(:not([$L])[data-dark-tone])';
     const vs = '--font-sans:"Google Sans Flex","Google Sans","Inter","Noto Sans SC","PingFang SC","Microsoft YaHei UI",sans-serif$!;--font-mono:"Google Sans Code","JetBrains Mono","Cascadia Code",ui-monospace,SFMono-Regular,"PingFang SC","Microsoft YaHei UI","Noto Sans SC",monospace$!;'
       + vars(p, 'shell:sh|canvas:cv|stage:wl|stage-inner:sf|stage-bar:sh|notice:sf|seam:$t|baseline:#80869638|tick:#80869647|tick-major:#80869685|cursor:i1|qpill:hv|qpill-hover:hf|signal-off:i3', '--swiss-')
@@ -296,8 +297,8 @@
     );
   }
 
-  const cCache = { light: null, dark: null };
-  const getCss = (L) => { const k = L ? 'light' : 'dark'; return cCache[k] || (cCache[k] = { pulse: mkPulse(L), pe: mkPe(L), dock: mkDock(L) }); };
+  const cCache = {};
+  const getCss = (L, pr) => { const p = pr === 'terracotta' || pr === 'porcelain' || pr === 'lilac_mint' || pr === 'deep_night' ? pr : (L ? 'terracotta' : 'deep_night'), k = `${L ? 'light' : 'dark'}:${p}`; return cCache[k] || (cCache[k] = { pulse: mkPulse(L, p), pe: mkPe(L, p), dock: mkDock(L, p) }); };
   const qs = (e, s) => e?.querySelector?.(s) || null, qa = (e, s) => e?.querySelectorAll?.(s) || [];
   const ga = (e, k) => e?.getAttribute?.(k), rmA = (e, k) => e?.removeAttribute?.(k), sa = (e, k, v) => e?.setAttribute?.(k, v);
   const byId = (sr, id) => sr?.getElementById?.(id) || qs(sr, `#${id}`);
@@ -349,7 +350,7 @@
   function createPrismCompatController(doc) {
     dead = false;
     const sts = new Set(), pObs = new Map(), pTm = new Map(), rts = new Map(), peR = new Map();
-    let lPol = '', susp = false, pN = 0, eN = 0, dN = 0;
+    let lPol = '', lPr = '', susp = false, pN = 0, eN = 0, dN = 0;
     const clrT = (h) => { const t = pTm.get(h); if (t) { run(() => root.clearTimeout?.(t)); pTm.delete(h); } };
     function prune() {
       for (const [h, o] of pObs) if (deadN(h)) { run(() => o.disconnect()); pObs.delete(h); clrT(h); }
@@ -391,8 +392,8 @@
       if (dead || typeof doc?.querySelectorAll !== 'function') return;
       if (typeof nxS === 'boolean') susp = nxS;
       prune();
-      const L = pol === 'light'; lPol = L ? 'light' : 'dark';
-      const css = getCss(L);
+      const L = pol === 'light'; lPol = L ? 'light' : 'dark'; lPr = ga(doc?.documentElement, 'data-ag-borealis-preset') || (L ? 'terracotta' : 'deep_night');
+      const css = getCss(L, lPr);
       pN = 0;
       for (const h of qa(doc, '#ag-prism-pulse-bar, [data-ag-prism-pulse-bar], [data-ag-pulse-bar="true"]')) {
         const sr = h?.shadowRoot; if (!sr || deadN(h)) continue;
@@ -425,7 +426,7 @@
     }
     return {
       sync, setSuspended, destroy,
-      getDebugState: () => ({ polarity: lPol, suspended: susp, pulseHostsStyled: pN, promptEnhancerStyled: eN, dockHostsStyled: dN, injectedStyleCount: sts.size, pulseObservers: pObs.size, touchedRoots: rts.size, peIconsUpgraded: peR.size, cachedPolarities: (cCache.light ? 1 : 0) + (cCache.dark ? 1 : 0) }),
+      getDebugState: () => ({ polarity: lPol, preset: lPr, suspended: susp, pulseHostsStyled: pN, promptEnhancerStyled: eN, dockHostsStyled: dN, injectedStyleCount: sts.size, pulseObservers: pObs.size, touchedRoots: rts.size, peIconsUpgraded: peR.size, cachedPolarities: Object.keys(cCache).length }),
     };
   }
 
