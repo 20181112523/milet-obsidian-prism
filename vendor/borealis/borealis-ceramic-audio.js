@@ -83,12 +83,17 @@ function createCeramicAudioController(hooks = {}) {
     osc.start(t0);
     osc.stop(t0 + durSec + 0.002);
   };
-  const play = (kind = 'tap') => {
+  const play = (kind = 'tap', opts = null) => {
     if (isSilenced()) return false;
     const now = Date.now();
     const prev = lastAt[kind] || 0;
     if (now - prev < 20) return false;
     lastAt[kind] = now;
+    let pitchMul = 1;
+    if (opts && typeof opts === 'object') {
+      const p = Number(opts.pitch);
+      if (Number.isFinite(p) && p > 0) pitchMul = Math.min(1.45, Math.max(0.75, p));
+    }
     const c = ensureCtx();
     if (!c) return false;
     if (c.state === 'suspended' && typeof c.resume === 'function') {
@@ -104,12 +109,12 @@ function createCeramicAudioController(hooks = {}) {
         strike(c, 1980, 2640, 0.015, 0.22, 'sine', 0);
         strike(c, 2970, 3360, 0.016, 0.18, 'sine', 0.028);
       } else if (kind === 'toy') {
-        const base = TOY_HZ[toyIdx % TOY_HZ.length];
+        const base = TOY_HZ[toyIdx % TOY_HZ.length] * pitchMul;
         toyIdx += 1;
         strike(c, base, base * 0.86, 0.017, 0.26, 'sine', 0);
         strike(c, Math.min(3500, base * 1.25), base, 0.010, 0.11, 'triangle', 0);
       } else {
-        strike(c, 2260, 1520, 0.012, 0.17, 'triangle', 0);
+        strike(c, 2260 * pitchMul, 1520 * pitchMul, 0.012, 0.17, 'triangle', 0);
       }
       return true;
     } catch {

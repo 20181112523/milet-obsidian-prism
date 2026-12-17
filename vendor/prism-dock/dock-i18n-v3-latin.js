@@ -51,15 +51,15 @@ var R={
     'Falha na verificação SHA-256.|A integridade do pacote de atualização não pôde ser confirmada.|Tente novamente ou baixe manualmente no GitHub Releases.|Arquivo de atualização recusado.|O arquivo excedeu os limites ou contém caminhos inseguros.|Baixe a versão oficial diretamente no GitHub Releases.|Atualização manual necessária; baixe a versão mais recente no GitHub Releases|Avisar ao iniciar sem conexão|Pergunta se deseja reabrir o Antigravity quando iniciar sem conexão ao plugin'
   ].join('|').split('|'),
 };
-var B=['appThemeBorealis','appBorealisHomePreset','ao.borealisTerracotta','ao.borealisPorcelain','ao.borealisLilacMint','ao.borealisDeepNight'];
+var B=['appThemeBorealis','appBorealisHomePreset','ao.borealisTerracotta','ao.borealisPorcelain','ao.borealisLilacMint','ao.borealisDeepNight','tabThemes','themesExtHint'];
 var T={
-  en:['Borealis','Borealis home palette','Terracotta','Porcelain','Lilac Mint','Deep Night'],
-  es:['Borealis','Paleta inicial de Borealis','Terracota','Porcelana','Lila y menta','Noche profunda'],
-  fr:['Borealis','Palette d\'accueil Borealis','Terre cuite','Porcelaine','Lilas et menthe','Nuit profonde'],
-  de:['Borealis','Borealis Startpalette','Terrakotta','Porzellan','Flieder und Mint','Tiefe Nacht'],
-  tr:['Borealis','Borealis ana paleti','Terracotta','Porselen','Leylak ve nane','Derin gece'],
-  vi:['Borealis','Bảng màu trang chủ Borealis','Đất nung','Sứ','Tử đinh hương & bạc hà','Đêm sâu'],
-  'pt-BR':['Borealis','Paleta inicial do Borealis','Terracota','Porcelana','Lilás e menta','Noite profunda']
+  en:['Borealis','Borealis home palette','Terracotta','Porcelain','Lilac Mint','Deep Night','Themes','Extension slot reserved for installed Ch30 themes'],
+  es:['Borealis','Paleta inicial de Borealis','Terracota','Porcelana','Lila y menta','Noche profunda','Temas','Ranura reservada para temas Ch30 instalados'],
+  fr:['Borealis','Palette d\'accueil Borealis','Terre cuite','Porcelaine','Lilas et menthe','Nuit profonde','Thèmes','Emplacement réservé aux thèmes Ch30 installés'],
+  de:['Borealis','Borealis Startpalette','Terrakotta','Porzellan','Flieder und Mint','Tiefe Nacht','Themes','Erweiterungsslot für installierte Ch30-Themes reserviert'],
+  tr:['Borealis','Borealis ana paleti','Terracotta','Porselen','Leylak ve nane','Derin gece','Temalar','Yüklü Ch30 temaları için uzantı yuvası ayrıldı'],
+  vi:['Borealis','Bảng màu trang chủ Borealis','Đất nung','Sứ','Tử đinh hương & bạc hà','Đêm sâu','Giao diện','Đã dành sẵn khe mở rộng cho giao diện Ch30 đã cài'],
+  'pt-BR':['Borealis','Paleta inicial do Borealis','Terracota','Porcelana','Lilás e menta','Noite profunda','Temas','Espaço reservado para temas Ch30 instalados']
 };
 K=K.concat(B);
 for(var l in R)R[l]=R[l].concat(T[l]||T.en);

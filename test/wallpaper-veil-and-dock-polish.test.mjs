@@ -445,9 +445,10 @@ test('5. 2B (#373): Conditional Ad Astra Synergy (0 DOM & 0 search when absent; 
     disconnect() { disconnected = true; }
   }
   const { doc, sandbox } = loadDockScripts([
-    ...I18N_FILES, 'dock-ui-kit.js', 'dock-tab-appearance.js',
+    ...I18N_FILES, 'dock-ui-kit.js', 'dock-tab-appearance.js', 'dock-tab-themes.js',
   ], { MutationObserver: FakeMutationObserver });
   const appMod = sandbox.__agPrismDockModules.appearance;
+  const themesMod = sandbox.__agPrismDockModules.themes;
   let refreshCount = 0;
   const ctx = {
     doc, win: sandbox, lang: 'en',
@@ -464,14 +465,16 @@ test('5. 2B (#373): Conditional Ad Astra Synergy (0 DOM & 0 search when absent; 
 
   // Case 1: Ad Astra absent -> 0 DOM, 0 search items
   const hostOff = doc.createElement('div');
-  appMod.render(hostOff, ctx);
+  themesMod.render(hostOff, ctx);
   assert.equal(Boolean(byTestId(hostOff, 'prism-astra-synergy-card')), false, 'Must render 0 Ad Astra DOM when data-astra-engine is absent');
-  const searchOff = appMod.getSearchItems(ctx);
+  const searchOff = themesMod.getSearchItems(ctx);
   assert.equal(searchOff.some((s) => String(s.key || s.id).includes('astra')), false, 'Must emit 0 Ad Astra search items when absent');
 
-  // Verify single-row 5-dot accent & 4-col ambient
-  const row5 = findAll(hostOff, (n) => n.classList?.contains('is-row-5'));
-  const dots = findAll(hostOff, (n) => n.classList?.contains('accent-dot'));
+  // Verify single-row 5-dot accent & 4-col ambient still live in Appearance
+  const appOff = doc.createElement('div');
+  appMod.render(appOff, ctx);
+  const row5 = findAll(appOff, (n) => n.classList?.contains('is-row-5'));
+  const dots = findAll(appOff, (n) => n.classList?.contains('accent-dot'));
   assert.equal(row5.length >= 1, true, 'accentTone must render .is-row-5 single-row container');
   assert.equal(dots.length, 5, 'accentTone must render 5 compact micro-dot pills');
 
@@ -482,12 +485,12 @@ test('5. 2B (#373): Conditional Ad Astra Synergy (0 DOM & 0 search when absent; 
   for (const fn of cleanups) fn();
   assert.equal(disconnected, true, 'onTabCleanup must disconnect MutationObserver');
 
-  // Case 2: Ad Astra present -> mounts top card, ON saves preAstraPalette & switches to host, OFF restores obsidian
+  // Case 2: Ad Astra present -> mounts card in Themes tab (0 duplicate in Appearance), ON saves preAstraPalette & switches to host, OFF restores obsidian
   const hostOn = doc.createElement('div');
-  appMod.render(hostOn, ctx);
+  themesMod.render(hostOn, ctx);
   const astraCard = byTestId(hostOn, 'prism-astra-synergy-card');
-  assert.ok(astraCard, 'Ad Astra synergy card must mount when data-astra-engine is present');
-  assert.equal(appMod.getSearchItems(ctx).some((s) => String(s.key || s.id).includes('astra')), true, 'Search index must include Ad Astra when present');
+  assert.ok(astraCard, 'Ad Astra synergy card must mount in Themes tab when data-astra-engine is present');
+  assert.equal(themesMod.getSearchItems(ctx).some((s) => String(s.key || s.id).includes('astra')), true, 'Themes search index must include Ad Astra when present');
 
   const sw = byTestId(hostOn, 'prism-astra-synergy-switch');
   assert.ok(sw, 'Ad Astra toggle switch must exist');
@@ -498,7 +501,7 @@ test('5. 2B (#373): Conditional Ad Astra Synergy (0 DOM & 0 search when absent; 
 
   // Re-render in ON state and toggle OFF
   const hostOn2 = doc.createElement('div');
-  appMod.render(hostOn2, ctx);
+  themesMod.render(hostOn2, ctx);
   byTestId(hostOn2, 'prism-astra-synergy-switch').click();
   await new Promise((r) => setTimeout(r, 15));
   assert.equal(ctx.state.config.palette, 'obsidian', 'Turning Ad Astra synergy OFF must restore preAstraPalette');

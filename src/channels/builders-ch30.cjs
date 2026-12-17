@@ -45,6 +45,7 @@ const BOREALIS_FILES = Object.freeze([
   'vendor/borealis/borealis-swarm-glyphs.js',
   'vendor/borealis/borealis-session-masthead.js',
   'vendor/borealis/borealis-account-hero.js',
+  'vendor/borealis/borealis-dock-themes-slot.js',
   'vendor/borealis/borealis-client.js',
 ]);
 const isPrebuiltEngineFile = (rel) =>
@@ -80,7 +81,7 @@ const THEME_PACK_REMOVE_EXPRESSION = `(() => {
         try {
           const sr = host.shadowRoot;
           if (sr) {
-            ['ag-br-pulse-ceramic-css', 'ag-br-pe-ceramic-css', 'ag-br-dock-ceramic-css'].forEach((sid) => {
+            ['ag-br-pulse-ceramic-css', 'ag-br-pe-ceramic-css', 'ag-br-dock-ceramic-css', 'ag-br-dock-slot-css'].forEach((sid) => {
               sr.getElementById?.(sid)?.remove?.();
             });
           }
@@ -167,6 +168,12 @@ const THEME_PACK_REMOVE_EXPRESSION = `(() => {
     try { delete window[key]; } catch {}
     try { delete globalThis[key]; } catch {}
   }
+  try { window.__agPrismThemeDockSlots?.borealis?.unmount?.(); } catch {}
+  try {
+    if (window.__agPrismThemeDockSlots && Object.prototype.hasOwnProperty.call(window.__agPrismThemeDockSlots, 'borealis')) {
+      delete window.__agPrismThemeDockSlots.borealis;
+    }
+  } catch {}
   return { ok: true, status: 'off' };
 })()`;
 

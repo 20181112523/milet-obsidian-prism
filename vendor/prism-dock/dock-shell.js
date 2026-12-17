@@ -8,8 +8,8 @@ if(typeof module==='object'&&module.exports)module.exports=a;
 'use strict';
 const F=Object.freeze,K=Object.keys,E=Object.entries,St=String,Nu=Number,M=Math.max,isA=Array.isArray,sT=setTimeout,U=void 0;
 const WIN=typeof window!=='undefined'?window:null,DOC=typeof document!=='undefined'?document:null;
-const TABS=F(['appearance','wallpaper','workspace','mascot','ai','system']);
-const OTB=F(['wallpaper','mascot','ai']),CTB=new Set(['appearance','workspace','system']);
+const TABS=F(['appearance','themes','wallpaper','workspace','mascot','ai','system']);
+const OTB=F(['wallpaper','mascot','ai']),CTB=new Set(['appearance','themes','workspace','system']);
 const SKM=new Set('lang homeMode ripple composer promptStyle sidebar features autoPromptCdpRelaunch autoRelaunchOnBareLaunch compatSeeded binding'.split(' '));
 const OPEN='data-dock-open',AL='aria-label',CL='is-closed',ACT='is-active',IO='is-open',ICL='is-closing',IH='is-highlighted',AP='aria-pressed',PK='prismDockPinned',TI='data-testid',AT='activeTab',SQ='searchQuery',MO='modifiedOnly',HS='highlightSection';
 const P1=F({preserveScroll:!0}),P0=F({preserveScroll:!1});
@@ -152,7 +152,7 @@ function createDockShell(io={}){
   if(e.altKey&&e.shiftKey&&!e.ctrlKey&&!e.metaKey&&(e.code==='KeyP'||St(e.key||'').toLowerCase()==='p')){e.preventDefault?.();toggle();return;}
   if(!S.open)return;
   if(e.key==='Escape'||e.code==='Escape'){e.preventDefault?.();if(B.hasOpenModal?.(modL))cM({fromUser:!0});else rCl();return;}
-  if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!inEdit(e,sr)&&!B.hasOpenModal?.(modL)){if(e.key==='/'){e.preventDefault?.();chkD(()=>ok(()=>{qEl?.focus?.();qEl?.select?.();}));return;}const inF=sr?.activeElement||(host&&D?.activeElement&&(D.activeElement===host||host.contains?.(D.activeElement)));if(inF&&/^[1-6]$/.test(St(e.key||''))){const h=cHd(),vis=TABS.filter((i)=>CTB.has(i)||!h.has(i)),tg=vis[Nu(e.key)-1];if(tg){e.preventDefault?.();swT(tg);}}}
+  if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!inEdit(e,sr)&&!B.hasOpenModal?.(modL)){if(e.key==='/'){e.preventDefault?.();chkD(()=>ok(()=>{qEl?.focus?.();qEl?.select?.();}));return;}const inF=sr?.activeElement||(host&&D?.activeElement&&(D.activeElement===host||host.contains?.(D.activeElement)));if(inF&&/^[1-7]$/.test(St(e.key||''))){const h=cHd(),vis=TABS.filter((i)=>CTB.has(i)||!h.has(i)),tg=vis[Nu(e.key)-1];if(tg){e.preventDefault?.();swT(tg);}}}
  };
  const onRz=()=>{if(dead||!S.open||rzR)return;rzR=qA(()=>{rzR=0;if(!dead&&S.open){ht.syncInset();ht.lay();}});};
  const isEvInDock=(ev)=>{

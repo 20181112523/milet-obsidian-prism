@@ -320,8 +320,9 @@ test('Borealis is a builtin theme and all dock v3 locales expose its labels and 
   first.capabilities.logoInk = false;
   assert.equal(getThemeManifest('borealis').capabilities.logoInk, true);
   const appearance = fs.readFileSync(path.join(ROOT, 'vendor/prism-dock/dock-tab-appearance.js'), 'utf8');
-  assert.match(appearance, /id:'borealis',value:'borealis'/);
-  assert.match(appearance, /borealisHomePreset/);
+  const themesTab = fs.readFileSync(path.join(ROOT, 'vendor/prism-dock/dock-tab-themes.js'), 'utf8');
+  assert.match(themesTab, /id:'borealis',value:'borealis'/);
+  assert.match(themesTab, /borealisHomePreset/);
   assert.match(appearance, /palette:(?:false|!1),lightPreset:(?:false|!1),darkAura:(?:false|!1),accentTone:(?:false|!1),cornerStyle:(?:false|!1)/);
   const required = [
     'appThemeBorealis',
@@ -330,6 +331,8 @@ test('Borealis is a builtin theme and all dock v3 locales expose its labels and 
     'ao.borealisPorcelain',
     'ao.borealisLilacMint',
     'ao.borealisDeepNight',
+    'tabThemes',
+    'themesExtHint',
   ];
   for (const file of ['dock-i18n-v3-cjk.js', 'dock-i18n-v3-latin.js']) {
     const source = fs.readFileSync(path.join(ROOT, 'vendor/prism-dock', file), 'utf8');
@@ -2846,10 +2849,11 @@ test('Stage 2 Material You 4x2: Quick Settings 4 swatches, Shadow DOM compat & S
   cfx.destroy();
 });
 
-test('Stage 2 Wave 1 regression locks: ceramic audio default-off & teardown, Fiber bridge, Update exemption, 0.001ms motion & scoped portal MO', () => {
+test('Stage 2 Wave 1 regression locks: ceramic audio default-off & teardown, Fiber bridge, Update exemption, 0.001ms motion & scoped portal MO', async () => {
   // 1) BOREALIS_FILES registration + motion CSS & ceramic audio module present
   assert.ok(ch30.BOREALIS_FILES.includes('vendor/borealis/borealis-styles-motion.css'));
   assert.ok(ch30.BOREALIS_FILES.includes('vendor/borealis/borealis-ceramic-audio.js'));
+  assert.ok(ch30.BOREALIS_FILES.includes('vendor/borealis/borealis-dock-themes-slot.js'));
 
   // 2) borealis-ceramic-audio default OFF, toggle persistence, reduced-motion silence & clean destroy
   const audioSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-ceramic-audio.js'), 'utf8');
@@ -2861,10 +2865,11 @@ test('Stage 2 Wave 1 regression locks: ceramic audio default-off & teardown, Fib
     removeAttribute(k) { this._attrs.delete(k); },
   };
   let closedCtx = 0;
+  const freqs = [];
   class FakeAudioCtx {
     constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
     createBiquadFilter() { return { type: '', frequency: { value: 0 }, Q: { value: 0 }, connect() {} }; }
-    createOscillator() { return { type: '', frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {}, start() {}, stop() {} }; }
+    createOscillator() { return { type: '', frequency: { setValueAtTime: (v) => freqs.push(v), exponentialRampToValueAtTime() {} }, connect() {}, start() {}, stop() {} }; }
     createGain() { return { gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; }
     close() { closedCtx += 1; return Promise.resolve(); }
   }
@@ -2874,7 +2879,7 @@ test('Stage 2 Wave 1 regression locks: ceramic audio default-off & teardown, Fib
     AudioContext: FakeAudioCtx,
     __agPrismBorealisModules: {},
   };
-  const aCtx = vm.createContext({ window: aWin, globalThis: aWin, Math, Date, Promise, Object, String, Boolean });
+  const aCtx = vm.createContext({ window: aWin, globalThis: aWin, Math, Date, Promise, Object, String, Boolean, Number });
   aCtx.globalThis = aWin;
   vm.runInContext(audioSrc, aCtx);
   const ctl = aWin.__agPrismBorealisModules.createCeramicAudioController({});
@@ -2885,6 +2890,10 @@ test('Stage 2 Wave 1 regression locks: ceramic audio default-off & teardown, Fib
   assert.equal(store.get('ag-br-ceramic-audio'), 'on');
   assert.equal(aHtml.getAttribute('data-ag-br-audio'), 'on');
   assert.equal(aWin.__agBrAudio.play('tap'), true);
+  assert.equal(aWin.__agBrAudio.play('toy', { pitch: 0.8 }), true);
+  await new Promise((r) => setTimeout(r, 25));
+  assert.equal(aWin.__agBrAudio.play('toy', { pitch: 1.3 }), true);
+  assert.ok(freqs.every((f) => f >= 1300 && f <= 3600), 'ceramic oscillator frequencies must clamp inside 1300..3600 Hz');
   aHtml.setAttribute('data-ag-borealis-motion', 'reduced');
   assert.equal(aWin.__agBrAudio.play('tap'), false, 'reduced motion must silence audio');
   ctl.destroy();
@@ -2916,4 +2925,31 @@ test('Stage 2 Wave 1 regression locks: ceramic audio default-off & teardown, Fib
   assert.equal(/observe\(\s*doc\.body\s*,\s*\{[^}]*subtree\s*:\s*true/.test(wfxSrc), false, 'workspace-fx must never observe doc.body with subtree:true');
   assert.ok(wfxSrc.includes('data-ag-br-ai-beat'));
   assert.ok(wfxSrc.includes('data-base-ui-portal'));
+
+  // 6) THEME_PACK_REMOVE_EXPRESSION cleans __agPrismThemeDockSlots.borealis & shadow ag-br-dock-slot-css
+  let slotUnmounted = 0;
+  let slotCssRemoved = 0;
+  const fakeDoc = {
+    documentElement: {
+      attributes: [],
+      removeAttribute() {},
+      classList: { remove() {} },
+      style: { removeProperty() {} },
+    },
+    getElementById: () => null,
+    querySelectorAll: (sel) => (sel.includes('data-ag-prism-owned')
+      ? [{ shadowRoot: { getElementById: (id) => (id === 'ag-br-dock-slot-css' ? { remove() { slotCssRemoved += 1; } } : null) }, attributes: [] }]
+      : []),
+  };
+  const rmWin = {
+    document: fakeDoc,
+    __agPrismThemeDockSlots: { borealis: { unmount() { slotUnmounted += 1; } }, other: { mount() {} } },
+  };
+  const rmCtx = vm.createContext({ window: rmWin, globalThis: rmWin, document: fakeDoc, Object, Array, String });
+  rmCtx.globalThis = rmWin;
+  vm.runInContext(ch30.THEME_PACK_REMOVE_EXPRESSION, rmCtx);
+  assert.equal(slotUnmounted, 1);
+  assert.equal(slotCssRemoved, 1);
+  assert.equal(rmWin.__agPrismThemeDockSlots.borealis, undefined);
+  assert.ok(rmWin.__agPrismThemeDockSlots.other, 'teardown must leave unrelated external theme slots intact');
 });

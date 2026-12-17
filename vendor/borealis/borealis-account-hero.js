@@ -3,8 +3,11 @@
 if (!root) return;
 const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
 const SVG_NS = 'http://www.w3.org/2000/svg', OWNED = 'data-ag-prism-theme-pack-owned', AH = 'ag-br-ah-';
-const STYLE_ID = 'ag-br-account-hero-css', HERO_ID = 'ag-br-account-hero';
+const STYLE_ID = 'ag-br-account-hero-css', HERO_ID = 'ag-br-account-hero', QUOTA_ID = 'ag-br-account-quota';
 const SO_A = 'data-ag-br-signout', CD_A = 'data-ag-br-account-card', PR_A = 'data-ag-br-settings-profile', SP_A = 'data-ag-br-sp-orig', HD_A = 'data-ag-br-ah-hide-hd', HS_A = 'data-ag-br-ah-host';
+const TW_A = 'data-ag-br-tile-wrap', TG_A = 'data-ag-br-tile-group', NM_A = 'data-ag-br-nav-mercury', PA_A = 'data-ag-br-pane-anim';
+const SHORTCUT_RE = /(?:shortcut|keybind|hotkey|快捷键|快捷鍵)/i;
+const NAV_ACT_SEL = 'button:not([data-ag-br-settings-profile="1"]):is(.bg-sidebar-secondary,.bg-secondary,.bg-accent,[aria-current="page"],[aria-current="true"],[aria-selected="true"],[data-state="active"],[data-active="true"],[data-selected="true"],.is-active,.active,[data-ag-cs-nav-active="1"]),a:is([aria-current="page"],[aria-selected="true"],[data-ag-cs-nav-active="1"]),[role="tab"]:is([aria-selected="true"],[data-state="active"],[data-ag-cs-nav-active="1"])';
 const EMAIL_RE = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
 const ACC_RE = /^\s*(?:account|账户|账号|帳戶|帳號|帐户|アカウント|계정|cuenta|compte|konto|hesap|tài\s+khoản|conta)\s*$/i;
 const PAD_CLS_RE = /\b(?:p-[5-8]|pt-[5-8]|py-[5-8])\b/;
@@ -16,61 +19,7 @@ const PLINE_RE = /(?:your\s+plan|current\s+plan|当前方案|订阅方案|我的
 const PROW_RE = /(your\s+plan|current\s+plan|subscription|当前方案|订阅方案|我的方案|套餐|email|电子邮箱|邮箱)/i;
 const IMG_RE = /^(?:https?:|data:image\/|blob:)/i;
 const TONES = Object.freeze(['#1a73e8', '#0b8043', '#d93025', '#f29900', '#8e24aa', '#00897b']);
-const AN = ':is($pring,$pg,$ps1,$ps2,$ps3,$ps4,$ps5,$ps6,$pname,$pemail,$pmeta)';
-const H = 'html[data-ag-theme-id="borealis"]', HF = `${H}:not(#_):not(#_):not(#_)`, ID = `#${HERO_ID}`;
-const HM = {
-'!': '!important', p: `.${AH}`, t: 'transform:translate3d(', a: 'animation:agBrAh', r: 'border-radius:',
-f: 'display:flex;align-items:center;justify-content:center', b: 'background:var(--b-', i: 'display:inline-flex;align-items:center',
-s: 'box-shadow:', c: 'color:var(--b-', d: 'border:0!important;', n: 'box-shadow:none!important;', q: 'border-radius:999px',
-B: `${H} ${ID} `, H: `${H}:not(#_) ${ID} `, F: HF, E: 'cubic-bezier(0.37,0,0.63,1)',
-C: 'cubic-bezier(0.22,1.18,0.36,1)', K: 'cubic-bezier(0.22,1,0.36,1)', I: 'infinite both!important',
-O: 'overflow:hidden;', R: 'position:relative;', D: 'display:block', W: 'width:100%;height:100%;object-fit:cover;display:block;',
-T: 'transform-box:fill-box;transform-origin:center', L: 'stroke-linecap:round;stroke-linejoin:round;',
-N: 'animation:none!important;transition:none!important', G: 'data-ag-cs-', M: 'data-ag-borealis-',
-S: ':is([data-testid="settings-sidebar"],div[role="dialog"][data-ag-cs-settings-dlg="1"] [data-ag-cs-settings-nav="1"])',
-X: ID, U: H, V: 'var(--b-is)!important;',
-};
-const HERO_CSS = (
-'@keyframes agBrAhRingIn{0%{opacity:0;transform:scale(.76)}100%{opacity:1;transform:scale(1)}}' +
-'@keyframes agBrAhBloom{0%{opacity:0;$tvar(--bx,0px),var(--by,0px),0) scale(.32) rotate(var(--br,-18deg))}100%{opacity:1;$t0,0,0) scale(1) rotate(0deg)}}' +
-'@keyframes agBrAhRise{0%{opacity:0;$t0,10px,0)}100%{opacity:1;$t0,0,0)}}' +
-'@keyframes agBrAhFloatA{0%,100%{$t0,0,0) rotate(-15deg)}50%{$t-4px,-11px,0) rotate(-3deg)}}' +
-'@keyframes agBrAhFloatB{0%,100%{$t0,0,0) scale(.95) rotate(0deg)}50%{$t5px,-10px,0) scale(1.1) rotate(16deg)}}' +
-'@keyframes agBrAhFloatC{0%,100%{$t0,0,0) rotate(0deg)}50%{$t-5px,9px,0) rotate(22deg)}}' +
-'@keyframes agBrAhFloatD{0%,100%{$t0,0,0) rotate(10deg)}50%{$t6px,-12px,0) rotate(22deg)}}' +
-'$F $X.ag-br-account-hero{--ah-c1:#2b4470;--ah-c2:#5c4329;--ah-c3:#254d3d;--ah-c4:#413569;--ah-c5:#5e303b;--ah-c6:#2d4775;--ah-pb:#5b9bff29;--ah-pi:#9cc4ff;$Rdisplay:flex;flex-direction:column;align-items:center;text-align:center;width:100%;margin:0 0 12px$!;padding:18px 0 22px$!;$d$r0$!;background:transparent$!;$n$ci1)$!;$Obox-sizing:border-box;font-family:var(--b-fn)$!}' +
-'$F:is([$Mpolarity="light"],[$Gtheme="light"],.theme-light) $X.ag-br-account-hero{--ah-c1:#c7dcff;--ah-c2:#f7d3ae;--ah-c3:#bce8ce;--ah-c4:#ddd2fb;--ah-c5:#f9ccd4;--ah-c6:#cfe2ff;--ah-pb:#e6efff;--ah-pi:#1e50d6}' +
-'$B*{box-sizing:border-box}$B$pstage{$Rwidth:320px;max-width:100%;height:112px;$f}' +
-'$H$pring{$Rz-index:2;width:88px;height:88px;padding:4px;$q;$bsf);$svar(--b-e1);$f;$aRingIn 460ms $C both$!}' +
-'$B$pav{width:80px;height:80px;$q;$O$f;font-size:30px;font-weight:600;letter-spacing:-.02em;color:#fff;user-select:none}' +
-'$B$pav[data-privacy="1"]{$bwl)$!;$ci2)$!}' +
-'$B$pmask-ic{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.7;$L$D}$B$pimg{$W$q}$B$pgeo{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible}' +
-'$H$pg{$T;$aBloom 540ms $C var(--bd,60ms) both$!;transition:translate 380ms $C,scale 380ms $C}' +
-'$B$pg1{--bx:88px;--by:22px;--br:-24deg;--bd:60ms;--hx:-9px;--hy:-6px}$B$pg2{--bx:72px;--by:-16px;--br:22deg;--bd:110ms;--hx:-8px;--hy:5px}$B$pg3{--bx:56px;--by:24px;--br:-18deg;--bd:160ms;--hx:-6px;--hy:-8px}' +
-'$B$pg4{--bx:-76px;--by:18px;--br:26deg;--bd:85ms;--hx:9px;--hy:-6px}$B$pg5{--bx:-90px;--by:-18px;--br:-22deg;--bd:145ms;--hx:8px;--hy:6px}$B$pg6{--bx:-58px;--by:-22px;--br:18deg;--bd:205ms;--hx:7px;--hy:8px}' +
-'$B$pstage:hover $pg{translate:var(--hx,0px) var(--hy,0px);scale:1.09}$H:is($ps1,$ps2,$ps3,$ps4,$ps5,$ps6){$T}' +
-'$H$ps1{fill:var(--ah-c1);$aFloatA 3.4s $E 0s $I}$H$ps2{fill:var(--ah-c2);$aFloatB 3.1s $E .14s $I}' +
-'$H$ps3{fill:var(--ah-c3);$aFloatC 4s $E .24s $I}$H$ps4{fill:var(--ah-c4);$aFloatD 3.8s $E .08s $I}' +
-'$H$ps5{fill:var(--ah-c5);$aFloatA 3.5s $E .2s $I}$H$ps6{fill:var(--ah-c6);$aFloatB 3.2s $E .28s $I}' +
-'$H:is($pname,$pemail){max-width:100%;$Otext-overflow:ellipsis;white-space:nowrap}' +
-'$H$pname{margin-top:12px;font-size:21px;line-height:1.25;font-weight:600;letter-spacing:-.02em;$ci1);$aRise 420ms $K 110ms both$!}' +
-'$H$pemail{margin-top:3px;font-size:13px;line-height:1.4;font-weight:450;$ci2);$aRise 420ms $K 165ms both$!}' +
-'$H$pmeta{margin-top:12px;$i;justify-content:center;flex-wrap:wrap;gap:8px;$aRise 440ms $K 220ms both$!}' +
-'$B$pplan{$i;gap:6px;padding:5px 13px;$q;background:var(--ah-pb);color:var(--ah-pi);font-size:12px;line-height:1.2;font-weight:580;letter-spacing:.005em}' +
-'$B:is($pplan,$pmeta)[hidden]{display:none$!}$B$ppstar{width:12px;height:12px;fill:currentColor;$D;flex:none}' +
-`$F $X[data-suspended="1"] ${AN},$F:is([$Gwin-blur="1"],[$Mmotion="off"],[$Gmotion="off"],[$Gperf-mode="performance"]) $X ${AN}{$N}` +
-`$F [${CD_A}="1"]{$bsf)$!;$d$r16px$!;$s$Vpadding:14px 16px$!;$ci1)$!;box-sizing:border-box;width:100%}` +
-`$F [${HD_A}="1"]{display:none$!}$F [${HS_A}="1"]{padding-top:0$!}` +
-`$F button[${SO_A}="1"]{$bcs)$!;$d$q$!;$n$ccr)$!;padding:7px 18px$!;font-weight:560$!;transition:background .15s,color .15s,transform .16s var(--b-sp)$!}` +
-`$F button[${SO_A}="1"]:hover{$bcr)$!;$csf)$!}$F button[${SO_A}="1"]:active{transform:scale(.97)$!}` +
-`$F $S [${PR_A}="1"]{width:100%$!;max-width:100%$!;min-width:0$!;box-sizing:border-box$!;$Odisplay:flex;align-items:center;gap:10px;$bsf)$!;$d$r14px$!;$s$Vpadding:8px 10px$!;margin:4px 0 0$!;height:auto$!;min-height:46px$!;transition:background 140ms,box-shadow 160ms$!}` +
-`$F $S [${PR_A}="1"]>div,$F $S [${PR_A}="1"] span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}` +
-`$F $S [${PR_A}="1"]:hover{$bhv)$!}` +
-`$U [${PR_A}="1"] .ag-br-kit-lead,$U [${SP_A}="1"]{display:none$!}` +
-'$U .ag-br-sp-av{width:30px;height:30px;min-width:30px;$q;$O$i;justify-content:center;flex:none;font-size:12.5px;font-weight:600;color:#fff;user-select:none}' +
-'$U .ag-br-sp-av[data-privacy="1"]{$bwl)$!;$ci2)$!}$U .ag-br-sp-av img{$W$q}$U .ag-br-sp-av svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;$L$D}' +
-`@media (prefers-reduced-motion:reduce){$F:not([$Gignore-rm="1"]):not([$Mmotion="full"]):not([$Gmotion="standard"]):not([$Gmotion="ultra"]) $X ${AN}{$N}}`
-).replace(/\$([!a-zA-Z])/g, (_, k) => HM[k]);
+const ID = `#${HERO_ID}`;
 const safe = (f) => { try { return f(); } catch {} };
 const ga = (n, k) => safe(() => n?.getAttribute?.(k)) ?? '';
 const sa = (n, k, v) => safe(() => n?.setAttribute?.(k, String(v)));
@@ -226,7 +175,7 @@ const hA = findPageHead(mn), bA = qs(mn, '.agy-card') || findSo(mn);
 if (hA && bA) {
 let cur = mn;
 for (let d = 0; d < 8 && cur; d += 1) {
-const nxt = Array.from(cur.children || []).find((c) => c && c.nodeType === 1 && c.id !== HERO_ID
+const nxt = Array.from(cur.children || []).find((c) => c && c.nodeType === 1 && c.id !== HERO_ID && c.id !== QUOTA_ID
 && c.tagName === 'DIV' && !/\b(?:agy-card|bg-card)\b/.test(String(c.className || ''))
 && typeof c.contains === 'function' && c.contains(hA) && c.contains(bA));
 if (!nxt) break;
@@ -236,7 +185,7 @@ if (cur && cur !== mn) return cur;
 }
 let cur = mn;
 for (let d = 0; d < 6 && cur; d += 1) {
-const kids = Array.from(cur.children || []).filter((c) => c && c.id !== HERO_ID && c.nodeType === 1 && c.tagName !== 'BUTTON');
+const kids = Array.from(cur.children || []).filter((c) => c && c.id !== HERO_ID && c.id !== QUOTA_ID && c.nodeType === 1 && c.tagName !== 'BUTTON');
 if (kids.length === 1 && kids[0].tagName === 'DIV' && kids[0].children?.length > 0 && !/\b(?:agy-card|bg-card)\b/.test(String(kids[0].className || ''))) {
 cur = kids[0];
 continue;
@@ -245,6 +194,72 @@ break;
 }
 return cur || mn;
 };
+const fmtEta = (ms, zh) => {
+const n = Number(ms);
+if (!Number.isFinite(n) || n <= 0) return '';
+const mins = Math.max(1, Math.round(n / 60000));
+if (mins < 60) return zh ? `${mins} 分钟后刷新` : `Resets in ${mins}m`;
+const hrs = Math.floor(mins / 60), rm = mins % 60;
+if (hrs < 24) return zh ? `${hrs}h ${rm}m 后刷新` : `Resets in ${hrs}h ${rm}m`;
+const days = Math.floor(hrs / 24), rh = hrs % 24;
+return zh ? `${days}d ${rh}h 后刷新` : `Resets in ${days}d ${rh}h`;
+};
+const clampPct = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : null; };
+const normPool = (p, zh) => {
+if (!p || typeof p !== 'object') return null;
+const p5 = clampPct(p.pct5h ?? p.fiveHourPct ?? p.pct ?? p.remainingPct);
+const pW = clampPct(p.pctWeek ?? p.weeklyPct);
+if (p5 === null && pW === null) return null;
+const e5 = String(p.eta5h || p.fiveHourReset || '').trim() || fmtEta(p.resetMs5h ?? p.resetMs, zh);
+const eW = String(p.etaWeek || p.weeklyReset || '').trim() || fmtEta(p.resetMsWeek, zh);
+return { pct5h: p5 ?? pW, eta5h: e5, pctWeek: pW, etaWeek: eW };
+};
+function readStoreQuotas(doc, zh) {
+const st = safe(() => mods.userProfile?.getCachedStore?.(doc)?.getState?.());
+const us = st?.userStatus;
+if (!us || typeof us !== 'object') return { gemini: null, partner: null, creditsText: '' };
+const cfgs = us.cascadeModelConfigData?.clientModelConfigs || us.clientModelConfigs || [];
+const buckets = { gemini: [], partner: [] };
+const now = Date.now();
+for (const c of Array.isArray(cfgs) ? cfgs : []) {
+const qi = c?.quotaInfo;
+if (!qi || !Number.isFinite(Number(qi.remainingFraction))) continue;
+const nm = String(c.label || c.modelOrAlias?.model || c.model || '');
+const frac = Math.max(0, Math.min(1, Number(qi.remainingFraction)));
+const ms = qi.resetTime ? (Date.parse(qi.resetTime) - now) : 0;
+if (/gemini/i.test(nm)) buckets.gemini.push({ pct: Math.round(frac * 100), ms });
+else if (/(?:claude|sonnet|opus|haiku|gpt|oss)/i.test(nm)) buckets.partner.push({ pct: Math.round(frac * 100), ms });
+}
+const pick = (arr) => {
+if (!arr.length) return null;
+arr.sort((a, b) => a.pct - b.pct);
+const best = arr[0];
+return { pct5h: best.pct, eta5h: fmtEta(best.ms, zh), pctWeek: null, etaWeek: '' };
+};
+const ps = us.planStatus;
+const avail = Number(ps?.availablePromptCredits), total = Number(ps?.planInfo?.monthlyPromptCredits);
+const creditsText = Number.isFinite(avail) && Number.isFinite(total) && total > 0
+? (zh ? `可用额度 ${Math.round(avail)} / ${Math.round(total)}` : `Credits ${Math.round(avail)} / ${Math.round(total)}`) : '';
+return { gemini: pick(buckets.gemini), partner: pick(buckets.partner), creditsText };
+}
+function readQuotaData(doc, zh) {
+const snap = root.__agBrQuotaSnapshot;
+const sObj = (snap && typeof snap === 'object') ? (snap.quotas || snap) : null;
+const pc = safe(() => mods.prismCompat?.readHomeTelemetry?.()?.quotas) || null;
+const stQ = readStoreQuotas(doc, zh);
+const gemini = normPool(sObj?.gemini, zh) || normPool(pc?.gemini, zh) || stQ.gemini;
+const partner = normPool(sObj?.partner || sObj?.claude, zh) || normPool(pc?.partner, zh) || stQ.partner;
+return { gemini, partner, creditsText: stQ.creditsText };
+}
+const isShortcutZone = (el) => {
+if (!el || el.nodeType !== 1) return false;
+for (let c = el, hop = 0; c && hop < 4; c = c.parentElement, hop += 1) {
+if (SHORTCUT_RE.test(`${ga(c, 'data-testid')} ${ga(c, 'aria-label')}`)) return true;
+}
+const h = el.previousElementSibling;
+if (h && /^H[1-4]$/.test(h.tagName) && SHORTCUT_RE.test(String(h.textContent || ''))) return true;
+return false;
+};
 const padHostOf = (mn, bx) => {
 for (let cur = bx; cur && cur !== mn; cur = cur.parentElement) {
 if (PAD_CLS_RE.test(String(cur.className || ''))) return cur;
@@ -252,10 +267,12 @@ if (PAD_CLS_RE.test(String(cur.className || ''))) return cur;
 return null;
 };
 function createAccountHeroController(doc, opts = {}) {
-let dead = false, stEl = null, hEl = null, avBox = null, nmEl = null, emEl = null, mtEl = null, plEl = null, plTxt = null;
-let badUrl = '', lKey = '', lSp = '', lPol = 'dark', susp = false, obs = null, oRoot = null, moT = 0, dfT = 0, dfT2 = 0, spAv = null, spOg = null;
-const tSo = new Set(), tCd = new Set(), tPr = new Set(), tHd = new Set(), tHs = new Set(), lsns = [], gLsns = [], gTs = new Set();
-const dbg = { active: false, mounted: false, hiddenPrivacy: false, hasAvatarImg: false, nameMasked: false, planLabel: '', signOutTagged: false, profileCardTagged: false, observerActive: false };
+let dead = false, stEl = null, hEl = null, qEl = null, qTitle = null, qBadge = null, qSub = null, qBody = null;
+let avBox = null, nmEl = null, emEl = null, mtEl = null, plEl = null, plTxt = null;
+let badUrl = '', lKey = '', lQKey = '', lSp = '', lPol = 'dark', susp = false, obs = null, oRoot = null, moT = 0, dfT = 0, dfT2 = 0, paT = 0, spAv = null, spOg = null;
+let navPill = null, navHost = null, pillVis = false, lastNavKey = '', lastNavTop = 0, paEl = null;
+const tSo = new Set(), tCd = new Set(), tPr = new Set(), tHd = new Set(), tHs = new Set(), tTw = new Set(), tTg = new Set(), lsns = [], gLsns = [], gTs = new Set();
+const dbg = { active: false, mounted: false, quotaMounted: false, mercuryActive: false, tileGroups: 0, lastPaneDir: '', hiddenPrivacy: false, hasAvatarImg: false, nameMasked: false, planLabel: '', signOutTagged: false, profileCardTagged: false, observerActive: false };
 const syncT = (set, attr, nodes) => {
 const nx = new Set(nodes);
 for (const o of Array.from(set)) if (!nx.has(o) || o.isConnected === false) { ra(o, attr); set.delete(o); }
@@ -265,16 +282,12 @@ const hid = (e, h) => { if (!e) return; e.hidden = Boolean(h); if (h) sa(e, 'hid
 const paused = () => {
 if (susp || doc?.hidden || opts.isSuspended?.() === true) return true;
 const h = doc?.documentElement;
-return ga(h, 'data-ag-cs-win-blur') === '1' || ga(h, 'data-ag-borealis-motion') === 'off' || ga(h, 'data-ag-cs-motion') === 'off' || ga(h, 'data-ag-cs-perf-mode') === 'performance';
+const m = ga(h, 'data-ag-borealis-motion');
+return ga(h, 'data-ag-cs-win-blur') === '1' || m === 'off' || m === 'reduced' || ga(h, 'data-ag-cs-motion') === 'off' || ga(h, 'data-ag-cs-perf-mode') === 'performance';
 };
 function ensStyle() {
-if (dead || !doc?.head) return;
-if (!stEl || stEl.isConnected === false) {
-stEl = doc.getElementById?.(STYLE_ID) || mk(doc, 'style');
-if (!stEl.id) { stEl.id = STYLE_ID; sa(stEl, OWNED, '1'); }
-if (stEl.parentNode !== doc.head) doc.head.appendChild(stEl);
-}
-if (stEl.textContent !== HERO_CSS) stEl.textContent = HERO_CSS;
+const old = doc?.getElementById?.(STYLE_ID);
+if (old) safe(() => old.remove());
 }
 const mkA = (t, c) => mk(doc, t, AH + c);
 function ensHero() {
@@ -315,7 +328,171 @@ else if (oRoot && ev?.key === 'Escape') { schedG(60); schedG(220); }
 doc.addEventListener('click', onClk, true); gLsns.push([doc, 'click', onClk, true]);
 doc.addEventListener('keydown', onKey, true); gLsns.push([doc, 'keydown', onKey, true]);
 }
-const unmount = () => { if (hEl?.parentNode) safe(() => hEl.remove()); dbg.active = false; dbg.mounted = false; };
+function ensQuota() {
+if (qEl) return qEl;
+qEl = mk(doc, 'section', 'ag-br-account-quota'); qEl.id = QUOTA_ID; sa(qEl, OWNED, '1'); sa(qEl, 'data-testid', 'borealis-account-quota');
+const hd = mk(doc, 'div', 'ag-br-aq-head'), tw = mk(doc, 'div', 'ag-br-aq-title-wrap');
+tw.appendChild(mk(doc, 'span', 'ag-br-aq-dot'));
+qTitle = mk(doc, 'span', 'ag-br-aq-title'); tw.appendChild(qTitle);
+qBadge = mk(doc, 'span', 'ag-br-aq-badge');
+hd.appendChild(tw); hd.appendChild(qBadge);
+qSub = mk(doc, 'p', 'ag-br-aq-sub');
+qBody = mk(doc, 'div', 'ag-br-aq-grid');
+qEl.appendChild(hd); qEl.appendChild(qSub); qEl.appendChild(qBody);
+return qEl;
+}
+function mkQBar(lbl, pct, eta, win) {
+const row = mk(doc, 'div', 'ag-br-aq-row'); if (win) sa(row, 'data-win', win);
+const top = mk(doc, 'div', 'ag-br-aq-rtop'), lw = mk(doc, 'span', 'ag-br-aq-rlbl');
+lw.appendChild(mk(doc, 'span', '', lbl));
+lw.appendChild(mk(doc, 'span', 'ag-br-aq-rpct', `${pct}%`));
+top.appendChild(lw);
+if (eta) top.appendChild(mk(doc, 'span', 'ag-br-aq-reta', eta));
+const tr = mk(doc, 'div', 'ag-br-aq-track'), fl = mk(doc, 'span', 'ag-br-aq-fill');
+fl.style.width = `${pct}%`; tr.appendChild(fl);
+row.appendChild(top); row.appendChild(tr);
+return row;
+}
+function drawQuota(pf, qd) {
+if (!qEl) return;
+const zh = isZh(doc), g = qd.gemini, p = qd.partner, hasPools = Boolean(g || p);
+const title = zh ? '共享配额实况' : 'Shared Quota Live';
+const badge = pf.plan || (hasPools ? (zh ? '实时同步' : 'Live Sync') : (zh ? '账户概览' : 'Plan Status'));
+const sub = qd.creditsText || (zh ? '与 Home 配额浮岛同源的 5h 滑动窗口与周期余量' : 'Live 5h rolling window & weekly allowance synced with Home');
+const sig = `${zh ? 1 : 0}|${badge}|${sub}|${g ? `${g.pct5h},${g.eta5h},${g.pctWeek ?? ''},${g.etaWeek}` : ''}|${p ? `${p.pct5h},${p.eta5h},${p.pctWeek ?? ''},${p.etaWeek}` : ''}`;
+if (sig === lQKey) return;
+lQKey = sig;
+qTitle.textContent = title; qBadge.textContent = badge; qSub.textContent = sub;
+while (qBody.firstChild) safe(() => (qBody.firstChild.remove ? qBody.firstChild.remove() : qBody.removeChild(qBody.firstChild)));
+if (!hasPools) {
+qBody.className = 'ag-br-aq-empty';
+qBody.appendChild(mk(doc, 'span', '', zh ? '已接入宿主配额通道，等待实时额度回包…' : 'Host quota channel connected, waiting for live snapshot…'));
+return;
+}
+qBody.className = 'ag-br-aq-grid';
+const list = [
+g && { name: zh ? 'Gemini 共享池' : 'Gemini Pool', tone: 'accent', d: g },
+p && { name: zh ? 'Claude / 合作模型' : 'Claude / Partner', tone: 'sage', d: p },
+].filter(Boolean);
+for (const item of list) {
+const bx = mk(doc, 'div', 'ag-br-aq-pool'); sa(bx, 'data-tone', item.tone);
+const ph = mk(doc, 'div', 'ag-br-aq-phead'), nw = mk(doc, 'span', 'ag-br-aq-pname-wrap');
+nw.appendChild(mk(doc, 'span', 'ag-br-aq-pdot'));
+nw.appendChild(mk(doc, 'span', 'ag-br-aq-pname', item.name));
+const sum = item.d.pctWeek !== null ? `5h ${item.d.pct5h}% · ${zh ? '周' : 'Wk'} ${item.d.pctWeek}%` : `5h ${item.d.pct5h}%`;
+ph.appendChild(nw); ph.appendChild(mk(doc, 'span', 'ag-br-aq-psum', sum));
+bx.appendChild(ph);
+bx.appendChild(mkQBar(zh ? '5h 窗口' : '5h window', item.d.pct5h, item.d.eta5h, '5h'));
+if (item.d.pctWeek !== null) bx.appendChild(mkQBar(zh ? '周配额' : 'Weekly', item.d.pctWeek, item.d.etaWeek, 'week'));
+qBody.appendChild(bx);
+}
+}
+const clrPaneAnim = () => {
+if (paT) { safe(() => root.clearTimeout?.(paT)); paT = 0; }
+if (paEl) { ra(paEl, PA_A); paEl = null; }
+};
+function triggerPaneSlide(mn, dir) {
+const tg = boxOf(mn) || mn;
+if (!tg) return;
+clrPaneAnim();
+if (paused()) return;
+paEl = tg; dbg.lastPaneDir = dir;
+sa(tg, PA_A, dir);
+void tg.offsetWidth;
+if (typeof root.setTimeout === 'function') {
+paT = root.setTimeout(() => { paT = 0; if (paEl === tg) { ra(tg, PA_A); paEl = null; } }, 280);
+safe(() => paT?.unref?.());
+}
+}
+const clrNavPill = (full) => {
+if (navHost) ra(navHost, NM_A);
+if (navPill) {
+sa(navPill, 'data-visible', 'false');
+if (full) { safe(() => navPill.remove()); navPill = null; }
+}
+if (full) { navHost = null; lastNavKey = ''; lastNavTop = 0; }
+pillVis = false; dbg.mercuryActive = false;
+};
+function syncMercuryNav(sb, mn) {
+if (!sb) { clrNavPill(true); return; }
+const srch = qs(sb, 'input[type="search"], input[type="text"], [role="searchbox"]');
+if (srch && String(srch.value || '').trim()) { clrNavPill(false); return; }
+const act = qsa(sb, NAV_ACT_SEL).find((el) => isVis(el)) || null;
+if (!act || typeof act.getBoundingClientRect !== 'function') {
+clrNavPill(false);
+if (mn && isAccTab(sb, mn)) {
+const pr = qs(sb, `[${PR_A}="1"]`);
+const sbR = safe(() => sb.getBoundingClientRect()), prR = safe(() => pr?.getBoundingClientRect?.());
+const pTop = (prR && sbR) ? Math.round((prR.top - sbR.top + (sb.scrollTop || 0)) * 10) / 10 : 9999;
+if (lastNavKey && lastNavKey !== '__account__') triggerPaneSlide(mn, pTop >= lastNavTop ? 'down' : 'up');
+lastNavKey = '__account__'; lastNavTop = pTop;
+}
+return;
+}
+let host = sb;
+if (typeof root.getComputedStyle === 'function') {
+for (let c = act.parentElement; c && c !== sb; c = c.parentElement) {
+const oy = safe(() => root.getComputedStyle(c)?.overflowY);
+if (oy === 'auto' || oy === 'scroll') { host = c; break; }
+}
+}
+if (typeof host.getBoundingClientRect !== 'function') { clrNavPill(false); return; }
+const ar = safe(() => act.getBoundingClientRect()), hr = safe(() => host.getBoundingClientRect());
+if (!ar || !hr || ar.height < 4 || ar.width < 16 || hr.height < 4) { clrNavPill(false); return; }
+if (navHost && navHost !== host) { ra(navHost, NM_A); pillVis = false; }
+navHost = host;
+if (ga(host, NM_A) !== '1') sa(host, NM_A, '1');
+if (!navPill) {
+navPill = mk(doc, 'span', 'ag-br-sm-nav-pill');
+sa(navPill, OWNED, '1'); sa(navPill, 'aria-hidden', 'true'); sa(navPill, 'data-testid', 'borealis-settings-nav-pill');
+}
+if (navPill.parentNode !== host) safe(() => host.appendChild(navPill));
+const top = Math.round((ar.top - hr.top + (host.scrollTop || 0)) * 10) / 10;
+const left = Math.round((ar.left - hr.left + (host.scrollLeft || 0)) * 10) / 10;
+const w = Math.round(ar.width * 10) / 10, h = Math.round(ar.height * 10) / 10;
+const key = `${ga(act, 'data-testid') || ''}|${headText(act)}`;
+const changed = Boolean(lastNavKey && key && key !== lastNavKey);
+const useInst = !pillVis || paused();
+if (useInst) sa(navPill, 'data-instant', 'true'); else ra(navPill, 'data-instant');
+navPill.style.transform = `translate3d(${left}px,${top}px,0)`;
+navPill.style.width = `${w}px`; navPill.style.height = `${h}px`;
+sa(navPill, 'data-visible', 'true');
+if (useInst) { void navPill.offsetHeight; ra(navPill, 'data-instant'); }
+if (changed && mn) triggerPaneSlide(mn, top >= lastNavTop ? 'down' : 'up');
+lastNavKey = key; lastNavTop = top; pillVis = true; dbg.mercuryActive = true;
+}
+function syncTileGroups(mn) {
+if (!mn) { syncT(tTw, TW_A, []); syncT(tTg, TG_A, []); dbg.tileGroups = 0; return; }
+const wraps = [], groups = [];
+const isVert = (el) => {
+if (typeof root.getComputedStyle !== 'function') return true;
+const cs = safe(() => root.getComputedStyle(el));
+if (!cs) return true;
+if (cs.display === 'grid' && /\s/.test(String(cs.gridTemplateColumns || '').trim())) return false;
+if (cs.display === 'flex' && cs.flexDirection !== 'column') return false;
+return true;
+};
+for (const dv of qsa(mn, '.divide-y')) {
+if (dv.closest?.(ID) || dv.closest?.(`#${QUOTA_ID}`) || isShortcutZone(dv) || !isVert(dv)) continue;
+const p = dv.parentElement;
+if (p && p !== mn && /\b(?:rounded-xl|rounded-lg|bg-card|agy-card)\b/.test(String(p.className || ''))) {
+const visKids = Array.from(p.children || []).filter((c) => c.nodeType === 1 && !c.hidden);
+if (visKids.length === 1 && visKids[0] === dv) wraps.push(p);
+}
+}
+for (const cd of qsa(mn, '.agy-card, [data-testid^="settings-"][data-testid$="-card"]')) {
+if (cd.closest?.(ID) || cd.closest?.(`#${QUOTA_ID}`) || cd.classList?.contains?.('divide-y') || qs(cd, '.divide-y') || isShortcutZone(cd) || !isVert(cd)) continue;
+const rows = Array.from(cd.children || []).filter((c) => c && c.nodeType === 1 && c.tagName === 'DIV' && !c.hidden && c.id !== HERO_ID && c.id !== QUOTA_ID);
+if (rows.length >= 2 && rows.every((r) => qs(r, '[role="switch"], select, [role="combobox"], input, button') && !isShortcutZone(r))) groups.push(cd);
+}
+syncT(tTw, TW_A, wraps); syncT(tTg, TG_A, groups);
+dbg.tileGroups = qsa(mn, '.divide-y').filter((d) => !isShortcutZone(d)).length + groups.length;
+}
+const unmount = () => {
+if (hEl?.parentNode) safe(() => hEl.remove());
+if (qEl?.parentNode) safe(() => qEl.remove());
+dbg.active = false; dbg.mounted = false; dbg.quotaMounted = false;
+};
 const unbind = () => {
 if (moT) { safe(() => root.clearTimeout?.(moT)); moT = 0; }
 if (dfT) { safe(() => root.clearTimeout?.(dfT)); dfT = 0; }
@@ -434,7 +611,7 @@ syncT(tSo, SO_A, so ? [so] : []); dbg.signOutTagged = Boolean(so);
 const nh = findNativeHeaders(mn, bx), nhSet = new Set(nh), nc = [];
 if (bx) {
 for (const ch of Array.from(bx.children || [])) {
-if (!ch || ch.id === HERO_ID || ch.nodeType !== 1 || nhSet.has(ch)) continue;
+if (!ch || ch.id === HERO_ID || ch.id === QUOTA_ID || ch.nodeType !== 1 || nhSet.has(ch)) continue;
 if (['H1', 'H2', 'H3', 'HEADER'].includes(ch.tagName)) continue;
 if (/\b(?:agy-card|bg-card|border)\b/.test(String(ch.className || ''))) continue;
 if (qs(ch, '.agy-card, .bg-card, h1, h2, h3')) continue;
@@ -485,11 +662,17 @@ if (typeof tg.addEventListener === 'function') {
 tg.addEventListener('click', imm, true); lsns.push([tg, 'click', imm, true]);
 tg.addEventListener('change', imm, false); lsns.push([tg, 'change', imm, false]);
 }
+if (typeof root.addEventListener === 'function') {
+const onQ = () => { if (!dead && dbg.mounted) sync(lPol, susp); };
+root.addEventListener('ag-prism-usage-updated', onQ, false); lsns.push([root, 'ag-prism-usage-updated', onQ, false]);
+root.addEventListener('ag-br:quota-snapshot', onQ, false); lsns.push([root, 'ag-br:quota-snapshot', onQ, false]);
+root.addEventListener('ag-br-quota-updated', onQ, false); lsns.push([root, 'ag-br-quota-updated', onQ, false]);
+}
 if (typeof root.MutationObserver === 'function') {
 let busy = false;
-const isOwnN = (n) => Boolean(n && n.nodeType === 1 && (n.id === HERO_ID || n.className === 'ag-br-sp-av' || ga(n, OWNED) === '1'));
+const isOwnN = (n) => Boolean(n && n.nodeType === 1 && (n.id === HERO_ID || n.id === QUOTA_ID || n.className === 'ag-br-sp-av' || n.className === 'ag-br-sm-nav-pill' || ga(n, OWNED) === '1'));
 const isExtM = (m) => {
-if (m.target?.closest?.(ID) || m.target?.closest?.('.ag-br-sp-av')) return false;
+if (m.target?.closest?.(ID) || m.target?.closest?.(`#${QUOTA_ID}`) || m.target?.closest?.('.ag-br-sp-av') || m.target?.className === 'ag-br-sm-nav-pill') return false;
 if (m.type === 'childList') {
 const ns = [...Array.from(m.addedNodes || []), ...Array.from(m.removedNodes || [])];
 if (ns.length && ns.every(isOwnN)) return false;
@@ -515,31 +698,39 @@ else if (typeof opts.getPolarity === 'function') lPol = opts.getPolarity() === '
 if (typeof nxS === 'boolean') susp = nxS;
 const { dl, sb, mn } = findHost(doc);
 if (!dl && !sb && !mn) {
-unbind(); clrSp(); syncT(tSo, SO_A, []); syncT(tCd, CD_A, []); syncT(tPr, PR_A, []); syncT(tHd, HD_A, []); syncT(tHs, HS_A, []);
-dbg.signOutTagged = false; dbg.profileCardTagged = false; unmount();
+unbind(); clrSp(); clrNavPill(true); clrPaneAnim();
+syncT(tSo, SO_A, []); syncT(tCd, CD_A, []); syncT(tPr, PR_A, []); syncT(tHd, HD_A, []); syncT(tHs, HS_A, []); syncT(tTw, TW_A, []); syncT(tTg, TG_A, []);
+dbg.signOutTagged = false; dbg.profileCardTagged = false; dbg.tileGroups = 0; unmount();
 return;
 }
 ensStyle();
 watch(dl || mn);
 const pf = unify(mn, sb);
 syncSp(sb, pf, pf.priv);
+syncMercuryNav(sb, mn);
+syncTileGroups(mn);
 if (!mn || !isAccTab(sb, mn)) {
 syncT(tSo, SO_A, []); syncT(tCd, CD_A, []); syncT(tHd, HD_A, []); syncT(tHs, HS_A, []); dbg.signOutTagged = false; unmount();
 return;
 }
-const h = ensHero(), bx = boxOf(mn);
+const h = ensHero(), q = ensQuota(), bx = boxOf(mn);
 if (bx && h.parentNode !== bx) { if (bx.firstChild) bx.insertBefore(h, bx.firstChild); else bx.appendChild(h); }
-drawHero(pf); tagCtrl(mn, bx); alignHero(h, mn, bx); dbg.active = true; dbg.mounted = Boolean(h.parentNode);
+if (bx && q.parentNode !== bx) { if (h.nextSibling) bx.insertBefore(q, h.nextSibling); else bx.appendChild(q); }
+drawHero(pf); drawQuota(pf, readQuotaData(doc, isZh(doc))); tagCtrl(mn, bx); alignHero(h, mn, bx); alignHero(q, mn, bx);
+dbg.active = true; dbg.mounted = Boolean(h.parentNode); dbg.quotaMounted = Boolean(q.parentNode);
 }
 function destroy() {
 if (dead) return;
 dead = true;
 clrGT();
 while (gLsns.length) { const [t, ev, fn, c] = gLsns.pop(); safe(() => t.removeEventListener(ev, fn, c)); }
-unbind(); clrSp(); syncT(tSo, SO_A, []); syncT(tCd, CD_A, []); syncT(tPr, PR_A, []); syncT(tHd, HD_A, []); syncT(tHs, HS_A, []);
-dbg.signOutTagged = false; dbg.profileCardTagged = false; unmount();
+unbind(); clrSp(); clrNavPill(true); clrPaneAnim();
+syncT(tSo, SO_A, []); syncT(tCd, CD_A, []); syncT(tPr, PR_A, []); syncT(tHd, HD_A, []); syncT(tHs, HS_A, []); syncT(tTw, TW_A, []); syncT(tTg, TG_A, []);
+dbg.signOutTagged = false; dbg.profileCardTagged = false; dbg.tileGroups = 0; unmount();
+const oldSt = doc?.getElementById?.(STYLE_ID);
+if (oldSt) safe(() => oldSt.remove());
 if (stEl) { safe(() => stEl.remove()); stEl = null; }
-hEl = avBox = nmEl = emEl = mtEl = plEl = plTxt = null; lKey = '';
+hEl = qEl = qTitle = qBadge = qSub = qBody = avBox = nmEl = emEl = mtEl = plEl = plTxt = null; lKey = lQKey = '';
 }
 return { sync, setSuspended, destroy, getDebugState: () => ({ polarity: lPol, suspended: paused(), hiddenNativeHeaders: tHd.size, ...dbg }) };
 }
