@@ -12,7 +12,7 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_){
   /* Dark Pure Graphite Chassis */
   --ag-borealis-shell:#121316;--ag-borealis-canvas:#1a1a1d;--ag-borealis-surface:#222328;--ag-borealis-overview-bg:#1c1d22;--ag-borealis-surface-high:#2c2e36;
   --ag-borealis-well:#17181c;--ag-borealis-well-bar:#1c1e24;--ag-borealis-hover:#292b32;--ag-borealis-hover-fog:#ffffff11;
-  --ag-borealis-pill-active:#252730;--ag-borealis-side-active:#252730;--ag-borealis-side-new:#1e2027;--ag-borealis-side-new-hover:#282b34;--ag-borealis-bubble-user:#25262d;
+  --ag-borealis-pill-active:#252730;--ag-borealis-side-active:#1f2b44;--ag-borealis-side-new:#1e2027;--ag-borealis-side-new-hover:#282b34;--ag-borealis-bubble-user:#25262d;
   --ag-borealis-ink-1:#f2f3f5;--ag-borealis-ink-body:#cfd2da;--ag-borealis-ink-2:#a4a8b4;--ag-borealis-ink-3:#828896;
   --ag-borealis-accent:#5b9bff;--ag-borealis-accent-soft:#5b9bff29;--ag-borealis-accent-ink:#9cc4ff;
   --ag-borealis-sage:#52c48a;--ag-borealis-sage-soft:#52c48a24;
@@ -94,10 +94,10 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_){
   &:is([data-ag-borealis-polarity="light"],[data-ag-cs-theme="light"],.theme-light),
   &:not([data-ag-borealis-polarity="dark"],[data-ag-cs-theme="dark"])>body.theme-light{
     color-scheme:light!important;
-    --ag-borealis-shell:#f4f5f8;--ag-borealis-canvas:#fafafc;--ag-borealis-surface:#ffffff;--ag-borealis-overview-bg:#ffffff;--ag-borealis-surface-high:#eef0f5;
-    --ag-borealis-well:#f1f3f7;--ag-borealis-well-bar:#eaecef;--ag-borealis-hover:#e5e8ef;--ag-borealis-hover-fog:#686e7c18;
-    --ag-borealis-pill-active:#ffffff;--ag-borealis-side-active:#ffffff;--ag-borealis-side-new:#ffffff;--ag-borealis-side-new-hover:#eaedf4;--ag-borealis-bubble-user:#e9ecf2;
-    --ag-borealis-ink-1:#16171a;--ag-borealis-ink-body:#3c4049;--ag-borealis-ink-2:#4e5360;--ag-borealis-ink-3:#686e7c;
+    --ag-borealis-shell:#efeee9;--ag-borealis-canvas:#f7f6f3;--ag-borealis-surface:#ffffff;--ag-borealis-overview-bg:#ffffff;--ag-borealis-surface-high:#eae9e3;
+    --ag-borealis-well:#ecebe6;--ag-borealis-well-bar:#e6e5df;--ag-borealis-hover:#e3e2dc;--ag-borealis-hover-fog:#4a484418;
+    --ag-borealis-pill-active:#ffffff;--ag-borealis-side-active:#dfeaff;--ag-borealis-side-new:#ffffff;--ag-borealis-side-new-hover:#e5e4de;--ag-borealis-bubble-user:#e7e6e0;
+    --ag-borealis-ink-1:#1f1e1c;--ag-borealis-ink-body:#2f2e2b;--ag-borealis-ink-2:#4a4844;--ag-borealis-ink-3:#6b6862;
     --ag-borealis-accent:#246bfd;--ag-borealis-accent-soft:#246bfd1a;--ag-borealis-accent-ink:#1d4ed8;--b-ab:#246bfd4d;
     --ag-borealis-sage:#249a64;--ag-borealis-sage-soft:#249a641c;
     --ag-borealis-coral:#d93846;--ag-borealis-coral-soft:#d9384617;

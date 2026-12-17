@@ -2369,3 +2369,195 @@ test('Round 2 fixes: R2-12a/12b Orb running-lock & Voice standby, R2-13 theme po
   assert.equal(fxDoc.body.querySelector('.ag-br-ghost-exit'), null, 'exit ghost must auto-remove after animation');
   fxCtl.destroy();
 });
+
+test('Round 3 fixes: B1 pv-rail macro, B2/B3 client+orb sync & silent voice, U2b icon-kit sizes', async () => {
+  const vm = await import('node:vm');
+  const mkNode = (tag = 'div', attrs = {}) => {
+    const _a = new Map(Object.entries(attrs).map(([k, v]) => [k, String(v)]));
+    const _ls = new Map();
+    const n = {
+      tagName: String(tag).toUpperCase(), nodeType: 1, _a, _kids: [], _ls,
+      parentNode: null, parentElement: null, isConnected: true, hidden: false, disabled: false, textContent: '', value: undefined,
+      style: { setProperty() {}, removeProperty() {}, getPropertyValue: () => '' },
+      get id() { return _a.get('id') || ''; },
+      set id(v) { _a.set('id', String(v)); },
+      get className() { return _a.get('class') || ''; },
+      set className(v) { _a.set('class', String(v)); },
+      get children() { return this._kids; },
+      get firstChild() { return this._kids[0] || null; },
+      get lastChild() { return this._kids[this._kids.length - 1] || null; },
+      get attributes() { return [..._a].map(([name, value]) => ({ name, value })); },
+      getAttribute(k) { return _a.get(k) ?? null; },
+      setAttribute(k, v) { _a.set(k, String(v)); if (k === 'hidden') this.hidden = true; },
+      removeAttribute(k) { _a.delete(k); if (k === 'hidden') this.hidden = false; },
+      hasAttribute(k) { return _a.has(k); },
+      appendChild(c) { c.parentNode = c.parentElement = this; this._kids.push(c); return c; },
+      insertBefore(c, r) { c.parentNode = c.parentElement = this; const i = this._kids.indexOf(r); if (i >= 0) this._kids.splice(i, 0, c); else this._kids.push(c); return c; },
+      remove() { if (this.parentNode) { const i = this.parentNode._kids.indexOf(this); if (i >= 0) this.parentNode._kids.splice(i, 1); } this.parentNode = this.parentElement = null; this.isConnected = false; },
+      addEventListener(k, f) { if (!_ls.has(k)) _ls.set(k, []); _ls.get(k).push(f); },
+      removeEventListener(k, f) { const a = _ls.get(k) || []; const i = a.indexOf(f); if (i >= 0) a.splice(i, 1); },
+      dispatchEvent(ev) { for (const f of [...(_ls.get(ev.type) || [])]) f(ev); },
+      click() { this.clicked = (this.clicked || 0) + 1; this.dispatchEvent({ type: 'click', target: this, preventDefault() {}, stopPropagation() {} }); },
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 38, height: 38, right: 38, bottom: 38 }),
+      checkVisibility: () => !n.hidden && n.style.display !== 'none',
+      matches(sel) {
+        const hitOne = (el, s) => {
+          if (!el || !s) return false;
+          if (s.startsWith('#')) return el.id === s.slice(1);
+          if (s.startsWith('.')) return el.className.split(/\s+/).includes(s.slice(1).split('.')[0]);
+          if (/^[a-z0-9-]+$/i.test(s)) return el.tagName === s.toUpperCase();
+          const m = s.match(/^([a-z0-9-]+)?\[([a-z0-9-]+)(?:(\^|\*)?="([^"]*)")?\]$/i);
+          if (!m || (m[1] && el.tagName !== m[1].toUpperCase())) return false;
+          const v = el.getAttribute(m[2]);
+          if (v === null) return false;
+          return m[4] === undefined ? true : (m[3] === '^' ? v.startsWith(m[4]) : (m[3] === '*' ? v.includes(m[4]) : v === m[4]));
+        };
+        for (const raw of String(sel || '').split(',')) {
+          const pts = raw.trim().replace(/:not\([^)]+\)/g, '').split(/\s+/).filter(Boolean);
+          if (!pts.length || !hitOne(this, pts[pts.length - 1])) continue;
+          let cur = this, ok = true;
+          for (let i = pts.length - 2; i >= 0; i -= 1) {
+            cur = cur.parentElement;
+            while (cur && !hitOne(cur, pts[i])) cur = cur.parentElement;
+            if (!cur) { ok = false; break; }
+          }
+          if (ok) return true;
+        }
+        return false;
+      },
+      closest(sel) { for (let c = this; c; c = c.parentElement) if (c.matches(sel)) return c; return null; },
+      querySelectorAll(sel) { const o = []; const w = (x) => { for (const c of x._kids) { if (c.matches(sel)) o.push(c); w(c); } }; w(this); return o; },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+      getElementById(id) { return this.querySelector(`#${id}`); },
+    };
+    return n;
+  };
+
+  // 1) B1: prismCompat mkPulse hides .pv-rail and never emits .pv-qrowrail
+  const pcSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-prism-compat.js'), 'utf8');
+  const sr = mkNode('div');
+  const bar = mkNode('div', { class: 'bar' });
+  const card = mkNode('div', { id: 'context-card', 'data-pvl': '1' });
+  sr.appendChild(bar); sr.appendChild(card);
+  const pulseHost = mkNode('div', { id: 'ag-prism-pulse-bar' });
+  pulseHost.shadowRoot = sr;
+  const pcDoc = { documentElement: mkNode('html'), body: mkNode('body'), createElement: (t) => mkNode(t), querySelectorAll: (s) => (s.includes('ag-prism-pulse-bar') ? [pulseHost] : []) };
+  const pcWin = { document: pcDoc, __agPrismBorealisModules: {} };
+  const pcCtx = vm.createContext({ window: pcWin, globalThis: pcWin, document: pcDoc, Object, Array, Set, Map, String, Boolean, Number, Math, parseFloat });
+  pcCtx.globalThis = pcWin;
+  vm.runInContext(pcSrc, pcCtx);
+  const pc = pcWin.__agPrismBorealisModules.createPrismCompatController(pcDoc);
+  pc.sync('light', false);
+  const pulseStyle = sr.getElementById('ag-br-pulse-ceramic-css');
+  assert.ok(pulseStyle && pulseStyle.textContent.includes(':host .pv-rail,:host #context-card .pv-rail'), 'mkPulse must hide .pv-rail cleanly');
+  assert.equal(pulseStyle.textContent.includes('.pv-qrowrail'), false, 'mkPulse must never emit typo selector .pv-qrowrail');
+  pc.destroy();
+
+  // 2) B2 & B3: borealis-client MO removedNodes .agy-home + dark transition setPreset before setPolarity
+  const clSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-client.js'), 'utf8');
+  let clMo = null;
+  class ClMO { constructor(cb) { clMo = cb; } observe() {} disconnect() {} }
+  const hsCalls = [];
+  const clHtml = mkNode('html');
+  const clDoc = {
+    hidden: false, documentElement: clHtml, body: mkNode('body'),
+    getElementById: () => null, createElement: (t) => mkNode(t),
+    querySelectorAll: () => [], querySelector: () => null,
+    addEventListener() {}, removeEventListener() {},
+  };
+  const clWin = {
+    document: clDoc, MutationObserver: ClMO, __agPrismSetting() {},
+    __agPrismBorealisCss: 'html{color:inherit}',
+    addEventListener: (ev, fn) => { if (ev === 'ag-prism-theme-switch') clWin._sw = fn; },
+    removeEventListener() {},
+    __agPrismBorealisModules: {
+      homeStage: {
+        createHomeStageController: () => ({
+          setPolarity: (p) => hsCalls.push(['setPolarity', p]),
+          setPreset: (p) => hsCalls.push(['setPreset', p]),
+          setReducedMotion() {}, syncVisibility: () => hsCalls.push(['syncVisibility']),
+          getDebugState: () => ({ homeVisible: true }), destroy() {},
+        }),
+      },
+    },
+  };
+  const clCtx = vm.createContext({ window: clWin, globalThis: clWin, document: clDoc, MutationObserver: ClMO, Date, JSON, Map, Set, Object, String, Boolean, Number, Math, setTimeout, clearTimeout });
+  clCtx.globalThis = clWin;
+  vm.runInContext(clSrc, clCtx);
+  clWin.__agPrismBorealis.syncConfig({ themeId: 'borealis', borealisHomePreset: 'terracotta', themeOverride: 'light' });
+  hsCalls.length = 0;
+  clWin._sw({ detail: { resolvedTheme: 'dark' } });
+  const iPre = hsCalls.findIndex(([k, v]) => k === 'setPreset' && v === 'deep_night');
+  const iPol = hsCalls.findIndex(([k, v]) => k === 'setPolarity' && v === 'dark');
+  assert.ok(iPre >= 0 && iPol > iPre, 'dark theme switch must call setPreset(deep_night) BEFORE setPolarity(dark)');
+  const beforeRem = hsCalls.filter(([k]) => k === 'syncVisibility').length;
+  const remHome = mkNode('div', { class: 'agy-home' });
+  clMo([{ type: 'childList', target: clDoc.body, addedNodes: [], removedNodes: [remHome] }]);
+  assert.ok(hsCalls.filter(([k]) => k === 'syncVisibility').length > beforeRem, 'removing .agy-home must synchronously invoke homeStage.syncVisibility()');
+  clWin.__agPrismBorealis.destroy();
+
+  // 3) B2 & voice silent: action-orb dormant voice stops rAF, hover wakes rAF, click before debounce sends in Home
+  const orbSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-action-orb.js'), 'utf8');
+  const orbDoc = { hidden: false, documentElement: mkNode('html'), body: mkNode('body'), createElement: (t) => mkNode(t), createElementNS: (_n, t) => mkNode(t), querySelectorAll: (s) => orbDoc.body.querySelectorAll(s), querySelector: (s) => orbDoc.body.querySelector(s), addEventListener() {}, removeEventListener() {} };
+  const homeHost = mkNode('div', { class: 'agy-home' });
+  const comp = mkNode('div', { 'data-testid': 'agent-input-box' });
+  const lex = mkNode('div', { 'data-lexical-editor': 'true', contenteditable: 'true' });
+  const vsBtn = mkNode('button', { 'data-testid': 'voice-start-button' });
+  comp.appendChild(lex); comp.appendChild(vsBtn); homeHost.appendChild(comp); orbDoc.body.appendChild(homeHost);
+  let rafSeq = 1, sends = 0;
+  const rafQ = new Map();
+  const orbWin = {
+    document: orbDoc, __agPrismBorealisModules: {}, __agBrTriggerHomeSend: () => { sends += 1; },
+    requestAnimationFrame: (fn) => { const id = rafSeq++; rafQ.set(id, fn); return id; },
+    cancelAnimationFrame: (id) => { rafQ.delete(id); },
+    setTimeout, clearTimeout,
+  };
+  let perfT = 1000;
+  const orbCtx = vm.createContext({ window: orbWin, globalThis: orbWin, document: orbDoc, Object, Array, Set, Map, String, Number, Boolean, RegExp, Math, Date, performance: { now: () => perfT } });
+  orbCtx.globalThis = orbWin;
+  vm.runInContext(orbSrc, orbCtx);
+  const orb = orbWin.__agPrismBorealisModules.createActionOrbController({ isReducedMotion: () => false, isSuspended: () => false, getPreset: () => 'terracotta', getPolarity: () => 'light', triggerSendRipple() {} });
+  orb.syncDom();
+  const orbSlot = comp.querySelector('.ag-br-orb-slot'), orbBtn = comp.querySelector('[data-testid="borealis-action-orb"]');
+  assert.equal(orbSlot.getAttribute('data-orb-state'), 'voice');
+  perfT += 500;
+  while (rafQ.size) { const [id, fn] = rafQ.entries().next().value; rafQ.delete(id); perfT += 40; fn(perfT); }
+  assert.equal(orb.getStateSummary().rafActive, false, 'dormant non-hovered voice orb must settle and stop rAF loop');
+  orbBtn.dispatchEvent({ type: 'pointerenter' });
+  assert.equal(orb.getStateSummary().rafActive, true, 'hovering dormant voice orb must wake rAF aurora');
+  lex.textContent = 'hello home';
+  orbBtn.click();
+  assert.equal(sends, 1, 'clicking orb in Home with draft before 80ms syncDom debounce must promote state and call __agBrTriggerHomeSend');
+  orb.destroy();
+
+  // 4) U2b: borealis-icon-kit enlarged dimensions
+  const ikSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-icon-kit.js'), 'utf8');
+  const ikBody = mkNode('div');
+  const setNav = mkNode('div', { 'data-testid': 'settings-sidebar' });
+  const setItem = mkNode('button', { 'data-testid': 'settings-nav-item-general' }); setNav.appendChild(setItem);
+  const ovPanel = mkNode('div', { 'data-testid': 'overview-panel' });
+  const ovRow = mkNode('div', { 'data-testid': 'overview-panel-row-diff' }); ovRow.appendChild(mkNode('svg')); ovPanel.appendChild(ovRow);
+  const sbTog = mkNode('button', { 'data-testid': 'sidebar-toggle' });
+  const gemBtn = mkNode('button', { 'data-testid': 'ag-prism-dock-trigger' });
+  const srchBtn = mkNode('button', { 'data-testid': 'sidebar-search-button' });
+  const filtBtn = mkNode('button', { 'data-testid': 'conversation-filter-button' });
+  const menuWrap = mkNode('div', { role: 'menu' });
+  const menuItem = mkNode('div', { role: 'menuitem', 'aria-label': 'Archive' }); menuItem.appendChild(mkNode('svg')); menuWrap.appendChild(menuItem);
+  [setNav, ovPanel, sbTog, gemBtn, srchBtn, filtBtn, menuWrap].forEach((x) => ikBody.appendChild(x));
+  const ikDoc = { documentElement: mkNode('html'), body: ikBody, createElement: (t) => mkNode(t), createElementNS: (_n, t) => mkNode(t), querySelectorAll: (s) => ikBody.querySelectorAll(s), querySelector: (s) => ikBody.querySelector(s) };
+  const ikWin = { document: ikDoc, __agPrismBorealisModules: {} };
+  const ikCtx = vm.createContext({ window: ikWin, globalThis: ikWin, document: ikDoc, Object, Array, Set, Map, String, Boolean, Number, RegExp });
+  ikCtx.globalThis = ikWin;
+  vm.runInContext(ikSrc, ikCtx);
+  const ik = ikWin.__agPrismBorealisModules.createIconKitController(ikDoc);
+  ik.sync('light');
+  const getSz = (host) => host.querySelector('svg[data-ag-br-kit-svg="1"]')?.getAttribute('width');
+  assert.equal(getSz(setItem), '19', 'settings nav icon must be 19px');
+  assert.equal(getSz(ovRow), '18', 'overview row icon must be 18px');
+  assert.equal(getSz(sbTog), '18', 'sidebar toggle icon must be 18px');
+  assert.equal(getSz(gemBtn), '19', 'topbar prism gem icon must be 19px');
+  assert.equal(getSz(srchBtn), '17', 'sidebar search icon must be 17px');
+  assert.equal(getSz(filtBtn), '16', 'filter icon must be 16px');
+  assert.equal(getSz(menuItem), '18', 'context menu item icon must be 18px');
+  ik.destroy();
+});

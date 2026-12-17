@@ -202,25 +202,27 @@
     O: 'overflow:hidden!important;', I: 'data-layer-slice="', J: '[data-warn="', T: 'is-active',
     u: '.bar>[data-card="context"]', i: '#context-card[data-pvl="1"]', B: '#context-card#context-card',
     M: '#context-card .pv-qrow', W: ':host([data-ag-chat-minimal="1"])',
+    0: BM, 1: PC, 2: CL, 3: HB, 4: TL, 5: ':is([data-card="context"],.chip[data-br-primary-chip="1"])',
+    6: 'var(--used-angle,var(--capsule-fill,12%))', 7: '.pvl-leg-dots .pvl-ld:nth-child(3) i',
+    8: '.prism-fold.swiss-drawer', 9: ':host([data-theme="light"])',
   };
-  const imp = (p, s) => s.replace(/\$([!a-zA-Z])|\^([a-z0-9]{2})/g, (_, a, b) => (a ? M[a] : `${p[b]}!important`));
+  const imp = (p, s) => s.replace(/\$([!a-zA-Z0-9])|\^([a-z0-9]{2})|\?([a-z0-9]{2})/g, (_, a, b, c) => (a ? M[a] : (b ? `${p[b]}!important` : p[c])));
   const vars = (p, s, pr = '--') => s.split('|').map((e) => { const i = e.indexOf(':'), k = e.slice(0, i), v = e.slice(i + 1); return `${pr}${k}:${p[v] ?? v}$!;`; }).join('');
 
   function mkPulse(L) {
-    const p = pal(L), L2 = '$Vleg-dots $Vld:nth-child(3) i', A = 'var(--used-angle,var(--capsule-fill,12%))';
-    const CP = ':is([data-card="context"],.chip[data-br-primary-chip="1"])';
+    const p = pal(L);
     return imp(p,
-      `:host,:host([data-pv-light="1"]){${vars(p, 'ch:i2|mu:i3|f:i1|lb:i2|card:sf|bg:sf|ct:wl|b:$t|d:$t|ac:bf|em:s1|pv-tint:bf|g0:bf')}font-family:"Google Sans Flex","Google Sans","Inter",sans-serif$!}` +
+      ':host,:host([data-pv-light="1"]){' + vars(p, 'ch:i2|mu:i3|f:i1|lb:i2|card:sf|bg:sf|ct:wl|b:$t|d:$t|ac:bf|em:s1|pv-tint:bf|g0:bf') + 'font-family:"Google Sans Flex","Google Sans","Inter",sans-serif$!}' +
       ':host([data-br-ctx-level="warn"]){--pv-tint:^am;--g0:^am}:host([data-br-ctx-level="crit"]){--pv-tint:^cr;--g0:^cr}' +
-      `.bar[${BM}="1"]>.chip:not([${PC}="1"]),.bar>.dot,:host $Mrail,:host $K $Mrail,.pv-btn,:is(.card,$K,$i)[hidden],$i $xquota"][hidden]{$N}` +
-      `.bar>${CP}::before{content:none$!;$N}.bar>${CP}{margin-left:0$!;$h28px$!;$p0 9px$!;gap:6px$!;$d$q$v$c^i2;$j560$!;$n}` +
-      `:host([data-t]) .bar>.chip[${PC}="1"]:not([data-card="context"]){max-width:168px$!;$o1$!;pointer-events:auto$!;$p0 9px$!;margin-left:0$!;$enone$!}:host([data-t~="5"]) $u{$p0$!;$d$v$n}` +
-      `.bar>${CP}:is(:hover,$X),:host([data-t~="5"]) $u:is(:hover,$X){$b^hv;$c^i1;$n}` +
-      `:host([${CL}="warn"]) $u{$c^am}:host([${CL}="crit"]) $u{$b^cs;$c^cr;$d$n}` +
-      `$u #context-ring{display:inline-block$!;$F$w14px$!;$h14px$!;flex:none$!;$r50%$!;$O$n$anone$!;$bconic-gradient(${p.ri} ${A},${p.rt} 0)$!}` +
-      `:host([${CL}="warn"]) $u #context-ring{$bconic-gradient(${p.am} ${A},${p.rt} 0)$!}:host([${CL}="crit"]) $u #context-ring{$bconic-gradient(${p.cr} ${A},${p.rt} 0)$!}` +
+      '.bar[$0="1"]>.chip:not([$1="1"]),.bar>.dot,:host $Qrail,:host $K $Qrail,.pv-btn,:is(.card,$K,$i)[hidden],$i $xquota"][hidden]{$N}' +
+      '.bar>$5::before{content:none$!;$N}.bar>$5{margin-left:0$!;$h28px$!;$p0 9px$!;gap:6px$!;$d$q$v$c^i2;$j560$!;$n}' +
+      ':host([data-t]) .bar>.chip[$1="1"]:not([data-card="context"]){max-width:168px$!;$o1$!;pointer-events:auto$!;$p0 9px$!;margin-left:0$!;$enone$!}:host([data-t~="5"]) $u{$p0$!;$d$v$n}' +
+      '.bar>$5:is(:hover,$X),:host([data-t~="5"]) $u:is(:hover,$X){$b^hv;$c^i1;$n}' +
+      ':host([$2="warn"]) $u{$c^am}:host([$2="crit"]) $u{$b^cs;$c^cr;$d$n}' +
+      '$u #context-ring{display:inline-block$!;$F$w14px$!;$h14px$!;flex:none$!;$r50%$!;$O$n$anone$!;$bconic-gradient(?ri $6,?rt 0)$!}' +
+      ':host([$2="warn"]) $u #context-ring{$bconic-gradient(?am $6,?rt 0)$!}:host([$2="crit"]) $u #context-ring{$bconic-gradient(?cr $6,?rt 0)$!}' +
       '$u #context-ring::after{content:""$!;position:absolute$!;inset:2.6px$!;$wauto$!;$hauto$!;$r50%$!;$b^sf;$n}' +
-      `$u:is(:hover,$X) #context-ring::after{$b^hv}:host([${CL}="crit"]) $u #context-ring::after{$b^cs}` +
+      '$u:is(:hover,$X) #context-ring::after{$b^hv}:host([$2="crit"]) $u #context-ring::after{$b^cs}' +
       ':host :is(.card,#usage-dashboard,.ud-card,$Vleg-tip):not(#_):not(#_),:host $B:not([$U]),$W .card:not(#_):not(#_),$W $B:not([$U]){$b^sf;$f$doutline:0$!;$r20px$!;$s^e3;$c^i1}' +
       ':host $B:not([$U]),$W $B:not([$U]){$p13px 15px$!;$wmin(300px,calc(100vw - 24px))$!;min-width:0$!;min-height:0$!;transition:opacity .12s ease,transform .12s ease$!}' +
       ':host $B[$U],:host $B[$U][data-ag-pulse-vial-mode="vial"],:host $B[$U][data-ag-pulse-vial-mode="bar"],$W $B[$U]{display:flex$!;flex-direction:column$!;gap:0$!;$wmin(300px,calc(100vw - 24px))$!;min-width:0$!;max-width:calc(100vw - 24px)$!;min-height:0$!;$p0$!;$v$doutline:0$!;$r20px$!;$n$ffilter:^dd;$c^i1;transition:opacity .12s ease,transform .12s ease$!}' +
@@ -228,16 +230,16 @@
       '$i $Vdeck{display:contents$!}$i .heading{order:1$!;$m0$!;$p12px 14px 8px$!;$b^sf;$r20px 20px 0 0$!;$c^i1}' +
       '$i :is($xperf"],$xctx"]){$m0$!;$p0 14px 10px$!;$b^sf;$r0$!}$i $xperf"]{order:2$!}$i $xctx"]{order:3$!}' +
       '$i $Gsec{order:4$!;$m0$!;$p2px 14px 10px$!;$b^sf;$d$r0$!;$c^i2}$i #context-note{order:5$!;$m0$!;$p0 14px 10px$!;$b^sf;$r0$!;$c^i3}' +
-      `$i[${HB}="1"] [${TL}="1"]{$r0 0 10px 10px$!;padding-bottom:13px$!}$i:not([${HB}="1"]) [${TL}="1"]{$r0 0 20px 20px$!;padding-bottom:14px$!}$i $xquota"]{order:10$!;$m5px 0 0$!;$p12px 14px 13px$!;$b^sf;$r10px 10px 20px 20px$!}` +
+      '$i[$3="1"] [$4="1"]{$r0 0 10px 10px$!;padding-bottom:13px$!}$i:not([$3="1"]) [$4="1"]{$r0 0 20px 20px$!;padding-bottom:14px$!}$i $xquota"]{order:10$!;$m5px 0 0$!;$p12px 14px 13px$!;$b^sf;$r10px 10px 20px 20px$!}' +
       '$Vkpis,$Qwell,.ud-kpi,$Qqsw,$Qqtask{$b^wl;$d$r12px$!;$n}$Vkpi~$Vkpi,$Vblk[data-sep="1"],$Qqt{$dborder-color:$t$!}' +
       ':is($Vgear-btn,$Qqbtn,$Qcmp,.ud-tab){$b^wl;$d$r9px$!;$c^i2;$n}:is($Vgear-btn,$Qqbtn,$Qcmp,.ud-tab):hover,.ud-tab$Z{$b^hv;$c^i1}' +
       '$Qqtabs{$b^wl;$d$q$p2px$!;$n}$Qqtabs :is(button,$Qqtab){$d$q$v$c^i2;$n}' +
       '$Qqbtn:is($Y,$Z,[data-active="1"]),$Qqtabs :is(button,$Qqtab):is($Y,$Z,[data-active="1"],.$T),$Gseg $Y{$b^pk;$c^i1;$d$s^e1;$j600$!}' +
       '$Vblk[data-pvl-drag="1"]{$b^sf;$d$s^e3;$r14px$!}.track,$Qtrk,$Qcb{$b^bt;$d$q$O$n}' +
       '$Qqbar{$h7px$!;$b^qt;$d$q$O$n}$M$J1"] $Qqbar{$b^ms}$M$J2"] $Qqbar{$b^cs}$Qth{$b^rt}$Vmdot{$b^i2}$Vmodel[data-mismatch="1"] $Vmdot{$b^am}' +
-      `$Qseg[$I0"],${L2}{$b^bf;$n}$Qseg[$I1"],$Vleg-dots $Vld:nth-child(2) i{$b^s1;$n}$Qseg[$I2"],${L2}{$b^s2;$n}` +
-      `:host([${CL}="warn"]) :is($Qseg[$I2"],${L2}),$Qbw$J1"] $Qseg[$I2"]{$b^am}:host([${CL}="crit"]) :is($Qseg[$I2"],${L2}),$Qbw$J2"] $Qseg[$I2"]{$b^cr}` +
-      `$M $Qqbar $Qqs{$h100%$!;$blinear-gradient(90deg,${p.q1},${p.q2})$!;$q$n$kwidth .32s $l$!}$M$J1"] $Qqbar $Qqs{$b^am}$M$J2"] $Qqbar $Qqs{$b^cr}$Qcb>i,.track>i{$blinear-gradient(90deg,${p.bf},${p.s1})$!;$q$n}` +
+      '$Qseg[$I0"],$7{$b^bf;$n}$Qseg[$I1"],$Vleg-dots $Vld:nth-child(2) i{$b^s1;$n}$Qseg[$I2"],$7{$b^s2;$n}' +
+      ':host([$2="warn"]) :is($Qseg[$I2"],$7),$Qbw$J1"] $Qseg[$I2"]{$b^am}:host([$2="crit"]) :is($Qseg[$I2"],$7),$Qbw$J2"] $Qseg[$I2"]{$b^cr}' +
+      '$M $Qqbar $Qqs{$h100%$!;$blinear-gradient(90deg,?q1,?q2)$!;$q$n$kwidth .32s $l$!}$M$J1"] $Qqbar $Qqs{$b^am}$M$J2"] $Qqbar $Qqs{$b^cr}$Qcb>i,.track>i{$blinear-gradient(90deg,?bf,?s1)$!;$q$n}' +
       '$Qpace{$d$q$b^wl;$c^i2;$n}$Qpace[data-pace="ok"],$Gst[data-tone="ok"]{$b^ob;$c^oi}$Qpace[data-pace="tight"],$Gst[data-tone="warn"]{$b^ms;$c^am}$Qpace[data-pace="low"],$Gst[data-tone="err"]{$b^cs;$c^cr}' +
       '$Glbl{$c^i1;$j600$!}$Gst{$b^wl;$c^i2;$d$r7px$!}$Gseg{$b^wl;$d$q$p3px$!;gap:2px$!}$Gbtn{$d$q$c^i2}$Gbtn:hover{$b^hv;$c^i1}$Gact-btn{$b^wl;$c^i1;$d$q$j550$!}$Gact-btn:hover:not(:disabled){$b^hv}'
     );
@@ -271,27 +273,27 @@
   }
 
   function mkDock(L) {
-    const p = pal(L), F = '$Pfold$Sdrawer', LT = ':host([$L])';
+    const p = pal(L);
     const h = ':host,:host([data-theme]),:host([data-dark-tone]),:host([data-theme][data-dark-tone]),:host(:not([$L])[data-dark-tone])';
     const vs = '--font-sans:"Google Sans Flex","Google Sans","Inter","Noto Sans SC","PingFang SC","Microsoft YaHei UI",sans-serif$!;--font-mono:"Google Sans Code","JetBrains Mono","Cascadia Code",ui-monospace,SFMono-Regular,"PingFang SC","Microsoft YaHei UI","Noto Sans SC",monospace$!;'
       + vars(p, 'shell:sh|canvas:cv|stage:wl|stage-inner:sf|stage-bar:sh|notice:sf|seam:$t|baseline:#80869638|tick:#80869647|tick-major:#80869685|cursor:i1|qpill:hv|qpill-hover:hf|signal-off:i3', '--swiss-')
       + vars(p, 'surf:sf|surf-bd:$t|surf-in:wl|sep:#8086961c|trk:wl|trk-bd:$t|thmb:pk|thmb-bd:$t|thmb-sh:e1|seg-ink:i2', '--sw-')
       + vars(p, 'rail-bg:sh|dock-bg:cv|dock-solid:cv|group-bg:sf|group-hover:hv|recessed:wl|recessed-focus:hi|mod-card-bg:sf|ink-primary:i1|ink-secondary:i2|ink-muted:i3|seg-active-bg:pk|seg-active-ink:i1|seg-active-shadow:e1|switch-track:hi|switch-track-on:i1|switch-thumb:sf|switch-thumb-on:cv|btn-primary-bg:i1|btn-primary-bg-hover:i2|btn-primary-border:$t|btn-primary-ink:sf|rail-active-bg:sa|rail-blade:i1|accent:ac|accent-soft:as|accent-edge:$t|ok:sg|ok-soft:ss|warn:am|warn-soft:ms|hairline:$t|hairline-strong:$t|sheen-opacity:0|prism-top-sheen:none|dock-blur:none|dock-shadow:e3|radius-group:16px|radius-control:10px');
     return imp(p,
-      `${h}{color-scheme:${L ? 'light' : 'dark'}$!;${vs}}$Pdock{$b^cv;$f-webkit-backdrop-filter:none$!;$dborder-top-left-radius:20px$!;$s^e3}` +
-      `$Pdock::before,.rail-btn.$T::before,$Srail-needle-fly,$Dsubtab-btn.$T::after,$Sflip-line{$N}` +
-      `$Dhead{$b^sh;$d$p12px 16px 10px$!}.head-btn{$r9px$!;$c^i2}$Dsearch-wrap{$h30px$!;$p0 10px$!;$d$z$b^sf;$s^is}` +
-      `$Drail{$b^sh;$d$p12px 6px 10px$!}.rail-btn{$w36px$!;$h36px$!;$r11px$!;$m0 auto$!;$c^i2}:is(.head-btn,.rail-btn,${F}>$Pfold-summary):hover{$b^hv;$c^i1}.rail-btn.$T,${LT} .rail-btn.$T{$b^sa;$c^i1;$s^is}` +
-      `$Dmain{$b^cv;scrollbar-width:thin$!;scrollbar-color:${p.rt} $t$!}$Dmain::-webkit-scrollbar{$w5px$!;$h5px$!}$Dmain::-webkit-scrollbar-track{$v}$Dmain::-webkit-scrollbar-thumb{$b^rt;$q}$Dmain::-webkit-scrollbar-thumb:hover{$b^i3}button:focus:not(:focus-visible),summary:focus:not(:focus-visible){outline:0$!}` +
-      `:is($Dgroup,$Pgroup,$Dcard,$Pcard,$Dprofile-card,$Dprofile-item,$Dmod-card,$Dguide-card,$Dshortcut-row,$Dmodal,$Dmodal-card,$Dtoast,$Dsearch-card,$Dmodified-row,$Dbridge-migrated,$Dbridge-ready,$Dbridge-fallback,$Dtab-ai $Dsubblock,${F}>$Pfold-body){$b^sf;$d$y$s^is}` +
+      h + '{color-scheme:' + (L ? 'light' : 'dark') + '$!;' + vs + '}$Pdock{$b^cv;$f-webkit-backdrop-filter:none$!;$dborder-top-left-radius:20px$!;$s^e3}' +
+      '$Pdock::before,.rail-btn.$T::before,$Srail-needle-fly,$Dsubtab-btn.$T::after,$Sflip-line{$N}' +
+      '$Dhead{$b^sh;$d$p12px 16px 10px$!}.head-btn{$r9px$!;$c^i2}$Dsearch-wrap{$h30px$!;$p0 10px$!;$d$z$b^sf;$s^is}' +
+      '$Drail{$b^sh;$d$p12px 6px 10px$!}.rail-btn{$w36px$!;$h36px$!;$r11px$!;$m0 auto$!;$c^i2}:is(.head-btn,.rail-btn,$8>$Pfold-summary):hover{$b^hv;$c^i1}.rail-btn.$T,$9 .rail-btn.$T{$b^sa;$c^i1;$s^is}' +
+      '$Dmain{$b^cv;scrollbar-width:thin$!;scrollbar-color:?rt $t$!}$Dmain::-webkit-scrollbar{$w5px$!;$h5px$!}$Dmain::-webkit-scrollbar-track{$v}$Dmain::-webkit-scrollbar-thumb{$b^rt;$q}$Dmain::-webkit-scrollbar-thumb:hover{$b^i3}button:focus:not(:focus-visible),summary:focus:not(:focus-visible){outline:0$!}' +
+      ':is($Dgroup,$Pgroup,$Dcard,$Pcard,$Dprofile-card,$Dprofile-item,$Dmod-card,$Dguide-card,$Dshortcut-row,$Dmodal,$Dmodal-card,$Dtoast,$Dsearch-card,$Dmodified-row,$Dbridge-migrated,$Dbridge-ready,$Dbridge-fallback,$Dtab-ai $Dsubblock,$8>$Pfold-body){$b^sf;$d$y$s^is}' +
       '$Dtab-ai $Dcard,$Dtab-system :is([data-dock-section="modules-standalone"],[data-dock-section="modules-beta"],[data-dock-section="dlc-extras"]){$v$d$n}' +
-      `${F},$Dgroup+${F}{$dmargin-top:8px$!}${F}>$Pfold-body{$m8px 16px 6px$!}${F}>$Pfold-summary{$m0 16px$!;$p11px 14px$!;$r12px$!;$b^sf;$s^is;$c^i2}` +
-      `$Dsubtabs{$d$p8px 16px 4px$!;gap:4px$!}$Dsubtab-btn{$q$p6px 10px$!;$c^i2}$Dsubtab-btn.$T,${LT} $Dsubtab-btn.$T{$b^pk;$c^i1;$s^e1}` +
+      '$8,$Dgroup+$8{$dmargin-top:8px$!}$8>$Pfold-body{$m8px 16px 6px$!}$8>$Pfold-summary{$m0 16px$!;$p11px 14px$!;$r12px$!;$b^sf;$s^is;$c^i2}' +
+      '$Dsubtabs{$d$p8px 16px 4px$!;gap:4px$!}$Dsubtab-btn{$q$p6px 10px$!;$c^i2}$Dsubtab-btn.$T,$9 $Dsubtab-btn.$T{$b^pk;$c^i1;$s^e1}' +
       ':is(.seg-group,$Pseg,$Dsegment,$Dzoom-bar){$b^wl;$d$q$p3px$!;$n}:is(.seg-btn,$Pseg-btn,$Dseg-btn,$Dzoom-btn){$d$q}' +
       ':is(.seg-btn.$T,$Pseg-btn.$T,$Pseg-btn[data-active="1"],$Pseg-btn$Y,$Dseg-btn.$T,$Dzoom-val,$Sflip-thumb){$b^pk;$d$q$s^e1;$c^i1}' +
       ':is($Pselect,$Pinput,$Dinput,$Dtextarea){background-color:^wl;$d$z$n$c^i1}:is(.btn-subtle,$Dbtn,$Pbtn-ghost,$Ddlc-node,.micro-badge,$Dbadge,$Dbadge-subtle,$Dbadge-key){$b^wl;$d$q$n$c^i1}' +
       ':is(.btn-primary,$Dbtn-primary,$Pbtn-accent){$b^i1;$c^sf;$d$q$n}:is($Pswitch,$Dswitch){$d$n$q}:is($Sspecimen,$Stype-plate,.wp-current-strip$Sviewfinder){$b^wl;$d$y$n}$Sspec-ide{$b^sf;$d$z$s^e1}' +
-      `$Sspec-side,$Sspec-comp,$Sspec-user,$Sstatus-bar,$Dfooter-note,$Dfooter-quiet,$Pquiet-strip,$Dmod-dlc-tree{$d}.wp-strip-meta$Svf-hud,${LT} .wp-strip-meta$Svf-hud,:host([$L][data-dark-tone="host"]) .wp-strip-meta$Svf-hud{left:8px$!;right:8px$!;bottom:8px$!;$d$z$b^sf;$f$s^e1}.rail-tooltip{$b^sf;$d$z$s^e2;$c^i1}$Dmodal-backdrop{$b^sc;$f}`
+      '$Sspec-side,$Sspec-comp,$Sspec-user,$Sstatus-bar,$Dfooter-note,$Dfooter-quiet,$Pquiet-strip,$Dmod-dlc-tree{$d}.wp-strip-meta$Svf-hud,$9 .wp-strip-meta$Svf-hud,:host([$L][data-dark-tone="host"]) .wp-strip-meta$Svf-hud{left:8px$!;right:8px$!;bottom:8px$!;$d$z$b^sf;$f$s^e1}.rail-tooltip{$b^sf;$d$z$s^e2;$c^i1}$Dmodal-backdrop{$b^sc;$f}'
     );
   }
 

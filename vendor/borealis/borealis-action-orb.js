@@ -34,40 +34,34 @@
   };
 
   const VS = '#version 300 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.-1.,0.,1.);}';
-  const FS = `#version 300 es
-precision highp float;precision highp int;
-uniform vec2 uR,uRc;uniform vec3 uL[4],uDL[2];
-uniform float uP,uD,uS,uAX,uW,uC,uSh,uI,uRm,uSp,uAb,uG,uSq,uRR,uRA;
-out vec4 O;
-const float TAU=6.2831853,RAD=${RAD.toFixed(4)},RMAX=${RMAX.toFixed(5)};
-uint hU(uint x){x^=x>>16;x*=0x85EBCA6Bu;x^=x>>13;x*=0xC2B2AE35u;return x^(x>>16);}
-float r2(ivec2 p){return float(hU(uint(p.x+4096)*0x9E3779B9u^uint(p.y+4096))>>8)/16777216.;}
-float vn(vec2 p){ivec2 i=ivec2(floor(p));vec2 f=fract(p),u=f*f*(3.-2.*f);return mix(mix(r2(i),r2(i+ivec2(1,0)),u.x),mix(r2(i+ivec2(0,1)),r2(i+ivec2(1,1)),u.x),u.y);}
-float fbm(vec2 p){float s=0.,a=.5;for(int k=0;k<3;k++){s+=a*vn(p);p*=2.03;a*=.5;}return s/.875;}
-vec2 ff(vec2 p){float a=TAU*vn(p+11.3)+uP,m=.35+.65*vn(p+27.9);return vec2(cos(a),sin(a))*m;}
-vec3 lr(float x){float xx=clamp(x,0.,1.)*3.;return mix(mix(mix(uL[0],uL[1],clamp(xx,0.,1.)),uL[2],clamp(xx-1.,0.,1.)),uL[3],clamp(xx-2.,0.,1.));}
-vec3 pl(float t){vec3 b=lr(abs(fract(t)-.5)*2.);float a=TAU*(t*2.+.123);b.yz+=.17*uC*length(b.yz)*vec2(sin(a),cos(a*1.37+1.1));float c=length(b.yz);if(c>.34)b.yz*=.34/c;return b;}
-vec3 ol(vec3 c){float l=c.x+.3963378*c.y+.2158038*c.z,m=c.x-.1055613*c.y-.0638542*c.z,s=c.x-.0894842*c.y-1.2914855*c.z;return mat3(4.0767417,-1.2684380,-.0041961,-3.3077116,2.6097574,-.7034186,.2309699,-.3413194,1.7076147)*vec3(l*l*l,m*m*m,s*s*s);}
-vec3 ls(vec3 c){c=clamp(c,0.,1.);return mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));}
-void main(){
-vec2 uv=(gl_FragCoord.xy*2.-uR)/min(uR.x,uR.y)/RAD,uvC=uv;
-float sq=max(uSq,.2);uv.y/=sq;uv.x*=sqrt(sq);
-float hs=max(0.,uAX-1.);vec2 q=vec2(uv.x-clamp(uv.x,-hs,hs),uv.y);float rb=length(q),th=atan(q.y,q.x+1e-6);
-float r=rb*(1.-uW*.058*(.55*sin(3.*th+uP)+.35*sin(5.*th-2.*uP)+.2*sin(7.*th+3.*uP))*smoothstep(0.,.48,rb))*uS;
-float rl=length(uRc);if(rl>1e-5)r*=1.-rl*pow(max(0.,dot(normalize(q+1e-5),uRc/rl)),2.2)*smoothstep(.15,.85,rb);
-vec2 pd=q/max(rb,1.);vec3 n=vec3(pd,sqrt(max(1.-dot(pd,pd),0.)));
-vec2 p0=(pd-n.xy*.25)*.58,p1=p0+.62*ff(p0),p2=p1+.42*ff(p1*1.7+5.2);
-float t=mix(.5,fbm(p2+3.7),1.95)+uSh,aw=clamp(1.-uD,0.,1.);
-vec3 dc=mix(uDL[0],uDL[1],clamp(.5+.5*sin(t*TAU*.8+pd.x*1.4-pd.y*1.1),0.,1.)),bl=mix(dc,pl(t),aw),bs;
-if(uAb>.001){float d=uAb*.05*r*r;bs=vec3(ol(mix(dc,pl(t-d),aw)).r,ol(bl).g,ol(mix(dc,pl(t+d),aw)).b);}else bs=ol(bl);
-bs=max(bs,0.);vec3 L=normalize(vec3(-.6,-1.,.65)),H=normalize(L+vec3(0.,0.,1.));
-vec2 op=pd+L.xy*.45;vec3 col=mix(bs,vec3(clamp(dot(n,L),0.,1.)),.05*aw)+uI*aw*exp(-dot(op,op)*2.2)*bs+(pow(1.-n.z,7.)*uRm+pow(max(dot(n,H),0.),24.3)*uSp)*aw;
-float w=max(.005,1.5*fwidth(r)),bd=1.-smoothstep(1.-w,1.,r),eg=max(abs(uvC.x),abs(uvC.y))/RMAX;
-float aB=clamp(bd+uG*aw*exp(-max(r-1.,0.)*20.)*(1.-smoothstep(.45,1.,eg))*(1.-bd),0.,1.);
-vec3 oc=clamp(mix(ls(bs),ls(col),bd),0.,1.);
-float rr=length(uvC),rp=0.;if(uRA>.0005){float rd=(rr-uRR)/max(.019,.75*fwidth(rr));rp=clamp(exp(-.5*rd*rd)*(1.-smoothstep(.955,.995,eg))*uRA,0.,1.);}
-O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
-}`;
+  const FS = '#version 300 es\nprecision highp float;precision highp int;\nuniform vec2 uR,uRc;uniform vec3 uL[4],uDL[2];\nuniform float uP,uD,uS,uAX,uW,uC,uSh,uI,uRm,uSp,uAb,uG,uSq,uRR,uRA;\nout vec4 O;\nconst float TAU=6.2831853,RAD=' + RAD.toFixed(4) + ',RMAX=' + RMAX.toFixed(5) + ';\n' +
+    'uint hU(uint x){x^=x>>16;x*=0x85EBCA6Bu;x^=x>>13;x*=0xC2B2AE35u;return x^(x>>16);}\n' +
+    'float r2(ivec2 p){return float(hU(uint(p.x+4096)*0x9E3779B9u^uint(p.y+4096))>>8)/16777216.;}\n' +
+    'float vn(vec2 p){ivec2 i=ivec2(floor(p));vec2 f=fract(p),u=f*f*(3.-2.*f);return mix(mix(r2(i),r2(i+ivec2(1,0)),u.x),mix(r2(i+ivec2(0,1)),r2(i+ivec2(1,1)),u.x),u.y);}\n' +
+    'float fbm(vec2 p){float s=0.,a=.5;for(int k=0;k<3;k++){s+=a*vn(p);p*=2.03;a*=.5;}return s/.875;}\n' +
+    'vec2 ff(vec2 p){float a=TAU*vn(p+11.3)+uP,m=.35+.65*vn(p+27.9);return vec2(cos(a),sin(a))*m;}\n' +
+    'vec3 lr(float x){float xx=clamp(x,0.,1.)*3.;return mix(mix(mix(uL[0],uL[1],clamp(xx,0.,1.)),uL[2],clamp(xx-1.,0.,1.)),uL[3],clamp(xx-2.,0.,1.));}\n' +
+    'vec3 pl(float t){vec3 b=lr(abs(fract(t)-.5)*2.);float a=TAU*(t*2.+.123);b.yz+=.17*uC*length(b.yz)*vec2(sin(a),cos(a*1.37+1.1));float c=length(b.yz);if(c>.34)b.yz*=.34/c;return b;}\n' +
+    'vec3 ol(vec3 c){float l=c.x+.3963378*c.y+.2158038*c.z,m=c.x-.1055613*c.y-.0638542*c.z,s=c.x-.0894842*c.y-1.2914855*c.z;return mat3(4.0767417,-1.2684380,-.0041961,-3.3077116,2.6097574,-.7034186,.2309699,-.3413194,1.7076147)*vec3(l*l*l,m*m*m,s*s*s);}\n' +
+    'vec3 ls(vec3 c){c=clamp(c,0.,1.);return mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));}\n' +
+    'void main(){\n' +
+    'vec2 uv=(gl_FragCoord.xy*2.-uR)/min(uR.x,uR.y)/RAD,uvC=uv;\n' +
+    'float sq=max(uSq,.2);uv.y/=sq;uv.x*=sqrt(sq);\n' +
+    'float hs=max(0.,uAX-1.);vec2 q=vec2(uv.x-clamp(uv.x,-hs,hs),uv.y);float rb=length(q),th=atan(q.y,q.x+1e-6);\n' +
+    'float r=rb*(1.-uW*.058*(.55*sin(3.*th+uP)+.35*sin(5.*th-2.*uP)+.2*sin(7.*th+3.*uP))*smoothstep(0.,.48,rb))*uS;\n' +
+    'float rl=length(uRc);if(rl>1e-5)r*=1.-rl*pow(max(0.,dot(normalize(q+1e-5),uRc/rl)),2.2)*smoothstep(.15,.85,rb);\n' +
+    'vec2 pd=q/max(rb,1.);vec3 n=vec3(pd,sqrt(max(1.-dot(pd,pd),0.)));\n' +
+    'vec2 p0=(pd-n.xy*.25)*.58,p1=p0+.62*ff(p0),p2=p1+.42*ff(p1*1.7+5.2);\n' +
+    'float t=mix(.5,fbm(p2+3.7),1.95)+uSh,aw=clamp(1.-uD,0.,1.);\n' +
+    'vec3 dc=mix(uDL[0],uDL[1],clamp(.5+.5*sin(t*TAU*.8+pd.x*1.4-pd.y*1.1),0.,1.)),bl=mix(dc,pl(t),aw),bs;\n' +
+    'if(uAb>.001){float d=uAb*.05*r*r;bs=vec3(ol(mix(dc,pl(t-d),aw)).r,ol(bl).g,ol(mix(dc,pl(t+d),aw)).b);}else bs=ol(bl);\n' +
+    'bs=max(bs,0.);vec3 L=normalize(vec3(-.6,-1.,.65)),H=normalize(L+vec3(0.,0.,1.));\n' +
+    'vec2 op=pd+L.xy*.45;vec3 col=mix(bs,vec3(clamp(dot(n,L),0.,1.)),.05*aw)+uI*aw*exp(-dot(op,op)*2.2)*bs+(pow(1.-n.z,7.)*uRm+pow(max(dot(n,H),0.),24.3)*uSp)*aw;\n' +
+    'float w=max(.005,1.5*fwidth(r)),bd=1.-smoothstep(1.-w,1.,r),eg=max(abs(uvC.x),abs(uvC.y))/RMAX;\n' +
+    'float aB=clamp(bd+uG*aw*exp(-max(r-1.,0.)*20.)*(1.-smoothstep(.45,1.,eg))*(1.-bd),0.,1.);\n' +
+    'vec3 oc=clamp(mix(ls(bs),ls(col),bd),0.,1.);\n' +
+    'float rr=length(uvC),rp=0.;if(uRA>.0005){float rd=(rr-uRR)/max(.019,.75*fwidth(rr));rp=clamp(exp(-.5*rd*rd)*(1.-smoothstep(.955,.995,eg))*uRA,0.,1.);}\n' +
+    'O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);\n}';
 
   function hexToOklab(hex) {
     const v = parseInt(String(hex || '#888888').slice(1), 16) || 0;
@@ -185,7 +179,7 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
   const SELF_HIDE_SEL = '[data-ag-br-status-replaced="1"],[data-ag-br-swarm-hidden-native="1"],[data-ag-br-orig-icon-hidden="1"]';
   const SCOPE_SEL = '[data-tiling-pane],[data-pane-id],[data-testid="conversation-view"],[data-testid="subagent-tab-conversation"]';
   const COMP_SEL = '[data-testid="agent-input-box"],[data-testid="subagent-tab-composer"],#antigravity\\.agentSidePanelInputBox';
-  const SEND_SEL = '[data-testid="send-button"],button[type="submit"]', ED_SEL = '[contenteditable="true"],textarea';
+  const SEND_SEL = '[data-testid="send-button"],button[type="submit"]', ED_SEL = '[data-lexical-editor="true"],[contenteditable="true"],textarea';
   const VOICE_PILL_SEL = '[data-testid="voice-live-pill"]', VOICE_START_SEL = '[data-testid="voice-start-button"]';
   const HID_ANC_OFF = '[data-ag-offscreen="1"],[hidden],[aria-expanded="false"],[data-ag-prism-theme-pack-owned="1"],[data-testid="borealis-action-orb"]';
   const HID_ANC_AR = '[aria-hidden="true"],[hidden],[aria-expanded="false"],[data-ag-prism-theme-pack-owned="1"],[data-testid="borealis-action-orb"]';
@@ -263,7 +257,7 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
       const s = {
         box, sl, btn, cv, c2, st: 'idle', sr: 'done', saT: 0, pAt: -9999, ph: 4.3,
         cur: { ...TARGETS.idle }, isH: Boolean(box.closest?.('.agy-home')), nb: null, hv: [],
-        hov: false, prs: false, rx: 0, ry: 0, tx: 0, ty: 0,
+        hov: false, prs: false, vp: 'idle', rx: 0, ry: 0, tx: 0, ty: 0,
         tk: null, tAt: -9999, tCr: false, pa: null, sTm: 0, pKey: '',
       };
       const onEn = () => { s.hov = true; sa1(sl, 'data-hovered', 'true'); eLp(); };
@@ -280,6 +274,11 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
       const onUp = () => { s.prs = false; sa1(sl, 'data-pressed', 'false'); };
       const onCk = (ev) => {
         ev.preventDefault(); ev.stopPropagation();
+        const homeNow = Boolean(box.closest?.('.agy-home'));
+        s.isH = homeNow;
+        if (s.st === 'idle' || (s.st === 'voice' && detectVoice(box) === 'idle')) {
+          if (getDraft(box).length > 0 || hasAttach(box)) detSt(s);
+        }
         if (s.st === 'idle') { qs(box, ED_SEL)?.focus?.(); return; }
         if (s.st === 'waiting') {
           const cd = (s.pa && s.pa.isConnected !== false && !s.pa.hidden) ? s.pa : findApproval(box, doc);
@@ -311,7 +310,7 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
         if (s.st === 'ready' || s.st === 'steer') {
           const sb = qs(box, SEND_SEL);
           if (sb && !canClick(sb)) return;
-          if (s.isH) try { root.__agBrTriggerHomeSend?.(box); } catch {}
+          if (homeNow) try { root.__agBrTriggerHomeSend?.(box); } catch {}
           ctx.triggerSendRipple?.(box);
           if (sb) sb.click();
           else { const ed = qs(box, ED_SEL); if (ed && typeof KeyboardEvent === 'function') ed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); }
@@ -358,10 +357,10 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
       const nt = ts[nx] || 'Send';
       if (s.btn.title !== nt) { s.btn.title = nt; sa1(s.btn, 'aria-label', nt); }
       if (nx === 'voice') {
-        const np = vPh || 'idle';
+        const np = vPh || 'idle'; s.vp = np;
         if (ga(s.sl, 'data-voice-phase') !== np) sa1(s.sl, 'data-voice-phase', np);
         if (np !== 'idle') sa1(s.sl, 'data-voice-live', '1'); else ra(s.sl, 'data-voice-live');
-      } else { ra(s.sl, 'data-voice-phase'); ra(s.sl, 'data-voice-live'); }
+      } else { s.vp = 'idle'; ra(s.sl, 'data-voice-phase'); ra(s.sl, 'data-voice-live'); }
     }
 
     function detSt(s, vpA) {
@@ -420,7 +419,8 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
       let pls = 0;
       const pAge = now - s.pAt;
       if (!red && !tr.on && pAge >= 0 && pAge < 280) { const u = pAge / 280; pls = -0.16 * Math.sin(u * Math.PI) * (1 - u * 0.35); }
-      const br = !red && s.st === 'waiting' ? 0.028 * Math.sin(now * 0.0022) : (!red && s.st === 'voice' ? 0.022 * Math.sin(now * 0.0068) : 0);
+      const voiceLive = s.st === 'voice' && (s.hov || s.vp !== 'idle');
+      const br = !red && s.st === 'waiting' ? 0.028 * Math.sin(now * 0.0022) : (!red && voiceLive ? 0.022 * Math.sin(now * 0.0068) : 0);
       const eSc = Math.max(0.2, c.sc + tr.so + pls + br), eAx = Math.max(0.8, c.ax + tr.ao), eSq = Math.max(0.7, tr.sq);
       const dpr = Math.min(Number(root.devicePixelRatio) || 1, 2);
       const wideNow = s.st === 'steer' || eAx > 1.008 || (s.cv.width > Math.round(38 * dpr) && (c.ax > 1.008 || tr.on));
@@ -430,10 +430,11 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
       const hm = DORMANT_HOME[pol] || DORMANT_HOME.dark, dp = s.isH ? (hm[pr] || hm.terracotta) : (DORMANT_WS[pol] || DORMANT_WS.dark);
       const rA = red || dt <= 0 ? 1 : 1 - Math.exp(-dt / 110);
       s.rx += (s.tx - s.rx) * rA; s.ry += (s.ty - s.ry) * rA;
-      const stIdl = s.st === 'idle' && !tr.on && !(pAge >= 0 && pAge < 360)
-        && Math.abs(c.dm - 1) <= 0.005 && Math.abs(c.ax - 1) <= 0.005
+      const isDormant = s.st === 'idle' || (s.st === 'voice' && !voiceLive);
+      const stIdl = isDormant && !tr.on && !(pAge >= 0 && pAge < 360)
+        && Math.abs(c.dm - tgt.dm) <= 0.005 && Math.abs(c.ax - tgt.ax) <= 0.005 && Math.abs(c.sc - tgt.sc) <= 0.005
         && Math.abs(s.rx) <= 0.002 && Math.abs(s.ry) <= 0.002 && Math.abs(s.tx) <= 0.002 && Math.abs(s.ty) <= 0.002;
-      const ik = stIdl ? `${pol}:${pr}:${s.isH ? 1 : 0}:${wv}:${dpr}` : '';
+      const ik = stIdl ? `${s.st}:${pol}:${pr}:${s.isH ? 1 : 0}:${wv}:${dpr}` : '';
       if (ik && s.pKey === ik) return;
 
       const sr = getSharedGl(doc);
@@ -469,8 +470,8 @@ O=vec4(oc*aB*(1.-rp)+vec3(.38,.68,1.)*rp,aB*(1.-rp)+rp);
       if (dead || ctx.isSuspended() || !insts.size) return false;
       const now = nowMs();
       for (const s of insts.values()) {
-        const td = s.tk ? (ORB_TRANSIENT_MS[s.tk] || 0) : 0;
-        if (s.st !== 'idle' || Math.abs(s.cur.dm - 1) > 0.01 || Math.abs(s.cur.ax - 1) > 0.01 || (td > 0 && now - s.tAt < td) || Math.abs(s.rx - s.tx) > 0.002 || Math.abs(s.ry - s.ty) > 0.002) return true;
+        const td = s.tk ? (ORB_TRANSIENT_MS[s.tk] || 0) : 0, act = s.st !== 'idle' && (s.st !== 'voice' || s.hov || s.vp !== 'idle');
+        if (act || Math.abs(s.cur.dm - (TARGETS[s.st]?.dm ?? 1)) > 0.01 || Math.abs(s.cur.ax - 1) > 0.01 || (td > 0 && now - s.tAt < td) || Math.abs(s.rx - s.tx) > 0.002 || Math.abs(s.ry - s.ty) > 0.002) return true;
       }
       return false;
     }

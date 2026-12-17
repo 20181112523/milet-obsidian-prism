@@ -11,7 +11,7 @@ html[data-ag-theme-id="borealis"]{
       --ag-borealis-home-bg:#f6efe7;--ag-borealis-home-ink-1:#221a17;--ag-borealis-home-ink-2:#221a17b3;--ag-borealis-home-ink-3:#221a1780;
       --ag-borealis-home-composer:#fff;--ag-borealis-home-pill:#f9f4ee;--ag-borealis-home-pill-hover:#fff;--ag-borealis-home-hover:#221a170f;--ag-borealis-home-track:#221a1717;
       --ag-borealis-home-rail-bg:#faf6f1;--ag-borealis-home-rail-pill:#f1e6da;--ag-borealis-home-rail-hover:#3d261d0e;
-      --hrp:#f2e8de;--hrc:#fffcf8;--hrch:#fff;--hrcs:0 2px 8px -2px rgba(56,36,24,.08),0 1px 2px rgba(56,36,24,.04);--hrcsh:0 4px 12px -2px rgba(56,36,24,.12),0 1px 3px rgba(56,36,24,.05);
+      --hrp:#f2e8de;--hrc:#fffcf8;--hrch:#fff;--hrcs:0 2px 8px -2px #38241814,0 1px 2px #3824180a;--hrcsh:0 4px 12px -2px #3824181f,0 1px 3px #3824180d;
       --ag-borealis-home-clock-bg:#f0d5bc;--ag-borealis-home-clock-ink:#2d1d17;--ag-borealis-home-clock-accent:#3a6fe6;--ag-borealis-home-accent:#3a6fe6;
       --ag-borealis-home-shadow-e1:0 6px 16px -8px #3824181a,0 1px 3px #3824180a;
       --ag-borealis-home-shadow-e2:0 16px 38px -16px #3824181f,0 2px 7px #3824180b;
@@ -25,7 +25,7 @@ html[data-ag-theme-id="borealis"]{
       --ag-borealis-home-bg:#ecf7f2;--ag-borealis-home-ink-1:#132b25;--ag-borealis-home-ink-2:#132b25b3;--ag-borealis-home-ink-3:#132b2580;
       --ag-borealis-home-composer:#fff;--ag-borealis-home-pill:#f3faf7;--ag-borealis-home-pill-hover:#fff;--ag-borealis-home-hover:#132b250f;--ag-borealis-home-track:#132b2517;
       --ag-borealis-home-rail-bg:#f5fbf8;--ag-borealis-home-rail-pill:#e0f2ea;--ag-borealis-home-rail-hover:#132b250e;
-      --hrp:#e4f3ec;--hrc:#fbfffd;--hrch:#fff;--hrcs:0 2px 8px -2px rgba(24,52,46,.08),0 1px 2px rgba(24,52,46,.04);--hrcsh:0 4px 12px -2px rgba(24,52,46,.12),0 1px 3px rgba(24,52,46,.05);
+      --hrp:#e4f3ec;--hrc:#fbfffd;--hrch:#fff;--hrcs:0 2px 8px -2px #18342e14,0 1px 2px #18342e0a;--hrcsh:0 4px 12px -2px #18342e1f,0 1px 3px #18342e0d;
       --ag-borealis-home-clock-bg:#c6ebdd;--ag-borealis-home-clock-ink:#14352b;--ag-borealis-home-clock-accent:#1d8f78;--ag-borealis-home-accent:#24967b;
       --ag-borealis-home-shadow-e1:0 6px 16px -8px #18342e1a,0 1px 3px #18342e0a;
       --ag-borealis-home-shadow-e2:0 16px 38px -16px #18342e1f,0 2px 7px #18342e0b;
@@ -39,7 +39,7 @@ html[data-ag-theme-id="borealis"]{
       --ag-borealis-home-bg:#f3eefa;--ag-borealis-home-ink-1:#1e1733;--ag-borealis-home-ink-2:#1e1733c7;--ag-borealis-home-ink-3:#1e17338f;
       --ag-borealis-home-composer:#fff;--ag-borealis-home-pill:#f8f4fc;--ag-borealis-home-pill-hover:#fff;--ag-borealis-home-hover:#1e17330f;--ag-borealis-home-track:#1e173317;
       --ag-borealis-home-rail-bg:#f9f6fd;--ag-borealis-home-rail-pill:#ece4f8;--ag-borealis-home-rail-hover:#2d24580e;
-      --hrp:#eee7f9;--hrc:#fefcff;--hrch:#fff;--hrcs:0 2px 8px -2px rgba(45,36,88,.08),0 1px 2px rgba(45,36,88,.04);--hrcsh:0 4px 12px -2px rgba(45,36,88,.12),0 1px 3px rgba(45,36,88,.05);
+      --hrp:#eee7f9;--hrc:#fefcff;--hrch:#fff;--hrcs:0 2px 8px -2px #2d245814,0 1px 2px #2d24580a;--hrcsh:0 4px 12px -2px #2d24581f,0 1px 3px #2d24580d;
       --ag-borealis-home-clock-bg:#dfd1fa;--ag-borealis-home-clock-ink:#24193d;--ag-borealis-home-clock-accent:#6d4de8;--ag-borealis-home-accent:#7c5ee2;
       --ag-borealis-home-shadow-e1:0 6px 16px -8px #2d24581a,0 1px 3px #2d24580a;
       --ag-borealis-home-shadow-e2:0 16px 38px -16px #2d24581f,0 2px 7px #2d24580b;
@@ -54,7 +54,7 @@ html[data-ag-theme-id="borealis"]{
     --ag-borealis-home-bg:#060810;--ag-borealis-home-ink-1:#f4f7ff;--ag-borealis-home-ink-2:#f4f7ffb8;--ag-borealis-home-ink-3:#f4f7ff80;
     --ag-borealis-home-composer:#141b30;--ag-borealis-home-pill:#101627;--ag-borealis-home-pill-hover:#18213b;--ag-borealis-home-hover:#f4f7ff14;--ag-borealis-home-track:#f4f7ff1c;
     --ag-borealis-home-rail-bg:#0f1424;--ag-borealis-home-rail-pill:#19223d;--ag-borealis-home-rail-hover:#f4f7ff14;
-    --hrp:#172038;--hrc:#171f35;--hrch:#1f2a47;--hrcs:0 3px 10px -3px rgba(2,6,20,.42),inset 0 1px 0 rgba(244,247,255,.06);--hrcsh:0 5px 14px -3px rgba(2,6,20,.54),inset 0 1px 0 rgba(244,247,255,.1);
+    --hrp:#172038;--hrc:#171f35;--hrch:#1f2a47;--hrcs:0 3px 10px -3px #0206146b,inset 0 1px 0 #f4f7ff0f;--hrcsh:0 5px 14px -3px #0206148a,inset 0 1px 0 #f4f7ff1a;
     --ag-borealis-home-clock-bg:#16244a;--ag-borealis-home-clock-ink:#eef3ff;--ag-borealis-home-clock-accent:#5ce1f6;--ag-borealis-home-accent:#1ec2d6;
     --ag-borealis-home-shadow-e1:0 8px 20px -6px #02061470,0 1px 4px #0206143d;
     --ag-borealis-home-shadow-e2:0 18px 44px -10px #02061494,0 2px 8px #0206144d;

@@ -21,7 +21,7 @@
   ].map(([id, label, bead, promptSeed]) => ({ id, label, bead, promptSeed }));
   const CHIP_SEL = `${T('attached-context-pill')},${T('input-attachment')},${T('user-message-document-chip')},${T('quote-scope-pill')},[data-ag-attachment-chip="1"]`;
   const MENU_SEL = `${T('slash-command-menu')},${T('mention-menu')},${T('at-mention-menu')},${T('borealis-model-picker-popover')}[data-open="true"],[role="listbox"]:not([hidden])`;
-  const ED_SEL = '[data-lexical-editor="true"],[contenteditable="true"],textarea,input';
+  const ED_SEL = '[data-lexical-editor="true"],[contenteditable="true"],textarea,input:not([type="file"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"])';
   const SKIN_SW = { classic: 'linear-gradient(135deg,#456bd1 0%,#bba9f6 54%,#a0edf2 100%)', aurora: 'linear-gradient(135deg,#6254df 0%,#ca89ff 54%,#a8b4ff 100%)', mint_sky: 'linear-gradient(135deg,#15aab7 0%,#94dce5 54%,#fff9e9 100%)', amber_gold: '#f7e86d' };
 
   const resolveWhipTintRgb = (pol, sid) => { const m = hh.SKIN_LIGHT_WHIP_RGB || {}; return pol === 'dark' ? [1, 1, 1] : (m[sid] || m.classic || [0.32, 0.59, 1.0]); };
@@ -44,7 +44,7 @@
     const s = Math.round(+ses), t = Math.round(+tok); if (!fin(s) || s <= 0 || !fin(t) || t <= 0) return prev || '';
     const sig = `${s}:${t}`; if (prev !== sig) writeSt(USAGE_CACHE_KEY, JSON.stringify({ sessions: s, totalTokens: t, ts: Date.now() })); return sig;
   }
-  const findComposerEditor = (box) => qs(box, ED_SEL);
+  const findComposerEditor = (box) => qs(box, '[data-lexical-editor="true"]') || qs(box, '[contenteditable="true"]') || qs(box, ED_SEL);
   const ZW_RE = /[\u200B-\u200D\u2060\uFEFF]/g;
   function readComposerText(box) {
     const ed = findComposerEditor(box); if (!ed) return '';
@@ -59,7 +59,7 @@
     for (const m of qsa(doc, MENU_SEL)) {
       if (!m || m.hidden || m.isConnected === false || ga(m, 'aria-hidden') === 'true' || m.style?.display === 'none' || m.style?.visibility === 'hidden') continue;
       const st = cs ? cs(m) : null;
-      if (st && (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0')) continue;
+      if ((st && (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0')) || ('offsetParent' in m && m.offsetParent === null && (!st || st.position !== 'fixed'))) continue;
       const rs = m.getClientRects?.(), r = rect(m);
       if ((rs && !rs.length) || (r && (r.width <= 4 || r.height <= 4))) continue;
       const rl = ga(m, 'role');

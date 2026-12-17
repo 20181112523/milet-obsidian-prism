@@ -93,21 +93,21 @@ const DUAL_GLYPHS = {
 
 // [selector, isMicro, key, size, mode?] mode: 0=all, 1=all+NAV_BTN, 2=first-svg-only, 3=lead-prepend
 const STATIC_SPECS = [
- [TOGGLE_SEL, 1, 'sidebar', 16],
- [`button[aria-label="后退"],button[aria-label="Back"],${T('nav-back-button')}`, 0, 'arrow-left', 14, 1],
- [`button[aria-label="前进"],button[aria-label="Forward"],${T('nav-forward-button')}`, 0, 'arrow-right', 14, 1],
- [T('sidebar-search-button'), 0, 'search', 14], [T('conversation-filter-button'), 0, 'filter', 13],
- [T('new-conversation-button'), 1, 'new-chat', 16], [T('automations-button'), 0, 'bolt', 15],
- [T('plugins-button'), 0, 'plugins', 15], [SET_SEL, 0, 'settings', 15],
- [T('sidebar-add-project-button'), 0, 'plus', 14], [T('customize-sidebar-button'), 0, 'more-h', 15],
- [T('toggle-aux-sidebar'), 1, 'prism-dock', 16], [T('ag-prism-dock-trigger'), 0, 'prism-gem', 17],
- [T('titlebar-more-actions'), 0, 'more-h', 15], [T('toggle-overview-panel'), 0, 'overview', 16],
- ['#ag-prism-theme-toggle', 1, 'theme-polarity', 16], [T('side-question-toolbar-button'), 0, 'ask-bubble', 15],
- [T('project-header-icon'), 0, 'folder-arrow', 14], ['.ag-cs-sb-more-btn .ag-cs-sb-more-lead', 0, 'more-h', 14],
- ['.ag-pp-sec-expall', 0, 'chevrons-ud', 13], ['.ag-pp-sec-addproj,.ag-prism-part-add-btn', 0, 'plus', 13],
- [T('add-context-button'), 1, 'attach', 16], [T('permissions-selector-trigger'), 0, 'shield', 14, 2],
- [T('voice-start-button'), 0, 'mic', 15], [T('overview-panel-customize-trigger'), 0, 'sliders', 14],
- [T('changed-files-card-review'), 0, 'diff', 14, 2],
+ [TOGGLE_SEL, 1, 'sidebar', 18],
+ [`button[aria-label="后退"],button[aria-label="Back"],${T('nav-back-button')}`, 0, 'arrow-left', 16, 1],
+ [`button[aria-label="前进"],button[aria-label="Forward"],${T('nav-forward-button')}`, 0, 'arrow-right', 16, 1],
+ [T('sidebar-search-button'), 0, 'search', 17], [T('conversation-filter-button'), 0, 'filter', 16],
+ [T('new-conversation-button'), 1, 'new-chat', 18], [T('automations-button'), 0, 'bolt', 18],
+ [T('plugins-button'), 0, 'plugins', 18], [SET_SEL, 0, 'settings', 18],
+ [T('sidebar-add-project-button'), 0, 'plus', 17], [T('customize-sidebar-button'), 0, 'more-h', 18],
+ [T('toggle-aux-sidebar'), 1, 'prism-dock', 18], [T('ag-prism-dock-trigger'), 0, 'prism-gem', 19],
+ [T('titlebar-more-actions'), 0, 'more-h', 18], [T('toggle-overview-panel'), 0, 'overview', 18],
+ ['#ag-prism-theme-toggle', 1, 'theme-polarity', 18], [T('side-question-toolbar-button'), 0, 'ask-bubble', 18],
+ [T('project-header-icon'), 0, 'folder-arrow', 17], ['.ag-cs-sb-more-btn .ag-cs-sb-more-lead', 0, 'more-h', 18],
+ ['.ag-pp-sec-expall', 0, 'chevrons-ud', 16], ['.ag-pp-sec-addproj,.ag-prism-part-add-btn', 0, 'plus', 16],
+ [T('add-context-button'), 1, 'attach', 18], [T('permissions-selector-trigger'), 0, 'shield', 16, 2],
+ [T('voice-start-button'), 0, 'mic', 16], [T('overview-panel-customize-trigger'), 0, 'sliders', 16],
+ [T('changed-files-card-review'), 0, 'diff', 16, 2],
 ];
 const STATIC_COMBINED_SEL = STATIC_SPECS.map((s) => s[0]).join(',');
 
@@ -296,11 +296,11 @@ function createIconKitController(doc) {
    const svgs = [...qsa(trig, 'svg')].filter((s) => !g1(s, KIT_SVG) && !cl(s, `.ag-br-mp-trig-icon,.ag-br-kit-icon,[${OWNED}="1"]`) && !g1(s, 'data-ag-br-orig-trig-icon'));
    const chev = svgs.find((s) => /chevron/i.test(String(ga(s, 'class') || s.className || ''))) || svgs[svgs.length - 1];
    if (!chev?.parentNode) continue;
-   const icon = buildDualSvg(doc, 'chevron-down', 12); if (!icon) continue;
+   const icon = buildDualSvg(doc, 'chevron-down', 13); if (!icon) continue;
    hideSvg(chev); tagKitSvgs(icon);
-   const wrap = mkWrap('ag-br-kit-icon ag-br-mp-chev', 12, icon);
+   const wrap = mkWrap('ag-br-kit-icon ag-br-mp-chev', 13, icon);
    chev.parentNode.insertBefore(wrap, chev);
-   mIcons.set(trig, { wrap, specKey: '0:chevron-down:12', mode: 2, childCount: chN(trig) });
+   mIcons.set(trig, { wrap, specKey: '0:chevron-down:13', mode: 2, childCount: chN(trig) });
   }
  };
 
@@ -314,7 +314,7 @@ function createIconKitController(doc) {
    if (cur) { rm(cur.wrap); mBrands.delete(btn); }
    let orig = null;
    for (const s of qsa(btn, 'svg')) if (!g1(s, KIT_SVG) && !cl(s, '.ag-br-brand-icon')) { orig = s; break; }
-   const mark = ok(() => kit.createBorealisBrandMark(polarity, 18, `br-sb-${brandSeq++}`));
+   const mark = ok(() => kit.createBorealisBrandMark(polarity, 20, `br-sb-${brandSeq++}`));
    if (!mark) continue;
    tagKitSvgs(mark); if (orig) hideSvg(orig); sa(btn, BRAND_SWAPPED, '1');
    const wrap = mkWrap('ag-br-kit-icon ag-br-brand-icon', 0, mark);
@@ -363,7 +363,7 @@ function createIconKitController(doc) {
   for (const btn of queryScope(scope, T('toggle-maximize-pane'))) {
    const lbl = bLbl(btn, 'aria-pressed'); if (isFresh(btn, lbl)) continue;
    const isMax = /restore|unmax|exit|minimize|还原|退出/.test(readBtnSignal(btn)) || ga(btn, 'aria-pressed') === 'true';
-   mountOnHost(btn, isMax ? 1 : 0, isMax ? 'collapse' : 'expand', 15, 0, lbl);
+   mountOnHost(btn, isMax ? 1 : 0, isMax ? 'collapse' : 'expand', 18, 0, lbl);
   }
 
   for (const btn of queryScope(scope, `.agy-row-actions button,.ag-prism-part-icon-btn,${T('conversation-kebab')},${T('project-header-actions')} button,${T('conversation-row-sidebar')} button,.ag-prism-part-conv-row button,${T('cascade-system-message-toolbar')} button,[data-ag-br-msg-footer="1"] button,${T('user-message-actions')} button`)) {
@@ -372,7 +372,7 @@ function createIconKitController(doc) {
    const inRow = cl(btn, `${T('conversation-row-sidebar')},.ag-prism-part-conv-row,${T('project-header-container')}`) && !cl(btn, `.agy-row-actions,.ag-prism-part-icon-btn,${T('project-header-actions')},${T('conversation-kebab')}`);
    if (inRow && (String(btn.textContent || '').trim() || /project-header-icon|collapse|expand|chevron/i.test(lbl))) continue;
    const hit = matchTab(btn, ACT_TAB);
-   if (hit) mountOnHost(btn, hit[0], hit[1], cl(btn, `.agy-row-actions,.ag-prism-part-icon-btn,${T('conversation-row-sidebar')},.ag-prism-part-conv-row`) ? 13 : 15, 0, lbl);
+   if (hit) mountOnHost(btn, hit[0], hit[1], 16, 0, lbl);
   }
 
   for (const item of queryScope(scope, '[role="menu"] [role="menuitem"],[data-base-ui-portal] [role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[data-testid*="context-menu"] [role="menuitem"],.ag-cs-ctx-menu>button,.ag-prism-part-popup-item')) {
@@ -387,7 +387,7 @@ function createIconKitController(doc) {
     if (/chevron/i.test(sc) || (ga(svgs[0], 'width') === '14' && item.lastElementChild === svgs[0])) continue;
    }
    const hit = matchTab(item, MENU_TAB);
-   if (hit) mountOnHost(item, hit[0], hit[1], 15, svgs.length ? 2 : 3, lbl);
+   if (hit) mountOnHost(item, hit[0], hit[1], 18, svgs.length ? 2 : 3, lbl);
   }
 
   for (const cvEl of inSc(T('conversation-view'))) {
@@ -395,7 +395,7 @@ function createIconKitController(doc) {
     if (!btn) continue;
     const lbl = bLbl(btn, TID); if (isFresh(btn, lbl) || cl(btn, `[${OWNED}="1"]`)) continue;
     const hit = matchTab(btn, ACT_TAB);
-    if (hit && (hit[1] === 'copy' || hit[1] === 'check')) mountOnHost(btn, hit[0], hit[1], 14, 0, lbl);
+    if (hit && (hit[1] === 'copy' || hit[1] === 'check')) mountOnHost(btn, hit[0], hit[1], 16, 0, lbl);
    }
   }
 
@@ -405,7 +405,7 @@ function createIconKitController(doc) {
    for (const row of queryScope(ov, '[data-testid^="overview-panel-row-"]')) {
     if (!row || isFresh(row)) continue;
     const key = matchTab(row, OV_TAB);
-    if (key) mountOnHost(row, 0, key, 14, 2);
+    if (key) mountOnHost(row, 0, key, 18, 2);
    }
   }
 
@@ -414,7 +414,7 @@ function createIconKitController(doc) {
    for (const item of queryScope(scope, `[data-testid^="settings-nav-item-"],${sNav} button,${sNav} a,${sNav} [role="tab"],${sSide} button,${sSide} a,${sSide} [role="tab"]`)) {
     if (!item || isFresh(item) || qs(item, 'img,[data-ag-br-settings-profile="1"]')) continue;
     const key = matchTab(item, NAV_TAB);
-    if (key) mountOnHost(item, 0, key, 15, 3);
+    if (key) mountOnHost(item, 0, key, 19, 3);
    }
   }
  };

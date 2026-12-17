@@ -46,6 +46,12 @@
   const OV_OPT = { glyphsOnly: true }, syncSw = () => root.__agPrismBorealisModules?.syncTopbarSwarmPill?.();
   const syncMh = (o) => { if (sessionMasthead?.sync?.(polarity, suspended, o)?.swarmChanged) syncSw(); };
 
+  const syncHomeStudio = (tp, pr) => {
+    if (!homeStage) return;
+    if (tp === 'dark') { homeStage.setPreset?.(pr); homeStage.setPolarity?.(tp); }
+    else { homeStage.setPolarity?.(tp); homeStage.setPreset?.(pr); }
+  };
+
   function scan(doc, mask = Z_ALL, sc = null) {
     if (destroyed || !doc) return;
     if (mask & Z_PL) {
@@ -61,7 +67,7 @@
     if (!mask) return;
     if (mask === Z_ALL) rt.fullScans += 1; else rt.zonedScans += 1;
     if (mask & (Z_PL | Z_CP | Z_ST)) prismCompat?.sync?.(polarity, suspended);
-    const homeLeave = Boolean((mask & Z_CV) && (de(doc)?.getAttribute?.('data-ag-borealis-home-active') === '1' || homeStage?.getDebugState?.()?.active || now() - (Number(root.__agPrismBorealisLastHomeActiveAt) || 0) < 2500));
+    const homeLeave = Boolean((mask & Z_CV) && (de(doc)?.getAttribute?.('data-ag-borealis-home-active') === '1' || homeStage?.getDebugState?.()?.homeVisible || now() - (Number(root.__agPrismBorealisLastHomeActiveAt) || 0) < 2500));
     if ((mask & (Z_PL | Z_HOME | Z_SB)) || homeLeave) { homeStage?.setPolarity?.(polarity); homeStage?.syncVisibility?.(); }
     if (mask & (Z_PL | Z_SB | Z_OV | Z_CV | Z_CP | Z_ST)) iconKit?.sync?.(polarity, mask === Z_ALL ? null : (sc && sc.isConnected !== false ? sc : null));
     if (mask & (Z_PL | Z_SB | Z_OV)) iconsStatus?.sync?.(polarity, suspended);
@@ -173,7 +179,7 @@
     const h = doc?.documentElement;
     sa(h, 'data-ag-borealis-preset', np);
     if (sp) sa(h, 'data-ag-borealis-polarity', tp);
-    homeStage?.setPolarity?.(tp); homeStage?.setPreset?.(np);
+    syncHomeStudio(tp, np);
     prismCompat?.sync?.(tp, suspended); iconKit?.sync?.(tp); iconsStatus?.sync?.(tp, suspended);
     accountHero?.sync?.(tp, suspended); conversationFx?.sync?.(tp, suspended);
     quickSettings?.sync?.(tp); sessionMasthead?.sync?.(tp, suspended);
@@ -257,6 +263,18 @@
         }
         return true;
       };
+      const leaveHomeNow = (nodes) => {
+        if (!nodes?.length || !homeStage) return false;
+        for (let j = 0; j < nodes.length; j += 1) {
+          const rn = nodes[j];
+          if (!rn || rn.nodeType !== 1 || isIgn(rn)) continue;
+          if (mtOf(rn, '.agy-home') || qsOf(rn, '.agy-home')) {
+            try { homeStage.syncVisibility?.(); } catch {}
+            return true;
+          }
+        }
+        return false;
+      };
       const o = new root.MutationObserver((muts) => {
         let mk = 0, sc = undefined;
         const addSc = (n) => {
@@ -292,6 +310,7 @@
                 }
               }
             }
+            if (rems?.length && leaveHomeNow(rems)) bz |= Z_HOME;
             if (bz) mk |= bz;
             continue;
           }
@@ -304,6 +323,7 @@
           }
           if (clOf(t, S_MENU) && !clOf(t, S_ST)) { if (mt.type === 'childList' && adds?.length) schedFast(doc, t); continue; }
           let z = zoneOf(t, doc);
+          if (mt.type === 'childList' && rems?.length && leaveHomeNow(rems)) z |= Z_HOME;
           if (!z && mt.type === 'childList' && adds?.length) {
             for (let j = 0; j < adds.length && j < 4; j += 1) {
               const an = adds[j];
@@ -404,7 +424,7 @@
     sa(h, 'data-ag-theme-id', 'borealis'); sa(h, 'data-ag-borealis-preset', pr);
     sa(h, 'data-ag-borealis-polarity', polarity); sa(h, 'data-ag-borealis-motion', motionOff ? 'off' : 'full');
     loadFont(); initSubs(doc);
-    homeStage?.setPolarity?.(polarity); homeStage?.setPreset?.(pr); homeStage?.setReducedMotion?.(motionOff);
+    syncHomeStudio(polarity, pr); homeStage?.setReducedMotion?.(motionOff);
     scan(doc); status = 'mounted';
     return { ok: true, status, preset: pr, polarity };
   }
