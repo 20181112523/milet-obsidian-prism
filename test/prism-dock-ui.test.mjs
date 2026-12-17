@@ -5762,3 +5762,96 @@ test('Issue #429: Dock System tab enables hostLocalization control for zh-TW (ex
     assert.notEqual(hlSeg.getAttribute('aria-disabled'), 'true', `hostLocalization must be enabled for ${JSON.stringify(caseSpec)}`);
   }
 });
+
+test('Wave 4 Seat 1 Dock: supportsWallpaper defaults false, ceramic unsupported scrim + 11-locale keys, and bidirectional motionLevel sync', async () => {
+  const { doc, sandbox } = loadDockScripts([
+    'dock-i18n-cjk.js', 'dock-i18n-latin.js', 'dock-i18n-v3-cjk.js', 'dock-i18n-v3-latin.js',
+    'dock-bridges.js', 'dock-store.js', 'dock-ui-kit.js', 'dock-tab-wallpaper-optics.js',
+    'dock-wp-gallery.js', 'dock-tab-wallpaper.js', 'dock-tab-appearance.js', 'dock-tab-themes.js',
+  ]);
+  const i18nPacks = sandbox.__agPrismDockI18n.packs;
+  for (const lc of ['zh-CN', 'zh-TW', 'ja', 'ko', 'en', 'es', 'fr', 'de', 'tr', 'vi', 'pt-BR']) {
+    for (const k of ['wpUnsupportedTitle', 'wpUnsupportedDesc', 'wpUnsupportedCta']) {
+      assert.ok(String(i18nPacks?.[lc]?.[k] || '').trim().length > 0, `${lc} missing ${k}`);
+    }
+  }
+  const latinSrc = fs.readFileSync(path.join(DOCK_DIR, 'dock-i18n-v3-latin.js'), 'utf8');
+  assert.doesNotMatch(latinSrc, /[\u4e00-\u9fff]/, 'dock-i18n-v3-latin.js must stay 0 CJK');
+
+  let switchedTo = '';
+  const bridges = sandbox.__agPrismDockBridges;
+  const st = {
+    activeTab: 'wallpaper',
+    activeSubtab: 'gallery',
+    open: true,
+    lang: 'zh-CN',
+    config: { language: 'zh-CN', themeId: 'borealis', motionLevel: 'ultra' },
+    resolvedTheme: 'dark',
+    wallpaper: { config: { enabled: false, slots: { dark: {}, light: {} }, library: { recent: [], favorites: [] } } },
+  };
+  const ctx = {
+    doc,
+    win: sandbox,
+    lang: 'zh-CN',
+    uiKit: sandbox.__agPrismDockUiKit,
+    bridges,
+    store: sandbox.__agPrismDockStore,
+    el: bridges.createEl(doc),
+    t: bridges.createTranslator(st, { doc, win: sandbox }),
+    state: st,
+    callWallpaper: async () => ({ ok: true }),
+    patchConfig: async (p) => { Object.assign(st.config, p); return { ok: true }; },
+    switchTab: (tab) => { switchedTo = tab; return true; },
+    refresh: () => {},
+    toast: () => {},
+  };
+
+  const wpBox = doc.createElement('div');
+  sandbox.__agPrismDockModules.wallpaper.render(wpBox, ctx);
+  const scrim = wpBox.querySelector('[data-testid="prism-wp-unsupported-scrim"]');
+  assert.ok(scrim, 'Borealis must render dimmed ceramic unsupported scrim on wallpaper tab');
+  const underlay = wpBox.querySelector('.wp-unsupported-underlay');
+  assert.ok(underlay && underlay.getAttribute('aria-hidden') === 'true', 'Underlay must be dimmed & aria-hidden');
+  wpBox.querySelector('[data-testid="prism-wp-unsupported-go-themes"]')?.click();
+  assert.equal(switchedTo, 'themes', 'CTA button must switch directly to themes tab');
+
+  // External theme without explicit supportsWallpaper defaults false; with supportsWallpaper:true opens cleanly
+  st.config.themeId = 'custom-ink';
+  st.themeManifest = { id: 'custom-ink', name: 'Custom Ink', capabilities: { palette: false } };
+  sandbox.__agPrismDockModules.wallpaper.render(wpBox, ctx);
+  assert.ok(wpBox.querySelector('[data-testid="prism-wp-unsupported-scrim"]'), 'External theme defaults supportsWallpaper=false');
+
+  st.themeManifest = { id: 'custom-ink', name: 'Custom Ink', capabilities: { supportsWallpaper: true } };
+  sandbox.__agPrismDockModules.wallpaper.render(wpBox, ctx);
+  assert.equal(wpBox.querySelector('[data-testid="prism-wp-unsupported-scrim"]'), null, 'Explicit supportsWallpaper:true hides scrim');
+
+  st.config.themeId = 'classic';
+  sandbox.__agPrismDockModules.wallpaper.render(wpBox, ctx);
+  assert.equal(wpBox.querySelector('[data-testid="prism-wp-unsupported-scrim"]'), null, 'Classic allows wallpaper tab');
+
+  // Appearance motionLevel 4-tier bidirectional sync
+  const evListeners = new Map();
+  const appEvWin = {
+    document: doc,
+    CustomEvent: class CustomEvent { constructor(type, init = {}) { this.type = type; this.detail = init.detail; } },
+    addEventListener(type, fn) { if (!evListeners.has(type)) evListeners.set(type, new Set()); evListeners.get(type).add(fn); },
+    removeEventListener(type, fn) { evListeners.get(type)?.delete(fn); },
+    dispatchEvent(ev) { for (const fn of evListeners.get(ev.type) || []) fn(ev); return true; },
+  };
+  let appRefreshes = 0;
+  const appState = { activeTab: 'appearance', lang: 'zh-CN', config: { language: 'zh-CN', themeId: 'borealis', motionLevel: 'ultra' } };
+  const appCtx = {
+    ...ctx,
+    win: appEvWin,
+    state: appState,
+    patchConfig: async (p) => { Object.assign(appState.config, p); return { ok: true }; },
+    refresh: () => { appRefreshes += 1; },
+  };
+  const appHost = doc.createElement('div');
+  sandbox.__agPrismDockModules.appearance.render(appHost, appCtx);
+  appHost.querySelector('[data-testid="prism-dock-motionLevel-subtle"]')?.click();
+  assert.equal(doc.documentElement.getAttribute('data-ag-borealis-motion'), 'subtle');
+  appEvWin.dispatchEvent(new appEvWin.CustomEvent('ag-br:motion-change', { detail: { motionLevel: 'standard' } }));
+  assert.equal(appState.config.motionLevel, 'standard');
+  assert.equal(appRefreshes, 1);
+});

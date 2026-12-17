@@ -13,7 +13,7 @@ const POP_SEL = '[data-base-ui-portal],[data-radix-portal],[data-radix-popper-co
 const GHOST_SEL = `${EXIT_SEL},[role="menu"],[role="dialog"],[role="alertdialog"],[role="tooltip"],[data-radix-menu-content],.agy-overlay,.agy-dialog,.compact-tooltip,[data-testid="overview-panel"],[data-ag-cs-overview-shell="1"],[data-hover-card-popup],[data-testid="attached-context-pill"],[data-testid="input-attachment"],[data-ag-attachment-chip="1"]`;
 const MAG_SEL = '.ag-br-orb-slot,.agy-scroll-bottom,[data-testid="home-send-button"],.agy-home button[type="submit"]';
 const FLEX_GRP = '.v4-masthead-beans,.v4-starter-list,[data-ag-br-msg-footer="1"],[data-slot="toggle-group"]';
-const UPD_SEL = 'button[data-testid*="update" i],button[aria-label*="update" i],button[aria-label*="restart" i],button[aria-label*="\u66f4\u65b0"],button[aria-label*="\u91cd\u542f"]';
+const UPD_SEL = '[data-testid="app-update-button"],[data-testid="manual-update-button"],[data-testid*="update" i],[aria-label*="update" i],[aria-label*="restart" i],[aria-label*="\u66f4\u65b0"],[aria-label*="\u91cd\u542f"]';
 const ED_FOCUS_SEL = 'textarea,[contenteditable="true"],input[type="text"],[role="textbox"]';
 const qs = (r, s) => r?.querySelector?.(s) || null, qa = (r, s) => r?.querySelectorAll?.(s) || [];
 const ga = (e, k) => e?.getAttribute?.(k), sa1 = (e, k, v) => e?.setAttribute?.(k, String(v)), ra = (e, k) => e?.removeAttribute?.(k);
@@ -182,9 +182,18 @@ try {
   const fb = root.__agPrismHostEnhancer?.getActiveFiberSubagents?.(doc) || root.__agPrismHostEnhancer?._activeFiberSubagents;
   if (fb && typeof fb.activeCount === 'number' && fb.activeCount > 0) fbCnt = fb.activeCount;
 } catch {}
+let rdxA = 0, rdxT = 0;
+try {
+  const rdx = mods.userProfile?.getSwarmLiveStats?.(doc);
+  if (rdx && typeof rdx === 'object') {
+    rdxA = Number(rdx.activeCount) || (rdx.hasRunning ? 1 : 0);
+    rdxT = Math.max(Number(rdx.totalCount) || 0, rdxA);
+  }
+} catch {}
 if (fbCnt > a) a = fbCnt;
+if (rdxA > a) a = rdxA;
 const hasTrig = Boolean(qs(sc, 'button[aria-label*="Swarm" i], a[href*="swarm"], button[title="Swarm"]') || qs(doc, 'button[title="Swarm"]'));
-const t = Math.max(seen.size, fbCnt);
+const t = Math.max(seen.size, fbCnt, rdxT);
 return { v: t > 0 || a > 0 || hasTrig, a, t };
 }
 function syncTopbarSwarmPill(hEl, cEl) {
@@ -219,11 +228,29 @@ const sb = st.a === 0, sv = sb ? 'true' : 'false';
 if (ga(sPill, 'data-standby') !== sv) sa1(sPill, 'data-standby', sv);
 const cnt = sb ? st.t : st.a, nl = cnt > 0 ? `Swarm \u00b7 ${cnt}` : 'Swarm';
 if (sLbl.textContent !== nl) sLbl.textContent = nl;
-let anchor = tb.firstChild;
-while (anchor && anchor !== sPill && anchor.nodeType === 1 && (anchor.matches?.(UPD_SEL) || qs(anchor, UPD_SEL))) anchor = anchor.nextSibling;
-if (sPill.parentNode !== tb || (anchor && anchor !== sPill && anchor.previousSibling !== sPill)) {
-  if (anchor && anchor !== sPill) tb.insertBefore(sPill, anchor);
-  else if (!sPill.parentNode) ap(tb, sPill);
+const row = Array.from(tb.children || []).find((ch) => ch && ch.nodeType === 1 && ch.tagName === 'DIV' && ch.classList?.contains?.('flex') && ch.getAttribute?.('role') !== 'button' && !ch.matches?.('[data-testid="app-update-button"],[data-testid="manual-update-button"]') && ch !== sPill) || tb;
+const isUpdEl = (n) => {
+  if (!n?.getAttribute) return false;
+  const tid = String(ga(n, 'data-testid') || '').toLowerCase(), al = String(ga(n, 'aria-label') || '').toLowerCase();
+  return tid === 'app-update-button' || tid === 'manual-update-button' || tid.includes('update') || al.includes('update') || al.includes('restart') || al.includes('\u66f4\u65b0') || al.includes('\u91cd\u542f');
+};
+const rowCh = Array.from(row.children || []);
+let updIdx = -1;
+for (let i = 0; i < rowCh.length; i += 1) {
+  const ch = rowCh[i];
+  if (!ch || ch === sPill) continue;
+  if (isUpdEl(ch)) { updIdx = i; continue; }
+  const sub = qa(ch, '[data-testid],[aria-label]');
+  for (let j = 0; j < sub.length; j += 1) if (isUpdEl(sub[j])) { updIdx = i; break; }
+}
+const lastUpd = updIdx >= 0 ? rowCh[updIdx] : null;
+let anchor = updIdx >= 0 ? (rowCh[updIdx + 1] || null) : (row.firstElementChild || row.firstChild || null);
+if (anchor === sPill) anchor = rowCh[rowCh.indexOf(sPill) + 1] || null;
+const sIdx = rowCh.indexOf(sPill);
+const needsMove = sPill.parentNode !== row || (lastUpd ? sIdx !== updIdx + 1 : sIdx !== 0);
+if (needsMove) {
+  if (anchor && typeof row.insertBefore === 'function') row.insertBefore(sPill, anchor);
+  else if (sPill.parentNode !== row) ap(row, sPill);
 }
 }
 mods.syncTopbarSwarmPill = syncTopbarSwarmPill;

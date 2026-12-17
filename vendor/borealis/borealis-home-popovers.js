@@ -376,7 +376,7 @@ function createGlanceRowController(doc,h={}){
 const wrap=mkNode(doc,'div','ag-br-glance-row',{'data-testid':'borealis-home-glance'}),grEl=mkNode(doc,'span','ag-br-glance-greet',{'data-testid':'borealis-home-glance-greet'},'');
 const liveBtn=mkNode(doc,'button','ag-br-glance-live-pill',{type:'button','data-testid':'borealis-home-live-pill','data-active':'false'}),lTxt=mkNode(doc,'span','ag-br-glance-live-txt',null,'');
 addAll(liveBtn,[mkNode(doc,'span','ag-br-glance-dot',{'aria-hidden':'true'}),lTxt]);liveBtn.hidden=true;addAll(wrap,[grEl,liveBtn]);
-let dead=false,iv=0,lCnt=0,hasFb=false,tRow=null,lGr='';
+let dead=false,iv=0,lCnt=0,hasFb=false,hasRx=false,tRow=null,lGr='';
 const tod=(hr)=>hr>=5&&hr<9?'早安':hr>=9&&hr<12?'上午好':hr>=12&&hr<14?'午间好':hr>=14&&hr<18?'午后好':hr>=18&&hr<23?'晚上好':'夜深了';
 const readNm=()=>{
 try{const pr=mods.userProfile?.getProfile?.(doc);if(pr)return pr.privacyHidden?'':(pr.name?String(pr.name).replace(/@.*$/,'').trim().slice(0,16):'');}catch{}
@@ -384,24 +384,46 @@ try{const m=String(qs(doc,`${T('home-greeting')}:not(.ag-prism-hero-h1)`)?.textC
 return'';
 };
 const probe=()=>{
-let fbC=0,cid='';
-try{const fb=root.__agPrismHostEnhancer?.getActiveFiberSubagents?.(doc)||root.__agPrismHostEnhancer?._activeFiberSubagents;if(fb){fbC=+fb.activeCount||(Array.isArray(fb.activeRootIds)?fb.activeRootIds.length:0);cid=String(fb.activeRootIds?.[0]||fb.cascadeId||'');}}catch{}
+let rxC=0,rxRun=false,rxSw=false,fbC=0;
+const cids=[],pushId=(id)=>{const s=String(id||'').trim();if(s&&!cids.includes(s))cids.push(s);};
+try{
+const rs=mods.userProfile?.getSwarmLiveStats?.(doc);
+if(rs&&typeof rs==='object'){
+const ids=Array.isArray(rs.activeIds)?rs.activeIds:[];
+rxC=Math.max(0,Number(rs.activeCount)||0,ids.length);
+rxRun=Boolean(rs.hasRunning||rxC>0);
+rxSw=rxC>0||(rxRun&&Number(rs.totalCount)>0);
+for(const id of ids)pushId(id);
+if(rxRun&&rs.cascadeId)pushId(rs.cascadeId);
+}
+}catch{}
+try{
+const fb=root.__agPrismHostEnhancer?.getActiveFiberSubagents?.(doc)||root.__agPrismHostEnhancer?._activeFiberSubagents;
+if(fb){
+const fIds=Array.isArray(fb.activeRootIds)?fb.activeRootIds:[];
+fbC=+fb.activeCount||fIds.length;
+for(const id of fIds)pushId(id);
+if(fbC>0&&fb.cascadeId)pushId(fb.cascadeId);
+}
+}catch{}
 const rows=[];for(const r of qsa(doc,RUN_ROW_SEL))if(r?.isConnected!==false&&(r.matches?.(RUN_IND_SEL)||qs(r,RUN_IND_SEL)))rows.push(r);
 const pan=Array.from(qsa(doc,`${T('running-items-panel')} ${T('running-row')}`)).filter((n)=>n?.isConnected!==false);
-const pick=(cid&&qs(doc,`[data-cascade-id="${cid.replace(/"/g,'')}"]`))||rows[0]||pan[0]||null;
-return{cnt:Math.max(fbC,rows.length,pan.length),fb:fbC>0,pick};
+let pick=null;
+for(const id of cids){const esc=id.replace(/["\\]/g,'');pick=qs(doc,`[data-cascade-id="${esc}"],a[href*="/c/${esc}"]`);if(pick)break;}
+pick=pick||rows[0]||pan[0]||null;
+return{cnt:Math.max(rxC,fbC,rows.length,pan.length,rxRun?1:0),fb:rxSw||fbC>0,rx:rxRun,pick};
 };
 function sync(){
 if(dead)return;
 const nm=readNm(),gt=nm?`${tod(new Date().getHours())}，${nm}`:`${tod(new Date().getHours())}，灵感在线`;
 if(gt!==lGr){lGr=gt;grEl.textContent=gt;}
-const lv=probe();lCnt=lv.cnt;hasFb=lv.fb;tRow=lv.pick;
+const lv=probe();lCnt=lv.cnt;hasFb=lv.fb;hasRx=lv.rx;tRow=lv.pick;
 liveBtn.hidden=!(lCnt>0);sa(liveBtn,'data-active',lCnt>0?'true':'false');
 if(lCnt>0){const t=hasFb?`Swarm · ${lCnt} 运行中 · 点我直达`:(lCnt>1?`${lCnt} 个任务运行中 · 点我直达`:'运行中 · 点我直达');if(lTxt.textContent!==t)lTxt.textContent=t;}
 }
 liveBtn.addEventListener('click',(ev)=>{ev.stopPropagation();root.__agBrAudio?.play?.('tap');const tg=(tRow?.isConnected!==false?tRow:null)||probe().pick||qs(doc,T('toggle-aux-sidebar'));h.onJump?.(tg);if(tg){try{(qs(tg,'a,button')||tg).click?.();}catch{}}});
 sync();if(typeof root.setInterval==='function')iv=root.setInterval(()=>{if(!dead&&!doc?.hidden&&!h.isSuspended?.()&&wrap.isConnected)sync();},4000);
-return{el:wrap,sync,getState:()=>({greet:lGr,liveCount:lCnt,hasFiber:hasFb}),destroy(){dead=true;if(iv){root.clearInterval?.(iv);iv=0;}wrap.remove?.();}};
+return{el:wrap,sync,getState:()=>({greet:lGr,liveCount:lCnt,hasFiber:hasFb,hasRedux:hasRx}),destroy(){dead=true;if(iv){root.clearInterval?.(iv);iv=0;}wrap.remove?.();}};
 }
 mods.homeHelpers={u,PRESET_IDS,PRESET_SPECS,CLOCK_SHAPES,CLOCK_SHAPE_LABELS,SKIN_LIGHT_WHIP_RGB,normalizePresetId,normalizeClockShape,resolveStudio,createWingPianoController,createHomeSurgeController,createGlanceRowController};
 mods.homeSurge=mods.homeSurge||createHomeSurgeController();

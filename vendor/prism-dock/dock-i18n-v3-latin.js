@@ -51,15 +51,15 @@ var R={
     'Falha na verificação SHA-256.|A integridade do pacote de atualização não pôde ser confirmada.|Tente novamente ou baixe manualmente no GitHub Releases.|Arquivo de atualização recusado.|O arquivo excedeu os limites ou contém caminhos inseguros.|Baixe a versão oficial diretamente no GitHub Releases.|Atualização manual necessária; baixe a versão mais recente no GitHub Releases|Avisar ao iniciar sem conexão|Pergunta se deseja reabrir o Antigravity quando iniciar sem conexão ao plugin'
   ].join('|').split('|'),
 };
-var B=['appThemeBorealis','appBorealisHomePreset','ao.borealisTerracotta','ao.borealisPorcelain','ao.borealisLilacMint','ao.borealisDeepNight','tabThemes','themesExtHint'];
+var B=['appThemeBorealis','appBorealisHomePreset','ao.borealisTerracotta','ao.borealisPorcelain','ao.borealisLilacMint','ao.borealisDeepNight','tabThemes','themesExtHint','wpUnsupportedTitle','wpUnsupportedDesc','wpUnsupportedCta'];
 var T={
-  en:['Borealis','Borealis home palette','Terracotta','Porcelain','Lilac Mint','Deep Night','Themes','Extension slot reserved for installed Ch30 themes'],
-  es:['Borealis','Paleta inicial de Borealis','Terracota','Porcelana','Lila y menta','Noche profunda','Temas','Ranura reservada para temas Ch30 instalados'],
-  fr:['Borealis','Palette d\'accueil Borealis','Terre cuite','Porcelaine','Lilas et menthe','Nuit profonde','Thèmes','Emplacement réservé aux thèmes Ch30 installés'],
-  de:['Borealis','Borealis Startpalette','Terrakotta','Porzellan','Flieder und Mint','Tiefe Nacht','Themes','Erweiterungsslot für installierte Ch30-Themes reserviert'],
-  tr:['Borealis','Borealis ana paleti','Terracotta','Porselen','Leylak ve nane','Derin gece','Temalar','Yüklü Ch30 temaları için uzantı yuvası ayrıldı'],
-  vi:['Borealis','Bảng màu trang chủ Borealis','Đất nung','Sứ','Tử đinh hương & bạc hà','Đêm sâu','Giao diện','Đã dành sẵn khe mở rộng cho giao diện Ch30 đã cài'],
-  'pt-BR':['Borealis','Paleta inicial do Borealis','Terracota','Porcelana','Lilás e menta','Noite profunda','Temas','Espaço reservado para temas Ch30 instalados']
+  en:['Borealis','Borealis home palette','Terracotta','Porcelain','Lilac Mint','Deep Night','Themes','Extension slot reserved for installed Ch30 themes','Wallpaper Unsupported','Switch to Classic for wallpapers.','Go to Themes'],
+  es:['Borealis','Paleta inicial de Borealis','Terracota','Porcelana','Lila y menta','Noche profunda','Temas','Ranura reservada para temas Ch30 instalados','Fondo no compatible','Cambia a Classic para usar fondos.','Ir a Temas'],
+  fr:['Borealis','Palette d\'accueil Borealis','Terre cuite','Porcelaine','Lilas et menthe','Nuit profonde','Thèmes','Emplacement réservé aux thèmes Ch30 installés','Fond non pris en charge','Passez à Classic pour les fonds.','Aller aux Thèmes'],
+  de:['Borealis','Borealis Startpalette','Terrakotta','Porzellan','Flieder und Mint','Tiefe Nacht','Themes','Erweiterungsslot für installierte Ch30-Themes reserviert','Hintergrund nicht unterstützt','Wechsle für Hintergründe zu Classic.','Zu Themes'],
+  tr:['Borealis','Borealis ana paleti','Terracotta','Porselen','Leylak ve nane','Derin gece','Temalar','Yüklü Ch30 temaları için uzantı yuvası ayrıldı','Duvar Kağıdı Desteklenmiyor','Duvar kağıdı için Classic seçin.','Temalara Git'],
+  vi:['Borealis','Bảng màu trang chủ Borealis','Đất nung','Sứ','Tử đinh hương & bạc hà','Đêm sâu','Giao diện','Đã dành sẵn khe mở rộng cho giao diện Ch30 đã cài','Không hỗ trợ hình nền','Hãy chuyển sang Classic để dùng hình nền.','Đến Giao diện'],
+  'pt-BR':['Borealis','Paleta inicial do Borealis','Terracota','Porcelana','Lilás e menta','Noite profunda','Temas','Espaço reservado para temas Ch30 instalados','Papel de parede incompatível','Mude para Classic para papéis de parede.','Ir para Temas']
 };
 K=K.concat(B);
 for(var l in R)R[l]=R[l].concat(T[l]||T.en);

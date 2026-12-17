@@ -19,44 +19,44 @@ if (text != null) el.textContent = text;
 return setA(el, attrs);
 }
 const sv = (doc, tag, attrs) => setA(doc.createElementNS(SVG_NS, tag), attrs);
-const STAR_D = 'M12 2.8C13.2 7.6 16.4 10.8 21.2 12C16.4 13.2 13.2 16.4 12 21.2C10.8 16.4 7.6 13.2 2.8 12C7.6 10.8 10.8 7.6 12 2.8Z';
-const RAYS_D = 'M4.2 12H19.8M12 4.2V19.8M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5';
-const ORCH_PTS = [[6.6, 6.6], [17.4, 6.6], [6.6, 17.4], [17.4, 17.4]];
+const GEM_STAR = 'M12 1.8C13.3 7.4 16.6 10.7 22.2 12C16.6 13.3 13.3 16.6 12 22.2C10.7 16.6 7.4 13.3 1.8 12C7.4 10.7 10.7 7.4 12 1.8Z';
+const GEM_FACET = 'M12 5.6C12.7 8.9 15.1 11.3 18.4 12C15.1 12.7 12.7 15.1 12 18.4C11.3 15.1 8.9 12.7 5.6 12C8.9 11.3 11.3 8.9 12 5.6Z';
+const CLAUDE_RAYS = 'M12 2.4V21.6M2.4 12H21.6M5.2 5.2L18.8 18.8M18.8 5.2L5.2 18.8';
+const ORCH_S1 = 'M9.8 2.2C10.9 6.6 13.4 9.1 17.8 10.4C13.4 11.7 10.9 14.2 9.8 18.6C8.7 14.2 6.2 11.7 1.8 10.4C6.2 9.1 8.7 6.6 9.8 2.2Z';
+const ORCH_S2 = 'M17.6 12.8C18.2 15.3 19.7 16.8 22.2 17.4C19.7 18 18.2 19.5 17.6 22C17 19.5 15.5 18 13 17.4C15.5 16.8 17 15.3 17.6 12.8Z';
+const GPT_ARCS = ['M12 6.2A5.8 5.8 0 0 1 17.5 13.8', 'M16.4 16.4A5.8 5.8 0 0 1 6.8 14.2', 'M7.4 7.8A5.8 5.8 0 0 1 15.8 7.4'];
+const GEM_STOPS = {
+gemini_light: ['#2563EB', '#7C3AED'], gemini_dark: ['#60A5FA', '#A78BFA'],
+claude: ['#D97757', '#F59E0B'], gpt: ['#0D9488', '#34D399'], orch: ['#38BDF8', '#8B5CF6'],
+};
+let gemSeq = 0;
+const readPol = (doc) => {
+const h = doc?.documentElement;
+const p = ga(h, 'data-ag-borealis-polarity') || ga(h, 'data-ag-cs-theme');
+if (p === 'light' || p === 'dark') return p;
+return /\btheme-light\b/.test(String(h?.className || '')) ? 'light' : 'dark';
+};
 function mkIcon(doc, kind, cls) {
 const k = kind === 'orch' || kind === 'claude' || kind === 'gpt' ? kind : 'gemini';
-const isTrig = cls === 'ag-br-mp-trig-svg', svgEx = isTrig ? ' ag-br-mp-trig-svg' : '';
-const wrap = mk(doc, 'span', isTrig ? 'v4-micro-dual' : `${cls || 'ag-br-mp-icon'} v4-micro-dual`, null, { 'data-micro-dual': `model-${k}`, 'aria-hidden': 'true' });
-if (wrap.style) { wrap.style.width = '14px'; wrap.style.height = '14px'; }
-const mkL = (lCls, st, sw) => sv(doc, 'svg', { class: `v4-micro-layer ${lCls}${svgEx}`, viewBox: '0 0 24 24', width: 14, height: 14, fill: 'none', stroke: st, ...(sw ? { 'stroke-width': sw } : {}), 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', 'data-ag-br-kit-svg': '1' });
-const o = mkL('is-outline', 'currentColor', 1.75), f = mkL('is-filled', 'none');
-const pl = sv(doc, 'g', { class: 'v4-micro-plate', opacity: '0.22' });
+const pol = readPol(doc), stops = k === 'gemini' ? GEM_STOPS[`gemini_${pol}`] : GEM_STOPS[k];
+const gid = `ag-br-mp-g-${++gemSeq}`, gu = `url(#${gid})`;
+const s = sv(doc, 'svg', { class: `${cls || 'ag-br-mp-icon'} ag-br-mp-gem`, viewBox: '0 0 24 24', width: 14, height: 14, fill: 'none', 'aria-hidden': 'true', 'data-ag-br-kit-svg': '1', 'data-gem-family': k });
+const lg = ap(sv(doc, 'linearGradient', { id: gid, x1: '0%', y1: '0%', x2: '100%', y2: '100%' }),
+sv(doc, 'stop', { offset: '0%', 'stop-color': stops[0] }),
+sv(doc, 'stop', { offset: '100%', 'stop-color': stops[1] }));
+ap(s, ap(sv(doc, 'defs'), lg));
 if (k === 'orch') {
-ap(pl, sv(doc, 'rect', { x: 7.4, y: 7.4, width: 9.2, height: 9.2, rx: 2.4, fill: 'currentColor', stroke: 'none' }));
-ap(o, pl);
-ap(f, sv(doc, 'rect', { class: 'micro-soft', opacity: '0.28', x: 6.4, y: 6.4, width: 11.2, height: 11.2, rx: 3, fill: 'currentColor', stroke: 'none' }));
-for (const [cx, cy] of ORCH_PTS) {
-ap(o, sv(doc, 'circle', { class: 'micro-stroke', cx, cy, r: 2.75 }));
-ap(f, sv(doc, 'circle', { cx, cy, r: 3, fill: 'currentColor', stroke: 'none' }));
-}
+ap(s, sv(doc, 'path', { d: ORCH_S1, fill: gu }), sv(doc, 'path', { d: ORCH_S2, fill: gu, 'fill-opacity': '0.92' }), sv(doc, 'circle', { cx: 9.4, cy: 9.8, r: 1.15, fill: '#fff', 'fill-opacity': '0.34' }));
 } else if (k === 'claude') {
-ap(pl, sv(doc, 'circle', { cx: 12, cy: 12, r: 6, fill: 'currentColor', stroke: 'none' }));
-ap(o, pl, sv(doc, 'path', { class: 'micro-stroke', d: RAYS_D }));
-ap(f, sv(doc, 'circle', { class: 'micro-soft', opacity: '0.28', cx: 12, cy: 12, r: 8.2, fill: 'currentColor', stroke: 'none' }),
-sv(doc, 'path', { d: RAYS_D, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.25, 'stroke-linecap': 'round' }),
-sv(doc, 'circle', { cx: 12, cy: 12, r: 3, fill: 'currentColor', stroke: 'none' }));
+ap(s, sv(doc, 'path', { d: CLAUDE_RAYS, stroke: gu, 'stroke-width': 2.5, 'stroke-linecap': 'round' }), sv(doc, 'circle', { cx: 12, cy: 12, r: 3.3, fill: gu }), sv(doc, 'circle', { cx: 12, cy: 12, r: 1.35, fill: '#fff', 'fill-opacity': '0.32' }));
 } else if (k === 'gpt') {
-ap(pl, sv(doc, 'circle', { cx: 12, cy: 12, r: 6.3, fill: 'currentColor', stroke: 'none' }));
-ap(o, pl, sv(doc, 'circle', { class: 'micro-stroke', cx: 12, cy: 12, r: 7.8, 'stroke-dasharray': '4.2 2.4' }), sv(doc, 'circle', { class: 'micro-stroke', cx: 12, cy: 12, r: 3 }));
-ap(f, sv(doc, 'circle', { class: 'micro-soft', opacity: '0.28', cx: 12, cy: 12, r: 8.2, fill: 'currentColor', stroke: 'none' }),
-sv(doc, 'circle', { cx: 12, cy: 12, r: 7.6, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.1, 'stroke-dasharray': '4.2 2.4', 'stroke-linecap': 'round' }),
-sv(doc, 'circle', { cx: 12, cy: 12, r: 3.4, fill: 'currentColor', stroke: 'none' }));
+ap(s, sv(doc, 'circle', { cx: 12, cy: 12, r: 8.2, stroke: gu, 'stroke-width': 2.2, 'stroke-dasharray': '4.8 2.2', 'stroke-linecap': 'round' }));
+for (let i = 0; i < GPT_ARCS.length; i += 1) ap(s, sv(doc, 'path', { d: GPT_ARCS[i], stroke: gu, 'stroke-width': 1.85, 'stroke-linecap': 'round', 'stroke-opacity': '0.88' }));
+ap(s, sv(doc, 'circle', { cx: 12, cy: 12, r: 2.75, fill: gu }), sv(doc, 'circle', { cx: 11.3, cy: 11.3, r: 0.9, fill: '#fff', 'fill-opacity': '0.4' }));
 } else {
-ap(pl, sv(doc, 'path', { d: STAR_D, fill: 'currentColor', stroke: 'none' }));
-ap(o, pl, sv(doc, 'path', { class: 'micro-stroke', d: STAR_D }), sv(doc, 'circle', { cx: 12, cy: 12, r: 1.35, fill: 'currentColor', stroke: 'none' }));
-ap(f, sv(doc, 'rect', { class: 'micro-soft', opacity: '0.28', x: 5.4, y: 5.4, width: 13.2, height: 13.2, rx: 3.6, transform: 'rotate(45 12 12)', fill: 'currentColor', stroke: 'none' }),
-sv(doc, 'path', { d: STAR_D, fill: 'currentColor', stroke: 'none' }));
+ap(s, sv(doc, 'path', { d: GEM_STAR, fill: gu }), sv(doc, 'path', { d: GEM_FACET, fill: '#fff', 'fill-opacity': '0.28' }));
 }
-return ap(wrap, o, f);
+return s;
 }
 function mkBadge(doc, cls, size, d, sw) {
 const w = mk(doc, 'span', cls, null, { 'aria-hidden': 'true' });
@@ -100,12 +100,12 @@ if (!o.closest?.(`[${OW}="1"]`) && ga(o, 'data-ag-br-orig-trig-icon') !== '1') {
 }
 }
 sa(trig, 'data-ag-br-trig-icon', '1');
-const prev = trigIcons.get(trig);
-if (prev && prev.k === kind && prev.e.parentNode === trig) continue;
+const pol = readPol(doc), prev = trigIcons.get(trig);
+if (prev && prev.k === kind && prev.p === pol && prev.e.parentNode === trig) continue;
 if (prev?.e) rm(prev.e);
 const w = ap(mk(doc, 'span', 'ag-br-mp-trig-icon', null, { [OW]: '1', 'aria-hidden': 'true' }), mkIcon(doc, kind, 'ag-br-mp-trig-svg'));
 if (trig.firstChild) trig.insertBefore(w, trig.firstChild); else ap(trig, w);
-trigIcons.set(trig, { e: w, k: kind });
+trigIcons.set(trig, { e: w, k: kind, p: pol });
 }
 for (const [trig, rec] of Array.from(trigIcons.entries())) {
 if (!trig || trig.isConnected === false) { rm(rec.e); trigIcons.delete(trig); }

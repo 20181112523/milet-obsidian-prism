@@ -288,7 +288,7 @@ const WS_TRIG_SEL='[data-testid*="project-selector"],[data-testid*="workspace-se
 const WS_ITEM_SEL='button,[role="combobox"],select,[data-testid*="project-selector"],[data-testid*="workspace"],[data-testid*="branch"]';
 const RAIL_KEEP_SEL=`${T('app-logo-menu-trigger')},${T('app-icon-new-conversation-button')},${T('sidebar-toggle')},${T('toggle-sidebar-button')}`;
 const RAIL_HIDE_SEL=`[data-ag-br-nav-btn="1"],${T('nav-back-button')},${T('nav-forward-button')},${T('sidebar-search-button')},${T('conversation-filter-button')}`;
-const RIGHT_GUARD_SEL=`${T('toggle-aux-sidebar')},${T('ag-prism-dock-trigger')},${T('titlebar-more-actions')},${T('toggle-overview-panel')},${T('toggle-maximize-pane')},${T('side-question-toolbar-button')},#ag-prism-theme-toggle,${T('conversation-list-sidebar')},${T('new-conversation-button')}`;
+const RIGHT_GUARD_SEL=`${T('toggle-aux-sidebar')},${T('ag-prism-dock-trigger')},${T('titlebar-more-actions')},${T('toggle-overview-panel')},${T('toggle-maximize-pane')},${T('side-question-toolbar-button')},#ag-prism-theme-toggle,${T('conversation-list-sidebar')},${T('new-conversation-button')},${T('settings-button')},${T('open-settings-button')},${T('borealis-settings-trigger')}`;
 const TOP_CHROME_SEL=`${T('title-menu-bar')},${T('pane-titlebar-toolbar')},.agy-titlebar,div.shrink-0[style*="height: 46px"],${T('sidebar-split')} > div:first-child`;
 const RAIL_HIDE_LBL=/^(?:后退|前进|返回|back|forward|search|搜索|查找|筛选)/i,B_SEL='button,a,[role="button"]';
 const setIf=(el,a,v='1')=>{if(el&&ga(el,a)!==v)sa(el,a,v);},isBtnHide=(b)=>b.matches?.(RAIL_HIDE_SEL)||RAIL_HIDE_LBL.test(`${ga(b,'aria-label')} ${ga(b,'title')}`.trim()),isWS=(n)=>n.matches?.(WS_ITEM_SEL)||qs(n,WS_ITEM_SEL);
@@ -307,7 +307,7 @@ if(!wsBar)for(const host of[card,ib]){for(const k of host?.children||[]){if(k===
 if(ui.wsBar&&ui.wsBar!==wsBar)ra(ui.wsBar,'data-ag-br-home-ws-bar');
 if(wsBar){nSh.delete(wsBar);setIf(wsBar,'data-ag-br-home-ws-bar');ui.wsBar=wsBar;}else ui.wsBar=null;
 ui.shells=syncAttrSet(ui.shells,nSh,'data-ag-br-home-composer-shell');
-const list=qs(doc,T('conversation-list-sidebar')),nav=qs(doc,T('sidebar-navigation-items')),m=(el,s)=>Boolean(el?.matches?.(s)),skip=(el)=>!el||m(el,RAIL_KEEP_SEL)||m(el,RIGHT_GUARD_SEL)||has(list,el)||has(nav,el)||has(homeEl,el),addH=(el)=>{if(el&&!m(el,RAIL_KEEP_SEL)&&!m(el,RIGHT_GUARD_SEL))nHd.add(el);};
+const list=qs(doc,T('conversation-list-sidebar')),nav=qs(doc,T('sidebar-navigation-items')),m=(el,s)=>Boolean(el?.matches?.(s)),g=(el,s)=>Boolean(m(el,s)||el?.closest?.(s)),skip=(el)=>!el||g(el,RAIL_KEEP_SEL)||g(el,RIGHT_GUARD_SEL)||has(list,el)||has(nav,el)||has(homeEl,el),addH=(el)=>{if(el&&!g(el,RAIL_KEEP_SEL)&&!g(el,RIGHT_GUARD_SEL))nHd.add(el);};
 const brand=qs(doc,`${T('app-logo-menu-trigger')},${T('app-icon-new-conversation-button')}`),toggle=qs(doc,`${T('sidebar-toggle')},${T('toggle-sidebar-button')}`);
 let topRow=null,lca=par(toggle||brand);if(brand&&toggle)while(lca&&lca!==doc.body&&lca!==doc.documentElement&&!has(lca,brand))lca=par(lca);
 if(lca&&lca!==doc.body&&lca!==doc.documentElement){

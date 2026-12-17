@@ -7,21 +7,20 @@ const EXACT_ROLES = new Set(['research', 'browser', 'coder', 'review', 'image', 
 const ga = (e, k) => e?.getAttribute?.(k);
 const ap = (p, ...cs) => { for (let i = 0; i < cs.length; i += 1) if (cs[i]) p.appendChild(cs[i]); return p; };
 const bz = (c, a, b, e, f, g, h) => c.bezierCurveTo(a, b, e, f, g, h);
-const mkPal = (cobalt, rgb, sa, ma, core, dm, da, ba, hh, hd, sage) => Object.freeze({
-cobalt, cobaltRgb: rgb, cobaltSoft: `rgba(${rgb},${sa})`, cobaltSoftA: sa, cobaltMuted: `rgba(${rgb},${ma})`, cobaltMutedA: ma,
+const mkPal = (sky, cobalt, head, rgb, sa, ma, core, dm, da, ba, hh, hd, sage) => Object.freeze({
+sky, cobalt, head, cobaltRgb: rgb, cobaltSoft: `rgba(${rgb},${sa})`, cobaltSoftA: sa, cobaltMuted: `rgba(${rgb},${ma})`, cobaltMutedA: ma,
 coreInk: core, dormantInk: `rgba(${dm},${da})`, standbyBead: `rgba(${dm},${ba})`, hexHairline: hh, hexDormant: `rgba(${dm},${hd})`, sage,
 });
-const PRESET_ACCENT = { 'dark:deep_night': '#4FC3E8', 'dark:terracotta': '#E6915C', 'dark:porcelain': '#5EC4A6', 'dark:lilac_mint': '#A98EF5', 'light:terracotta': '#C25E28', 'light:porcelain': '#1D836B', 'light:lilac_mint': '#7350C4', 'light:deep_night': '#2B76A8' };
-const palCache = new Map();
-const resolvePal = (pol, pr) => {
-const isD = pol === 'dark', d = isD ? 'dark' : 'light', fb = isD ? 'deep_night' : 'terracotta', cur = pr || root?.document?.documentElement?.getAttribute?.('data-ag-borealis-preset') || fb;
-const key = PRESET_ACCENT[`${d}:${cur}`] ? `${d}:${cur}` : `${d}:${fb}`;
-if (palCache.has(key)) return palCache.get(key);
-const hx = PRESET_ACCENT[key], n = parseInt(hx.slice(1), 16), rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-const p = isD ? mkPal(hx, rgb, 0.44, 0.26, '#F2F3F5', '200,204,214', 0.54, 0.34, 'rgba(255,255,255,0.06)', 0.24, '#52C48A') : mkPal(hx, rgb, 0.36, 0.22, '#18191C', '43,46,54', 0.48, 0.28, 'rgba(24,25,28,0.06)', 0.20, '#249A64');
-palCache.set(key, p); return p;
+const PALETTE = Object.freeze({
+dark: mkPal('#38BDF8', '#5B9BFF', '#8AB8FF', [91, 155, 255], 0.44, 0.26, '#F2F3F5', '200,204,214', 0.54, 0.34, 'rgba(255,255,255,0.06)', 0.24, '#52C48A'),
+light: mkPal('#0EA5E9', '#2563EB', '#1D4ED8', [37, 99, 235], 0.36, 0.22, '#18191C', '43,46,54', 0.48, 0.28, 'rgba(24,25,28,0.06)', 0.20, '#249A64'),
+});
+const mkFlowGrad = (c, x0, y0, x1, y1, pal) => {
+if (typeof c?.createLinearGradient !== 'function') return pal.cobalt;
+const g = c.createLinearGradient(x0, y0, x1, y1);
+g.addColorStop(0, pal.sky || pal.cobalt); g.addColorStop(0.55, pal.cobalt); g.addColorStop(1, pal.head || pal.cobalt);
+return g;
 };
-const PALETTE = Object.freeze({ get dark() { return resolvePal('dark'); }, get light() { return resolvePal('light'); } });
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smoothstep = (e0, e1, x) => { if (e1 === e0) return x < e0 ? 0 : 1; const t = clamp01((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); };
 const cobaltRgba = (p, a) => `rgba(${p.cobaltRgb},${clamp01(a).toFixed(3)})`;
@@ -160,9 +159,10 @@ const g = sz === 20 ? HEX_20 : buildHex(sz), { thetaDeg, breath } = computeFlow(
 if (working) {
 strokeHex(c, g, 0.9, pal.hexHairline);
 const spn = 56 + 70 * breath;
-c.save(); c.lineWidth = 1.48; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = pal.cobalt;
+c.save(); c.lineWidth = 1.48; c.lineCap = 'round'; c.lineJoin = 'round';
 for (let a = 0; a < 2; a += 1) {
-const s0 = (thetaDeg + a * 180 - spn * 0.5) / 360, sp = spn / 360;
+const s0 = (thetaDeg + a * 180 - spn * 0.5) / 360, sp = spn / 360, p0 = sampleHex(g, s0), p1 = sampleHex(g, s0 + sp);
+c.strokeStyle = mkFlowGrad(c, p0.x, p0.y, p1.x, p1.y, pal);
 c.beginPath();
 for (let i = 0; i <= 24; i += 1) { const pt = sampleHex(g, s0 + (i / 24) * sp); if (!i) c.moveTo(pt.x, pt.y); else c.lineTo(pt.x, pt.y); }
 c.stroke();
@@ -240,8 +240,12 @@ c.restore();
 function drawSubagentGlyph(c, sz, role, run, tSec, pal, red) {
 if (run) {
 const { thetaDeg, breath } = computeFlow(tSec, red), cx = sz * 0.5, cy = sz * 0.5, r = sz * 0.415, half = (((58 + 76 * breath) * Math.PI) / 180) * 0.5;
-c.save(); c.lineWidth = 1.42; c.lineCap = 'round'; c.strokeStyle = pal.cobalt;
-for (let i = 0; i < 2; i += 1) { const ang = ((thetaDeg - 90 + i * 180) * Math.PI) / 180; c.beginPath(); c.arc(cx, cy, r, ang - half, ang + half, false); c.stroke(); }
+c.save(); c.lineWidth = 1.42; c.lineCap = 'round';
+for (let i = 0; i < 2; i += 1) {
+const ang = ((thetaDeg - 90 + i * 180) * Math.PI) / 180, a0 = ang - half, a1 = ang + half;
+c.strokeStyle = mkFlowGrad(c, cx + r * Math.cos(a0), cy + r * Math.sin(a0), cx + r * Math.cos(a1), cy + r * Math.sin(a1), pal);
+c.beginPath(); c.arc(cx, cy, r, a0, a1, false); c.stroke();
+}
 c.restore(); drawRoleCore(c, sz, role, true, tSec, pal, red); return;
 }
 const sc = sz / 18;

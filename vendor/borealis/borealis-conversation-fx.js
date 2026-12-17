@@ -4,7 +4,7 @@ if (!root) return;
 const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
 const SVG_NS = 'http://www.w3.org/2000/svg', OW = 'data-ag-prism-theme-pack-owned', HIA = 'data-ag-br-orig-icon-hidden';
 const KSA = 'data-ag-br-kit-svg', TCA = 'data-ag-br-tool-capsule', MFA = 'data-ag-br-msg-footer';
-const SCALLOP_8 = 'M12,1.75C13.56,1.75 14.45,3.33 15.43,3.73C16.4,4.14 18.14,3.65 19.25,4.75C20.35,5.86 19.86,7.6 20.27,8.57C20.67,9.55 22.25,10.44 22.25,12C22.25,13.56 20.67,14.45 20.27,15.43C19.86,16.4 20.35,18.14 19.25,19.25C18.14,20.35 16.4,19.86 15.43,20.27C14.45,20.67 13.56,22.25 12,22.25C10.44,22.25 9.55,20.67 8.57,20.27C7.6,19.86 5.86,20.35 4.75,19.25C3.65,18.14 4.14,16.4 3.73,15.43C3.33,14.45 1.75,13.56 1.75,12C1.75,10.44 3.33,9.55 3.73,8.57C4.14,7.6 3.65,5.86 4.75,4.75C5.86,3.65 7.6,4.14 8.57,3.73C9.55,3.33 10.44,1.75 12,1.75Z';
+const SCALLOP_8 = 'M12 1.75C13.56 1.75 14.45 3.33 15.43 3.73 16.4 4.14 18.14 3.65 19.25 4.75 20.35 5.86 19.86 7.6 20.27 8.57 20.67 9.55 22.25 10.44 22.25 12 22.25 13.56 20.67 14.45 20.27 15.43 19.86 16.4 20.35 18.14 19.25 19.25 18.14 20.35 16.4 19.86 15.43 20.27 14.45 20.67 13.56 22.25 12 22.25 10.44 22.25 9.55 20.67 8.57 20.27 7.6 19.86 5.86 20.35 4.75 19.25 3.65 18.14 4.14 16.4 3.73 15.43 3.33 14.45 1.75 13.56 1.75 12 1.75 10.44 3.33 9.55 3.73 8.57 4.14 7.6 3.65 5.86 4.75 4.75 5.86 3.65 7.6 4.14 8.57 3.73 9.55 3.33 10.44 1.75 12 1.75Z';
 const TN_S = '[data-testid="assistant-message"],[data-testid="turn-container"]', DC_S = '[data-testid="changed-files-card"]';
 const AP_CARD_S = `${DC_S},[data-testid="interaction-takeover-card"],[data-testid="inline-permission-card"],[data-testid="computer-permissions-card"]`;
 const AP_BTN_S = 'button[data-diff-action="accept"],button[data-diff-action="reject"],button[aria-label*="Accept" i],button[aria-label*="Allow" i],button[aria-label*="Reject" i],button[aria-label*="Deny" i]';
@@ -14,6 +14,7 @@ const qs = (r, s) => r?.querySelector?.(s) || null, qa = (r, s) => Array.from(r?
 const rm = (n) => { try { n?.remove?.(); } catch {} }, ra = (n, k) => { try { n?.removeAttribute?.(k); } catch {} };
 const isBusy = (r) => ga(r, 'aria-busy') === 'true' || ga(r, 'data-running') === 'true';
 const pre = (p, c) => { if (p.firstChild) p.insertBefore(c, p.firstChild); else p.appendChild(c); };
+const top1 = (p, c) => { if (c && c.parentNode === p && p.firstChild !== c) p.insertBefore(c, p.firstChild); };
 const ap = (p, ...cs) => { for (const c of cs) if (c) p.appendChild(c); return p; };
 const clr = (p) => { while (p.firstChild) p.firstChild.remove(); };
 const kl = (e) => (e?.children ? e.children.length : (e?.childNodes ? e.childNodes.length : 0));
@@ -255,6 +256,12 @@ if (tid) tms.add(tid);
 ths.set(h, nx);
 return nx;
 }
+const tkHex = (p) => (p === 'light' ? '#2563EB' : '#5B9BFF');
+function paintTh(pw, wr, cb) {
+const mp = qs(pw, '.v4-morph-path'); if (mp) sa(mp, 'fill', cb);
+const sl = qs(pw, '.v4-settle-stamp-layer'); if (sl) try { sl.style?.setProperty?.('color', cb); } catch {}
+const wa = qs(wr, '.v4-wavy-active'); if (wa) sa(wa, 'stroke', cb);
+}
 function setEl(p, c) { if (typeof p.replaceChildren === 'function') p.replaceChildren(c); else { clr(p); p.appendChild(c); } }
 function mtLive(h, fe) {
 if (!fe || typeof fe.createThinkingTheater !== 'function') return null;
@@ -262,12 +269,12 @@ let th;
 try { th = fe.createThinkingTheater({ theme: pol, initialPhase: 'thinking', showReplayButton: false, expandable: false, demoLocked: true, thinkingDurationMs: 12000, getDoneLabel: () => ({ primary: '' }) }); } catch { return null; }
 const ps = qs(th.headRow, '.v4-thinking-prefix');
 if (!ps) { try { th.destroy?.(); } catch {} return null; }
-const mp = qs(ps, '.v4-morph-path'); if (mp) sa(mp, 'fill', 'var(--b-ac)');
 const sl = qs(ps, '.v4-settle-stamp-layer'); if (sl) setEl(sl, toolSvg(doc, 'approval-confirmed'));
 const dl = qs(ps, '.v4-done-mark-layer'); if (dl) setEl(dl, flowerSvg(doc));
 const pw = mkPref('thinking'), wr = th.wavyRail || null;
 tagKit(ps); pw.appendChild(ps);
-if (wr) { const wa = qs(wr, '.v4-wavy-active'); if (wa) sa(wa, 'stroke', 'var(--b-ac)'); sa(wr, OW, '1'); sa(wr, 'data-testid', 'borealis-thinking-wavy'); sa(wr, 'data-active', 'true'); tagKit(wr); }
+if (wr) { sa(wr, OW, '1'); sa(wr, 'data-testid', 'borealis-thinking-wavy'); sa(wr, 'data-active', 'true'); tagKit(wr); }
+paintTh(pw, wr, tkHex(pol));
 hideNat(h); pre(h, pw); if (wr) h.appendChild(wr);
 return { th, pw, wr, wl: true, lw: false, hk: kl(h) };
 }
@@ -335,12 +342,12 @@ if (r.lw) {
 if (lv) { const lr = mtLive(h, fe); if (lr) { try { r.pw?.remove?.(); r.wr?.remove?.(); } catch {} sa(h, 'data-ag-br-thinking-live', '1'); ths.set(h, lr); continue; } }
 sa(h, 'data-ag-br-thinking-live', null);
 hideNat(h);
-if (r.pw.parentNode === h && h.firstChild !== r.pw) h.insertBefore(r.pw, h.firstChild);
+top1(h, r.pw);
 r.hk = kl(h); continue;
 }
 if (kl(h) !== r.hk || h.firstChild !== r.pw) {
 hideNat(h);
-if (r.pw.parentNode === h && h.firstChild !== r.pw) h.insertBefore(r.pw, h.firstChild);
+top1(h, r.pw);
 }
 if (r.wr && r.wr.parentNode !== h) h.appendChild(r.wr);
 r.hk = kl(h);
@@ -415,12 +422,11 @@ if (x) {
 const uk = nk.get(r);
 if (uk && uk !== x.k && x.w) {
 const ic = toolSvg(doc, uk); tagKit(ic);
-while (x.w.firstChild) x.w.firstChild.remove();
-x.w.appendChild(ic); sa(x.w, 'data-tool-kind', uk); x.k = uk; x.ls = ''; x.a = false;
+setEl(x.w, ic); sa(x.w, 'data-tool-kind', uk); x.k = uk; x.ls = ''; x.a = false;
 }
 if (x.w?.parentNode === r && r.firstChild === x.w && kl(r) === x.hk) continue;
 hideNat(r);
-if (x.w && x.w.parentNode === r && r.firstChild !== x.w) r.insertBefore(x.w, r.firstChild);
+top1(r, x.w);
 x.hk = kl(r); continue;
 }
 const k = nk.get(r) || 'generic', ic = toolSvg(doc, k);
@@ -436,11 +442,11 @@ if (ni != null && r.style?.getPropertyValue?.('--ag-br-trace-idx') !== ni) r.sty
 }
 function todoStateOf(it) {
 const raw = String(ga(it, 'data-status') || ga(it, 'data-state') || ga(qs(it, '[data-status]'), 'data-status') || '').toLowerCase();
-if (raw === 'done' || raw === 'completed') return 'done';
-if (raw === 'in_progress' || raw === 'running' || raw === 'active') return 'in_progress';
-if (raw === 'failed' || raw === 'error') return 'failed';
-if (raw === 'skipped' || raw === 'cancelled' || raw === 'canceled') return 'skipped';
-if (raw === 'pending' || raw === 'todo') return 'pending';
+if (/^(?:done|completed)$/.test(raw)) return 'done';
+if (/^(?:in_progress|running|active)$/.test(raw)) return 'in_progress';
+if (/^(?:failed|error)$/.test(raw)) return 'failed';
+if (/^(?:skipped|cancell?ed)$/.test(raw)) return 'skipped';
+if (/^(?:pending|todo)$/.test(raw)) return 'pending';
 if (hasSpin(it)) return 'in_progress';
 const sv = qs(it, `svg:not([${KSA}="1"])`), cls = String(ga(sv, 'class') || sv?.className || '');
 if (/lucide-check|check-circle/i.test(cls)) return 'done';
@@ -502,11 +508,7 @@ r.st = st; r.hk = kl(it); tds.set(it, r); continue;
 }
 const wantArc = st === 'in_progress' && vis && Boolean(todoEng || root.__agPrismBorealisKitEngine?.SidebarStatusEngine);
 if (r.st !== st || r.arc !== wantArc) { setTodoContent(r, st, vis); r.st = st; }
-if (kl(it) !== r.hk || it.firstChild !== r.w) {
-hideNat(it);
-if (r.w.parentNode === it && it.firstChild !== r.w) it.insertBefore(r.w, it.firstChild);
-r.hk = kl(it);
-}
+if (kl(it) !== r.hk || it.firstChild !== r.w) { hideNat(it); top1(it, r.w); r.hk = kl(it); }
 }
 }
 function stampSvg(v) {
@@ -514,13 +516,12 @@ const s = sn(doc, 'svg', { class: 'ag-br-comp-stamp-svg', width: '15', height: '
 const ke = root.__agPrismBorealisKitEngine;
 let d = '';
 if (ke && typeof ke.getStaticShapePathD === 'function') try { d = ke.getStaticShapePathD('Clover4Leaf', 92); } catch {}
-if (!d) d = 'M50,6 C68,6 72,28 50,50 C72,28 94,32 94,50 C94,68 72,72 50,50 C72,72 68,94 50,94 C32,94 28,72 50,50 C28,72 6,68 6,50 C6,32 28,28 50,50 C28,28 32,6 50,6 Z';
-const ba = { class: 'ag-br-comp-stamp-bg', d };
+const fd = d || 'M50 6C68 6 72 28 50 50 72 28 94 32 94 50 94 68 72 72 50 50 72 72 68 94 50 94 32 94 28 72 50 50 28 72 6 68 6 50 6 32 28 28 50 50 28 28 32 6 50 6Z';
+const ba = { class: 'ag-br-comp-stamp-bg', d: fd };
 if (ke && d) ba.transform = 'translate(4 4)';
-s.appendChild(sn(doc, 'path', ba));
-s.appendChild(sn(doc, 'path', v === 'files'
-? { class: 'ag-br-comp-stamp-check', d: 'M32 52L45 64L70 37', fill: 'none', 'stroke-width': '10', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }
-: { class: 'ag-br-comp-stamp-star', d: 'M50 24 C50 43 57 50 76 50 C57 50 50 57 50 76 C50 57 43 50 24 50 C43 50 50 43 50 24 Z' }));
+ap(s, sn(doc, 'path', ba));
+if (v === 'files') ap(s, sn(doc, 'path', { class: 'ag-br-comp-stamp-check', d: 'M32 52L45 64L70 37', fill: 'none', 'stroke-width': '10', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+else ap(s, sn(doc, 'path', { class: 'ag-br-comp-stamp-star', d: 'M50 20C50 42 58 50 80 50 58 50 50 58 50 80 50 58 42 50 20 50 42 50 50 42 50 20Z' }), sn(doc, 'path', { class: 'ag-br-comp-stamp-glint', d: 'M50 20C50 42 58 50 80 50 58 50 50 58 50 80Z' }), sn(doc, 'circle', { class: 'ag-br-comp-stamp-core', cx: '50', cy: '50', r: '6.5' }));
 tagKit(s); return s;
 }
 const readDf = (dc) => {
@@ -646,7 +647,7 @@ if (dead) return;
 const nm = nPol === 'light' ? 'light' : 'dark', pc = nm !== pol;
 pol = nm;
 if (typeof nSusp === 'boolean') susp = nSusp;
-if (pc) { for (const r of ths.values()) if (r.th) try { r.th.setTheme?.(pol); } catch {} try { todoEng?.setTheme?.(pol); } catch {} }
+if (pc) { const cb = tkHex(pol); for (const r of ths.values()) if (r.th) { try { r.th.setTheme?.(pol); } catch {} paintTh(r.pw, r.wr, cb); } try { todoEng?.setTheme?.(pol); } catch {} }
 prune();
 const cvs = qa(doc, CV_SEL);
 if (cvs.length === 0) {

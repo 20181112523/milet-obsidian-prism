@@ -1,6 +1,6 @@
 // Obsidian Prism Dock -- Themes Tab
 (function(G){'use strict';if(!G)return;
-const F=Object.freeze,BC=F({palette:false,lightPreset:false,darkAura:false,accentTone:false,cornerStyle:false,logoInk:1}),CC=F({palette:1,lightPreset:1,darkAura:1,accentTone:1,cornerStyle:1,logoInk:1});
+const F=Object.freeze,BC=F({palette:false,lightPreset:false,darkAura:false,accentTone:false,cornerStyle:false,logoInk:1,supportsWallpaper:false}),CC=F({palette:1,lightPreset:1,darkAura:1,accentTone:1,cornerStyle:1,logoInk:1,supportsWallpaper:1});
 const gR=(x,ck,gk)=>x?.[ck]||G[gk]||(typeof window!=='undefined'?window[gk]:null)||null;
 const gK=(x)=>gR(x,'uiKit','__agPrismDockUiKit'),gB=(x)=>gR(x,'bridges','__agPrismDockBridges'),gS=(x)=>gR(x,'store','__agPrismDockStore');
 const gW=(x)=>x?.win||(typeof window!=='undefined'?window:G),dEl=(x)=>(x?.doc||(typeof document!=='undefined'?document:null))?.documentElement;

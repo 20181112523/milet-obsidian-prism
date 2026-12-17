@@ -2788,11 +2788,13 @@ test('Stage 2 Material You 4x2: Quick Settings 4 swatches, Shadow DOM compat & S
   const sgCtx = vm.createContext({ window: sgWin, globalThis: sgWin, Object, Array, Map, Set, String, Boolean, Number, Math });
   sgCtx.globalThis = sgWin;
   vm.runInContext(sgSrc, sgCtx);
-  assert.equal(sgWin.__agPrismBorealisModules.swarmGlyphs.PALETTE.light.cobalt, '#C25E28');
-  assert.equal(sgWin.__agPrismBorealisModules.swarmGlyphs.PALETTE.dark.cobalt, '#E6915C');
+  assert.equal(sgWin.__agPrismBorealisModules.swarmGlyphs.PALETTE.light.sky, '#0EA5E9');
+  assert.equal(sgWin.__agPrismBorealisModules.swarmGlyphs.PALETTE.light.cobalt, '#2563EB');
+  assert.equal(sgWin.__agPrismBorealisModules.swarmGlyphs.PALETTE.dark.sky, '#38BDF8');
+  assert.equal(sgWin.__agPrismBorealisModules.swarmGlyphs.PALETTE.dark.cobalt, '#5B9BFF');
   sgHtml.setAttribute('data-ag-borealis-preset', 'lilac_mint');
-  assert.equal(sgWin.__agPrismBorealisModules.swarmGlyphs.PALETTE.light.cobalt, '#7350C4');
-  assert.equal(sgWin.__agPrismBorealisModules.swarmGlyphs.PALETTE.dark.cobalt, '#A98EF5');
+  assert.equal(sgWin.__agPrismBorealisModules.swarmGlyphs.PALETTE.light.cobalt, '#2563EB');
+  assert.equal(sgWin.__agPrismBorealisModules.swarmGlyphs.PALETTE.dark.cobalt, '#5B9BFF');
 
   // 3) Home studio 4x2 polarity-matched wing ink, surge DPR <= 1.5 & sidebar nav suppresses leave surge
   const hpSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-home-popovers.js'), 'utf8');
@@ -2991,5 +2993,32 @@ test('Wave 3 & #687 UI hotfix regression locks (icon kit, ctx-menu guard, sideba
   const workedRule = motCss.match(/\[data-testid="worked-for-collapsible"\]\+div\{[^}]*\}/)?.[0] || '';
   assert.ok(workedRule.length > 0, 'motion.css must contain worked-for-collapsible+div rule');
   assert.equal(/overflow\s*:\s*clip/i.test(workedRule), false, 'worked-for-collapsible+div must never force overflow:clip');
+});
+
+test('Wave 4 regression locks (Redux getSwarmLiveStats, app-update-button avoidance, settings-button guard, color swatches, Google Sans Code, ag-br:motion-change)', () => {
+  const upSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-user-profile.js'), 'utf8');
+  assert.ok(upSrc.includes('getSwarmLiveStats'), 'userProfile must export getSwarmLiveStats');
+  assert.ok(upSrc.includes('activeSubagentsByParent'), 'getSwarmLiveStats must read Redux activeSubagentsByParent');
+
+  const wfxSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-workspace-fx.js'), 'utf8');
+  assert.ok(wfxSrc.includes('[data-testid="app-update-button"]'), 'UPD_SEL must match div[role="button"][data-testid="app-update-button"]');
+  assert.ok(wfxSrc.includes('[data-testid="manual-update-button"]'), 'UPD_SEL must match manual-update-button');
+
+  const htSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-home-theater.js'), 'utf8');
+  assert.ok(htSrc.includes("T('settings-button')"), 'RIGHT_GUARD_SEL must exempt settings-button on Home');
+  assert.ok(htSrc.includes("T('open-settings-button')"), 'RIGHT_GUARD_SEL must exempt open-settings-button on Home');
+
+  const hnCss = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-styles-host-native.css'), 'utf8');
+  assert.ok(hnCss.includes('[style*="background"]'), 'host-native.css must exempt inline swatch background');
+  assert.ok(hnCss.includes('[type="color"]'), 'host-native.css must exempt native color input');
+  assert.match(hnCss, /\[data-testid="autoscroll-viewport"\]\{[^}]*background:transparent!important/);
+
+  const clSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-client.js'), 'utf8');
+  assert.ok(clSrc.includes('Google Sans Code'), 'borealis-client.js must apply Google Sans Code for default terminalFont');
+  assert.ok(clSrc.includes('ag-br:motion-change'), 'borealis-client.js must emit ag-br:motion-change on motionLevel changes');
+
+  const wsCss = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-styles-workspace.css'), 'utf8');
+  assert.ok(/#2563eb/i.test(wsCss) && /#5b9bff/i.test(wsCss), 'workspace CSS must align thinking & stamp to Google matte cobalt');
+  assert.ok(wsCss.includes('[data-testid="app-update-button"]'), 'workspace CSS must exempt host app-update-button');
 });
 

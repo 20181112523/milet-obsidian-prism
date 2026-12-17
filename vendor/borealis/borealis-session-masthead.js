@@ -236,6 +236,13 @@ try {
   const fb = root.__agPrismHostEnhancer?.getActiveFiberSubagents?.(doc) || root.__agPrismHostEnhancer?._activeFiberSubagents;
   if (fb && typeof fb.activeCount === 'number' && fb.activeCount > aSw) aSw = fb.activeCount;
 } catch {}
+if (!multi) {
+  try {
+    const rdx = mods.userProfile?.getSwarmLiveStats?.(doc);
+    const ra0 = rdx ? (Number(rdx.activeCount) || (rdx.hasRunning ? 1 : 0)) : 0;
+    if (ra0 > aSw) aSw = ra0;
+  } catch {}
+}
 return {
 title: rt ? rt.slice(0, 72) : '\u5f53\u524d\u4f1a\u8bdd',
 repo: (cleanLbl(prev) || cleanLbl(ws)).slice(0, 36),
@@ -404,21 +411,31 @@ const cv = mk(doc, 'canvas', 'ag-br-swarm-glyph-cv');
 r.w.appendChild(cv); r.cv = cv; r.ctx = typeof cv.getContext === 'function' ? cv.getContext('2d') : null; r.m = 'canvas';
 }
 }
-const tCnt = ns.length, pTot = lTot, cntChg = aCnt !== lAct || tCnt !== lTot;
-lAct = aCnt; lTot = tCnt;
+let rdxAct = 0, rdxTot = 0;
+if (cvs.length <= 1) {
+  try {
+    const rdx = mods.userProfile?.getSwarmLiveStats?.(doc);
+    if (rdx && typeof rdx === 'object') {
+      rdxAct = Number(rdx.activeCount) || (rdx.hasRunning ? 1 : 0);
+      rdxTot = Math.max(Number(rdx.totalCount) || 0, rdxAct);
+    }
+  } catch {}
+}
+const effAct = Math.max(aCnt, rdxAct), tCnt = Math.max(ns.length, rdxTot), pTot = lTot, cntChg = effAct !== lAct || tCnt !== lTot;
+lAct = effAct; lTot = tCnt;
 if (cntChg && glOnly && vs.size > 0) {
 const multi = cvs.length > 1;
 for (const [cv, mh] of vs.entries()) {
 if (!cv || cv.isConnected === false) continue;
-let n = aCnt;
+let n = effAct;
 if (multi) { const pn = cv.closest?.('[data-tiling-pane], [data-pane-id]'); if (pn) { n = 0; for (let i = 0; i < pl.length; i += 1) if (pl[i][3] && pn.contains?.(pl[i][0])) n += 1; } }
 setSw(mh, n);
 }
 }
 let pill = doc.querySelector?.('[data-testid="borealis-topbar-swarm-pill"]');
 const swEv = cntChg && (tCnt > 0 || pTot > 0 || Boolean(pill));
-if (swEv || (aCnt > 0 && (!pill || ga(pill, 'data-standby') === 'true'))) {
-if (swEv && onSwFn) try { onSwFn(aCnt, tCnt); } catch {}
+if (swEv || (effAct > 0 && (!pill || ga(pill, 'data-standby') === 'true'))) {
+if (swEv && onSwFn) try { onSwFn(effAct, tCnt); } catch {}
 try { mods.syncTopbarSwarmPill?.(); } catch {}
 pill = doc.querySelector?.('[data-testid="borealis-topbar-swarm-pill"]');
 }
