@@ -19,16 +19,44 @@ if (text != null) el.textContent = text;
 return setA(el, attrs);
 }
 const sv = (doc, tag, attrs) => setA(doc.createElementNS(SVG_NS, tag), attrs);
+const STAR_D = 'M12 2.8C13.2 7.6 16.4 10.8 21.2 12C16.4 13.2 13.2 16.4 12 21.2C10.8 16.4 7.6 13.2 2.8 12C7.6 10.8 10.8 7.6 12 2.8Z';
+const RAYS_D = 'M4.2 12H19.8M12 4.2V19.8M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5';
+const ORCH_PTS = [[6.6, 6.6], [17.4, 6.6], [6.6, 17.4], [17.4, 17.4]];
 function mkIcon(doc, kind, cls) {
-const s = sv(doc, 'svg', { class: cls || 'ag-br-mp-icon', viewBox: '0 0 16 16', width: 14, height: 14, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3, 'aria-hidden': 'true' });
-if (kind === 'orch') for (const [cx, cy] of [[4.5, 4.5], [11.5, 4.5], [4.5, 11.5], [11.5, 11.5]]) ap(s, sv(doc, 'circle', { cx, cy, r: 1.9 }));
-else if (kind === 'claude') {
-let d = '';
-for (let i = 0; i < 4; i += 1) { const a = (i * Math.PI) / 4, dx = Math.cos(a) * 5.2, dy = Math.sin(a) * 5.2; d += `M${(8 - dx).toFixed(1)} ${(8 - dy).toFixed(1)}L${(8 + dx).toFixed(1)} ${(8 + dy).toFixed(1)}`; }
-ap(s, sv(doc, 'path', { d, 'stroke-width': 1.4, 'stroke-linecap': 'round' }));
-} else if (kind === 'gpt') ap(s, sv(doc, 'circle', { cx: 8, cy: 8, r: 5.2, 'stroke-dasharray': '2.6 1.5' }), sv(doc, 'circle', { cx: 8, cy: 8, r: 2.1 }));
-else ap(s, sv(doc, 'path', { d: 'M8 1.6L9.7 6.3L14.4 8L9.7 9.7L8 14.4L6.3 9.7L1.6 8L6.3 6.3Z', 'stroke-linejoin': 'round' }));
-return s;
+const k = kind === 'orch' || kind === 'claude' || kind === 'gpt' ? kind : 'gemini';
+const isTrig = cls === 'ag-br-mp-trig-svg', svgEx = isTrig ? ' ag-br-mp-trig-svg' : '';
+const wrap = mk(doc, 'span', isTrig ? 'v4-micro-dual' : `${cls || 'ag-br-mp-icon'} v4-micro-dual`, null, { 'data-micro-dual': `model-${k}`, 'aria-hidden': 'true' });
+if (wrap.style) { wrap.style.width = '14px'; wrap.style.height = '14px'; }
+const mkL = (lCls, st, sw) => sv(doc, 'svg', { class: `v4-micro-layer ${lCls}${svgEx}`, viewBox: '0 0 24 24', width: 14, height: 14, fill: 'none', stroke: st, ...(sw ? { 'stroke-width': sw } : {}), 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', 'data-ag-br-kit-svg': '1' });
+const o = mkL('is-outline', 'currentColor', 1.75), f = mkL('is-filled', 'none');
+const pl = sv(doc, 'g', { class: 'v4-micro-plate', opacity: '0.22' });
+if (k === 'orch') {
+ap(pl, sv(doc, 'rect', { x: 7.4, y: 7.4, width: 9.2, height: 9.2, rx: 2.4, fill: 'currentColor', stroke: 'none' }));
+ap(o, pl);
+ap(f, sv(doc, 'rect', { class: 'micro-soft', opacity: '0.28', x: 6.4, y: 6.4, width: 11.2, height: 11.2, rx: 3, fill: 'currentColor', stroke: 'none' }));
+for (const [cx, cy] of ORCH_PTS) {
+ap(o, sv(doc, 'circle', { class: 'micro-stroke', cx, cy, r: 2.75 }));
+ap(f, sv(doc, 'circle', { cx, cy, r: 3, fill: 'currentColor', stroke: 'none' }));
+}
+} else if (k === 'claude') {
+ap(pl, sv(doc, 'circle', { cx: 12, cy: 12, r: 6, fill: 'currentColor', stroke: 'none' }));
+ap(o, pl, sv(doc, 'path', { class: 'micro-stroke', d: RAYS_D }));
+ap(f, sv(doc, 'circle', { class: 'micro-soft', opacity: '0.28', cx: 12, cy: 12, r: 8.2, fill: 'currentColor', stroke: 'none' }),
+sv(doc, 'path', { d: RAYS_D, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.25, 'stroke-linecap': 'round' }),
+sv(doc, 'circle', { cx: 12, cy: 12, r: 3, fill: 'currentColor', stroke: 'none' }));
+} else if (k === 'gpt') {
+ap(pl, sv(doc, 'circle', { cx: 12, cy: 12, r: 6.3, fill: 'currentColor', stroke: 'none' }));
+ap(o, pl, sv(doc, 'circle', { class: 'micro-stroke', cx: 12, cy: 12, r: 7.8, 'stroke-dasharray': '4.2 2.4' }), sv(doc, 'circle', { class: 'micro-stroke', cx: 12, cy: 12, r: 3 }));
+ap(f, sv(doc, 'circle', { class: 'micro-soft', opacity: '0.28', cx: 12, cy: 12, r: 8.2, fill: 'currentColor', stroke: 'none' }),
+sv(doc, 'circle', { cx: 12, cy: 12, r: 7.6, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.1, 'stroke-dasharray': '4.2 2.4', 'stroke-linecap': 'round' }),
+sv(doc, 'circle', { cx: 12, cy: 12, r: 3.4, fill: 'currentColor', stroke: 'none' }));
+} else {
+ap(pl, sv(doc, 'path', { d: STAR_D, fill: 'currentColor', stroke: 'none' }));
+ap(o, pl, sv(doc, 'path', { class: 'micro-stroke', d: STAR_D }), sv(doc, 'circle', { cx: 12, cy: 12, r: 1.35, fill: 'currentColor', stroke: 'none' }));
+ap(f, sv(doc, 'rect', { class: 'micro-soft', opacity: '0.28', x: 5.4, y: 5.4, width: 13.2, height: 13.2, rx: 3.6, transform: 'rotate(45 12 12)', fill: 'currentColor', stroke: 'none' }),
+sv(doc, 'path', { d: STAR_D, fill: 'currentColor', stroke: 'none' }));
+}
+return ap(wrap, o, f);
 }
 function mkBadge(doc, cls, size, d, sw) {
 const w = mk(doc, 'span', cls, null, { 'aria-hidden': 'true' });

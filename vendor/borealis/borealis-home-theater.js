@@ -13,15 +13,20 @@ const CLOCK_SHAPE_KEY='borealis:v4:home-clock-shape',CLOCK_MODE_KEY='borealis:v4
 const ORB_RETRY_MS=[160,420,950];
 const VELVET_FALLBACK_B64={pile:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaGj4DwAFhAKAjM1mJgAAAABJRU5ErkJggg==',normal:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaPj/HwAGggL/s75RMwAAAABJRU5ErkJggg=='};
 const PROP_HINTS={prism_star:'缎面陶瓷四芒星 · 轻弹失重自转 · 按住 360° 悬浮翻滚把玩',brace_sculpture:'陶瓷花括号 · 轻弹失重自转 · 按住 360° 悬浮翻滚把玩',torus_pair:'双色陶瓷双环 · 轻掠极光球安全圈可激起张力丝带',glass_keycap:'陶瓷指令键帽 · 轻点让极光球转眸致意'};
-const BEADS=['#cc8a64','#6a8f85','#6aa89a','#957fd4'],WS_SKIP=/^(?:select|choose|no\s+|default|main\s+branch|选择|新建|切换|工作区|分支|项目)/i;
-const cleanLbl=(s,mx=16)=>{const t=String(s||'').replace(/\s+/g,' ').trim();return !t||WS_SKIP.test(t)?'':t.slice(0,mx);};
+const BEADS=['#cc8a64','#6a8f85','#6aa89a','#957fd4'],WS_SKIP=/^(?:select|choose|no\s+|default|main\s+branch|this\s+(?:computer|pc|mac|device|machine)|local(?:\s+(?:machine|host|device))?|localhost|remote|ssh|wsl|此电脑|本机|本地(?:电脑|机器)?|当前设备|选择|新建|切换|工作区|分支|项目)/i,MACH_RE=/machine|computer|remote|host|device|target|env/i;
+const cjkU=(s)=>{let w=0;for(const ch of String(s||''))w+=ch.charCodeAt(0)>127?1:0.56;return w;};
+const fitU=(s,mx)=>{let out='',w=0;const arr=Array.from(String(s||''));for(let i=0;i<arr.length;i+=1){const cw=arr[i].charCodeAt(0)>127?1:0.56;if(w+cw>mx){while(out&&w+1>mx){const ch=Array.from(out).pop();out=out.slice(0,-ch.length);w-=ch.charCodeAt(0)>127?1:0.56;}return `${out.replace(/[\s·\-_/…]+$/,'')}…`;}out+=arr[i];w+=cw;}return out;};
+const cleanLbl=(s,mx=24)=>{const t=String(s||'').replace(/\s+/g,' ').trim();return !t||WS_SKIP.test(t)?'':t.slice(0,mx);};
+const cleanBr=(s)=>{const p=String(s||'').split(/\s*[·•|]\s*/).map((x)=>x.trim()).filter(Boolean),t=cleanLbl(p[p.length-1]||'',28).replace(/^(?:feat|fix|chore|refactor|release|hotfix)\//i,'').replace(/(?:\.\.\.|…)+$/,'').trim();return t&&!WS_SKIP.test(t)?t:'';};
 function readWsCtx(doc,hEl){
 const sc=hEl||doc;let proj='',br='';const qks=[];
 if(!sc?.querySelector)return{proj,br,qks,sig:''};
-proj=cleanLbl(qs(sc,'[data-testid*="project-selector"],[data-testid*="workspace-selector"]')?.textContent,18);
-br=cleanLbl(qs(sc,'[data-testid*="branch-selector"]')?.textContent,18);
+proj=cleanLbl(qs(sc,'[data-testid*="project-selector"],[data-testid*="workspace-selector"]')?.textContent,24);
+br=cleanBr(qs(sc,'[data-testid*="branch-selector"]')?.textContent);
 if(!proj||!br)for(const b of qsa(qs(sc,'[data-ag-br-home-ws-bar="1"]'),'button,[role="combobox"],[role="button"]')){
-const tx=cleanLbl(b.textContent,18);if(!tx)continue;if(!proj)proj=tx;else if(!br&&tx!==proj){br=tx;break;}
+if(MACH_RE.test(`${ga(b,'data-testid')} ${ga(b,'aria-label')}`))continue;
+const raw=String(b.textContent||'').replace(/\s+/g,' ').trim(),tx=cleanLbl(raw,24);if(!tx)continue;
+if(!proj)proj=tx;else if(!br&&tx!==proj){const cb=cleanBr(raw);if(cb&&cb!==proj){br=cb;break;}}
 }
 for(const n of qsa(sc,QUICK_SEL)){
 if(n.closest?.('.ag-br-home-stage-layer'))continue;
@@ -31,22 +36,22 @@ if(tx.length>=4&&tx.length<=80&&!qks.includes(tx)){qks.push(tx);if(qks.length>=4
 return{proj,br,qks,sig:`${proj}|${br}|${qks.join('~')}`};
 }
 function buildSparks(ctx){
-const p=ctx?.proj||'',b=ctx?.br||'',cut=(s,n)=>(s.length>n?`${s.slice(0,n-1)}…`:s),ps=cut(p,14),bs=cut(b.replace(/^(?:feat|fix|chore|refactor|release|hotfix)\//i,''),12),pN=p||'当前仓库',bP=b?`（${b} 分支）`:'';
+const p=ctx?.proj||'',b=ctx?.br||'',pShort=p&&p.length<=7&&cjkU(p)<=4?p:'',bShort=b&&b.length<=7&&cjkU(b)<=4?b:'',pAbr=p?fitU(p,4.4):'',pN=p||'当前仓库',bP=b?`（${b} 分支）`:'';
 const base=[
-['ws-diff',p?`梳理 ${ps} 改动`:'梳理近期改动',`梳理 ${pN}${bP} 近期核心改动与回归风险，列出验收清单`],
-['ws-perf',p?`体检 ${ps} 性能`:'体检架构与性能',`对 ${pN} 进行模块依赖与渲染性能体检，给出优化清单`],
-['ws-edge',bs?`审 ${bs} 边界`:'审查边界用例',`针对 ${pN}${bP} 补充边界条件与异常恢复测试`],
-['ws-rel',p?`${ps} 发版核对`:'发版核对清单',`汇总 ${pN}${bP} 本轮改动，生成变更日志与发版核对单`],
+['ws-diff',pShort?`梳理 ${pShort} 改动`:(p?`${pAbr} 改动`:'梳理近期改动'),`梳理 ${pN}${bP} 近期核心改动与回归风险，列出验收清单`],
+['ws-perf',pShort?`体检 ${pShort} 性能`:'体检本仓性能',`对 ${pN} 进行模块依赖与渲染性能体检，给出优化清单`],
+['ws-edge',bShort?`审 ${bShort} 边界`:(b?'审查当前分支':'审查边界用例'),`针对 ${pN}${bP} 补充边界条件与异常恢复测试`],
+['ws-rel',pShort?`${pShort} 发版核对`:'生成发版核对',`汇总 ${pN}${bP} 本轮改动，生成变更日志与发版核对单`],
 ['craft-plan','拆解需求方案',`结合 ${pN} 架构，将接下来的目标拆解为最小风险分步方案`],
 ['craft-bug','定位 Bug 根因',`排查 ${pN}${bP} 中的异常现象，先溯源根因再给最小修复`],
-['craft-ui','精修界面与动效',`审视 ${pN} 的交互层级、配色耐看度与弹簧微动效，给精修建议`],
+['craft-ui','精修界面动效',`审视 ${pN} 的交互层级、配色耐看度与弹簧微动效，给精修建议`],
 ['craft-ref','重构高耦合模块',`找出 ${pN} 中高耦合模块，设计零破坏性的拆分重构路径`],
 ['auto-test','编写冒烟验证',`为 ${pN}${bP} 核心链路编写可重复运行的端到端冒烟验证`],
 ['auto-arch','调研竞品选型',`调研同类项目交互与工程实践，结合 ${pN} 给出主推方案`],
 ['auto-debt','清理技术债',`扫描 ${pN} 的冗余代码、重复样式与安全隐患，输出清理清单`],
 ['auto-doc','整理模块导览',`基于 ${pN} 真实代码结构，整理直白清晰的架构导览与排错手册`],
-].map(([id,label,promptSeed],i)=>({id,label,bead:BEADS[i%4],promptSeed}));
-const host=(ctx?.qks||[]).map((t,i)=>({id:`host-qk-${i}`,label:t.length>14?`${t.slice(0,13)}…`:t,bead:BEADS[i%4],promptSeed:t}));
+].map(([id,label,promptSeed],i)=>({id,label:fitU(label,9),bead:BEADS[i%4],promptSeed}));
+const host=(ctx?.qks||[]).map((t,i)=>({id:`host-qk-${i}`,label:fitU(t,8),bead:BEADS[i%4],promptSeed:t}));
 return host.length?[...host,...base]:base;
 }
 const INSPIRATION_BUBBLES=buildSparks(null).slice(0,4);

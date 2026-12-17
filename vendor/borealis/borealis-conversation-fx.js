@@ -5,7 +5,9 @@ const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {
 const SVG_NS = 'http://www.w3.org/2000/svg', OW = 'data-ag-prism-theme-pack-owned', HIA = 'data-ag-br-orig-icon-hidden';
 const KSA = 'data-ag-br-kit-svg', TCA = 'data-ag-br-tool-capsule', MFA = 'data-ag-br-msg-footer';
 const SCALLOP_8 = 'M12,1.75C13.56,1.75 14.45,3.33 15.43,3.73C16.4,4.14 18.14,3.65 19.25,4.75C20.35,5.86 19.86,7.6 20.27,8.57C20.67,9.55 22.25,10.44 22.25,12C22.25,13.56 20.67,14.45 20.27,15.43C19.86,16.4 20.35,18.14 19.25,19.25C18.14,20.35 16.4,19.86 15.43,20.27C14.45,20.67 13.56,22.25 12,22.25C10.44,22.25 9.55,20.67 8.57,20.27C7.6,19.86 5.86,20.35 4.75,19.25C3.65,18.14 4.14,16.4 3.73,15.43C3.33,14.45 1.75,13.56 1.75,12C1.75,10.44 3.33,9.55 3.73,8.57C4.14,7.6 3.65,5.86 4.75,4.75C5.86,3.65 7.6,4.14 8.57,3.73C9.55,3.33 10.44,1.75 12,1.75Z';
-const TN_S = '[data-testid="assistant-message"], [data-testid="turn-container"]', DC_S = '[data-testid="changed-files-card"]';
+const TN_S = '[data-testid="assistant-message"],[data-testid="turn-container"]', DC_S = '[data-testid="changed-files-card"]';
+const AP_CARD_S = `${DC_S},[data-testid="interaction-takeover-card"],[data-testid="inline-permission-card"],[data-testid="computer-permissions-card"]`;
+const AP_BTN_S = 'button[data-diff-action="accept"],button[data-diff-action="reject"],button[aria-label*="Accept" i],button[aria-label*="Allow" i],button[aria-label*="Reject" i],button[aria-label*="Deny" i]';
 const ga = (e, k) => e?.getAttribute?.(k), cl = (e, s) => e?.closest?.(s), ow = (e) => cl(e, `[${OW}="1"]`);
 const sa = (e, k, v) => { if (v == null) { if (e?.hasAttribute?.(k)) e.removeAttribute(k); } else if (ga(e, k) !== v) e.setAttribute(k, v); };
 const qs = (r, s) => r?.querySelector?.(s) || null, qa = (r, s) => Array.from(r?.querySelectorAll?.(s) || []);
@@ -15,29 +17,39 @@ const pre = (p, c) => { if (p.firstChild) p.insertBefore(c, p.firstChild); else 
 const ap = (p, ...cs) => { for (const c of cs) if (c) p.appendChild(c); return p; };
 const clr = (p) => { while (p.firstChild) p.firstChild.remove(); };
 const kl = (e) => (e?.children ? e.children.length : (e?.childNodes ? e.childNodes.length : 0));
-const mk = (d, t, c, a, x) => {
-const e = d.createElement(t);
-if (c) e.className = c;
-if (a) for (const k in a) e.setAttribute(k, String(a[k]));
-if (x != null) e.textContent = x;
-return e;
-};
-const sn = (d, t, a) => {
-const e = d.createElementNS(SVG_NS, t);
-for (const k in a) e.setAttribute(k, String(a[k]));
-return e;
-};
-function starSvg(d) {
-const s = sn(d, 'svg', { class: 'v4-done-flower-svg', viewBox: '0 0 16 16', width: 15, height: 15, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.25, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
-s.appendChild(sn(d, 'path', { d: 'M8 1.8 C8.75 5.25 10.75 7.25 14.2 8 C10.75 8.75 8.75 10.75 8 14.2 C7.25 10.75 5.25 8.75 1.8 8 C5.25 7.25 7.25 5.25 8 1.8 Z' }));
-s.appendChild(sn(d, 'path', { d: 'M4.2 4.2 L5.55 5.55 M11.8 4.2 L10.45 5.55 M4.2 11.8 L5.55 10.45 M11.8 11.8 L10.45 10.45', opacity: 0.48, 'stroke-width': 1.1 }));
-return s;
+const mk = (d, t, c, a, x) => { const e = d.createElement(t); if (c) e.className = c; if (a) for (const k in a) e.setAttribute(k, String(a[k])); if (x != null) e.textContent = x; return e; };
+const sn = (d, t, a) => { const e = d.createElementNS(SVG_NS, t); for (const k in a) e.setAttribute(k, String(a[k])); return e; };
+let flCache = '';
+function flowerD() {
+const ke = root.__agPrismBorealisKitEngine;
+if (ke && typeof ke.getStaticShapePathD === 'function') try { const d = ke.getStaticShapePathD('Flower', 100); if (d) return d; } catch {}
+if (flCache) return flCache;
+let d = '';
+for (let i = 0; i < 8; i += 1) {
+const a0 = (i - 0.5) * Math.PI / 4, a1 = i * Math.PI / 4, a2 = (i + 0.5) * Math.PI / 4;
+const p = (r, a) => `${(50 + r * Math.cos(a)).toFixed(1)},${(50 + r * Math.sin(a)).toFixed(1)}`;
+d += (i ? '' : `M${p(27, a0)}`) + `Q${p(46, a1)} ${p(27, a2)}`;
 }
-const TOOL_SPECS = JSON.parse('{"terminal-run":[["rect",{"x":2,"y":2.8,"width":12,"height":10.4,"rx":2.4}],["path",{"d":"M5 6.4 L7 8.1 L5 9.8 M8.4 9.8 H11"}]],"web-research":[["circle",{"cx":7.2,"cy":7.2,"r":4.2}],["path",{"d":"M10.4 10.4 L13.4 13.4"}]],"code-edit":[["path",{"d":"M4.2 2.4 H9.2 L12.2 5.4 V13.6 H4.2 Z"}],["path",{"d":"M9 2.5 V5.5 H12 M6.2 8.4 H10 M6.2 10.8 H8.8"}]],"approval-confirmed":[["circle",{"cx":8,"cy":8,"r":5.5}],["path",{"d":"M5.6 8.1 L7.3 9.8 L10.6 6.3"}]],"generic":[["rect",{"x":2.6,"y":3.2,"width":10.8,"height":9.6,"rx":2.4}],["path",{"d":"M5.4 6.6 H10.6 M5.4 9.4 H8.6"}]]}');
+return (flCache = `${d}Z`);
+}
+function flowerSvg(d) {
+const s = sn(d, 'svg', { class: 'v4-done-flower-svg', viewBox: '0 0 100 100', width: 16, height: 16, fill: 'none', 'data-done-flower': '8', 'aria-hidden': 'true' });
+return ap(s, sn(d, 'path', { class: 'v4-done-flower-petal', d: flowerD(), fill: 'currentColor', 'fill-opacity': 0.14, stroke: 'currentColor', 'stroke-width': 7.2, 'stroke-linejoin': 'round' }), sn(d, 'circle', { class: 'v4-done-flower-core', cx: 50, cy: 50, r: 10.5, fill: 'currentColor', opacity: 0.56 }));
+}
+const TOOL_SPECS = {
+'terminal-run': [['p','ti-b','M12.2 6.8Q12.2 5.4 13.5 6.1L20.6 10.6Q22 11.5 20.6 12.4L13.5 16.9Q12.2 17.6 12.2 16.2Z'],['r','ti-a',2.6,4.2,14.2,15.6,4.6],['c','ti-c',14.6,12,2.2],['p','ti-cut','M6.5 9.6L9.3 12L6.5 14.4']],
+'web-research': [['p','ti-b','M16.5 2.4C17.4 6.1 18.6 7.3 22.2 8.2C18.6 9.1 17.4 10.3 16.5 14C15.6 10.3 14.4 9.1 10.8 8.2C14.4 7.3 15.6 6.1 16.5 2.4Z'],['c','ti-a',10.6,13.4,7.1],['c','ti-c',13.6,10.2,2.1]],
+'code-edit': [['r','ti-b',9.6,6.4,11.2,14.4,3.2,'rotate(6 15.2 13.6)'],['r','ti-a',3.2,3.2,12,15.4,3.4,'rotate(-5 9.2 10.9)'],['c','ti-c',12.8,12.6,2.1],['p','ti-cut','M6.4 9.7H11.4M6.4 13.1H9.7']],
+'approval-confirmed': [['r','ti-b',13.4,13.2,8.2,8.2,3.6],['p','ti-a','M11.2 2.8C13.9 2.8 16.1 3.6 17.4 4.3C18 4.6 18.3 5.1 18.3 5.8V11.2C18.3 16.1 14.9 19.2 12.1 20.8C11.5 21.1 10.9 21.1 10.3 20.8C7.5 19.2 4.1 16.1 4.1 11.2V5.8C4.1 5.1 4.4 4.6 5 4.3C6.3 3.6 8.5 2.8 11.2 2.8Z'],['p','ti-cut','M8.1 11.7L10.3 13.9L14.4 9.4']],
+generic: [['r','ti-b',9.2,7.6,11.6,12.4,3.4],['r','ti-a',3.2,4,13,13.2,3.8],['p','ti-cut','M6.6 9.3H12.4M6.6 12.5H10.2']],
+};
 const TODO_SHAPES = JSON.parse('{"done":[["path",{"d":"' + SCALLOP_8 + '","fill":"currentColor"}],["path",{"d":"M8.1 12.2L10.8 14.9L16.1 9.4","stroke":"#fff","stroke-width":2.35,"stroke-linecap":"round","stroke-linejoin":"round"}]],"failed":[["rect",{"x":2,"y":2,"width":20,"height":20,"rx":7.2,"fill":"currentColor"}],["path",{"d":"M12 7.2V13","stroke":"#fff","stroke-width":2.2,"stroke-linecap":"round"}],["circle",{"cx":12,"cy":16.2,"r":1.25,"fill":"#fff"}]],"in_progress":[["circle",{"cx":12,"cy":12,"r":8.4,"stroke":"currentColor","stroke-width":1.85,"opacity":0.2}],["path",{"d":"M12 3.6A8.4 8.4 0 0 1 20.4 12","stroke":"currentColor","stroke-width":2.2,"stroke-linecap":"round"}],["path",{"d":"M12 9.2C12.4 10.9 13.1 11.6 14.8 12C13.1 12.4 12.4 13.1 12 14.8C11.6 13.1 10.9 12.4 9.2 12C10.9 11.6 11.6 10.9 12 9.2Z","fill":"currentColor","opacity":0.85}]],"pending":[["rect",{"x":2.9,"y":2.9,"width":18.2,"height":18.2,"rx":6,"stroke":"currentColor","stroke-width":1.85,"fill":"currentColor","fill-opacity":0.06,"opacity":0.95}]],"skipped":[["rect",{"x":2.9,"y":2.9,"width":18.2,"height":18.2,"rx":6,"stroke":"currentColor","stroke-width":1.85,"opacity":0.58,"stroke-dasharray":"4.2 3.5"}]]}');
 function toolSvg(d, kind) {
-const s = sn(d, 'svg', { class: 'v4-tool-icon-svg', viewBox: '0 0 16 16', width: 14, height: 14, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.35, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
-for (const it of TOOL_SPECS[kind] || TOOL_SPECS.generic) ap(s, sn(d, it[0], it[1]));
+const s = sn(d, 'svg', { class: 'v4-tool-icon-svg', viewBox: '0 0 24 24', width: 16, height: 16, fill: 'none', 'data-sculpt': 'dual', 'aria-hidden': 'true' });
+for (const it of TOOL_SPECS[kind] || TOOL_SPECS.generic) {
+const [t, c] = it;
+ap(s, t === 'p' ? sn(d, 'path', { class: c, d: it[2] }) : t === 'c' ? sn(d, 'circle', { class: c, cx: it[2], cy: it[3], r: it[4] }) : sn(d, 'rect', { class: c, x: it[2], y: it[3], width: it[4], height: it[5], rx: it[6], ...(it[7] ? { transform: it[7] } : {}) }));
+}
 return s;
 }
 const CV_SEL = '[data-testid="conversation-view"], [data-testid="subagent-tab-conversation"]';
@@ -130,9 +142,35 @@ function createConversationFxController(doc, opts = {}) {
 const isSuspFn = typeof opts.isSuspended === 'function' ? opts.isSuspended : () => false;
 let dead = false, pol = 'dark', susp = false, rafId = 0, lastMs = 0, tdId = 1, todoEng = null;
 const ths = new Map(), tls = new Map(), bgs = new Map(), tds = new Map();
-const sLs = new Set(), hSv = new Set(), mFt = new Set(), tms = new Set();
-const rfM = new WeakMap(), tbK = new WeakMap(), eIm = new WeakSet();
+const sLs = new Set(), hSv = new Set(), mFt = new Set(), tms = new Set(), seals = new Set(), cpBtns = new Map();
+const rfM = new WeakMap(), tbK = new WeakMap(), eIm = new WeakSet(), sealMap = new WeakMap();
 let tObs = null, tRoot = null, tTmr = 0, pSig = '';
+const hmStr = () => { const n = new Date(); return `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`; };
+const onCvClick = (ev) => {
+if (dead) return;
+const t = typeof ev?.target?.closest === 'function' ? ev.target : ev?.target?.parentNode;
+if (!t || !cl(t, CV_SEL)) return;
+const cp = cl(t, 'pre button,[data-ag-br-msg-footer="1"] button');
+if (cp && !ow(cp) && /\bcopy\b|\u590d\u5236/i.test(`${ga(cp, 'aria-label') || ''} ${ga(cp, 'title') || ''} ${ga(cp, 'data-testid') || ''} ${String(cp.textContent || '').slice(0, 32)}`)) {
+const pt = cpBtns.get(cp);
+if (pt) { root.clearTimeout?.(pt); tms.delete(pt); }
+sa(cp, 'data-copied', 'true'); cp.classList?.add?.('ag-br-copied'); root.__agBrAudio?.play?.('tap');
+const tid = root.setTimeout?.(() => { tms.delete(tid); cpBtns.delete(cp); ra(cp, 'data-copied'); cp.classList?.remove?.('ag-br-copied'); }, 1400);
+if (tid) { tms.add(tid); cpBtns.set(cp, tid); }
+}
+const apB = cl(t, AP_BTN_S), card = apB && cl(apB, AP_CARD_S);
+if (card?.parentNode) {
+const ps = sealMap.get(card); if (ps) { rm(ps); seals.delete(ps); }
+const ok = apB.matches?.('[data-diff-action="accept"],[aria-label*="Accept" i],[aria-label*="Allow" i]'), df = ga(card, 'data-testid') === 'changed-files-card';
+const msg = ok ? (df ? '\u5df2\u786e\u8ba4\u6587\u4ef6\u53d8\u66f4' : '\u5df2\u6279\u51c6\u6267\u884c') : (df ? '\u5df2\u62d2\u7edd\u6587\u4ef6\u53d8\u66f4' : '\u5df2\u62d2\u7edd\u6267\u884c');
+const ic = toolSvg(doc, 'approval-confirmed'); tagKit(ic);
+const seal = ap(mk(doc, 'div', 'ag-br-diff-seal', { [OW]: '1', 'data-testid': 'borealis-approval-seal', 'data-tone': ok ? 'accept' : 'reject', role: 'status' }),
+ap(mk(doc, 'span', 'ag-br-diff-seal-left'), ic, mk(doc, 'span', 'ag-br-diff-seal-text', null, msg)), mk(doc, 'span', 'ag-br-diff-seal-time', null, hmStr()));
+card.parentNode.insertBefore(seal, card.nextSibling || null);
+sealMap.set(card, seal); seals.add(seal);
+}
+};
+doc?.addEventListener?.('click', onCvClick, true);
 const offTObs = () => {
 if (tTmr) { root.clearTimeout?.(tTmr); tTmr = 0; }
 try { tObs?.disconnect?.(); } catch {}
@@ -153,6 +191,7 @@ try { tObs.observe(cv, { characterData: true, subtree: true }); tRoot = cv; } ca
 const prune = () => {
 for (const e of Array.from(mFt)) if (!e || e.isConnected === false) mFt.delete(e);
 for (const s of Array.from(hSv)) if (!s || s.isConnected === false) hSv.delete(s);
+for (const s of Array.from(seals)) if (!s || s.isConnected === false) seals.delete(s);
 };
 function hideWrap(el, c) {
 const p = el?.parentElement;
@@ -191,8 +230,8 @@ return false;
 }
 const mkPref = (p) => mk(doc, 'span', 'ag-br-think-prefix-wrap', { [OW]: '1', 'data-testid': 'borealis-thinking-core', 'data-phase': p, 'aria-hidden': 'true' });
 function mtDone(h) {
-const pw = mkPref('done'), dl = mk(doc, 'span', 'v4-done-mark-layer'), st = starSvg(doc);
-tagKit(st); dl.appendChild(st); pw.appendChild(dl);
+const pw = mkPref('done'), dl = mk(doc, 'span', 'v4-done-mark-layer'), fl = flowerSvg(doc);
+tagKit(fl); dl.appendChild(fl); pw.appendChild(dl);
 hideNat(h); pre(h, pw);
 return { th: null, pw, wr: null, wl: false, lw: true, hk: kl(h) };
 }
@@ -202,6 +241,11 @@ try { r.th?.destroy?.(); } catch {}
 rm(r.pw);
 const wr = r.wr;
 const nx = mtDone(h);
+if (!isSuspFn() && nx.pw?.classList) {
+nx.pw.classList.add('is-flower-settle');
+const ft = root.setTimeout?.(() => { tms.delete(ft); nx.pw?.classList?.remove?.('is-flower-settle'); }, 380);
+if (ft) tms.add(ft);
+}
 if (wr && wr.parentNode === h) {
 sa(wr, 'data-active', 'false');
 nx.wr = wr;
@@ -211,23 +255,20 @@ if (tid) tms.add(tid);
 ths.set(h, nx);
 return nx;
 }
+function setEl(p, c) { if (typeof p.replaceChildren === 'function') p.replaceChildren(c); else { clr(p); p.appendChild(c); } }
 function mtLive(h, fe) {
 if (!fe || typeof fe.createThinkingTheater !== 'function') return null;
 let th;
 try { th = fe.createThinkingTheater({ theme: pol, initialPhase: 'thinking', showReplayButton: false, expandable: false, demoLocked: true, thinkingDurationMs: 12000, getDoneLabel: () => ({ primary: '' }) }); } catch { return null; }
 const ps = qs(th.headRow, '.v4-thinking-prefix');
 if (!ps) { try { th.destroy?.(); } catch {} return null; }
-const dl = qs(ps, '.v4-done-mark-layer');
-if (dl) {
-const st = starSvg(doc);
-if (typeof dl.replaceChildren === 'function') dl.replaceChildren(st);
-else { while (dl.firstChild) dl.removeChild(dl.firstChild); dl.appendChild(st); }
-}
+const mp = qs(ps, '.v4-morph-path'); if (mp) sa(mp, 'fill', 'var(--b-ac)');
+const sl = qs(ps, '.v4-settle-stamp-layer'); if (sl) setEl(sl, toolSvg(doc, 'approval-confirmed'));
+const dl = qs(ps, '.v4-done-mark-layer'); if (dl) setEl(dl, flowerSvg(doc));
 const pw = mkPref('thinking'), wr = th.wavyRail || null;
 tagKit(ps); pw.appendChild(ps);
-if (wr) { sa(wr, OW, '1'); sa(wr, 'data-testid', 'borealis-thinking-wavy'); sa(wr, 'data-active', 'true'); tagKit(wr); }
-hideNat(h); pre(h, pw);
-if (wr) h.appendChild(wr);
+if (wr) { const wa = qs(wr, '.v4-wavy-active'); if (wa) sa(wa, 'stroke', 'var(--b-ac)'); sa(wr, OW, '1'); sa(wr, 'data-testid', 'borealis-thinking-wavy'); sa(wr, 'data-active', 'true'); tagKit(wr); }
+hideNat(h); pre(h, pw); if (wr) h.appendChild(wr);
 return { th, pw, wr, wl: true, lw: false, hk: kl(h) };
 }
 function runRaf() {
@@ -630,8 +671,13 @@ if (susp) stopRaf(); else { syncThink(); syncTodoGlyphs(); syncFooters(); runRaf
 function destroy() {
 if (dead) return;
 dead = true; stopRaf(); offTObs();
+doc?.removeEventListener?.('click', onCvClick, true);
 for (const tid of tms) root.clearTimeout?.(tid);
 tms.clear();
+for (const cp of cpBtns.keys()) { ra(cp, 'data-copied'); cp?.classList?.remove?.('ag-br-copied'); }
+cpBtns.clear();
+for (const s of seals) rm(s);
+seals.clear();
 for (const h of Array.from(ths.keys())) unTh(h);
 for (const r of Array.from(tls.keys())) unTl(r);
 for (const it of Array.from(tds.keys())) unTodo(it);

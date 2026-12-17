@@ -2953,3 +2953,43 @@ test('Stage 2 Wave 1 regression locks: ceramic audio default-off & teardown, Fib
   assert.equal(rmWin.__agPrismThemeDockSlots.borealis, undefined);
   assert.ok(rmWin.__agPrismThemeDockSlots.other, 'teardown must leave unrelated external theme slots intact');
 });
+
+test('Wave 3 & #687 UI hotfix regression locks (icon kit, ctx-menu guard, sidebar headers, 8-petal flower, xterm exemption, Home machine filter)', () => {
+  const iconKitSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-icon-kit.js'), 'utf8');
+  assert.equal(iconKitSrc.includes('0:close-x'), true, 'MENU_TAB close entry must map to 0:close-x');
+  assert.equal(/close\|关闭\|0:close(?!-x)/.test(iconKitSrc), false, 'MENU_TAB must not regress to missing 0:close glyph');
+  assert.match(iconKitSrc, /btw\|追问\|旁路\|0:ask-bubble/, 'MENU_TAB must include btw entry for turn-bar alignment');
+  assert.match(iconKitSrc, /folder-plus/, 'DUAL_GLYPHS and partition add-btn must provide folder-plus');
+  assert.match(iconKitSrc, /:sidebar-add-project-button",0,"plus"/);
+  assert.match(iconKitSrc, /\.ag-pp-sec-addproj",0,"plus"/);
+  assert.match(iconKitSrc, /\.ag-prism-part-add-btn",0,"folder-plus"/);
+  assert.match(iconKitSrc, /:sidebar-toggle,:toggle-sidebar-button",0,"sidebar",18/);
+  assert.ok(iconKitSrc.includes('arrow-up') && iconKitSrc.includes('arrow-down'));
+
+  const addonsCss = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-styles-prism-addons.css'), 'utf8');
+  assert.match(addonsCss, /\.ag-cs-ctx-menu[\s\S]*span:not\(\.ag-br-kit-icon/);
+  assert.match(addonsCss, /\.ag-cs-ctx-menu[\s\S]*svg:not\(\[data-ag-br-kit-svg="1"\]\)/);
+  assert.match(addonsCss, /\.ag-br-kit-icon\{flex:0 0 auto!important/);
+
+  const sbCss = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-styles-sidebar.css'), 'utf8');
+  assert.match(sbCss, /button\[data-testid="app-logo-menu-trigger"\]\{width:auto!important/);
+  assert.match(sbCss, /\[data-testid="section-header"\]>div:first-child\{width:100%!important;flex:1 1 auto!important/);
+
+  const convFxSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-conversation-fx.js'), 'utf8');
+  assert.ok(convFxSrc.includes("'data-done-flower': '8'"), 'thought completion seal must use 8-petal flower');
+
+  const hostNativeCss = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-styles-host-native.css'), 'utf8');
+  assert.ok(hostNativeCss.includes('[data-testid="bottom-terminal-panel"]'));
+  assert.ok(hostNativeCss.includes('[data-testid="terminal-output"]'));
+  assert.equal(/\.(?:xterm|xterm-viewport|xterm-screen|xterm-cursor-layer)(?![\w-])/.test(hostNativeCss), false, 'host-native.css must exempt .xterm internals');
+
+  const homeTheaterSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-home-theater.js'), 'utf8');
+  assert.ok(homeTheaterSrc.includes('this\\s+(?:computer'));
+  assert.match(homeTheaterSrc, /MACH_RE\s*=\s*\/machine\|computer/);
+
+  const motCss = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-styles-motion.css'), 'utf8');
+  const workedRule = motCss.match(/\[data-testid="worked-for-collapsible"\]\+div\{[^}]*\}/)?.[0] || '';
+  assert.ok(workedRule.length > 0, 'motion.css must contain worked-for-collapsible+div rule');
+  assert.equal(/overflow\s*:\s*clip/i.test(workedRule), false, 'worked-for-collapsible+div must never force overflow:clip');
+});
+
