@@ -14,7 +14,7 @@ const require = createRequire(import.meta.url);
 const { DEFAULT_CONFIG } = require('../config/schema.cjs');
 const { CHANNEL_STATIC_SPECS } = require('../channels/registry.cjs');
 const { HOST_SETTINGS_BRIDGE_SPEC, buildLiveBridgeProbeExpression, buildOpenAppearanceSettingsExpression } = require('../compat/host-settings-bridge.cjs');
-const { buildMascotStageBundleExpression, buildWePropsBundleExpression, buildWpGalleryBundleExpression } = require('../channels/builders-prism-dock.cjs');
+const { buildMascotStageBundleExpression, buildWePropsBundleExpression, buildWpGalleryBundleExpression, buildThemeGalleryBundleExpression } = require('../channels/builders-prism-dock.cjs');
 const { extractDockI18nDict } = require('../channels/builders-prism-dock-i18n.cjs');
 const REPO_ROOT_DIR = path.resolve(import.meta.dirname, '..', '..');
 const DOCK_RPC_DLC_CACHE = new WeakMap();
@@ -251,9 +251,10 @@ async function dispatchPrismDockAction(act, payload, ctx, baseDir, configDir) {
       safeDlcOpts.remoteCatalogVerified = false; safeDlcOpts.trustedUiReleases = undefined;
       const rawPackId = payload.packId ?? payload.id;
       const packId = typeof rawPackId === 'string' ? rawPackId.trim() : rawPackId;
-      return await executeSceneDlcInstall({
+      const res = await executeSceneDlcInstall({
         ctx, baseDir, configDir, packId, payload, safeDlcOpts, getDlcService, getWeBridgeService, readCurrentConfig, triggerBroadcastRefresh,
       });
+      return res?.ok && !res.config ? { ...res, config: readCurrentConfig(ctx, baseDir) } : res;
     }
     case 'dlc-install-status': {
       const packId = payload.packId ?? payload.id ?? 'wallpaper-scene-engine';
@@ -274,12 +275,14 @@ async function dispatchPrismDockAction(act, payload, ctx, baseDir, configDir) {
       if (importRes?.ok) {
         clearStaleDlcLifecycleMemory(baseDir, importRes.id, readCurrentConfig(ctx, baseDir), { configDir });
         await triggerBroadcastRefresh(ctx);
+        return { ...importRes, config: readCurrentConfig(ctx, baseDir) };
       }
       return importRes;
     }
     case 'dlc-uninstall': {
       const packId = typeof (payload.packId ?? payload.id) === 'string' ? String(payload.packId ?? payload.id).trim() : '';
-      return await executeSceneDlcUninstall({ ctx, baseDir, configDir, packId, payload, getDlcService, getWeBridgeService, triggerBroadcastRefresh });
+      const res = await executeSceneDlcUninstall({ ctx, baseDir, configDir, packId, payload, getDlcService, getWeBridgeService, triggerBroadcastRefresh });
+      return res?.ok && !res.config ? { ...res, config: readCurrentConfig(ctx, baseDir) } : res;
     }
     case 'we-scene-env':
     case 'we-scene-props-get':
@@ -363,6 +366,18 @@ async function dispatchPrismDockAction(act, payload, ctx, baseDir, configDir) {
         return { ok: false, reason: String(res.reason || res.error || 'wp_gallery_inject_failed') };
       }
       return { ok: false, reason: 'wp_gallery_eval_empty' };
+    }
+    case 'theme-gallery-open': {
+      const expr = buildThemeGalleryBundleExpression({ rootDir: baseDir });
+      if (!expr) return { ok: false, reason: 'theme_gallery_bundle_missing' };
+      const res = await evalInHostContext(ctx, expr, 6000);
+      if (isPlainObject(res)) {
+        if (res.ok && res.hasThemeGallery !== false) {
+          return { ok: true, injected: res.injected !== false, reused: Boolean(res.reused), hasThemeGallery: true, ...(res.codeHash ? { codeHash: res.codeHash } : {}) };
+        }
+        return { ok: false, reason: String(res.reason || res.error || 'theme_gallery_inject_failed') };
+      }
+      return { ok: false, reason: 'theme_gallery_eval_empty' };
     }
     case 'custom-css-open':
     case 'custom-css-create-template':

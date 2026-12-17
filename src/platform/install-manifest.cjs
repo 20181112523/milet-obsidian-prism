@@ -20,13 +20,23 @@ const INSTALL_MANIFEST_SCHEMA_VERSION = 2;
 const INSTALL_MANIFEST_LAYOUT_VERSION = 2;
 const VALID_SCOPES = Object.freeze(['install', 'plugin', 'both']);
 const PERIODIC_3D_ONLY_PATHS = Object.freeze(PERIODIC_3D_ONLY_FILES.map((name) => `vendor/periodic-picker/${name}`));
+const THEME_PACK_DLC_PREFIXES = Object.freeze(['vendor/borealis/']);
+const THEME_PACK_BRIDGE_KEEP = new Set(['vendor/borealis/borealis-asset-bridge.js']);
 
 function isPeriodic3dSourcePath(relPath) {
   return PERIODIC_3D_ONLY_PATHS.includes(relPath.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').toLowerCase());
 }
 
-function shouldExcludeSyncRelPath(relPath) {
-  return shouldExcludeBaseSyncRelPath(relPath) || isPeriodic3dSourcePath(relPath);
+function isThemePackDlcSourcePath(relPath) {
+  const clean = String(relPath || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').toLowerCase().replace(/^native-plugin\//, '');
+  if (!clean || THEME_PACK_BRIDGE_KEEP.has(clean)) return false;
+  return clean === 'vendor/borealis' || THEME_PACK_DLC_PREFIXES.some((pre) => clean.startsWith(pre));
+}
+
+function shouldExcludeSyncRelPath(relPath, opts = null) {
+  if (shouldExcludeBaseSyncRelPath(relPath) || isPeriodic3dSourcePath(relPath)) return true;
+  const allowDevTheme = opts?.includeThemePackDlcSources === true || process.env.PRISM_LOCAL_DLC_DEV === '1';
+  return !allowDevTheme && isThemePackDlcSourcePath(relPath);
 }
 
 function collectManagedSubdirFiles(rootDir, subDir, opts) {
@@ -156,7 +166,7 @@ function buildInstallManifest({
     if (!item || typeof item !== 'object') continue;
     const rawPath = String(item.path ?? item.name ?? '').replace(/\\/g, '/');
     if (!isSafeManagedRelPath(rawPath)) throw new Error(`Unsafe managed entry path in manifest: "${rawPath}"`);
-    if (isPeriodic3dSourcePath(rawPath)) continue;
+    if (isPeriodic3dSourcePath(rawPath) || isThemePackDlcSourcePath(rawPath)) continue;
     const scope = VALID_SCOPES.includes(item.scope) ? item.scope : 'plugin';
     let sha256 = typeof item.sha256 === 'string' ? item.sha256.trim().toLowerCase() : '';
     let size = Number.isInteger(item.size) && item.size >= 0 ? item.size : -1;
@@ -584,6 +594,7 @@ module.exports = {
   computeFileSha256,
   isSafeManagedRelPath,
   isPeriodic3dSourcePath,
+  isThemePackDlcSourcePath,
   shouldExcludeSyncRelPath,
   normalizeSyncSubdirs,
   collectManagedSubdirFiles,

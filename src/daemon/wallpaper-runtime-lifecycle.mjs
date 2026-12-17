@@ -42,6 +42,8 @@ export async function executeSceneDlcUninstall({
       purgePrefs,
       wallpaperConfigPath: lifecycleOptions.wallpaperConfigPath,
       geminiConfigDir: lifecycleOptions.sidecarConfigDir,
+      configJsonPath: path.join(baseDir, 'config.json'),
+      stopRuntime: async () => { await triggerBroadcastRefresh(ctx); },
     });
     if (res?.ok) res.refreshed = await triggerBroadcastRefresh(ctx);
     return res;

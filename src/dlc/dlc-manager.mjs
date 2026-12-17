@@ -6,6 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PERIODIC_3D_ONLY_FILES } from '../channels/builders-studio.cjs';
 import { assertNoSymlink } from '../security/net-guard.mjs';
+import { prepareThemeUninstall, purgeThemePackBundleCache } from './dlc-config.mjs';
+import { OFFICIAL_THEME_PACK_META, readVerifiedThemePackFiles, resolvePackIdFromThemeId, resolveThemeIdFromPackId } from '../channels/theme-pack-reader.cjs';
 import { humanError } from './dlc-errors.mjs';
 import {
   DLC_PARADIGM_REGISTRY, LOCAL_BRIDGE_RECEIPT, OFFICIAL_PACK_KINDS,
@@ -19,7 +21,7 @@ import {
 import {
   DLC_PACK_ID_RE, SHA256_HEX_RE, isWithinDir, sha256Hex, validateDlcPackManifest, verifyInstalledPackDir,
 } from './dlc-integrity.mjs';
-import { readPackMetaLocal } from './dlc-state.mjs';
+import { buildOfflineCatalogState, calcDirSizeSafe, mergeCatalogState, readPackMetaLocal } from './dlc-state.mjs';
 import {
   UA, MAX_DLC_ZIP_BYTES, MAX_DLC_MANIFEST_BYTES,
   cancelRes, getHeaderVal, isTrustedDlcUrl, validateZipEntryPath, parseSafeZipBuffer, readResWithLimit, safeTrustedFetch,
@@ -37,6 +39,9 @@ export {
 };
 
 export { resolveVerifiedPeriodic3dDir } from '../channels/builders-studio.cjs';
+export {
+  OFFICIAL_THEME_PACK_META, readVerifiedThemePackFiles, resolvePackIdFromThemeId, resolveThemeIdFromPackId,
+};
 export const DLC_MANIFEST_URL = 'https://rmvdesi.github.io/obsidian-prism/dlc/manifest.json';
 export const PERIODIC_CONSOLE_UPSTREAM = Object.freeze({ repo: 'RMvdesi/prism-periodic-console', license: 'GPL-3.0-only' });
 
@@ -57,7 +62,8 @@ export const PERIODIC_KEYBOARD_3D_PACK = Object.freeze({
   name: '3D Periodic Keyboard', version: '1.1.0', minPrismVersion: '1.0.9', license: 'GPL-3.0-only',
   highResource: true, estimatedBytes: 1510000, localZipSupported: true,
 });
-export const BUILTIN_DLC_CATALOG = Object.freeze([WALLPAPER_SCENE_ENGINE_PACK, PERIODIC_KEYBOARD_3D_PACK]);
+export const THEME_BOREALIS_PACK = OFFICIAL_THEME_PACK_META['theme-borealis'];
+export const BUILTIN_DLC_CATALOG = Object.freeze([WALLPAPER_SCENE_ENGINE_PACK, PERIODIC_KEYBOARD_3D_PACK, THEME_BOREALIS_PACK]);
 
 const fail = (error, extra) => (extra ? { ok: false, error, ...extra } : { ok: false, error });
 const strT = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -154,30 +160,6 @@ function findPackInstallDir(packId, opts = {}) {
   return collectPackInstallDirs(packId, opts)[0] || null;
 }
 
-function calcDirSizeSafe(dirPath, rootDir) {
-  try {
-    const st = fs.lstatSync(dirPath);
-    if (st.isSymbolicLink()) return 0;
-    if (st.isFile()) return st.size;
-  } catch { return 0; }
-  let total = 0;
-  const walk = (cur) => {
-    let items;
-    try { items = fs.readdirSync(cur, { withFileTypes: true }); } catch { return; }
-    for (const ent of items) {
-      if (ent.isSymbolicLink?.()) continue;
-      const abs = path.join(cur, ent.name);
-      if (!isWithinDir(abs, rootDir, false)) continue;
-      try {
-        const st = fs.lstatSync(abs);
-        if (!st.isSymbolicLink()) st.isDirectory() ? walk(abs) : (st.isFile() && (total += st.size));
-      } catch {}
-    }
-  };
-  walk(dirPath);
-  return total;
-}
-
 const atomicExtractZipEntries = (entries, manifest, dlcDir, meta = {}) => commitValidatedDlcEntries(entries, manifest, dlcDir, meta, {
   resolveSafePackTarget, isWithinDir, assertNoSymlink, clearMigrationTombstone,
 });
@@ -199,8 +181,10 @@ export function getThemeManifest(themeId = 'classic', opts = {}) {
   if (!id || id === 'classic' || !DLC_PACK_ID_RE.test(id)) return cloneClassic();
   try {
     if (opts.legacyDlcDir || opts.pluginDir) migrateLegacyDlcPacks(opts);
-    const verified = verifyDlcPackage(id, opts);
-    return verified.ok && verified.manifest.capabilities ? { ...verified.manifest, builtin: false } : cloneClassic();
+    const pId = resolvePackIdFromThemeId(id);
+    let verified = pId ? verifyDlcPackage(pId, opts) : null;
+    if (!verified?.ok && pId !== id) verified = verifyDlcPackage(id, opts);
+    return verified?.ok && verified.manifest.capabilities ? { ...verified.manifest, builtin: false } : cloneClassic();
   } catch {
     return cloneClassic();
   }
@@ -288,8 +272,6 @@ export function installLocalEngineDlc(packId = WALLPAPER_SCENE_ENGINE_PACK.id, o
   });
 }
 
-const buildBuiltinCatalogPack = (bp, loc) => ({ ...bp, version: loc?.version || bp.version, installed: Boolean(loc), installedVersion: loc?.version || null, removable: Boolean(loc), mode: loc?.mode || (loc ? 'installed' : null), sizeBytes: loc?.sizeBytes || 0, ...(loc ? { verified: loc.verified !== false, corrupted: Boolean(loc.corrupted) } : {}), ...(loc?.installDir ? { installDir: loc.installDir } : {}) });
-
 async function fetchRemoteCatalog(manifestUrl, opts = {}) {
   const res = await safeTrustedFetch(manifestUrl, { ...opts, headers: { Accept: 'application/json', 'User-Agent': UA } });
   if (!res.ok) { await cancelRes(res); throw new Error(`manifest_http_${res.status}`); }
@@ -300,36 +282,13 @@ async function fetchRemoteCatalog(manifestUrl, opts = {}) {
 
 export async function getDlcState(opts = {}) {
   if (opts.legacyDlcDir || opts.pluginDir) migrateLegacyDlcPacks(opts);
-  const show = opts.showDownloadableContent !== false, dlcDir = getDlcRootDir(opts);
-  const inst = discoverDlcPacks(opts).packs;
+  const show = opts.showDownloadableContent !== false, dlcDir = getDlcRootDir(opts), inst = discoverDlcPacks(opts).packs;
   if (!show) return { ok: true, offline: false, showDownloadableContent: false, remoteFetched: false, dlcDir, packs: inst, installed: inst };
-  const lMap = new Map(inst.map((p) => [p.id, p])), bMap = new Map(BUILTIN_DLC_CATALOG.map((p) => [p.id, p])), s = (a, b, c = '') => (typeof a === 'string' && a ? a : b || c);
   try {
-    const cat = await fetchRemoteCatalog(opts.manifestUrl || DLC_MANIFEST_URL, opts), mrg = [], seen = new Set();
-    for (const it of cat.packs) {
-      const id = strT(it?.id);
-      if (!DLC_PACK_ID_RE.test(id) || id === 'classic' || seen.has(id)) continue;
-      seen.add(id);
-      const loc = lMap.get(id), bp = bMap.get(id), hr = it.highResource !== undefined ? Boolean(it.highResource) : (loc?.highResource ?? bp?.highResource);
-      const plat = s(strT(it.platform), loc?.platform, bp?.platform), lb = it.localBridgeSupported !== undefined ? Boolean(it.localBridgeSupported) : (loc?.localBridgeSupported ?? bp?.localBridgeSupported);
-      mrg.push({
-        id, kind: s(it.kind, loc?.kind, bp?.kind || 'pack'), name: s(it.name, loc?.name, bp?.name || id),
-        version: s(it.version, loc?.version, bp?.version), minPrismVersion: s(it.minPrismVersion, loc?.minPrismVersion, bp?.minPrismVersion),
-        license: s(it.license, loc?.license, bp?.license), description: s(it.description, loc?.description, bp?.description),
-        url: typeof it.url === 'string' ? it.url : '', sha256: typeof it.sha256 === 'string' ? it.sha256.toLowerCase() : '',
-        ...(bp?.localZipSupported ? { localZipSupported: true, estimatedBytes: bp.estimatedBytes, parentModule: bp.parentModule } : {}),
-        ...(hr !== undefined ? { highResource: hr } : {}), ...(plat ? { platform: plat } : {}), ...(lb !== undefined ? { localBridgeSupported: lb } : {}),
-        ...(loc?.mode ? { mode: loc.mode } : {}), ...(loc ? { verified: loc.verified !== false, corrupted: Boolean(loc.corrupted) } : {}), installed: Boolean(loc), installedVersion: loc?.version || null, removable: Boolean(loc), sizeBytes: loc?.sizeBytes || Number(it.sizeBytes) || 0,
-      });
-    }
-    for (const bp of BUILTIN_DLC_CATALOG) if (!seen.has(bp.id)) { seen.add(bp.id); mrg.push(buildBuiltinCatalogPack(bp, lMap.get(bp.id))); }
-    for (const loc of inst) if (!seen.has(loc.id)) mrg.push(loc);
-    return { ok: true, offline: false, showDownloadableContent: true, remoteFetched: true, dlcDir, packs: mrg, installed: inst };
+    const cat = await fetchRemoteCatalog(opts.manifestUrl || DLC_MANIFEST_URL, opts);
+    return { ok: true, offline: false, showDownloadableContent: true, remoteFetched: true, dlcDir, packs: mergeCatalogState(cat.packs, inst, BUILTIN_DLC_CATALOG), installed: inst };
   } catch {
-    const off = [], seen = new Set();
-    for (const loc of inst) { seen.add(loc.id); const bp = bMap.get(loc.id); off.push(bp ? buildBuiltinCatalogPack(bp, loc) : loc); }
-    for (const bp of BUILTIN_DLC_CATALOG) if (!seen.has(bp.id)) { seen.add(bp.id); off.push(buildBuiltinCatalogPack(bp, null)); }
-    return { ok: true, offline: true, showDownloadableContent: true, remoteFetched: false, dlcDir, packs: off, installed: inst };
+    return { ok: true, offline: true, showDownloadableContent: true, remoteFetched: false, dlcDir, packs: buildOfflineCatalogState(inst, BUILTIN_DLC_CATALOG), installed: inst };
   }
 }
 
@@ -625,8 +584,11 @@ export async function uninstallDlcPackage(packId, opts = {}) {
     const packKind = resolveInstalledPackKind(id, opts);
     try {
       let runtimeStopped = false, windowsCleaned = false;
+      const errFb = prepareThemeUninstall(id, packKind, opts, humanError);
+      if (errFb) return errFb;
       const stopHook = opts.stopRuntime || opts.onBeforeUninstall;
       if (typeof stopHook === 'function') { await stopHook(id, findPackInstallDir(id, opts)); runtimeStopped = true; }
+      if (packKind === 'theme') purgeThemePackBundleCache(opts);
       if (inf) await inf.promise.catch(() => {});
       if (typeof opts.cleanupSceneWindows === 'function') {
         const cleanRes = await opts.cleanupSceneWindows(id);
@@ -663,6 +625,9 @@ export function uninstallPack(packId, opts = {}) {
     return uninstallDlcPackage(id, opts);
   }
   bumpEpoch(key);
+  const errFb = prepareThemeUninstall(id, packKind, opts, humanError);
+  if (errFb) return errFb;
+  if (packKind === 'theme') purgeThemePackBundleCache(opts);
   const rmRes = tryRemovePackOnce(id, opts, key);
   if (!rmRes.ok) return runSerializedPackOp(key, () => finishUninstallAsync(id, opts, rmRes, false, false, packKind));
   return finalizeUninstallSyncOrTail(id, opts, rmRes, false, false, packKind);

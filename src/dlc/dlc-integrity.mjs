@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertNoSymlink } from '../security/net-guard.mjs';
 import { humanError } from './dlc-errors.mjs';
-import { DLC_PARADIGM_REGISTRY, OFFICIAL_PACK_KINDS, assertSafeEngineRuntimeCacheDir, isDlcExtensionAllowed, isPlainDlcObject, validateDlcPackageFiles } from './dlc-paradigm.mjs';
+import { DLC_PARADIGM_REGISTRY, OFFICIAL_PACK_KINDS, assertSafeEngineRuntimeCacheDir, isDlcExtensionAllowed, isOfficialSignedTheme, isPlainDlcObject, validateDlcPackageFiles } from './dlc-paradigm.mjs';
 import { manifestPathFor } from './dlc-migration.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -56,7 +56,7 @@ export function safeRelativeIntegrityPath(raw) {
   return rel;
 }
 
-export function validateDlcPackManifest(raw, { expectedPackId = null, expectedKind = null, currentPrismVersion = null, platform = process.platform, arch = process.arch, locale = 'en' } = {}) {
+export function validateDlcPackManifest(raw, { expectedPackId = null, expectedKind = null, currentPrismVersion = null, platform = process.platform, arch = process.arch, locale = 'en', trustedEd25519Pubkeys = null } = {}) {
   if (!isObj(raw)) return fail('invalid_manifest_object');
   const kind = typeof raw.kind === 'string' ? raw.kind : '';
   if (!Object.hasOwn(DLC_PARADIGM_REGISTRY, kind)) return fail('dlc_unknown_kind', { id: strT(raw.id) || 'package', locale });
@@ -139,18 +139,22 @@ export function validateDlcPackManifest(raw, { expectedPackId = null, expectedKi
     if (Buffer.from(trimmedSig, 'base64').length === 0) return fail('dlc_integrity_failed', { id, locale });
     signature = trimmedSig;
   }
+  const allowThemeJs = kind === 'theme' && isOfficialSignedTheme(raw, trustedEd25519Pubkeys);
   for (const [rel, hex] of Object.entries(integrity.files)) {
-    if (!safeRelativeIntegrityPath(rel) || !isDlcExtensionAllowed(kind, rel) || path.posix.basename(rel).toLowerCase() === '.dlc-meta.json' || ['dlc.manifest.json', 'manifest.json'].includes(rel)) {
+    if (!safeRelativeIntegrityPath(rel) || !isDlcExtensionAllowed(kind, rel, { allowThemeJs }) || path.posix.basename(rel).toLowerCase() === '.dlc-meta.json' || ['dlc.manifest.json', 'manifest.json'].includes(rel)) {
       return fail('dlc_disallowed_extension', { id, locale, file: rel });
     }
     if (typeof hex !== 'string' || !SHA256_HEX_RE.test(hex)) return fail('invalid_integrity_file', { file: rel });
   }
   if (raw.lifecycle !== undefined && !isObj(raw.lifecycle)) return fail('invalid_lifecycle');
+  const themeId = kind === 'theme' && strT(raw.themeId) && DLC_PACK_ID_RE.test(strT(raw.themeId)) ? strT(raw.themeId) : undefined;
+  const preview = Array.isArray(raw.preview) ? raw.preview.filter((c) => typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c.trim())).slice(0, 8) : undefined;
 
   return {
     ok: true,
     manifest: {
       id, kind, name, parentModule, version, minPrismVersion: minV, license: lic,
+      ...(themeId ? { themeId } : {}), ...(preview?.length ? { preview } : {}),
       ...(hi !== undefined ? { highResource: hi } : {}), ...(plat ? { platform: plat } : {}),
       ...(lb !== undefined ? { localBridgeSupported: lb } : {}), ...(desc ? { description: desc } : {}),
       ...(up ? { upstream: up } : {}), ...(repo ? { repository: repo } : {}), ...(cap ? { capabilities: cap } : {}),
@@ -182,6 +186,7 @@ export function verifyInstalledPackDir(packId, targetDir, opts = {}) {
     if (!manifestPath) return damaged({ missingFiles: ['dlc.manifest.json'] });
     const check = validateDlcPackManifest(JSON.parse(fs.readFileSync(manifestPath, 'utf8').replace(/^\uFEFF/, '')), {
       expectedPackId: packId, currentPrismVersion: opts.currentPrismVersion, platform: opts.platform, arch: opts.arch, locale: opts.locale,
+      trustedEd25519Pubkeys: opts.trustedEd25519Pubkeys,
     });
     if (!check.ok && ['prism_version_too_old', 'prism_version_too_new', 'unsupported_platform', 'unsupported_arch'].includes(check.error)) {
       return { ok: false, id: packId, installed: true, corrupted: false, status: 'incompatible', code: check.error, error: check.error, compatibility: check, humanError: humanError(check.error, packId, opts.locale) };

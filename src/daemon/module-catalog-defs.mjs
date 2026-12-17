@@ -70,6 +70,7 @@ export const MODULE_IMPACT_LEVELS = Object.freeze({
 export const DLC_PARENTS = Object.freeze({
   'wallpaper-scene-engine': 'wallpaper',
   'periodic-keyboard-3d': 'periodicModelPicker',
+  'theme-borealis': 'appearance',
 });
 
 export const isManageableParentModule = (id) =>

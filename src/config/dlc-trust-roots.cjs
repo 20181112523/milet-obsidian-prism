@@ -52,6 +52,9 @@ const WGC_TRUSTED_EXE_SHA256 = Object.freeze([
 ]);
 
 const DLC_OFFICIAL_ED25519_PUBKEYS = Object.freeze(['x2uDORYuzN7hb7bS//VtS+WtpKSlcTgEPGPeaOZAojE=']);
+const OFFICIAL_THEME_PACKS = Object.freeze({
+  'theme-borealis': Object.freeze({ themeId: 'borealis', parentModule: 'appearance' }),
+});
 
 /**
  * 构造 DLC 清单完整性规范化签名原文（L0 纯函数，零副作用）。
@@ -84,6 +87,7 @@ module.exports = {
   WGC_BRIDGE_REL,
   WGC_TRUSTED_EXE_SHA256,
   DLC_OFFICIAL_ED25519_PUBKEYS,
+  OFFICIAL_THEME_PACKS,
   isTrustedFileDigest,
   buildDlcIntegritySignPayload,
 };
