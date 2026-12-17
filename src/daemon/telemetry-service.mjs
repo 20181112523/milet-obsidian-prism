@@ -30,6 +30,7 @@ import {
   resolveHeavyTrajectoryRollupRecord,
   resolveLocalTranscriptRollupRecord,
   fetchFullGeneratorMetadata,
+  enrichLocalDiskSummaries,
 } from './telemetry-rollup-helpers.mjs';
 
 export {
@@ -226,126 +227,7 @@ export async function fetchBackendTrajectorySummaries(tel, client, usageCore, fo
     }
 
     if (client?.server?.mode === 'renderer-proxy') {
-      const subMap = getDiscoveredSubagents(tel, scopeKey);
-      const allowLocalDiskScan = scopeKey === 'local' && (!entry || entry._usageScopeVerified === true);
-      if (allowLocalDiskScan) {
-        try {
-          const diskCache = getUsageDiskCacheScope(tel, scopeKey, false);
-          const localRes = await tel.discoverLocalAppConversations();
-          if (localRes?.errors || !Array.isArray(localRes?.conversations)) incomplete = true;
-          const coldCandidates = [];
-          for (const localEntry of localRes?.conversations || []) {
-            const lid = String(localEntry?.id || '').toLowerCase();
-            if (!GUID_RE.test(lid)) continue;
-            const hasDbMtime = Number.isFinite(localEntry?.dbMtimeMs) && localEntry.dbMtimeMs > 0;
-            const rawMtimeMs = hasDbMtime
-              ? localEntry.dbMtimeMs
-              : Number.isFinite(localEntry?.mtimeMs)
-              ? localEntry.mtimeMs
-              : 0;
-            const mtimeSec = rawMtimeMs > 0 ? Math.floor(rawMtimeMs / 1000) : 0;
-            const dbSize = Number.isFinite(localEntry?.dbSize) && localEntry.dbSize > 0 ? Math.floor(localEntry.dbSize) : 0;
-            const knownSub = subMap?.get(lid) || null;
-            const diskHit = diskCache.get(lid) || null;
-
-            const diskUnchanged = Boolean(
-              diskHit &&
-                diskHit.record?.days &&
-                ((diskHit.dbMtimeSec > 0 &&
-                  diskHit.dbSize > 0 &&
-                  mtimeSec > 0 &&
-                  dbSize > 0 &&
-                  diskHit.dbMtimeSec === mtimeSec &&
-                  diskHit.dbSize === dbSize) ||
-                  (dbSize === 0 && diskHit.lastModifiedSec > 0 && mtimeSec > 0 && diskHit.lastModifiedSec === mtimeSec) ||
-                  (!diskHit.dbSize && diskHit.lastModifiedSec > 0 && mtimeSec > 0 && mtimeSec <= diskHit.lastModifiedSec))
-            );
-
-            const existingItem = byId.get(lid);
-            if (existingItem) {
-              if (mtimeSec > 0 && !existingItem.dbMtimeSec) existingItem.dbMtimeSec = mtimeSec;
-              if (dbSize > 0 && !existingItem.dbSize) existingItem.dbSize = dbSize;
-              const sameRpcMod = Boolean(
-                diskHit &&
-                  diskHit.record?.days &&
-                  existingItem.lastModifiedSec > 0 &&
-                  diskHit.lastModifiedSec === existingItem.lastModifiedSec &&
-                  (diskHit.stepCount > 0 || hasRealUsageRecord(diskHit.record))
-              );
-              if (existingItem.stepCount === 0 && (diskUnchanged || sameRpcMod)) {
-                existingItem.stepCount = Math.max(0, Number(diskHit.stepCount || diskHit.record?.stepCount || 0));
-                existingItem.diskUnchanged = true;
-              }
-              continue;
-            }
-
-            const needsWsHeal = Boolean(
-              diskHit && !diskHit.wsResolved && hasRealUsageRecord(diskHit.record) &&
-                !String(diskHit.record?.workspace || '').trim() && !knownSub?.workspace
-            );
-            if (diskUnchanged && !needsWsHeal) {
-              const cleanDiskRec = sanitizeUsageRecord(lid, diskHit.record);
-              const rawCachedPid = String(knownSub?.parentId || cleanDiskRec?.parentId || '').trim();
-              const safeCachedPid = rawCachedPid && rawCachedPid.toLowerCase() !== lid ? rawCachedPid : '';
-              const cachedItem = {
-                id: lid,
-                stepCount: Math.max(0, Number(diskHit.stepCount || cleanDiskRec?.stepCount || 0)),
-                lastModifiedSec: Number(diskHit.lastModifiedSec || mtimeSec),
-                createdSec: Number(diskHit.lastModifiedSec || mtimeSec),
-                ...(mtimeSec > 0 ? { dbMtimeSec: mtimeSec } : {}),
-                ...(dbSize > 0 ? { dbSize } : {}),
-                diskUnchanged: true,
-                subagent: Boolean(knownSub || cleanDiskRec?.subagent),
-                ...(safeCachedPid ? { parentId: safeCachedPid } : {}),
-                ...(knownSub?.workspace || cleanDiskRec?.workspace ? { workspace: knownSub?.workspace || cleanDiskRec?.workspace } : {}),
-                title: '',
-                status: '',
-              };
-              Object.defineProperty(cachedItem, '_localDisk', { value: { dbMtimeSec: mtimeSec, dbSize } });
-              list.push(cachedItem);
-              byId.set(lid, cachedItem);
-            } else {
-              coldCandidates.push({ lid, mtimeSec, dbSize, knownSub, diskHit, needsWsHeal });
-            }
-          }
-          coldCandidates.sort(
-            (a, b) => Number(Boolean(a.knownSub)) - Number(Boolean(b.knownSub)) || (b.mtimeSec || 0) - (a.mtimeSec || 0)
-          );
-          for (let i = 0; i < coldCandidates.length; i += 1) {
-            const { lid, mtimeSec, dbSize, knownSub, diskHit, needsWsHeal } = coldCandidates[i];
-            const isDormant = i >= LOCAL_COLD_WAKEUP_CAP;
-            const healActive = needsWsHeal && !isDormant;
-            const prevStep = Math.max(0, Number(diskHit?.stepCount || diskHit?.record?.stepCount || 0));
-            const localItem = {
-              id: lid,
-              stepCount: healActive ? Math.max(1, prevStep + 1) : 0,
-              lastModifiedSec: mtimeSec,
-              createdSec: mtimeSec,
-              ...(!healActive && mtimeSec > 0 ? { dbMtimeSec: mtimeSec } : {}),
-              ...(!healActive && dbSize > 0 ? { dbSize } : {}),
-              ...(isDormant ? { dormant: true } : {}),
-              subagent: Boolean(knownSub),
-              ...(knownSub?.parentId ? { parentId: knownSub.parentId } : {}),
-              ...(knownSub?.workspace ? { workspace: knownSub.workspace } : {}),
-              title: '',
-              status: '',
-            };
-            Object.defineProperty(localItem, '_localDisk', { value: { dbMtimeSec: mtimeSec, dbSize, wsHeal: needsWsHeal } });
-            list.push(localItem);
-            byId.set(lid, localItem);
-          }
-        } catch { incomplete = true; }
-      }
-      if (subMap && subMap.size > 0) {
-        for (const item of list) {
-          const info = subMap.get(item.id.toLowerCase());
-          if (!info) continue;
-          if (!item.subagent) item.subagent = true;
-          if (!item.parentId && info.parentId) item.parentId = info.parentId;
-          if (!item.workspace && info.workspace) item.workspace = info.workspace;
-        }
-      }
-      list.sort((a, b) => (b.lastModifiedSec || 0) - (a.lastModifiedSec || 0));
+      if (await enrichLocalDiskSummaries(tel, scopeKey, entry, list, byId, getUsageDiskCacheScope)) incomplete = true;
     }
 
     const pack = { list, byId, scopeKey, incomplete };

@@ -80,7 +80,7 @@ pt-BR|Total|Cobrável|Tokens cobráveis|Inclui leituras de cache|Exclui leituras
     const isDestroyed = () => disposed || !!isHostDead?.(), usageRecords = new Map(), replacedGreetings = new Map(), stApi = getStoreApi(), expApi = getExpandApi(), chartApi = getModelsChartApi();
     const isColdRec = (id, r) => (stApi ? stApi.isColdId(id, r) : !!r?._cold);
     let usagePending = null, usageHasData = false, modelsExpanded = false, wasHero = false, localSaveBlocked = false, isExpanded = false, pendingHeroSync = false, lastBridgeOnline = false;
-    let lastUsageFetchAt = 0, lastQuotaFetchAt = 0, lastQuotaFailAt = 0, lastQuotaTabTriggerAt = 0, lastManualRefreshAt = 0, lastOfflineWaitAt = 0, quotaEpoch = 0, quotaBindingSeq = 0, usageDataEpoch = 0, deferredUsageTimer = 0, heatTipRaf = 0;
+    let lastUsageFetchAt = 0, lastQuotaFetchAt = 0, lastQuotaFailAt = 0, lastQuotaTabTriggerAt = 0, lastManualRefreshAt = 0, lastQuotaCooldownUntil = 0, lastOfflineWaitAt = 0, quotaEpoch = 0, quotaBindingSeq = 0, usageDataEpoch = 0, deferredUsageTimer = 0, heatTipRaf = 0;
     let liveQuotaSnap = null, quotaPending = null, cachedAggData = null, panelSeat = null, panelEl = null, panelBody = null, heatTipEl = null, shownHeatCell = null, pendingHeatCell = null, pendingHeatGrid = null;
     let bookPick = 0.07, activeTab = 'overview', activeRange = 'all', activeWorkspace = 'all', includeArchived = true, metricMode = 'all', detectedCurrentWorkspace = '', lastPanelRenderKey = '', cachedAggKey = '', lastReduxSig = '', curScope = 'local', focusedModelId = '', modelsFocusCtl = null, escBound = false;
     const onEscKey = (ev) => {
@@ -228,7 +228,8 @@ pt-BR|Total|Cobrável|Tokens cobráveis|Inclui leituras de cache|Exclui leituras
       const p = (async () => {
         let ok = 0;
         try {
-          const req = { conversationId: null, force: isForce, quotaRefresh: !!(opts?.quotaRefresh ?? isForce), selectLatest: false };
+          const isManualForce = !!opts?.manualQuotaForceRefresh;
+          const req = { conversationId: null, force: isForce, quotaRefresh: !!(opts?.quotaRefresh ?? isForce), ...(isManualForce ? { manualQuotaForceRefresh: true } : {}), selectLatest: false };
           const host = win.agPulseHost, hm = isFn(host?.getMetrics) && host.getMetrics, isPH = !!host?.__prismFallback, mb = win.__agPrismMetricsBridge, br = isFn(mb?.getMetrics) && mb, mc = isFn(win.__agPrismMetricsCall), tel = win.__agPrismTelemetry;
           let snap = null;
           const pick = (v) => { if (v?.[qk] || hasUsableQuotas(v) || v?.isUsingLocalGeminiApiKey === true) snap = v; }, wt = (fn, ms) => withTimeout(fn, ms).then(pick), callHm = (ms) => wt(() => host.getMetrics(req), ms);
@@ -241,7 +242,11 @@ pt-BR|Total|Cobrável|Tokens cobráveis|Inclui leituras de cache|Exclui leituras
             if (!snap && !qGen && isLoc) pick(tel?.getLatestSnapshot?.());
           }
           if (gen !== qGen || isDestroyed()) return liveQuotaSnap;
+          const prevCtx = qCtx;
           gen = chk(snap?.[qk]);
+          if (prevCtx && snap?.[qk] && snap[qk] !== prevCtx) lastQuotaCooldownUntil = 0;
+          if (isManualForce && snap?.quotaCooldownMs > 0) lastQuotaCooldownUntil = Date.now() + snap.quotaCooldownMs;
+          else if (isManualForce && hasUsableQuotas(snap) && !isDegradedQuota(snap)) lastQuotaCooldownUntil = Date.now() + 60000;
           if (hasUsableQuotas(snap) || snap?.isUsingLocalGeminiApiKey === true) {
             liveQuotaSnap = snap; lastQuotaFailAt = 0; quotaEpoch++; ok = 1;
             if (isDegradedQuota(snap)) lastQuotaFetchAt = lastManualRefreshAt = 0;
@@ -479,7 +484,13 @@ pt-BR|Total|Cobrável|Tokens cobráveis|Inclui leituras de cache|Exclui leituras
     };
 
     const dAct = (k, v, on) => (on ? { [k]: v, 'data-active': '' } : { [k]: v });
-    const syncQuotaNow = () => { const now = Date.now(); if (quotaPending || inCooldown(lastManualRefreshAt, 5000, now)) return; lastManualRefreshAt = lastQuotaTabTriggerAt = now; void refreshLiveTelemetrySnapshot(true, { quotaRefresh: true }); };
+    const syncQuotaNow = (ev) => {
+      if (ev && ev.isTrusted === false) return;
+      const now = Date.now();
+      if (quotaPending || inCooldown(lastManualRefreshAt, 5000, now)) return;
+      lastManualRefreshAt = lastQuotaTabTriggerAt = now;
+      void refreshLiveTelemetrySnapshot(true, { quotaRefresh: true, manualQuotaForceRefresh: true });
+    };
     const warmQuotaSnap = (opts = null) => {
       const isForce = !!(opts?.force), needFresh = isForce || !liveQuotaSnap || isDegradedQuota(liveQuotaSnap);
       if (needFresh && (isForce || !inCooldown(lastQuotaTabTriggerAt, 20000))) {
@@ -488,10 +499,11 @@ pt-BR|Total|Cobrável|Tokens cobráveis|Inclui leituras de cache|Exclui leituras
       }
     };
 
+    const quotaCooldownSec = () => Math.max(0, Math.ceil((lastQuotaCooldownUntil - Date.now()) / 1000));
     const renderQuotasView = (panel, lang, ui) => {
       const fmtTok = usageCore.formatCompactTokens, qWin = usageCore.quotaWindows, wrap = dv(QC + 'wrap', isDegradedQuota(liveQuotaSnap) ? { 'data-quota-stale': '1' } : null);
-      const es = expApi?.getExpandStrings?.(lang), qFb = studioFb(lang);
-      const refreshBtn = bt(QC + 'refresh', quotaPending ? ui.thinkingEllipsis || 'Loading…' : ui.refreshBtnTitle || 'Refresh', syncQuotaNow);
+      const es = expApi?.getExpandStrings?.(lang), qFb = studioFb(lang), cdSec = quotaCooldownSec(), baseLbl = ui.refreshBtnTitle || 'Refresh', btnLbl = cdSec > 0 ? `${baseLbl} (${cdSec}s)` : baseLbl;
+      const refreshBtn = bt(QC + 'refresh', quotaPending ? ui.thinkingEllipsis || 'Loading…' : btnLbl, syncQuotaNow, cdSec > 0 ? { 'data-quota-cooldown': String(cdSec), title: btnLbl } : { title: baseLbl });
       refreshBtn.disabled = !!quotaPending;
       ap(wrap, ap(dv(QC + 'toolbar'), sp('', es?.pools || 'Quotas'), refreshBtn));
       const apiKeyNote = liveQuotaSnap?.isUsingLocalGeminiApiKey === true ? dv(QC + 'apikey-note', ui.localApiKeyHint || qFb[18], { 'data-local-api-key': '1' }) : null;
@@ -643,6 +655,7 @@ pt-BR|Total|Cobrável|Tokens cobráveis|Inclui leituras de cache|Exclui leituras
         if (isExpanded && expApi) {
           expApi.renderExpandedOverview({
             panel, doc: d, mainNodes: [stats, heat, funEl, noteEl], lang, ui, fb, liveQuotaSnap, quotaPending, usageCore,
+            quotaCooldownSec: quotaCooldownSec(),
             onSyncQuota: syncQuotaNow,
             onInspectQuotas: () => { activeTab = 'quotas'; warmQuotaSnap(); renderHomePanel(); },
           });

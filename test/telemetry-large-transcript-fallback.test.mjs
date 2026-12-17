@@ -9,6 +9,8 @@ import {
   resolveLocalTranscriptPath,
   analyzeLocalTranscriptForUsage,
   resolveHeavyTrajectoryRollupRecord,
+  MAX_TRANSCRIPT_BYTES,
+  MAX_TRANSCRIPT_LINE_BYTES,
 } from '../src/daemon/telemetry-rollup-helpers.mjs';
 import { fetchUsageRollupBatch } from '../src/daemon/telemetry-service.mjs';
 import { createScopedRendererClient, HEAVY_TRAJECTORY_DB_BYTES } from '../src/daemon/telemetry-scope.mjs';
@@ -335,4 +337,34 @@ test('remote ssh scope and ephemeral /btw forks never fall back to local transcr
     { entry: forkTel.entry, scopeKey: 'local' }
   );
   assert.equal(forkRes.records[0].mode, 'error');
+});
+
+test('PR #462: analyzeLocalTranscriptForUsage enforces MAX_TRANSCRIPT_LINE_BYTES & MAX_TRANSCRIPT_BYTES without OOM', async (t) => {
+  assert.equal(MAX_TRANSCRIPT_BYTES, 64 * 1024 * 1024);
+  assert.equal(MAX_TRANSCRIPT_LINE_BYTES, 512 * 1024);
+
+  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-tx-cap-'));
+  t.after(() => fs.rmSync(tmpHome, { recursive: true, force: true }));
+
+  const ts = new Date('2026-12-10T09:00:00Z').toISOString();
+  const cidLineCap = mkGuid(50);
+  const giantLine = '{"step_index":1,"input_tokens":999999,"payload":"' + 'x'.repeat(600 * 1024) + '"}';
+  writeTranscriptLines(tmpHome, cidLineCap, [
+    JSON.stringify({ step_index: 0, created_at: ts, model: 'gemini-4-neon', input_tokens: 100, output_tokens: 50 }),
+    giantLine,
+    JSON.stringify({ step_index: 2, created_at: ts, model: 'gemini-4-neon', input_tokens: 200, output_tokens: 75 }),
+  ]);
+
+  const rec = await analyzeLocalTranscriptForUsage(cidLineCap, { homeDir: tmpHome });
+  assert.ok(rec, 'Valid lines before/after oversized >512KB line must still parse');
+  assert.equal(rec.calls, 2);
+  const dk = Object.keys(rec.days)[0];
+  assert.equal(rec.days[dk].input, 300);
+  assert.equal(rec.days[dk].output, 125);
+
+  const cidFileCap = mkGuid(51);
+  writeTranscriptLines(tmpHome, cidFileCap, [
+    JSON.stringify({ step_index: 0, created_at: ts, model: 'gemini-4-neon', input_tokens: 100, output_tokens: 50 }),
+  ]);
+  assert.equal(await analyzeLocalTranscriptForUsage(cidFileCap, { homeDir: tmpHome, maxFileBytes: 10 }), null, 'Oversized transcript exceeding file cap must be skipped cleanly');
 });

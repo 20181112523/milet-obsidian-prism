@@ -347,7 +347,7 @@ export async function ensureMetricsCollector(tel, entry = null) {
         if (!owns()) throw new Error('renderer_document_replaced');
         const client = tel.createScopedRendererClient(entry, scopeKey, { strictEntry: true, metricsStore: true });
         return new MetricsStore(client, {
-          owns, quotaScopeKey: scopeKey === 'local' ? 'unverified' : scopeKey,
+          owns, quotaScopeKey: scopeKey === 'local' ? 'unverified' : scopeKey, quotaGuard: tel._quotaForceRefreshGuard,
           background: null, transcripts: null, history: createRendererHistory(),
           onLiveUsageSnapshot: ({ conversationId, raw, fresh, summary }) => enqueueLiveUsageSnapshot(tel, { conversationId, raw, fresh, summary, scopeKey, entry }),
         });
@@ -386,6 +386,7 @@ export async function ensureMetricsCollector(tel, entry = null) {
       force: Boolean(input?.force),
       freshContext: Boolean(input?.freshContext),
       quotaRefresh: Boolean(input?.quotaRefresh),
+      manualQuotaForceRefresh: Boolean(input?.manualQuotaForceRefresh),
       selectLatest: input?.selectLatest === false ? false : true,
       includeConversations: input?.includeConversations !== false,
     };

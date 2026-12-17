@@ -149,6 +149,8 @@ export class MetricsStore {
     const background = opts.background, owns = opts.owns || (() => true);
     this.dataDir = resolvedDataDir;
     this.client = client;
+    this._quotaForceRefreshGuard = isClientInstance ? (opts.quotaGuard || null) : null;
+    this._lastQuotaCooldownMs = 0;
     this.quotaScopeKey = opts.quotaScopeKey;
     this.history = history;
     this.onTrajectory = opts.onTrajectory || null;
@@ -302,9 +304,15 @@ export class MetricsStore {
     return { ...saved.metrics, transcriptRestoredFromHistory: !!saved.metrics.transcriptStats, restoredFromHistory: true, savedAt: saved.savedAt };
   }
 
-  async refreshQuota(force = false) {
+  async refreshQuota(force = false, opts = null) {
     if (!this.owned()) throw new Error('后台已重新连接，请等待刷新');
     const now = Date.now();
+    this._lastQuotaCooldownMs = 0;
+    let manualForce = opts?.manualForce === true && !this.isUsingLocalGeminiApiKey, guardScope = this.quotaScopeKey || this.client?.server?.scopeKey || 'local';
+    if (manualForce && this._quotaForceRefreshGuard && !this.client?._quotaForceRefreshGuard) {
+      const prep = this._quotaForceRefreshGuard.prepare({ forceRefresh: true }, quotaContextKey(guardScope, this.identity || 'anon'), false);
+      if (prep.downgraded) { manualForce = false; this._lastQuotaCooldownMs = prep.remainingMs || 0; }
+    }
     const USER_STATUS_TTL_MS = 60000;
     const resetDue =
       now - (this.lastResetRefreshAttemptAt || 0) >= USER_STATUS_TTL_MS &&
@@ -364,7 +372,7 @@ export class MetricsStore {
       let userStatus;
       const backoffs = [5000, 15000, 30000, 60000];
       try {
-        userStatus = await this.client.call('GetUserStatus', {});
+        userStatus = await this.client.call('GetUserStatus', manualForce ? { forceRefresh: true } : {});
       } catch (err) {
         if (!this.owned() || epoch !== this.epoch) throw new Error('后台已重新连接，请等待刷新');
         if (err?.message === 'Account changed during quota refresh') {
@@ -393,6 +401,9 @@ export class MetricsStore {
         this._resetAccount(false);
       }
       this.identity = identity;
+      if (manualForce && this._quotaForceRefreshGuard && !this.client?._quotaForceRefreshGuard) {
+        this._quotaForceRefreshGuard.recordSuccess(userStatus, quotaContextKey(guardScope, identity || 'anon'));
+      }
       this._identityEmail = nextEmail;
       const enums = extractModelEnums(userStatus);
       if (enums.size > 0) this.knownModelEnums = enums;
@@ -690,7 +701,7 @@ export class MetricsStore {
     return entry.pending;
   }
 
-  async snapshot({ conversationId, force = false, freshContext = false, quotaRefresh = false, selectLatest = true, cdpPort = null, includeConversations = true } = {}) {
+  async snapshot({ conversationId, force = false, freshContext = false, quotaRefresh = false, manualQuotaForceRefresh = false, selectLatest = true, cdpPort = null, includeConversations = true } = {}) {
     if (cdpPort) this.setCdpPort(cdpPort);
     let connection = 'live', error = null, speed = null, sessionError = null, collection = null;
     try {
@@ -702,7 +713,7 @@ export class MetricsStore {
         this.serverPid = server.pid;
       }
       try {
-        await this.refreshQuota(force || quotaRefresh);
+        await this.refreshQuota(force || quotaRefresh, { manualForce: manualQuotaForceRefresh });
       } catch (e) {
         connection = this.quota ? 'stale' : 'offline';
         error = e.message;
@@ -743,10 +754,13 @@ export class MetricsStore {
       connection = 'degraded';
     }
     const stale = Boolean(this.quotaDegraded || connection !== 'live');
+    const rawCd = this.client?._lastQuotaCooldownMs || this._lastQuotaCooldownMs || 0;
+    const quotaCooldownMs = manualQuotaForceRefresh && rawCd > 0 ? rawCd : 0;
     return {
       connection,
       error,
       stale,
+      ...(quotaCooldownMs > 0 ? { quotaCooldownMs } : {}),
       ...(this.quotaStaleReason && error == null ? { quotaError: this.quotaStaleReason } : {}),
       sessionError,
       collection,

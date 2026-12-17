@@ -4561,12 +4561,18 @@ test('Resting mascots, patrol walk, and mini-crab corridor stay clear of right-c
   const hDrag = createInteractiveStageHarness({ width: 360, mascot: 'r:c1', camp: 'claude', reducedMotion: false });
   try {
     const clawdEl = hDrag.findActorEl('clawd');
+    const habEl = hDrag.host.children.find((el) => el.className === 'ag-v2-habitat-prop');
+    assert.ok(habEl && Number(habEl.style?.zIndex) < Number(clawdEl.style?.zIndex || 24), 'Habitat prop must stay behind dragged/resting mascots');
     const c0 = hDrag.stage.getLayoutSnapshot().actors.find((a) => a.id === 'clawd');
     clawdEl.dispatch('pointerdown', { clientX: c0.worldCx, clientY: 100 });
     clawdEl.dispatch('pointermove', { clientX: c0.worldCx + 200, clientY: 100 });
     clawdEl.dispatch('pointerup', { clientX: c0.worldCx + 200, clientY: 100 });
     const cDragged = hDrag.stage.getLayoutSnapshot().actors.find((a) => a.id === 'clawd');
     assert.equal(cDragged.worldCx + 22, 360 - 14, 'Manual drag must still reach full stage right edge (360-14)');
+
+    for (let i = 0; i < 40; i++) hDrag.stage.stepTick(1);
+    const cIdleAfter = hDrag.stage.getLayoutSnapshot().actors.find((a) => a.id === 'clawd');
+    assert.ok(cIdleAfter.worldCx + 22 > 360 - 56, `Idle/physics ticks after drop must preserve prop-zone placement (${cIdleAfter.worldCx + 22} > ${360 - 56})`);
 
     hDrag.stage.triggerDemo('walk');
     hDrag.stage.stepTick(1);
@@ -4577,6 +4583,32 @@ test('Resting mascots, patrol walk, and mini-crab corridor stay clear of right-c
     assert.ok(cWalkEnd.worldCx + 22 <= 360 - 56, `Patrol must exit habitat prop zone (${cWalkEnd.worldCx + 22} <= ${360 - 56})`);
   } finally {
     hDrag.stage.dispose();
+  }
+
+  // Dragging mini-crab or main actor explicitly to x = w - 24 and letting ballistic settle + idle ticks run keeps prop-zone placement
+  const hStay = createInteractiveStageHarness({ width: 400, mascot: 'minis', camp: 'claude', reducedMotion: false });
+  try {
+    const clawdEl = hStay.findActorEl('clawd');
+    const c0 = hStay.stage.getLayoutSnapshot().actors.find((a) => a.id === 'clawd');
+    const targetCx = 400 - 24 - 22; // visual right edge near w-24 -> squarely inside [w-56, w-14]
+    clawdEl.dispatch('pointerdown', { clientX: c0.worldCx, clientY: 100 });
+    clawdEl.dispatch('pointermove', { clientX: targetCx, clientY: 100 });
+    clawdEl.dispatch('pointerup', { clientX: targetCx, clientY: 100 });
+    const miniEl = hStay.host.children.find((el) => el.className === 'ag-v2-mini-pile')?.children?.[0];
+    const m0 = hStay.stage.getLayoutSnapshot().minis[0];
+    assert.ok(miniEl && m0, 'mini-crab DOM must exist');
+    assert.ok(Number(hStay.host.children.find((el) => el.className === 'ag-v2-habitat-prop')?.style?.zIndex) < Number(miniEl.style?.zIndex || 25));
+    miniEl.dispatch('pointerdown', { clientX: m0.worldCx, clientY: 100 });
+    miniEl.dispatch('pointermove', { clientX: 400 - 24 - 13, clientY: 100 });
+    miniEl.dispatch('pointerup', { clientX: 400 - 24 - 13, clientY: 100 });
+    for (let i = 0; i < 60; i++) hStay.stage.stepTick(1);
+    const snapStay = hStay.stage.getLayoutSnapshot();
+    const clawdAfter = snapStay.actors.find((a) => a.id === 'clawd');
+    const miniAfter = snapStay.minis.find((m) => m.id === m0.id);
+    assert.ok(clawdAfter.worldCx + 22 > 400 - 56, `Clawd placed near habitat prop must stay in prop zone after idle ticks (got ${clawdAfter.worldCx + 22})`);
+    assert.ok(miniAfter.worldCx + 13 > 400 - 56, `Mini-crab placed near habitat prop must stay in prop zone after idle ticks (got ${miniAfter.worldCx + 13})`);
+  } finally {
+    hStay.stage.dispose();
   }
 });
 

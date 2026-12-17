@@ -54,6 +54,7 @@ function buildRendererRpcParams(method, body = {}) {
     if (body?.remote === true) safeParams.remote = true;
   } else if (method === 'GetUserStatus') {
     safeParams.passiveQuotaOnly = body?.passiveQuotaOnly === true;
+    if (body?.forceRefresh === true && !safeParams.passiveQuotaOnly) safeParams.forceRefresh = true;
   }
   return safeParams;
 }
@@ -827,7 +828,8 @@ const execWithLs = async (activeLs, retry = false) => {
   if (params.method === 'GetUserStatus') {
     const request = ++statusRequest;
     const changed = { ok: false, error: 'Account changed during quota refresh' };
-    const r = await activeLs.getUserStatus({});
+    const wantManualForce = params?.forceRefresh === true && params?.passiveQuotaOnly !== true;
+    const r = await activeLs.getUserStatus(wantManualForce ? { forceRefresh: true } : {});
     // A slow status response must not reinstall the previous account or spend a cloud call.
     const us = (r && r.userStatus) || {};
     const cfgs = (us.cascadeModelConfigData && us.cascadeModelConfigData.clientModelConfigs) || [];
@@ -879,7 +881,7 @@ const execWithLs = async (activeLs, retry = false) => {
       (minResetMs > 0 && activeAt > 0 && activeAt < minResetMs && now >= minResetMs);
     const isVisibleFg = !isRemoteWin && (typeof document === 'undefined' || document.visibilityState !== 'hidden');
     const lastAttempt = Math.max(activeAt, Number(lazy?.attemptAt || 0));
-    if (!passiveQuotaOnly && consumedOrReset && isVisibleFg && now - lastAttempt >= 300000) {
+    if (!passiveQuotaOnly && isVisibleFg && (wantManualForce || (consumedOrReset && now - lastAttempt >= 300000))) {
       saveLazy({
         at: activeAt,
         attemptAt: now,
@@ -890,7 +892,7 @@ const execWithLs = async (activeLs, retry = false) => {
       try {
         const cloud = findCloudCodeService();
         if (cloud && typeof cloud.retrieveUserQuotaSummary === 'function') {
-          const rawQs = await cloud.retrieveUserQuotaSummary(false);
+          const rawQs = await cloud.retrieveUserQuotaSummary(wantManualForce);
           if (epoch !== quotaEpoch) return changed;
           const rawGroups = (rawQs && Array.isArray(rawQs.groups) && rawQs.groups) || (rawQs && rawQs.response && Array.isArray(rawQs.response.groups) && rawQs.response.groups) || null;
           const projected = rawGroups ? projectQuotaGroups(rawGroups) : undefined;
