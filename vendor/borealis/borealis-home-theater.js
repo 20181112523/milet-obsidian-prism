@@ -355,8 +355,10 @@
   const setIf = (el, a, v = '1') => { if (el && ga(el, a) !== v) sa(el, a, v); };
   function syncRailWidth(doc, ui, rw) {
     const h = doc?.documentElement; if (!h || !ui) return;
-    const nw = rw >= 40 ? Math.round(rw) : 0;
+    const col = ga(h, 'data-ag-borealis-sidebar-collapsed') === '1' || ga(h, 'data-ag-cs-sidebar-collapsed') === '1';
+    const nw = rw >= 40 ? Math.round(rw) : (col ? 56 : 0);
     if (ui.railW !== nw) { sp(h, '--ag-br-home-rail-w', `${nw}px`); ui.railW = nw; }
+    if (ui.railTop) { if (nw >= 40) setIf(ui.railTop, 'data-ag-br-home-rail-top'); else ra(ui.railTop, 'data-ag-br-home-rail-top'); }
   }
   function syncAttrSet(prev, nextSet, attr) {
     for (const n of prev || []) if (!nextSet.has(n)) ra(n, attr);
@@ -441,9 +443,7 @@
     ui.homeHidden = syncAttrSet(ui.homeHidden, nHd, 'data-ag-br-home-hide');
 
     if (ui.railTop && ui.railTop !== topRow) ra(ui.railTop, 'data-ag-br-home-rail-top');
-    syncRailWidth(doc, ui, rw);
-    if (topRow) { if (sr && rw >= 40) setIf(topRow, 'data-ag-br-home-rail-top'); else ra(topRow, 'data-ag-br-home-rail-top'); }
-    ui.railTop = topRow;
+    ui.railTop = topRow; syncRailWidth(doc, ui, sr ? rw : 0);
   }
 
   mods.homeTheater = {

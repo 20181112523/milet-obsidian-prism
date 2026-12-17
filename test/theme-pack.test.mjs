@@ -1069,12 +1069,13 @@ test('Wave 1.1 Clean Boot: Ch1 skips 201KB style.css on external theme with 0-re
   assert.ok(uiSrc.includes('if (isExtTheme()) return cur && (dstr(cur), delete W.__agPrismSnowEnhancer)'));
 });
 
-test('Wave 5 Sol P1 regression lock: dark cold-boot home polarity, >body token bridge vs body.dark leak, and body drawer-browser-hole guards', () => {
+test('Wave 5.5 Sol P1 regression lock: dark cold-boot home polarity, slim >body Tailwind bridge, and positive O(1) browser-hole guards', () => {
   const readBorealis = (name) => fs.readFileSync(path.join(ROOT, 'vendor', 'borealis', name), 'utf8');
   const homeCss = readBorealis('borealis-styles-home.css');
   const homeStageJs = readBorealis('borealis-home-stage.js');
   const tokensCss = readBorealis('borealis-styles-tokens.css');
   const hostNativeCss = readBorealis('borealis-styles-host-native.css');
+  const prismAddonsCss = readBorealis('borealis-styles-prism-addons.css');
   const workspaceCss = readBorealis('borealis-styles-workspace.css');
   const sidebarCss = readBorealis('borealis-styles-sidebar.css');
 
@@ -1086,15 +1087,32 @@ test('Wave 5 Sol P1 regression lock: dark cold-boot home polarity, >body token b
   }
   assert.match(homeStageJs, /effPreset\s*=\s*\(\)\s*=>\s*\(st\.polarity\s*===\s*'dark'\s*\?\s*'deep_night'\s*:\s*st\.presetId\)/);
 
-  // Sol-P1-2: tokens.css bridges core Host/Tailwind vars onto &,&>body and catches body.theme-light
-  assert.match(tokensCss, /&,&>body\{[\s\S]*--background:var\(--b-cv\)!important[\s\S]*--card:var\(--b-sf\)!important[\s\S]*--foreground:var\(--b-i1\)!important[\s\S]*--border:#0000!important/);
+  // Sol-P1-2: tokens.css bridges ONLY the 12 core Tailwind vars onto &,&>body (never 100+ --b-*/--ag-prism-*)
+  const bodyBridgeMatch = tokensCss.match(/&,&>body\{([^}]*)\}/);
+  assert.ok(bodyBridgeMatch, 'tokens.css must include slim &,&>body Tailwind bridge block');
+  for (const prop of ['--background:', '--card:', '--popover:', '--foreground:', '--secondary:', '--muted:', '--border:', '--accent:']) {
+    assert.ok(bodyBridgeMatch[1].includes(prop), `tokens.css &,&>body must bridge ${prop}`);
+  }
+  assert.equal(bodyBridgeMatch[1].includes('--b-sh:'), false, 'tokens.css &,&>body must NOT duplicate --b-* aliases');
+  assert.equal(bodyBridgeMatch[1].includes('--ag-prism-'), false, 'tokens.css &,&>body must NOT duplicate --ag-prism-* tokens');
   assert.ok(tokensCss.includes('>body.theme-light{'), 'tokens.css must include >body.theme-light first-frame light guard');
 
-  // Sol-P1-3: all 5 CSS layers enforce body-ancestor drawer-browser-hole cutout protection
+  // Sol-P1-3: Positive O(1) Bloom-filter browser-hole guards (0 body:not(data-has-*-browser-hole) ancestor wrappers)
   assert.ok(tokensCss.includes('[data-browser-hole]:not([data-browser-hole="false"])'));
   assert.ok(tokensCss.includes('&>body[data-has-drawer-browser-hole="true"]'));
-  assert.match(homeCss, /body\[data-has-drawer-browser-hole="true"\][\s\S]*\.ag-br-home-stage-layer\{display:none!important\}/);
-  assert.ok(hostNativeCss.includes('&>body:not([data-has-drawer-browser-hole="true"])'));
-  assert.ok(workspaceCss.includes('body:not([data-has-drawer-browser-hole="true"]):not([data-has-browser-hole="true"])'));
-  assert.ok(sidebarCss.includes('body:not([data-has-browser-hole="true"]):not([data-has-drawer-browser-hole="true"])'));
+  assert.ok(hostNativeCss.includes('&>body[data-has-drawer-browser-hole="true"]'));
+  assert.ok(prismAddonsCss.includes('&>body[data-has-drawer-browser-hole="true"]'));
+  assert.ok(workspaceCss.includes('body:is([data-has-drawer-browser-hole="true"],[data-has-browser-hole="true"])'));
+  assert.ok(sidebarCss.includes('&>body[data-has-drawer-browser-hole="true"]'));
+  assert.match(homeCss, /&>body\[data-has-drawer-browser-hole="true"\][\s\S]*\.ag-br-home-stage-layer\{display:none!important\}/);
+  for (const [fname, css] of [
+    ['borealis-styles-host-native.css', hostNativeCss],
+    ['borealis-styles-prism-addons.css', prismAddonsCss],
+    ['borealis-styles-workspace.css', workspaceCss],
+    ['borealis-styles-sidebar.css', sidebarCss],
+    ['borealis-styles-home.css', homeCss],
+  ]) {
+    assert.equal(css.includes('body:not([data-has-drawer-browser-hole="true"])'), false, `${fname} must NOT use body:not([data-has-drawer-browser-hole="true"]) ancestor wrapper`);
+    assert.equal(css.includes('body:not([data-has-browser-hole="true"])'), false, `${fname} must NOT use body:not([data-has-browser-hole="true"]) ancestor wrapper`);
+  }
 });
