@@ -11,12 +11,12 @@ const Z_HOME = 1, Z_SB = 2, Z_CV = 4, Z_CP = 8, Z_OV = 16, Z_ST = 32, Z_PL = 64,
 let status = 'idle', destroyed = false, config = null, preset = 'terracotta', polarity = 'dark';
 let motionTier = 'ultra', motionOff = false, suspended = false, supUntil = 0, animUntil = 0, polLock = null, pendingPreset = null, pendingTimer = 0;
 let rTimer = 0, pMask = 0, pScope, fPend = false, fFace = null, fLoad = false, fDone = false, hadBind = false, missBind = 0, wdTimer = 0, tfTimer = 0, tfHook = false, thSwTimer = 0;
-const rafs = new Set(), obs = new Set(), lsns = [], fScopes = new Set(), rt = { fullScans: 0, zonedScans: 0, fastFlushes: 0 };
+const obs = new Set(), lsns = [], fScopes = new Set(), rt = { fullScans: 0, zonedScans: 0, fastFlushes: 0 };
 const tfOrig = new WeakMap(), tfApplied = new WeakMap(), tfSet = new Set(), tfNudging = new WeakSet(), tfNudges = new Set();
 let actionOrb = null, modelPicker = null, quickSettings = null, sessionMasthead = null, workspaceFx = null, homeStage = null;
 let prismCompat = null, iconKit = null, iconsStatus = null, accountHero = null, composerAttachments = null, conversationFx = null, ceramicAudio = null, ambientStage = null, celebrateFx = null, dbgRun = null, lastRun = false;
 let vtInFlight = false, vtSafetyTimer = 0;
-const isF = (v) => typeof v === 'function', ga = (e, k) => e?.getAttribute?.(k), sa = (e, k, v) => e?.setAttribute?.(k, String(v)), de = (d) => d?.documentElement;
+const isF = (v) => typeof v === 'function', ga = (e, k) => e?.getAttribute?.(k), sa = (e, k, v) => ga(e, k) !== String(v) && e?.setAttribute?.(k, String(v)), de = (d) => d?.documentElement;
 const clOf = (e, s) => e?.closest?.(s), mtOf = (e, s) => e?.matches?.(s), qsOf = (e, s) => e?.querySelector?.(s), now = () => Date.now(), ct = (t) => t && root.clearTimeout?.(t);
 const emitEv = (doc, n, d) => { if (!isF(root.CustomEvent)) return; const o = d !== undefined ? { detail: d } : undefined; for (const t of [root, doc]) try { t?.dispatchEvent?.(new root.CustomEvent(n, o)); } catch {} };
 function getPol(doc, cfg) {
@@ -105,7 +105,7 @@ const origSvt = doc && isF(doc.startViewTransition) ? doc.startViewTransition : 
 if (origSvt) { try { doc.startViewTransition = (cb) => { let p; try { p = Promise.resolve(isF(cb) ? cb() : undefined); } catch (e) { p = Promise.reject(e).catch(() => {}); } return { updateCallbackDone: p, finished: p, skipTransition() {} }; }; } catch {} }
 try { return isF(applyFn) ? applyFn() : undefined; } catch { return undefined; } finally { if (origSvt) try { doc.startViewTransition = origSvt; } catch {} }
 };
-if (destroyed || !h) return runApply();
+if (destroyed || !h || vtInFlight || isSusp(doc) || !isF(doc.startViewTransition)) return runApply();
 const vw = Math.max(1, Number(root.innerWidth) || 1280), vh = Math.max(1, Number(root.innerHeight) || 800);
 let x = vw * 0.5, y = vh * 0.5;
 try {
@@ -117,14 +117,14 @@ else if (origin && typeof origin.x === 'number' && typeof origin.y === 'number')
 }
 } catch {}
 const maxR = Math.ceil(Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y)));
-try { h.style?.setProperty?.('--vt-x', `${Math.round(x)}px`); h.style?.setProperty?.('--vt-y', `${Math.round(y)}px`); h.style?.setProperty?.('--vt-r', `${maxR}px`); } catch {}
-if (vtInFlight || isSusp(doc) || !isF(doc.startViewTransition)) return runApply();
+
 vtInFlight = true; emitVtEv(doc, 'ag-br:vt-pause');
 try { h.classList?.add?.('ag-th-sw'); } catch {}
 const cleanup = () => { ct(vtSafetyTimer); vtSafetyTimer = 0; if (!applied) runApply(); try { h.classList?.remove?.('ag-th-sw'); } catch {} if (vtInFlight) { vtInFlight = false; emitVtEv(doc, 'ag-br:vt-resume'); } };
 if (isF(root.setTimeout)) vtSafetyTimer = root.setTimeout(cleanup, 2200);
 try {
 const vt = doc.startViewTransition(() => new Promise((resolve) => {
+try { h.style?.setProperty?.('--vt-x', `${Math.round(x)}px`); h.style?.setProperty?.('--vt-y', `${Math.round(y)}px`); h.style?.setProperty?.('--vt-r', `${maxR}px`); } catch {}
 let done = false, mObs = null, hardT = 0;
 const finish = () => { if (done) return; done = true; ct(hardT); try { mObs?.disconnect?.(); } catch {} mObs = null; if (isF(root.requestAnimationFrame)) root.requestAnimationFrame(() => resolve()); else resolve(); };
 if (isF(root.setTimeout)) hardT = root.setTimeout(finish, 150);
@@ -141,11 +141,11 @@ Promise.resolve(runApply()).then(() => { if (snap() !== before) finish(); else i
 Promise.resolve(vt?.finished).finally(cleanup);
 } catch { runApply(); cleanup(); }
 }
-root.__agBrAnchorReveal = anchorReveal;
 const OV_OPT = { glyphsOnly: true }, syncSw = () => root.__agPrismBorealisModules?.syncTopbarSwarmPill?.();
 const syncMh = (o) => { if (sessionMasthead?.sync?.(polarity, suspended, o)?.swarmChanged) syncSw(); };
 const syncHomeStudio = (tp, pr) => {
 if (!homeStage) return;
+if (homeStage.syncStudio) return homeStage.syncStudio(tp, pr);
 if (tp === 'dark') { homeStage.setPreset?.(pr); homeStage.setPolarity?.(tp); }
 else { homeStage.setPolarity?.(tp); homeStage.setPreset?.(pr); }
 };
@@ -156,35 +156,35 @@ const np = getPol(doc, config);
 if (np !== polarity) {
 polarity = np; sa(de(doc), 'data-ag-borealis-polarity', np);
 mask = Z_ALL; sc = null;
-} else if (mask !== Z_ALL) {
-mask &= ~Z_PL;
-}
-modelPicker?.refreshPolarity?.(polarity); quickSettings?.sync?.(polarity); setPause(doc);
+} else if (mask !== Z_ALL) mask &= ~Z_PL;
+if (mask & Z_PL) { modelPicker?.refreshPolarity?.(polarity); quickSettings?.sync?.(polarity); setPause(doc); }
 }
 if (!mask) return;
 if (mask === Z_ALL) rt.fullScans += 1; else rt.zonedScans += 1;
 if (mask & (Z_PL | Z_CP | Z_ST)) prismCompat?.sync?.(polarity, suspended);
-const homeLeave = Boolean((mask & Z_CV) && (de(doc)?.getAttribute?.('data-ag-borealis-home-active') === '1' || homeStage?.getDebugState?.()?.homeVisible || now() - (Number(root.__agPrismBorealisLastHomeActiveAt) || 0) < 2500));
+const homeLeave = (mask & Z_CV) && (ga(de(doc),'data-ag-borealis-home-active') === '1' || homeStage?.isHomeVisible?.() || now() - root.__agPrismBorealisLastHomeActiveAt < 2500);
 if ((mask & (Z_PL | Z_HOME | Z_SB)) || homeLeave) { homeStage?.setPolarity?.(polarity); homeStage?.syncVisibility?.(); }
 if (mask & (Z_PL | Z_SB | Z_OV | Z_CV | Z_CP | Z_ST)) iconKit?.sync?.(polarity, mask === Z_ALL ? null : (sc && sc.isConnected !== false ? sc : null));
-if (mask & (Z_PL | Z_SB | Z_OV)) iconsStatus?.sync?.(polarity, suspended);
+if (mask & (Z_PL | Z_SB | Z_OV)) iconsStatus?.sync?.(polarity, suspended, mask === Z_OV);
 if (mask & (Z_PL | Z_ST)) accountHero?.sync?.(polarity, suspended);
 if ((mask & (Z_PL | Z_CP | Z_HOME)) || ((mask & Z_CV) && actionOrb?.hasActive?.())) actionOrb?.syncDom?.();
 if (mask & (Z_PL | Z_CP)) composerAttachments?.sync?.();
-if (mask & (Z_PL | Z_CV)) { workspaceFx?.sync?.(); conversationFx?.sync?.(polarity, suspended); syncLiving(doc); }
+if (mask & (Z_PL | Z_CV)) { workspaceFx?.sync?.(); conversationFx?.sync?.(polarity, suspended); if (!(mask & Z_PL)) syncLiving(doc); }
 else if (mask & (Z_CP | Z_OV)) syncLivingRun(doc);
 if (mask & (Z_PL | Z_OV | Z_CV)) syncMh(!(mask & (Z_PL | Z_CV)) ? OV_OPT : undefined);
-if (mask === Z_ALL) { setPause(doc); syncTermFont(doc); syncLiving(doc); }
+if (mask === Z_ALL) syncTermFont(doc);
 }
 function flushFast(doc) {
 fPend = false;
 if (destroyed || !doc) { fScopes.clear(); return; }
 rt.fastFlushes += 1;
-const scs = Array.from(fScopes); fScopes.clear();
+const scs = new Set(fScopes); fScopes.clear();
 let m = 0;
-for (let i = 0; i < scs.length; i += 1) {
-const sc = scs[i]; if (!sc || sc.isConnected === false) continue;
-iconKit?.sync?.(polarity, sc);
+for (const sc of scs) {
+if (!sc || sc.isConnected === false) continue;
+let parent = sc.parentElement;
+while (parent && !scs.has(parent)) parent = parent.parentElement;
+if (!parent) iconKit?.sync?.(polarity, sc);
 if (clOf(sc, S_OV) || clOf(sc, '[data-testid="aux-pane-split"]')) {
 m |= Z_OV;
 if (mtOf(sc, S_CP) || qsOf(sc, CP_IN)) m |= Z_CP;
@@ -201,10 +201,7 @@ fScopes.add(sc);
 if (fPend) return;
 fPend = true;
 const fn = () => flushFast(doc);
-if (typeof root.queueMicrotask === 'function') root.queueMicrotask(fn);
-else if (typeof Promise === 'function') Promise.resolve().then(fn);
-else if (typeof root.requestAnimationFrame === 'function') { const id = root.requestAnimationFrame(() => { rafs.delete(id); fn(); }); rafs.add(id); }
-else fn();
+Promise.resolve().then(fn);
 }
 const S_CList = '[data-testid="conversation-list-sidebar"]';
 const S_ST = '[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[role="dialog"],[role="alertdialog"]';
@@ -240,7 +237,7 @@ else if (pScope !== sc) pScope = null;
 if (rTimer) return;
 const run = () => { rTimer = 0; const m = pMask || Z_ALL, sr = pScope || null; pMask = 0; pScope = undefined; scan(doc, m, sr); };
 if (typeof root.setTimeout !== 'function') { run(); return; }
-const remAnim = animUntil ? animUntil - now() : 0;
+const remAnim = animUntil - now();
 const delay = remAnim > 0 && !(pMask & (Z_PL | Z_HOME)) ? Math.min(260, remAnim + 16) : 80;
 rTimer = root.setTimeout(run, delay);
 }
@@ -436,7 +433,6 @@ getAmbientState: () => ambientStage?.getState?.() || null, getCelebrateState: ()
 triggerMoment: (k, el) => celebrateFx?.triggerMoment?.(k, el) ?? false,
 setDebugRunning: (v) => { dbgRun = v == null ? null : Boolean(v); return syncLivingRun(doc, true); },
 };
-root.__agBrAnchorReveal = anchorReveal;
 if (obs.size === 0 && typeof root.MutationObserver === 'function') {
 const hit = (n, s) => mtOf(n, s) || qsOf(n, s);
 const isIgn = (n) => !n || n.nodeType !== 1 || mtOf(n, IGN_SEL);
@@ -455,10 +451,12 @@ return m;
 if (hit(an, S_SB)) return Z_SB;
 return zoneOf(an, doc);
 };
+let homeQueued = false;
 const mountHomeNow = (node) => {
 if (!node || isIgn(node) || !hit(node, '.agy-home')) return false;
-if (typeof root.queueMicrotask === 'function') {
-root.queueMicrotask(() => { if (!destroyed && homeStage) { homeStage.setPolarity?.(polarity); homeStage.syncVisibility?.(); } });
+if (!homeQueued && isF(root.queueMicrotask)) {
+homeQueued = true;
+root.queueMicrotask(() => { homeQueued = false; if (!destroyed) homeStage?.syncVisibility?.(); });
 }
 return true;
 };
@@ -572,10 +570,9 @@ mk |= z;
 if (mk) {
 if ((mk & Z_PL) && getPol(doc, config) !== polarity) {
 ct(rTimer); rTimer = 0;
-const m = (pMask || 0) | Z_ALL;
 pMask = 0; pScope = undefined;
 pulseThSw(doc);
-scan(doc, m, null);
+scan(doc);
 return;
 }
 schedScan(doc, mk, sc || null);
@@ -621,32 +618,38 @@ if (polLock && (now() >= polLock.until || (cfg.themeOverride && (cfg.themeOverri
 const initPol = getPol(doc, cfg);
 let pr = PRESETS.has(cfg.borealisHomePreset) ? cfg.borealisHomePreset : (readPr() || preset || (initPol === 'dark' ? 'deep_night' : 'terracotta'));
 if (polLock && now() < polLock.until && polLock.preset && cfg.themeOverride && cfg.themeOverride !== polLock.pol) pr = polLock.preset;
-savePr(pr); preset = pr;
-const prevTier = motionTier, firstMount = status === 'idle';
-motionTier = normMotion(cfg.motionLevel, cfg.performanceMode, doc);
-motionOff = motionTier === 'off';
-config = { ...cfg, borealisHomePreset: pr, motionLevel: motionTier };
 if (!h) return { ok: false, status: 'no-document' };
 let st = doc.getElementById?.('ag-prism-theme-pack-css');
+const prevTier = motionTier, firstMount = status === 'idle';
+const tier = normMotion(cfg.motionLevel, cfg.performanceMode, doc);
+// Ch30 repeats boot and echoes local theme commits. Only skip an intact mount.
+if (!firstMount && cfg.cssText && cfg.cssText === st?.textContent &&
+pr === preset && initPol === polarity && tier === motionTier && suspended === isSusp(doc) &&
+ga(h,'data-ag-theme-id') === 'borealis' && ga(h,'data-ag-borealis-polarity') === polarity &&
+ga(h,'data-ag-borealis-preset') === pr && ga(h,'data-ag-borealis-motion') === tier &&
+['themeOverride','language','performanceMode','terminalFont'].every(k => cfg[k] === config[k]))
+return { ok: true, status, preset, polarity, motionLevel: tier };
+if (firstMount || pr !== preset) savePr(pr);
+preset = pr; motionTier = tier; motionOff = tier === 'off';
+config = { ...cfg, borealisHomePreset: pr, motionLevel: tier };
 if (!st) { st = doc.createElement('style'); st.id = 'ag-prism-theme-pack-css'; sa(st, 'data-ag-prism-theme-pack-owned', '1'); (doc.head || h).appendChild(st); }
-const css = typeof cfg.cssText === 'string' ? cfg.cssText : (typeof root.__agPrismBorealisCss === 'string' ? root.__agPrismBorealisCss : st.textContent);
-if (typeof css === 'string') st.textContent = css;
+const css = cfg.cssText ?? root.__agPrismBorealisCss;
+if (typeof css === 'string' && css !== st.textContent) st.textContent = css;
 const prevPol = polarity;
-polarity = getPol(doc, config);
+polarity = initPol;
 if (!firstMount && polarity !== prevPol) pulseThSw(doc);
 sa(h, 'data-ag-theme-id', 'borealis'); sa(h, 'data-ag-borealis-preset', pr);
 sa(h, 'data-ag-borealis-polarity', polarity); sa(h, 'data-ag-borealis-motion', motionTier);
 if (!firstMount && motionTier !== prevTier) emitMotionEv(doc, motionTier);
 root.__agBrAnchorReveal = anchorReveal;
 loadFont(); initSubs(doc);
-ceramicAudio?.sync?.(); syncHomeStudio(polarity, pr); homeStage?.setReducedMotion?.(isSusp(doc));
-scan(doc); status = 'mounted';
+syncHomeStudio(polarity, pr); scan(doc); status = 'mounted';
 return { ok: true, status, preset: pr, polarity, motionLevel: motionTier };
 }
 const gd = (x) => x?.getDebugState?.() || null;
 const getDebugState = () => ({
 destroyed, status, preset, polarity, motionLevel: motionTier, suspended,
-pendingFrames: rafs.size, activeObservers: obs.size, activeListeners: lsns.length,
+pendingFrames: Number(fPend), activeObservers: obs.size, activeListeners: lsns.length,
 routeTelemetry: { ...rt }, assets: root.__agPrismBorealisAssetBridge?.getStats?.() || { cached: 0, pending: 0 },
 actionOrb: actionOrb?.getStateSummary?.() || null, modelPicker: gd(modelPicker),
 home: gd(homeStage), prismCompat: gd(prismCompat), iconKit: gd(iconKit), iconsStatus: gd(iconsStatus),
@@ -662,7 +665,6 @@ ct(tfTimer); tfTimer = 0; restoreTermFonts(); tfHook = false;
 pendingPreset = null; polLock = null;
 if (wdTimer) { root.clearInterval?.(wdTimer); wdTimer = 0; }
 pMask = 0; pScope = undefined; fPend = false; fScopes.clear();
-for (const id of rafs) root.cancelAnimationFrame?.(id); rafs.clear();
 for (const o of obs) o.disconnect?.(); obs.clear();
 for (const [tg, nm, fn, op] of lsns) tg.removeEventListener?.(nm, fn, op); lsns.length = 0;
 for (const c of [actionOrb, modelPicker, workspaceFx, composerAttachments, conversationFx, homeStage, iconsStatus, iconKit, accountHero, prismCompat, quickSettings, sessionMasthead, ceramicAudio, ambientStage, celebrateFx]) try { c?.destroy?.(); } catch {}

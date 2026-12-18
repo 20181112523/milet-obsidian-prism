@@ -340,8 +340,8 @@ c.closePath();c.fill();
 }
 function clear(){cAF(raf);raf=0;anim=null;if(ctx&&cv){try{ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);}catch{}}if(cv?.style)cv.style.display='none';const d=docRef();if(d?.documentElement)ra(d.documentElement,'data-ag-br-surge');}
 const finish=()=>{const cb=anim?.cb;clear();cb?.();return false;};
-function draw(nowMs,forceU){
-if(!anim)return false;const d=docRef();if(blocked(d))return finish();const dim=prep(d);if(!dim){clear();return false;}
+function draw(nowMs,forceU,initial){
+if(!anim)return false;const d=docRef();if(blocked(d))return finish();const dim=initial||prep(d);if(!dim){clear();return false;}
 const t=typeof forceU==='number'?forceU:clamp((nowMs-anim.t0)/anim.dur,0,1),cl=(lastClip=dim.clip);
 if(ctx){
 ctx.save();ctx.setTransform(dim.dpr,0,0,dim.dpr,0,0);ctx.clearRect(0,0,dim.vw,dim.vh);
@@ -364,8 +364,8 @@ lastOrigin={x:Math.round(cx),y:Math.round(cy)};triggers+=1;lastSurgeAt=Date.now(
 cAF(raf);raf=0;cv.style.display='block';sa(h,'data-ag-br-surge',rev?'return':'send');
 const finalBg=o.finalBg||s.baseBg||(isDark?'#0e111a':'#faf9f7');
 anim={rev,ox:cx,oy:cy,t0:pnow(),dur:Math.max(200,Number(o.durationMs)||(rev?440:580)),cols:rev?[s.fluid.leftArch,s.fluid.podiumColor,s.fluid.baseBg]:s.fluid.surgeM3E,finalBg,cb:isFn(o.onComplete)?o.onComplete:null};
-draw(anim.t0,rev?0.02:0.08);
-if(isFn(root.requestAnimationFrame)){const tick=(ts)=>{raf=0;if(draw(ts))raf=rAF(tick);};raf=rAF(tick);}else{clear();o.onComplete?.();}
+draw(anim.t0,rev?0.02:0.08,dim);
+if(isFn(root.requestAnimationFrame)){let first=rev;const tick=(ts)=>{raf=0;if(first&&anim){anim.t0=ts;first=false;}if(draw(ts))raf=rAF(tick);};raf=rAF(tick);}else{clear();o.onComplete?.();}
 return true;
 }
 return{triggerSendBreakthrough:(x,y,preset,opts)=>kick(false,x,y,preset,opts),playReturnBloom:(preset,opts)=>kick(true,opts?.x,opts?.y,preset,opts),clear,isActive:()=>Boolean(anim),getDebugState:()=>({active:Boolean(anim),mode:anim?(anim.rev?'return':'send'):null,lastPreset,lastOrigin,lastClip,triggerCount:triggers,surgeCount:triggers,lastSurgeAt,canvasMounted:Boolean(cv&&cv.isConnected)}),destroy(){clear();cv?.remove?.();cv=null;ctx=null;}};

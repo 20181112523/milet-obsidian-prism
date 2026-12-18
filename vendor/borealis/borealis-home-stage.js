@@ -34,7 +34,7 @@ const isRed =()=> !!(extRed || isMOff(doc) || ga(htmlEl(), 'data-ag-borealis-mot
 const pushRed =()=>{red = isRed();for(const x of[ef, eo, ep])x?.setReducedMotion?.(red);};
 const stopAnims =()=>{eit?.finish?.();ejl?.stop?.();};
 const syncAttrs =(s)=>{if(!s)return;const h = htmlEl();if(h && ga(h, PR_A)!== st.presetId)sa(h, PR_A, st.presetId);if(ui.stage){sa(ui.stage, 'data-env', s.studioId);sa(ui.stage, 'data-drawer', isRailExp()? 'open':'closed');}};
-const isLive =()=> !!ui.stage?.isConnected, tagAux =(el)=> ht.tagHomeAuxDom?.(doc, el, ui), surg =()=> mods.homeSurge;
+const isLive =()=> !!ui.stage?.isConnected, tagAux =(el, width)=> ht.tagHomeAuxDom?.(doc, el, ui, width), surg =()=> mods.homeSurge;
 const fireSurge =(cx, cy, p)=> surg()?.triggerSendBreakthrough?.(cx, cy, p), whip =(n, a)=> eo?.triggerWhip?.(n, a);
 const pntO =()=> eo?.paintNow?.(), setM =(m)=> eo?.setAiMode?.(m), popA =()=> epop?.getActive?.()|| null, popP =()=> epop?.syncPosition?.();
 const pLay =()=> ep?.syncLayout?.(), onClk =(el, fn)=> el.addEventListener('click', fn), setGaze =(k, x, y)=> egz?.setSource?.(k, x, y), isOff =()=> red || susp;
@@ -48,7 +48,7 @@ if(ui.wc?.style)ui.wc.style.filter = 'none';
 eo?.setWhipTintRgb?.(whipRgb);
 }
 const paintOnce =(h)=>{if(!h || dead || doc?.hidden)return;try{if(h.isSuspended?.()){h.setSuspended?.(false);h.setSuspended?.(true);}else h.paintNow?.();}catch{}};
-const snapFrames =()=>{if(dead || doc?.hidden)return;const s = curStudio();if(s)ef?.setPalette?.(s.fluid, true);paintOnce(eo);paintOnce(ep);};
+const snapFrames =()=>{if(dead || doc?.hidden)return;const s = curStudio();if(s)ef?.setPalette?.(s.fluid, true);if(ef?.isSuspended?.())paintOnce(ef);paintOnce(eo);paintOnce(ep);};
 const syncSubPos=()=>{
 if(!ui.stage||!ui.sw)return;
 const sr=rect(ui.stage);if(!sr||sr.height<160)return;
@@ -65,11 +65,11 @@ const pv=ib?.previousElementSibling;if(pv&&pv!==ui.stage&&pv!==ui.greetWrap&&pv.
 probe(ib);
 if(topY<Infinity)ui.stage.style.setProperty('--ag-br-sub-bottom',`${Math.max(220,Math.min(Math.round(sr.height-96),Math.round(sr.bottom-topY+16)))}px`);
 };
-const setSub=(text,holdMs=3400)=>{
+const setSub=(text,holdMs=3400,positioned=false)=>{
 if(!ui.sw||!ui.sb||dead)return;
 clrT(subIdle);clrT(subSwap);subIdle=subSwap=0;
 if(!text)return sa(ui.sw,'data-idle','true');
-syncSubPos();sa(ui.sw,'data-idle','false');
+if(!positioned)syncSubPos();sa(ui.sw,'data-idle','false');
 if(ui.sb.textContent&&ui.sb.textContent!==text&&!red&&!susp){
 sa(ui.sb,'data-swapping','true');
 subSwap=after(()=>{subSwap=0;if(ui.sb){syncSubPos();ui.sb.textContent=text;ra(ui.sb,'data-swapping');}},120);
@@ -85,13 +85,13 @@ const getPodium=()=>{const sr=rect(ui.stage);if(!sr||sr.width<10)return null;con
 const trigJelly=(btn)=>{if(!btn||red||susp)return;ra(btn,'data-jelly');void btn.offsetWidth;sa(btn,'data-jelly','true');after(()=>ra(btn,'data-jelly'),380);};
 const noteDraft=(b)=>{if(b)lastDraftAt=ht.hasComposerPayload?.(b)?nowMs():0;};
 const hasDraft=(b)=>Boolean(ht.hasComposerPayload?.(b)||(lastDraftAt>0&&nowMs()-lastDraftAt<1800));
-function syncDock(){
+function syncDock(deferLayout=false){
 const eff = effPreset(), curSk = skinId || 'classic';
 for(const b of pBtns)sa(b, 'aria-pressed', ga(b, 'data-preset')=== eff);
 for(const b of sBtns)sa(b, 'aria-pressed', ga(b, 'data-skin')=== curSk);
 const ap = popA();
 sa(ui.qb, 'data-expanded', ap === 'quotas');sa(ui.ob, 'data-expanded', ap === 'overview');sa(ui.hh, 'data-island-open', !!ap);
-ef?.setForegroundFocus?.(!!ap);syncInsp();
+ef?.setForegroundFocus?.(!!ap);if(deferLayout!==true)syncInsp();
 if(ap){
 yld();
 const fA =()=>{if(dead || popA()!== ap)return;const a = epop?.getTopCenterAnchor?.();if(a)setGaze('popover', a.x, a.y);};
@@ -110,7 +110,7 @@ clrT(rPend);const g = gen;
 rPend = after(()=>{
 rPend = 0;
 if(dead || gen !== g || !ui.hh || !isLive()|| visSusp)return;
-rCol = getCol();ht.syncRailWidth?.(doc, ui, rect(getRail())?.width ?? 0);tagAux(ui.hh);
+rCol = getCol();tagAux(ui.hh);
 syncLay();pLay();if(susp)snapFrames();popP();
 }, 220);
 };
@@ -185,7 +185,11 @@ if(surg()?.triggerSendBreakthrough)fireSurge(orb.cx,orb.cy,effPreset());
 else if(ef?.triggerSendBreakthrough)ef.triggerSendBreakthrough((curStudio()?.polarity||st.polarity)==='dark'?'#0e111a':'#faf9f7',orb.cx,orb.cy,()=>{ef?.clearSurge?.();},580);
 }
 function bindHost(homeEl,g0){
-const fireRail=(exp)=>{pauseRailStorm();pushRailWave(exp);if(ui.hh)tagAux(ui.hh);};
+const fireRail=(exp)=>{
+const duplicate=rPend && ga(ui.stage,'data-drawer')===(exp?'open':'closed');
+pauseRailStorm();
+if(!duplicate)pushRailWave(exp);
+};
 const kickUsage=()=>{if(!dead&&gen===g0&&!refreshStats())mods.prismCompat?.requestUsageSummary?.(()=>{if(!dead&&gen===g0)refreshStats();});};
 kickUsage();for(const ms of[220,620,1400,2600,4200])after(kickUsage,ms);
 listen(root,'ag-prism-usage-updated',kickUsage,false);
@@ -216,7 +220,7 @@ dL('keydown',(ev)=>{if(ev?.key==='Escape'&&popA())epop.close();},true);
 const onReveal=()=>{if(dead||gen!==g0)return;pHid=!!doc?.hidden;if(pHid)return stopAnims();ecl?.sync?.(false);egl?.sync?.();refreshStats();syncExcl();syncInsp();if(susp)snapFrames();};
 dL('visibilitychange',onReveal,false);listen(root,'focus',onReveal,false);
 if(isFn(root.ResizeObserver)){
-const rail=getRail();ui.rr=rail;homeW=rect(homeEl)?.width||0;rCol=getCol();
+const rail=getRail();ui.rr=rail;homeW=0;rCol=getCol();
 ro=new root.ResizeObserver((entries)=>{
 if(dead||gen!==g0)return;
 const col=getCol();if(col!==rCol){rCol=col;return pauseRailStorm();}
@@ -228,7 +232,8 @@ railOnly=false;
 if(en.target===homeEl){const w=en.contentRect?.width||0,h=en.contentRect?.height||0;if(w<=0||h<=0||visSusp){visCh=true;continue;}if(!susp&&w>20&&homeW>20&&Math.abs(w-homeW)>=28)fireRail(w<homeW);if(w>20)homeW=w;}
 }
 if(visCh){syncVisibility();if(visSusp)return;}
-if(!visSusp&&!railOnly)tagAux(homeEl);
+if(visSusp||railOnly)return;
+tagAux(homeEl);
 syncLay();if(susp)snapFrames();popP();
 });
 try{ro.observe(homeEl);const ib=getIB();if(ib)ro.observe(ib);if(ui.wsBar)ro.observe(ui.wsBar);if(rail)ro.observe(rail);}catch{}
@@ -237,11 +242,11 @@ try{ro.observe(homeEl);const ib=getIB();if(ib)ro.observe(ib);if(ui.wsBar)ro.obse
 function beginHost(homeEl){
 const h=htmlEl(),pa=ga(h,'data-ag-borealis-polarity');
 if((pa==='dark'||pa==='light')&&pa!==st.polarity){st.polarity=pa;const ns=curStudio();if(ns?.defaultSkin){skinId=ns.defaultSkin;ht.writeSavedSkin?.(skinId);}}
-const g0=++gen,spec=curStudio(),railOpen=isRailExp();
+const g0=++gen,spec=curStudio(),railWidth=rect(getRail())?.width||0,railOpen=railWidth>120;
 pHid=!!doc?.hidden;red=isRed();rCol=getCol();ui.hh=homeEl;
 bindTpSurge?.(effPreset);root.__agBrTriggerHomeSend=(b)=>fireSend(b);
 sa(homeEl,'data-ag-br-home-ready','1');sa(h,ACT_A,'1');sa(h,PR_A,st.presetId);
-return{g0,spec,railOpen};
+return{g0,spec,railOpen,railWidth};
 }
 const postLay=(homeEl,g0,snap)=>after(()=>{if(dead||gen!==g0||!isLive()||visSusp)return;tagAux(homeEl);syncLay();pLay();if(snap&&susp)snapFrames();else if(!susp)pntO();popP();},160);
 const glLost=()=>Boolean(ui.oc?.getContext?.('webgl2')?.isContextLost?.());
@@ -268,22 +273,22 @@ const watchOrb=(g0)=>after(()=>{if(dead||gen!==g0||!isLive()||visSusp||doc?.hidd
 function mount(homeEl){
 if(dead || !homeEl || !resolveStudio ||(ui.hh === homeEl && isLive()))return;
 if(cached && ui.stage){
-const{g0, spec, railOpen}= beginHost(homeEl);
+const{g0, spec, railOpen,railWidth}= beginHost(homeEl);
 cached = false;cRdy = true;
 sa(ui.stage, 'data-env', spec.studioId);sa(ui.stage, 'data-drawer', railOpen ? 'open':'closed');
-homeEl.insertBefore(ui.stage, homeEl.firstChild || null);tagAux(homeEl);
+homeEl.insertBefore(ui.stage, homeEl.firstChild || null);tagAux(homeEl,railWidth);
 if(orbLost())mountOrb(spec, true);
 bindHost(homeEl, g0);visSusp = false;applySusp(false);wakeOrb();
 if(eo && skinId && eo.getSkin?.()!== skinId)setSk(skinId, 1, 0, 0);
 if(appPr !== effPreset()|| appPol !== st.polarity){ecl?.syncPresetDefault?.(spec.defaultClockShape, true);applyStudio(true, false);}
-else{pushRed();syncWhip();syncDock();epi?.snapRest?.();}
+else{pushRed();syncWhip();syncDock(true);epi?.snapRest?.();}
 ecl?.sync?.(false);egl?.sync?.();syncLay();pLay();popP();
 if(susp)snapFrames();
-if(!susp && dSub())setSub(dSub(), 4200);
+if(!susp && dSub())setSub(dSub(), 4200,true);
 watchOrb(g0);return postLay(homeEl, g0, 0);
 }
-unmount();
-const{g0, spec, railOpen}= beginHost(homeEl);
+if(ui.stage)unmount();
+const{g0, spec, railOpen,railWidth}= beginHost(homeEl);
 appPr = effPreset();appPol = st.polarity;
 ui.stage = mk('section', 'ag-br-home-stage-layer',{'data-testid':'borealis-home-stage', 'data-env':spec.studioId, 'data-drawer':railOpen ? 'open':'closed'});
 ui.bg = mk('canvas', 'ag-br-home-bg-canvas',{id:'fluidBgCanvas'});
@@ -319,9 +324,9 @@ setSub('已填入起步灵感，可直接补充细节或回车发送', 3600);syn
 onRefresh(){playToy(1.18);yld();setSub('已换一批工作区起手灵感', 2600);},
 })|| null;
 addAll(ui.stage,[heroRow, ui.sw, ecl?.el, egl?.el, eis?.el, buildBar()].filter(Boolean));
-homeEl.insertBefore(ui.stage, homeEl.firstChild || null);tagAux(homeEl);
+homeEl.insertBefore(ui.stage, homeEl.firstChild || null);tagAux(homeEl,railWidth);
 if(isFn(mods.createHomeStatsPopoversController)){
-try{epop = mods.createHomeStatsPopoversController(doc,{hostEl:ui.stage, getStageCenterX:()=>{const sr = rect(ui.stage);return sr && sr.width > 10 ? sr.left + sr.width * 0.5:vw()* 0.5;}, isReducedMotion:isOff, onStateChange:syncDock});}
+try{epop = mods.createHomeStatsPopoversController(doc,{hostEl:ui.stage, getStageCenterX:()=>{const sr = rect(ui.stage);return sr && sr.width > 10 ? sr.left + sr.width * 0.5:vw()* 0.5;}, isReducedMotion:isOff, onStateChange:()=>syncDock()});}
 catch{epop = null;}
 }
 const wrapBgCtx=(cv)=>{
@@ -336,7 +341,7 @@ return c;
 };
 };
 const fE=root.__agPrismBorealisFluidEngine,pE=root.__agPrismBorealisProps3DEngine,hints=ht.PROP_HINTS||{};
-if(fE?.createFluidBackdrop){try{wrapBgCtx(ui.bg);ef=fE.createFluidBackdrop(ui.bg,ui.sg,spec.fluid,false,railOpen,susp);ef?.setPodiumAnchorProvider?.(getPodium);ef?.setPalette?.(spec.fluid,true);ef?.setReducedMotion?.(red);ef?.setSuspended?.(susp);syncExcl();}catch{ef=null;}}
+if(fE?.createFluidBackdrop){try{wrapBgCtx(ui.bg);ef=fE.createFluidBackdrop(ui.bg,ui.sg,spec.fluid,false,railOpen,susp);ef?.setPodiumAnchorProvider?.(getPodium);ef?.setPalette?.(spec.fluid,true);ef?.setReducedMotion?.(red);ef?.setSuspended?.(susp);syncExcl();if(susp)paintOnce(ef);}catch{ef=null;}}
 mountOrb(spec, false);watchOrb(g0);
 if(pE?.createProps3DStage){
 try{
@@ -378,28 +383,24 @@ const s=curStudio();if(!s)return;
 appPr=effPreset();appPol=st.polarity;syncAttrs(s);const snap=!!(instant||susp||red);
 eo?.setBgHex?.(s.baseBg,snap,!snap);eo?.setRimTint?.(s.rimTint,s.rimStrength,snap);syncWhip();
 (ep?.setStudioEnv||ep?.setEnv)?.call(ep,s.propsEnv,snap);
-if(snap){if(changed&&vtSusp&&!red)pendShake=true;ef?.setPalette?.(s.fluid,true);syncExcl();if(susp){paintOnce(eo);paintOnce(ep);if(vtSusp)paintOnce(ef);}}
+if(snap){if(changed&&vtSusp&&!red)pendShake=true;ef?.setPalette?.(s.fluid,true);syncExcl();if(susp){paintOnce(eo);paintOnce(ep);paintOnce(ef);}}
 else{if(changed)shakeStudio();ef?.transitionToStudio?.(s.fluid,false,syncExcl);}
 epi?.snapRest?.();if(!snap)epi?.triggerSweep?.(0.72,0.85);syncDock();
 }
 const syncStudioSkin=(s,persist,snap)=>{if(!s?.defaultSkin)return;skinId=s.defaultSkin;if(persist)ht.writeSavedSkin?.(skinId);setSk(skinId,snap||isOff(),persist,0);};
-function setPreset(nextId){
-const pid=normPreset(nextId);if(!PRESET_SPECS[pid])return;
-const prev=appPr||effPreset(),had=!!(ui.stage&&!cached);
-st.presetId=pid;const eff=effPreset(),ch=eff!==prev,s=curStudio();
-if(!ch&&had){syncAttrs(s);syncDock();return;}
-if(ch)syncStudioSkin(s,true,!had);
-ecl?.syncPresetDefault?.(s.defaultClockShape,!had);applyStudio(!had,ch);
+// Commit both inputs before touching the engines. A parked stage catches up on mount.
+function syncStudio(p, nextId){
+const pid=normPreset(nextId), np=p==='light'?'light':'dark';
+if(!PRESET_SPECS[pid])return;
+const changed=pid!==st.presetId, polChanged=np!==st.polarity;
+if(!changed&&!polChanged)return;
+st.presetId=pid;st.polarity=np;
+const s=curStudio(),live=!!ui.stage&&!cached;
+if(changed||(polChanged&&np==='dark'))syncStudioSkin(s,true,!live);
+ecl?.syncPresetDefault?.(s.defaultClockShape,!live);
+if(live)applyStudio(false,true);
 }
-function setPolarity(p){
-const np=p==='light'?'light':'dark',polCh=np!==st.polarity,prev=appPr||effPreset();
-if(!polCh&&(!ui.stage||(appPr===effPreset()&&appPol===np)))return;
-st.polarity=np;const eff=effPreset(),ch=eff!==prev,s=curStudio(),had=!!(ui.stage&&!cached);
-if(ch||(polCh&&np==='dark'))syncStudioSkin(s,true,!had);
-if(!had){if(cached&&(ch||polCh))ecl?.syncPresetDefault?.(s.defaultClockShape,true);return;}
-if(ch||polCh){ecl?.syncPresetDefault?.(s.defaultClockShape,false);applyStudio(false,true);}
-else syncWhip();
-}
+const setPreset=id=>syncStudio(st.polarity,id),setPolarity=p=>syncStudio(p,effPreset());
 function applySusp(clearSurge){
 const next = !!(extSusp || visSusp || vtSusp), wasH = pHid;pHid = !!doc?.hidden;
 if(next === susp){if(next && !visSusp && !vtSusp && !pHid && isLive()&&(wasH || eo?.getDrawCount?.()=== 0 || ep?.getDrawCount?.()=== 0))snapFrames();return;}
@@ -435,6 +436,9 @@ bindTpSurge?.(effPreset);
 const html = htmlEl(), homeEl = qs(doc, '.agy-home');
 if(!homeEl){fireLeaveFallback();lConv = !!qs(doc, CV_SEL);if(ui.stage && !cached)parkStage();return;}
 if(hasHole(doc)){wasAct = false;leftHomeAt = 0;if(ui.stage && !cached)parkStage();return;}
+// On a fresh Home route, resolve its styles and visibility in the same layout.
+if(homeEl!==ui.hh && root.location?.pathname==='/' && !homeEl.hidden &&
+   ga(homeEl,'aria-hidden')!=='true' && !qs(doc,CV_SEL))sa(html,ACT_A,'1');
 if(!(ht.isHomeVis ? ht.isHomeVis(homeEl):true)){
 fireLeaveFallback();lConv = !!qs(doc, CV_SEL);
 if(!visSusp || ga(html, ACT_A)=== '1'){visSusp = true;ra(html, ACT_A);ht.clearHomeAuxDom?.(ui);}
@@ -446,7 +450,7 @@ else{
 if(ga(html, ACT_A)!== '1')sa(html, ACT_A, '1');
 pushRed();
 const col = getCol();if(col !== rCol){rCol = col;pauseRailStorm();}
-const r = getRail();if(r && r !== ui.rr && ro){try{ro.observe(r);ui.rr = r;}catch{}}
+const r = getRail();if(r!==ui.rr && ro){if(ui.rr)ro.unobserve?.(ui.rr);ui.rr=r;if(r)ro.observe(r);}
 if(wasV){
 applySusp(false);if(orbLost())mountOrb(curStudio(), true);wakeOrb();
 if(eo && skinId && eo.getSkin?.()!== skinId)setSk(skinId, 1, 0, 0);
@@ -455,14 +459,15 @@ ecl?.sync?.(false);syncLay();pLay();maybeBloom(fromConv);
 }
 refreshStats();egl?.sync?.();if(nowMs()>= rCalm){tagAux(homeEl);syncInsp();}
 }
-wasAct = true;root.__agPrismBorealisLastHomeActiveAt = nowMs();getOrbC();
+wasAct = true;root.__agPrismBorealisLastHomeActiveAt = nowMs();if(!lOrb)getOrbC();
 }
 function setReducedMotion(f){extRed = !!f;pushRed();if(red){stopAnims();epi?.snapRest?.();surg()?.clear?.();}}
 function setSuspended(f){extSusp = !!f;applySusp(!!f);}
 const warmV =(n)=>{const b = root.__agPrismBorealisAssetBridge;if(!b?.loadAssetObjectUrl)return n < 2 && afterAs(()=> warmV(n + 1), 600);for(const f of['velvet_micro_pile_2k.webp', 'velvet_micro_normal_2k.webp']){try{Promise.resolve(b.loadAssetObjectUrl(f, 'borealis')).catch(()=> !n && afterAs(()=> warmV(1), 800));}catch{}}};
 afterAs(()=> warmV(0), 450);
 return{
-syncVisibility, setPreset, setPolarity, setReducedMotion, setSuspended,
+syncVisibility, syncStudio, setPreset, setPolarity, setReducedMotion, setSuspended,
+isHomeVisible:()=>!!(ui.hh && !visSusp),
 setOrbSkin:(sid, opts)=>{skinId = sid || 'classic';ht.writeSavedSkin?.(skinId);const res = eo?.setSkin?.(skinId, opts)|| skinId;syncWhip();if(susp)paintOnce(eo);syncDock();return res;},
 pokeOrb:()=>{playToy(1.02);return whip('poke_snap');}, triggerOrbAction:(n)=> eo?.playAction?.(n)|| false,
 triggerPropSpin:(i)=> ep?.triggerShowcaseSpin?.(i)|| null, triggerIdleBeat:(i)=> eth?.triggerIdleBeat?.(i)|| null,

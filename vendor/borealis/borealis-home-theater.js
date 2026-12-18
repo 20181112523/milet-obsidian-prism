@@ -291,12 +291,12 @@ const RIGHT_GUARD_SEL=`${Ts('toggle-aux-sidebar','ag-prism-dock-trigger','titleb
 const TOP_CHROME_SEL=`${Ts('title-menu-bar','pane-titlebar-toolbar')},.agy-titlebar,div.shrink-0[style*="height: 46px"],${T('sidebar-split')} > div:first-child`;
 const RAIL_HIDE_LBL=/^(?:后退|前进|返回|back|forward|search|搜索|查找|筛选)/i,B_SEL='button,a,[role="button"]',A_GR='data-ag-br-home-greeting-wrap',A_WS='data-ag-br-home-ws-bar',A_RT='data-ag-br-home-rail-top',A_SH='data-ag-br-home-composer-shell',A_HD='data-ag-br-home-hide';
 const setIf=(el,a,v='1')=>{if(el&&ga(el,a)!==v)sa(el,a,v);},isBtnHide=(b)=>b.matches?.(RAIL_HIDE_SEL)||RAIL_HIDE_LBL.test(`${ga(b,'aria-label')} ${ga(b,'title')}`.trim()),isWS=(n)=>n.matches?.(WS_ITEM_SEL)||qs(n,WS_ITEM_SEL);
-function syncRailWidth(doc,ui,rw){const h=doc?.documentElement;if(!h||!ui)return;const col=ga(h,'data-ag-borealis-sidebar-collapsed')==='1'||ga(h,'data-ag-cs-sidebar-collapsed')==='1',nw=rw>=40?Math.round(rw):(col?56:0);if(ui.railW!==nw){sp(h,'--ag-br-home-rail-w',`${nw}px`);ui.railW=nw;}if(ui.railTop){if(nw>=40)setIf(ui.railTop,A_RT);else ra(ui.railTop,A_RT);}}
+function syncRailWidth(doc,ui,rw){const h=doc?.documentElement;if(!h||!ui)return;const col=ga(h,'data-ag-borealis-sidebar-collapsed')==='1'||ga(h,'data-ag-cs-sidebar-collapsed')==='1',nw=rw>=40?Math.round(rw):(col?56:0);if(ui.railTop){if(ui.railW!==nw){sp(ui.railTop,'--ag-br-home-rail-w',`${nw}px`);ui.railW=nw;}if(nw>=40)setIf(ui.railTop,A_RT);else ra(ui.railTop,A_RT);}}
 function syncAttrSet(prev,nextSet,attr){for(const n of prev||[])if(!nextSet.has(n))ra(n,attr);for(const n of nextSet)setIf(n,attr);return Array.from(nextSet);}
-function clearHomeAuxDom(ui){if(!ui)return;ra(ui.greetWrap,A_GR);ra(ui.wsBar,A_WS);ra(ui.railTop,A_RT);const rs=ui.doc?.documentElement?.style;if(ui.railW!=null&&isFn(rs?.removeProperty))rs.removeProperty('--ag-br-home-rail-w');for(const n of ui.shells||[])ra(n,A_SH);for(const n of ui.homeHidden||[])ra(n,A_HD);ui.shells=[];ui.homeHidden=[];ui.railTop=null;ui.railW=null;}
-function tagHomeAuxDom(doc,homeEl,ui){
+function clearHomeAuxDom(ui){if(!ui)return;ra(ui.greetWrap,A_GR);ra(ui.wsBar,A_WS);ra(ui.railTop,A_RT);const rs=ui.railTop?.style;if(ui.railW!=null&&isFn(rs?.removeProperty))rs.removeProperty('--ag-br-home-rail-w');for(const n of ui.shells||[])ra(n,A_SH);for(const n of ui.homeHidden||[])ra(n,A_HD);ui.shells=[];ui.homeHidden=[];ui.railTop=null;ui.railW=null;}
+function tagHomeAuxDom(doc,homeEl,ui,railWidth){
 if(!homeEl||!ui)return;ui.doc=doc;
-const rail=qs(doc,`${T('sidebar-split')} > div:first-child`),sr=rect(rail),rw=sr?.width||0,nSh=new Set(),nHd=new Set(),ib=qs(homeEl,T('agent-input-box'));
+const rail=qs(doc,`${T('sidebar-split')} > div:first-child`),rw=railWidth??rect(rail)?.width??0,nSh=new Set(),nHd=new Set(),ib=qs(homeEl,T('agent-input-box'));
 const card=qs(homeEl,'.surface-composer-card')||qs(ib,'.surface-composer-card'),anc=card||ib,gr=qs(homeEl,T('home-greeting'));
 if(gr&&anc){let w=gr,p;while((p=par(w))&&p!==homeEl&&!has(p,anc))w=p;if(ui.greetWrap&&ui.greetWrap!==w)ra(ui.greetWrap,A_GR);setIf(w,A_GR);ui.greetWrap=w;}
 let wsBar=null,cur=anc;
@@ -320,7 +320,7 @@ topRow=lca;
 for(const el of qsa(doc,RAIL_HIDE_SEL))if(!skip(el))addH(el);
 for(const bar of qsa(doc,TOP_CHROME_SEL))for(const b of qsa(bar,'button'))if(b!==brand&&b!==toggle&&!skip(b)&&isBtnHide(b))addH(b);
 ui.homeHidden=syncAttrSet(ui.homeHidden,nHd,A_HD);
-if(ui.railTop&&ui.railTop!==topRow)ra(ui.railTop,A_RT);ui.railTop=topRow;syncRailWidth(doc,ui,sr?rw:0);
+if(ui.railTop!==topRow){if(ui.railTop)ra(ui.railTop,A_RT);ui.railTop?.style?.removeProperty?.('--ag-br-home-rail-w');ui.railW=null;ui.railTop=topRow;}syncRailWidth(doc,ui,rw);
 }
 const SEND_SEL=`${Ts('send-button','input-send-button','borealis-action-orb')},.ag-br-orb-btn,.ag-br-action-orb-btn,button[type="submit"]`;
 const QUICK_SEL='prompt-card starter quick-start suggestion-card example-prompt template-card'.split(' ').map((k)=>`[data-testid*="${k}"]`).join(',');

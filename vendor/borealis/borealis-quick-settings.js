@@ -112,7 +112,9 @@ const m = ok(() => String(qs(doc, '[data-testid="home-greeting"]:not(.ag-prism-h
 const name = m?.[1] || '';
 return { name: name || 'Antigravity', sub: fbSub, avatarUrl: '', initial: (name || 'A').slice(0, 1).toUpperCase(), bg: '', hidden: false };
 };
-const applyScale = (sc) => { const h = de(doc); if (!h) return; sp(h, '--v4-reading-scale', String(sc / 100)); sa(h, SCALE_ATTR, sc); };
+const applyScale = (sc) => { const h = de(doc); if (!h) return; const v = String(sc / 100);
+if (h.style?.getPropertyValue?.('--v4-reading-scale') !== v) sp(h, '--v4-reading-scale', v);
+if (ga(h, SCALE_ATTR) !== String(sc)) sa(h, SCALE_ATTR, sc); };
 const setReadingScale = (nx) => { scVal = SCALES.includes(Number(nx)) ? Number(nx) : 100; applyScale(scVal); ok(() => root.localStorage?.setItem?.(SCALE_KEY, String(scVal))); renderState(); };
 const readMot = () => {
 const h = de(doc);
@@ -337,7 +339,7 @@ const sync = (np) => {
 if (dead) return;
 pol = np === 'light' ? 'light' : (np === 'dark' ? 'dark' : (opts?.getPolarity?.() || pol));
 applyScale(scVal); setupListeners(); ensureStyle();
-if (popEl) { renderState(); if (isOpen) reposition(); }
+if (isOpen && popEl) { renderState(); reposition(); }
 };
 const destroy = () => {
 if (dead) return;

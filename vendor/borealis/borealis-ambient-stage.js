@@ -86,6 +86,7 @@ function create(ctx = {}) {
   let flCv = null, flGl = null, fl2d = null, flEng = 'none', ro = null;
   let hostW = 0, hostH = 0, dpr = 1, motionLevel = 'ultra', preset = 'terracotta', polarity = 'light';
   let running = false, vtPaused = false, localBlur = false, browserHole = false, active = false;
+  let dotDirty = null, fluidPainted = false, pointer = null;
   let flRise = 0, flTime = 1.6, flRaf = 0, flLast = 0;
   let dotRaf = 0, dotLast = 0, dotSleeping = true, ptrIn = false, ptrTx = -9999, ptrTy = -9999, ptrMx = -9999, ptrMy = -9999, dotE = 0, lastMv = 0;
   let navEl = null, magActive = false, magRaf = 0, magTmr = 0, magY = 0, magX = 0, magItems = [], magYs = [], magCx = 0;
@@ -100,6 +101,8 @@ function create(ctx = {}) {
   const dotGeo = () => ({ cx: hostW * 0.5, cy: hostH * 0.48, rx: Math.max(hostW * 0.56, 1), ry: Math.max(hostH * 0.56, 1), ox: ((hostW % DOT_GAP) * 0.5) + DOT_GAP * 0.5, oy: ((hostH % DOT_GAP) * 0.5) + DOT_GAP * 0.5 });
 
   function clearFl() {
+    if (!fluidPainted) return;
+    fluidPainted = false;
     if (flEng === 'webgl2' && flGl && !flGl.lost) { try { const { gl } = flGl; gl.viewport(0, 0, flCv.width, flCv.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } catch {} }
     else if (fl2d && flCv) { try { fl2d.clearRect(0, 0, flCv.width, flCv.height); } catch {} }
   }
@@ -109,9 +112,10 @@ function create(ctx = {}) {
     const key = `${hostW}x${hostH}@${dpr}:${polarity}`;
     if (dotKey === key && dotBase) return;
     dotKey = key;
+    dotDirty = null;
     if (!dotBase && doc?.createElement) dotBase = doc.createElement('canvas');
     if (!dotBase) return;
-    dotBase.width = Math.max(1, Math.round(hostW * dpr)); dotBase.height = Math.max(1, Math.round(hostH * dpr));
+    resizeBuffer(dotBase, hostW, hostH);
     const bctx = dotBase.getContext?.('2d');
     if (!bctx) return;
     bctx.setTransform(dpr, 0, 0, dpr, 0, 0); bctx.clearRect(0, 0, hostW, hostH);
@@ -129,10 +133,17 @@ function create(ctx = {}) {
   function paintDots(glow) {
     if (!dotCv || !dotCtx || hostW <= 0 || hostH <= 0) return;
     buildDotBase();
-    dotCtx.setTransform(1, 0, 0, 1, 0, 0); dotCtx.clearRect(0, 0, dotCv.width, dotCv.height);
-    if (dotBase) { try { dotCtx.drawImage(dotBase, 0, 0); } catch {} }
+    // Only the prior glow differs from the immutable base. Copy in device pixels
+    // to avoid resampling and restore the entire field after a palette/size change.
+    dotCtx.setTransform(1, 0, 0, 1, 0, 0);
+    const [left, top, width, height] = dotDirty || [0, 0, dotCv.width, dotCv.height];
+    dotCtx.clearRect(left, top, width, height);
+    if (dotBase) dotCtx.drawImage(dotBase, left, top, width, height, left, top, width, height);
+    dotDirty = null;
     if (!glow || dotE <= 0.004) return;
     const sp = dSpec(), [r, g, b] = sp.rgb, lim = DOT_INFL + 6, { cx, cy, rx, ry, ox, oy } = dotGeo();
+    const radius = Math.ceil(lim * dpr) + 2;
+    dotDirty = [Math.floor(ptrMx * dpr) - radius, Math.floor(ptrMy * dpr) - radius, radius * 2, radius * 2];
     dotCtx.save(); dotCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     dotCtx.beginPath(); dotCtx.arc(ptrMx, ptrMy, lim, 0, TAU); dotCtx.clip();
     dotCtx.clearRect(ptrMx - lim - 2, ptrMy - lim - 2, (lim + 2) * 2, (lim + 2) * 2);
@@ -157,6 +168,12 @@ function create(ctx = {}) {
     if (dead || !active || !hostEl || hostW <= 0 || hostH <= 0) { dotSleeping = true; return; }
     const now = typeof ts === 'number' ? ts : nowMs(), dt = dotLast ? clamp((now - dotLast) / 1000, 0.004, 0.05) : 0.016;
     dotLast = now;
+    if (pointer) {
+      const rect = cvEl?.getBoundingClientRect?.();
+      if (rect?.width > 0) { ptrTx = pointer.x - rect.left; ptrTy = pointer.y - rect.top; }
+      else ptrIn = false;
+      pointer = null;
+    }
     const idle = now - lastMv, want = ptrIn && idle < DOT_FADE_MS, kp = 1 - Math.exp(-dt * 14), ke = 1 - Math.exp(-dt * (want ? 10 : 8.5));
     if (ptrMx < -1000) { ptrMx = ptrTx; ptrMy = ptrTy; } else { ptrMx += (ptrTx - ptrMx) * kp; ptrMy += (ptrTy - ptrMy) * kp; }
     dotE += ((want ? 1 : 0) - dotE) * ke;
@@ -194,6 +211,7 @@ function create(ctx = {}) {
   function paintFl() {
     const rE = ss(0, 1, clamp(flRise, 0, 1));
     if (rE <= 0.001) { clearFl(); return; }
+    fluidPainted = true;
     if (flEng === 'webgl2' && flGl && !flGl.lost) {
       const { gl, prog, vao, uRes, uDpr, uTime, uRise, uAlpha, uCol } = flGl, sp = fSpec(), rgb = hexRgb(sp.hex);
       try {
@@ -225,19 +243,37 @@ function create(ctx = {}) {
     else { stopFl(); clearFl(); }
   }
 
-  function sizeCv() {
+  // Setting even an unchanged canvas dimension discards the backing store.
+  function resizeBuffer(canvas, w, h) {
+    const width = Math.max(1, Math.round(w * dpr)), height = Math.max(1, Math.round(h * dpr));
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+  }
+
+  function sizeCv(box) {
     if (!cvEl || !hostEl) return;
-    const r = cvEl.getBoundingClientRect?.(), w = Math.max(0, Math.round(r?.width || cvEl.clientWidth || 0)), h = Math.max(0, Math.round(r?.height || cvEl.clientHeight || 0));
+    const r = box || cvEl.getBoundingClientRect?.();
+    const w = Math.max(0, Math.round(r?.inlineSize ?? r?.width ?? cvEl.clientWidth ?? 0));
+    const h = Math.max(0, Math.round(r?.blockSize ?? r?.height ?? cvEl.clientHeight ?? 0));
     const nd = Math.min(Number(rHost.devicePixelRatio) || 1, 1.5);
     const chg = w !== hostW || h !== hostH || nd !== dpr;
     hostW = w; hostH = h; dpr = nd;
-    if (!chg || w <= 0 || h <= 0) return;
-    if (dotCv) { dotCv.width = Math.max(1, Math.round(w * dpr)); dotCv.height = Math.max(1, Math.round(h * dpr)); dotKey = ''; }
-    if (flCv) { flCv.width = Math.max(1, Math.round(w * dpr)); flCv.height = Math.max(1, Math.round(FLUID_H * dpr)); }
-    if (active) { paintDots(!dotSleeping && dotE > 0.004); if (flRise > 0.001) paintFl(); }
+    if (!chg || w <= 0 || h <= 0) return false;
+    if (dotCv) { resizeBuffer(dotCv, w, h); dotKey = ''; }
+    if (flCv) resizeBuffer(flCv, w, FLUID_H);
+    if (active) {
+      paintDots(!dotSleeping && dotE > 0.004);
+      if (flRise > 0.001) paintFl();
+      if (running && !flRaf) ensureFl();
+    }
+    return true;
   }
 
-  const onCvMove = (ev) => { if (dead || !active || !cvEl) return; const r = cvEl.getBoundingClientRect?.(); if (!r || r.width <= 0) return; ptrIn = true; ptrTx = ev.clientX - r.left; ptrTy = ev.clientY - r.top; lastMv = nowMs(); wakeDots(); };
+  const onCvMove = (ev) => {
+    if (dead || !active || !cvEl) return;
+    pointer = { x: ev.clientX, y: ev.clientY };
+    ptrIn = true; lastMv = nowMs(); wakeDots();
+  };
   const onCvLeave = () => { ptrIn = false; if (!dead && active && dotE > 0.004) wakeDots(); };
   const navItems = (el) => { if (!el) return []; const a = qsa(el, '[data-testid="conversation-navigator-turn"],[data-testid="conversation-navigator-group"]'); if (a.length) return Array.from(a); const b = qsa(el, 'button,a,[role="button"]'); return b.length ? Array.from(b) : Array.from(qsa(el, 'li')); };
 
@@ -293,6 +329,8 @@ function create(ctx = {}) {
     fl2d = null; flEng = 'none'; dotCtx = null; dotBase = null; dotKey = '';
     if (hostEl) { try { hostEl.remove(); } catch {} hostEl = null; }
     dotCv = null; flCv = null; hostW = 0; hostH = 0; flRise = 0;
+    pointer = dotDirty = null; fluidPainted = active = ptrIn = false;
+    dotE = lastMv = 0; ptrMx = ptrMy = -9999;
   }
 
   function ensureHost() {
@@ -315,8 +353,8 @@ function create(ctx = {}) {
     } else { fl2d = flCv.getContext?.('2d') || null; flEng = fl2d ? 'canvas2d' : 'none'; }
     hostEl.appendChild(dotCv); hostEl.appendChild(flCv); cv.insertBefore(hostEl, cv.firstChild);
     try { cv.addEventListener('pointermove', onCvMove, { passive: true }); cv.addEventListener('pointerleave', onCvLeave, { passive: true }); } catch {}
-    if (typeof rHost.ResizeObserver === 'function') { ro = new rHost.ResizeObserver(() => { if (!dead) sizeCv(); }); try { ro.observe(cv); } catch {} }
-    sizeCv();
+    if (typeof rHost.ResizeObserver === 'function') { ro = new rHost.ResizeObserver(([entry]) => { if (!dead && entry?.target === cvEl) sizeCv(entry.borderBoxSize?.[0]); }); try { ro.observe(cv, { box: 'border-box' }); } catch { ro.disconnect(); ro = null; } }
+    if (!ro) sizeCv();
     return true;
   }
 
@@ -330,8 +368,8 @@ function create(ctx = {}) {
       if (hostEl.style) hostEl.style.display = ok && !browserHole ? '' : 'none';
     }
     if (!active) { stopDot(); stopFl(); if (!ok || browserHole) { flRise = 0; clearFl(); clearNav(true); } return; }
-    sizeCv();
-    if (!was || dotSleeping) paintDots(false);
+    const painted = (!ro || dpr !== Math.min(Number(rHost.devicePixelRatio) || 1, 1.5)) && sizeCv();
+    if (!was && !painted) paintDots(false);
     ensureFl();
   }
 

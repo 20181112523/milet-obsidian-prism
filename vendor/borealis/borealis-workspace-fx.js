@@ -66,7 +66,6 @@ const scanExitCards = () => {
 if (dead || !doc?.querySelectorAll) return;
 for (const el of Array.from(trackedCards)) {
   if (isDead(el)) spawnExitGhost(el);
-  else if (el.matches?.(EXIT_SEL)) snapCard(el);
 }
 for (const el of qa(doc, EXIT_SEL)) snapCard(el);
 };
@@ -156,7 +155,7 @@ mods.showBorealisToast = showBorealisToast;
 function fireBloom() {
 if (dead || isSusp()) return;
 const now = Date.now();
-if (now - lBloom < 350) return;
+if (now - lBloom < 350 || mods.homeSurge?.isActive?.()) return;
 lBloom = now;
 try { mods.homeSurge?.playReturnBloom?.(ga(doc?.documentElement, 'data-ag-borealis-preset') || 'terracotta'); } catch {}
 }

@@ -81,7 +81,7 @@ const us = (st && typeof st.userStatus === 'object' && st.userStatus) || {};
 const rawAv = String(us.avatarUrl || us.photoUrl || us.picture || us.pictureUrl || us.profilePictureUrl || us.profileImageUrl || '').trim();
 const avatarUrl = SAFE_IMG_RE.test(rawAv) ? rawAv : '';
 const domPriv = detectDomPrivacy(d);
-const privacyHidden = domPriv !== null ? domPriv : Boolean(us.hideNameAndEmail || us.privacyMode);
+const privacyHidden = Boolean(domPriv || us.hideNameAndEmail || us.privacyMode || st?.settings?.hideNameAndEmail || st?.preferences?.hideNameAndEmail);
 let name = String(us.name || us.displayName || us.fullName || '').trim();
 let email = String(us.email || us.userEmail || '').trim();
 if (!name && d?.querySelector) {
@@ -89,9 +89,10 @@ const m = safe(() => String(d.querySelector('[data-testid="home-greeting"]:not(.
 if (m?.[1]) name = m[1];
 }
 const plans = [us.userTier?.name, us.userTier?.displayName, us.planStatus?.planInfo?.displayName, us.planInfo?.displayName, us.subscriptionDisplayName, us.planStatus?.planInfo?.planName, us.planInfo?.planName, us.planName, us.tierName, us.subscriptionTier].map((v) => String(v || '').trim()).filter(Boolean);
+if (privacyHidden) return { name: '', email: '', initials: 'U', initial1: 'U', tone: pickTone('U'), avatarUrl: '', effectiveAvatarUrl: '', plans, privacyHidden };
 const { initials, initial1 } = computeInitials(name, email);
 const tone = pickTone(email || name || initial1);
-const effectiveAvatarUrl = privacyHidden ? '' : avatarUrl;
+const effectiveAvatarUrl = avatarUrl;
 return { name, email, initials, initial1, tone, avatarUrl, effectiveAvatarUrl, plans, privacyHidden };
 }
 function isSubSummaryRunning(sum, actMap, id) {

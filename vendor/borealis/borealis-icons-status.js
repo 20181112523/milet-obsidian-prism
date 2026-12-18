@@ -477,6 +477,11 @@ if(nc !== col || hm !== lHome)pDirty = true;
 lHome = hm;
 if(full){pruneRefs();syncSet(gSb(), 1);syncStatuses(list);}
 syncRail(list, nc);syncCaretSt();
+// Measure the moving row after the host has committed its sidebar mutations.
+if(!nc && !hm && pDirty && list === mList && lRo && isNatMo && isFn(root.requestAnimationFrame)){
+if(!pRaf)pRaf = raf(()=>{pRaf = 0;syncPill(false);});
+return;
+}
 const ps = readPill(list, nc, hm, false);
 applyPill(list, ps, false);
 };
@@ -516,11 +521,13 @@ const tb = gTb();
 if(tb !== obsTb){off(tObs);tObs = null;obsTb = tb;if(tb)tObs = mkObs(tb,{attributes:true, attributeFilter:[AEXP]},()=>{pDirty = true;schedSync(0);});}
 if(!bObs && doc?.body)bObs = mkObs(doc.body,{childList:true},()=>{if(!deadF &&(qs(doc, HC_SEL)|| hasHc()))setT('hc',()=> syncStatuses(gL()), 16);});
 };
-const sync =(np, ns)=>{
+const sync =(np, ns, overviewOnly=false)=>{
 if(deadF)return;
 const norm = np === 'light' ? 'light':'dark', chg = norm !== pol;
 pol = norm;if(typeof ns === 'boolean')sus = ns;
-if(chg)lDirty = pDirty = true;
+if(chg)lDirty = true;
+// An isolated overview mutation does not change left-rail geometry or identity.
+if(overviewOnly && !chg && !lDirty && !pDirty && oList && oList===gL())return syncStatuses(oList);
 setupWatchers();runBatch(true);
 if(eng){if(chg)eng.setTheme(pol);eng.refreshReducedMotion();}
 };

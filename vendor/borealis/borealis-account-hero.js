@@ -503,7 +503,7 @@ ra(bx, 'data-privacy');
 const u = pf.eff;
 if (u && u !== badUrl) {
 bx.style.background = 'var(--ag-borealis-well)';
-const im = mk(doc, 'img', iCls); im.alt = pf.name || 'Avatar'; im.src = u;
+const im = mk(doc, 'img', iCls); im.alt = pf.name || 'Avatar'; im.referrerPolicy = 'no-referrer'; im.src = u;
 im.addEventListener?.('error', () => { badUrl = u; lKey = ''; lSp = ''; if (!dead) sync(lPol, susp); });
 add(bx, im);
 return true;
@@ -614,7 +614,7 @@ syncT(tHs, HS_A, phost ? [phost] : []);
 }
 function unify(mn, sb) {
 const up = safe(() => mods.userProfile?.getProfile?.(doc)) || null, dm = readDom(mn, sb), dp = findPriv(mn);
-const priv = dp.found ? dp.checked : Boolean(up?.privacyHidden);
+const priv = Boolean(up?.privacyHidden || (dp.found && dp.checked));
 const name = up?.name || dm.name || '', email = up?.email || dm.email || '';
 const eff = priv ? '' : (up?.effectiveAvatarUrl || up?.avatarUrl || dm.av || '');
 const ini = (up && (up.name || up.email)) ? up.initial1 : initOf(name, email);
