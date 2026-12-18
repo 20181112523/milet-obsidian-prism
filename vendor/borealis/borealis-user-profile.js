@@ -97,22 +97,30 @@ return { name, email, initials, initial1, tone, avatarUrl, effectiveAvatarUrl, p
 }
 function isBgSummary(sum) {
 if (!sum || typeof sum !== 'object') return false;
+if (sum.isBackgroundTask === true || sum.kind === 'background_task') return true;
 const tt = String(sum.trajectoryType || sum.trajectoryMetadata?.trajectoryType || '');
 return /background.?task/i.test(tt);
 }
-function isSubSummaryRunning(sum, actMap, id) {
-if (isBgSummary(sum)) return false;
-if (actMap && actMap[id]) return true;
+function isBgOnlySummary(sum) {
 if (!sum || typeof sum !== 'object') return false;
 const waitCnt = Array.isArray(sum.waitingSteps) ? sum.waitingSteps.length : (Number(sum.waitingSteps) || 0);
-const bgOnly = (Number(sum.backgroundTaskCount) || 0) > 0 && sum.status !== 2 && waitCnt === 0 && !sum.hasRunningSubagents && !sum.hasActiveChildren;
-return Boolean(sum.status === 2 || (!bgOnly && sum.notFullyIdle === true) || waitCnt > 0 || sum.hasRunningSubagents || sum.hasActiveChildren);
+return (Number(sum.backgroundTaskCount) || 0) > 0 && sum.status !== 2 && waitCnt === 0 && !sum.hasRunningSubagents && !sum.hasActiveChildren;
+}
+function isSubSummaryRunning(sum, actMap, id) {
+if (isBgSummary(sum)) return false;
+if (sum && typeof sum === 'object') {
+if (sum.killed === true || isBgOnlySummary(sum)) return false;
+const waitCnt = Array.isArray(sum.waitingSteps) ? sum.waitingSteps.length : (Number(sum.waitingSteps) || 0);
+if (sum.status === 2 || waitCnt > 0 || sum.hasRunningSubagents || sum.hasActiveChildren || sum.notFullyIdle === true) return true;
+return Boolean(actMap && actMap[id]);
+}
+return Boolean(actMap && actMap[id]);
 }
 function getSwarmLiveStats(doc) {
 const d = doc || root.document;
 const store = getCachedStore(d);
 const st = safe(() => store?.getState?.());
-if (!st || typeof st !== 'object') return { cascadeId: '', activeCount: 0, totalCount: 0, hasRunning: false, activeIds: [] };
+if (!st || typeof st !== 'object') return { cascadeId: '', activeCount: 0, totalCount: 0, hasRunning: false, activeIds: [], hasStore: false };
 const cid = String(st.conversation?.convoState?.cascadeId || st.conversation?.cascadeId || '').trim();
 const ts = st.trajectorySummaries && typeof st.trajectorySummaries === 'object' ? st.trajectorySummaries : {};
 const idx = ts.indexes && typeof ts.indexes === 'object' ? ts.indexes : {};
@@ -125,7 +133,9 @@ const collectFromParent = (pId) => {
 const actMapP = actByParentAll[pId], allMapP = byParentAll[pId];
 if (actMapP && typeof actMapP === 'object') {
 for (const [id, v] of Object.entries(actMapP)) {
-if (v && id && id !== pId && !isBgSummary(sums[id])) { actSet.add(id); totSet.add(id); }
+if (!v || !id || id === pId || isBgSummary(sums[id])) continue;
+totSet.add(id);
+if (!sums[id]?.killed && !isBgOnlySummary(sums[id])) actSet.add(id);
 }
 }
 if (allMapP && typeof allMapP === 'object') {
@@ -141,10 +151,12 @@ else {
 for (const pId of Object.keys(actByParentAll)) collectFromParent(pId);
 }
 const pSum = cid && sums[cid] && typeof sums[cid] === 'object' ? sums[cid] : null;
-const pRun = Boolean(pSum && (pSum.hasRunningSubagents || pSum.hasActiveChildren));
+const curKids = cid && byParentAll[cid] && typeof byParentAll[cid] === 'object' ? Object.keys(byParentAll[cid]) : [];
+const allKidsKnown = curKids.length > 0 && curKids.every((k) => Boolean(sums[k]));
+const pRun = Boolean(pSum && (pSum.hasRunningSubagents || (!allKidsKnown && pSum.hasActiveChildren)));
 const activeCount = Math.max(actSet.size, pRun ? 1 : 0);
 const totalCount = Math.max(totSet.size, activeCount);
-return { cascadeId: cid, activeCount, totalCount, hasRunning: activeCount > 0 || pRun, activeIds: Array.from(actSet) };
+return { cascadeId: cid, activeCount, totalCount, hasRunning: activeCount > 0 || pRun, activeIds: Array.from(actSet), hasStore: true };
 }
-mods.userProfile = { getProfile, getCachedStore, getSwarmLiveStats };
+mods.userProfile = { getProfile, getCachedStore, getSwarmLiveStats, isBgOnlySummary };
 })(typeof window !== 'undefined' ? window : globalThis);

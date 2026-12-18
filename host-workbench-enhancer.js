@@ -1141,7 +1141,7 @@ function probeActiveFiberSubagents(targetDoc = doc) {
   const seenIds = new Set();
   const anchors = [
     ...qa(targetDoc, '[data-testid="overview-panel"] .p-1'),
-    ...qa(targetDoc, '[data-side-panel-body], [data-testid="running-items-panel"], [data-testid="pane-titlebar-toolbar"], [data-testid="conversation-view"], button[title="Swarm"], [data-testid="toggle-aux-sidebar"], [data-testid="toggle-overview-panel"]'),
+    ...qa(targetDoc, '[data-side-panel-body], [data-testid="pane-titlebar-toolbar"], [data-testid="conversation-view"], button[title="Swarm"], [data-testid="toggle-aux-sidebar"], [data-testid="toggle-overview-panel"]'),
   ];
   for (let i = 0; i < anchors.length && i < 12; i += 1) {
     const el = anchors[i];
@@ -1158,8 +1158,30 @@ function probeActiveFiberSubagents(targetDoc = doc) {
       }
     } catch {}
   }
-  out.activeRootIds = Array.from(seenIds);
-  out.activeCount = out.activeRootIds.length;
+  let ids = Array.from(seenIds);
+  if (ids.length) {
+    try {
+      const st = G.__agPrismBorealisModules?.userProfile?.getCachedStore?.(targetDoc)?.getState?.();
+      const sums = st?.trajectorySummaries?.summaries;
+      if (sums && typeof sums === 'object') {
+        const cid = String(st.conversation?.convoState?.cascadeId || st.conversation?.cascadeId || '').trim();
+        const byP = cid ? st.trajectorySummaries?.indexes?.byParent?.[cid] : null;
+        ids = ids.filter((id) => {
+          const sum = sums[id];
+          if (cid && id === cid) return false;
+          if (cid && sum && !byP?.[id] && sum.parentConversationId !== cid && sum.rootConversationId !== cid) return false;
+          if (!sum || typeof sum !== 'object') return true;
+          if (sum.killed === true || sum.isBackgroundTask === true) return false;
+          const tt = String(sum.trajectoryType || sum.trajectoryMetadata?.trajectoryType || '');
+          if (/background.?task/i.test(tt)) return false;
+          const wc = Array.isArray(sum.waitingSteps) ? sum.waitingSteps.length : (Number(sum.waitingSteps) || 0);
+          return !((Number(sum.backgroundTaskCount) || 0) > 0 && sum.status !== 2 && wc === 0 && !sum.hasRunningSubagents && !sum.hasActiveChildren);
+        });
+      }
+    } catch {}
+  }
+  out.activeRootIds = ids;
+  out.activeCount = ids.length;
   out.hasActive = out.activeCount > 0;
   return out;
 }

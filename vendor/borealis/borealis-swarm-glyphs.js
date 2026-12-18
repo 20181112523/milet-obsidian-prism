@@ -37,11 +37,12 @@ return 'self';
 }
 const EXPAND_MORE_RE = /^(?:show\s+\d+\s+more|see\s+all|view\s+all|load\s+more|\+\s*\d+\s+more|\u67e5\u770b\u5168\u90e8|\u5c55\u5f00\u66f4\u591a|\u663e\u793a\u66f4\u591a|\u663e\u793a\u5176\u4f59)/i;
 const LAUNCH_START_RE = /^(?:started|launched|invoked|spawning|delegated|running\s+subagent|subagent)\b|^(?:\u5df2\u542f\u52a8|\u542f\u52a8\u4e86|\u542f\u52a8\s*\d*\s*\u4e2a?\u5b50|\u8c03\u7528\u5b50|\u8fd0\u884c\u5b50|\u6d3e\u53d1\u5b50)/i;
-const LAUNCH_NON_SUB_RE = /^started\s+(?:terminal|command|shell|server|build|dev\s+server|background\s+command)\b/i;
+const LAUNCH_NON_SUB_RE = /^(?:started|launched)\s+(?:terminal|command|shell|server|build|dev\s+server|background\s*(?:task|command|job|process)|daemon|timer|schedule|cron|process)\b|^(?:\u5df2\u542f\u52a8|\u542f\u52a8\u4e86)\s*(?:\u547d\u4ee4|\u7ec8\u7aef|\u670d\u52a1|\u6784\u5efa|\u8fdb\u7a0b)|(?:background\s*(?:task|command|job|process)|\bdaemon\b|\bcron\b|\btimer\b|\bschedule(?:d)?\s*(?:task|job)\b|\u540e\u53f0\u4efb\u52a1|\u540e\u53f0\u547d\u4ee4|\u540e\u53f0\u8fdb\u7a0b|\u5b9a\u65f6\u4efb\u52a1|\u5b9a\u65f6\u5668|\u8ba1\u5212\u4efb\u52a1|\u5b88\u62a4\u8fdb\u7a0b|\u7ec8\u7aef\u547d\u4ee4)/i;
 const SUBAGENT_SUMMARY_RE = /^\s*\d+\s+subagents?\s+running\b|^\s*\d+\s*\u4e2a\u5b50(?:\u4ee3\u7406|\u667a\u80fd\u4f53)/i;
-const NATIVE_SPIN_SEL = '[data-testid="status-loading-spinner"], [data-testid="status-task-running"], [data-testid="task-running-spinner"], .animate-spin';
+const NATIVE_SPIN_SEL = '[data-testid="status-loading-spinner"], .animate-spin';
+const BG_TASK_EXCL_SEL = '[data-testid="background-task-row"], [data-testid="running-items-tasks"]';
 const SELF_HIDE_SEL = '[data-ag-br-status-replaced="1"], [data-ag-br-swarm-hidden-native="1"], [data-ag-br-orig-icon-hidden="1"]';
-const isNativeSpinnerAlive = (sp) => Boolean(sp && sp.isConnected !== false && !sp.hidden && !sp.closest?.('[data-ag-prism-theme-pack-owned="1"]')
+const isNativeSpinnerAlive = (sp) => Boolean(sp && sp.isConnected !== false && !sp.hidden && !sp.closest?.(`[data-ag-prism-theme-pack-owned="1"], ${BG_TASK_EXCL_SEL}`)
 && (sp.style?.display !== 'none' || sp.matches?.(SELF_HIDE_SEL) || sp.closest?.(SELF_HIDE_SEL)));
 function hasLiveNativeSpinner(node) {
 if (!node) return false;
@@ -56,17 +57,20 @@ for (let i = 0; i < list.length; i += 1) if (isNativeSpinnerAlive(list[i])) retu
 return false;
 }
 const isExpandMoreButton = (txt) => EXPAND_MORE_RE.test(String(txt || '').replace(/\s+/g, ' ').trim());
-const SKIP_TID = new Set(['worked-for-collapsible', 'thinking-collapsible-trigger', 'step-plan-item', 'subagent-stop', 'subagent-group-collapsible']);
+const SKIP_TID = new Set(['worked-for-collapsible', 'thinking-collapsible-trigger', 'step-plan-item', 'subagent-stop', 'subagent-group-collapsible', 'background-task-row', 'running-row', 'running-items-tasks', 'conversation-pill-icon-subagent']);
 function isSubagentLaunchRow(el) {
 if (!el || el.nodeType === 3) return false;
+const tag = String(el.tagName || '').toLowerCase();
+if (tag === 'svg' || tag === 'path' || tag === 'g') return false;
 const tid = String(ga(el, 'data-testid') || '').toLowerCase();
-if (SKIP_TID.has(tid)) return false;
+if (SKIP_TID.has(tid) || tid.startsWith('conversation-pill-icon-') || tid.includes('-icon-') || tid.endsWith('-icon')) return false;
+if (el.closest?.(BG_TASK_EXCL_SEL)) return false;
 const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
 if (isExpandMoreButton(txt)) return false;
-if (tid === 'subagent-node' || tid === 'subagent-row' || tid === 'subagent-call-row' || tid.includes('subagent')) return true;
+if (tid === 'subagent-node' || tid === 'subagent-row' || tid === 'subagent-call-row' || tid === 'subagent-launch-row') return true;
 if (txt.length < 4 || txt.length > 180 || SUBAGENT_SUMMARY_RE.test(txt)) return false;
 if (LAUNCH_START_RE.test(txt) && !LAUNCH_NON_SUB_RE.test(txt)) return true;
-return /\bsubagent\b|\u5b50\u4ee3\u7406|\u5b50\u667a\u80fd\u4f53/i.test(txt) && hasLiveNativeSpinner(el);
+return /\bsubagent\b|\u5b50\u4ee3\u7406|\u5b50\u667a\u80fd\u4f53/i.test(txt) && !LAUNCH_NON_SUB_RE.test(txt) && hasLiveNativeSpinner(el);
 }
 function classifyMemberKind(node) {
 const exp = String(ga(node, 'data-member-kind') || '').toLowerCase();

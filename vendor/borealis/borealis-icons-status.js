@@ -9,7 +9,7 @@ const OWNED = 'data-ag-prism-theme-pack-owned', OWN_S = `[${OWNED}="1"]`, KIT_SV
 const ROW_ACT = A('row-active-status'), ROW_TM = A('row-time'), M_RDY = A('mercury-ready'), WS_HI = A('ws-highlight'), SET_OP = A('settings-open'), SET_AV = A('settings-avatar');
 const R_TIP = A('rail-tip'), R_TIER = A('rail-tier'), COL_A = BR('sidebar-collapsed'), BR_HOME = BR('home-active'), BR_MOT = BR('motion');
 const CS_COL = CS('sidebar-collapsed'), CS_RES = CS('resizing'), CS_BLUR = CS('win-blur'), CS_MOT = CS('motion'), CS_IGRM = CS('ignore-rm'), ROW_ERR = CS('row-error'), ROW_RUN = CS('row-running');
-const KEEP_A='data-ag-sb-aux-keep',KEEP_W='--ag-sb-keep-w',KEEP_WV='clamp(216px, 24vw, 256px)',SB_ACT='sideBar/setIsOpenInternal',AUX_DUAL=CS('aux-dual'),MIN_KW=820,MUTEX_W=1024,SP_BODY='[data-side-panel-body]';
+const KEEP_A='data-ag-sb-aux-keep',KEEP_W='--ag-sb-keep-w',KEEP_WV='clamp(216px, 24vw, 256px)',SB_ACT='sideBar/setIsOpenInternal',AUX_DUAL=CS('aux-dual'),MIN_KW=768,MUTEX_W=1024,SP_BODY='[data-side-panel-body]';
 const AG_ST = 'data-agent-state', DSEL = 'data-selected', DACT = 'data-active', SUB_RUN = 'data-ag-sub-running', DST_A = 'data-status', AL = 'aria-label';
 const PP_W = 'data-ag-pp-waiting', PP_Q = 'data-ag-pp-question', PP_A = 'data-ag-pp-approval';
 const VIS = 'data-visible', DST = 'data-state', AEXP = 'aria-expanded', AHID = 'aria-hidden', TID = 'data-testid', DINST = 'data-instant';
@@ -30,7 +30,7 @@ const W_QUES = /question|reply|\bask\b|提问|回复|追问/i;
 const R_TIP_S = `.${RL}mono-btn,${Ts('new-conversation-button', 'automations-button', 'plugins-button')},${SET_SEL},.ag-cs-sb-more-btn`;
 const SET_DLG = '#ag-br-qs-popover[data-open="true"],[data-ag-cs-settings-dlg="1"],div[role="dialog"][aria-label*="Settings" i],div[role="dialog"][aria-label*="设置"]';
 const CLK_SYNC = `${TOGGLE_SEL},${ROW_SB},${ROW_PP},${PROJ_HDR},.${PP}proj-btn,${SET_SEL}`;
-const AUX_BTN = T('toggle-aux-sidebar'), AUX_SP = T('aux-pane-split');
+const AUX_BTN = T('toggle-aux-sidebar'), AUX_SP = T('aux-pane-split'), AUX_EXCL = `${SP_BODY},${AUX_SP},${T('overview-panel')}`;
 const WS_ATTRS =['data-project-id', `${SS}drop-id`, `${SS}id`, 'data-workspace-id', 'data-path'];
 const TIME_RE = /^(?:刚刚|今天|昨天|now|just\s*now|today|yesterday|\d+\s*(?:s(?:ecs?|econds?)?|m(?:ins?|inutes?|os?)?|hrs?|hours?|days?|wks?|weeks?|months?|yrs?|years?|h|d|w|y|秒|分钟?|小时|天|周|星期|个月|月|年)(?:\s*(?:ago|前))?)$/i, RM_RE = /^(?:standard|ultra)$/;
 const TRANK ={none:0, unread:1, waiting:2, running:3, error:4};
@@ -91,12 +91,12 @@ let lDirty = true, pDirty = true, eng = null, wid = 1, rSig = '', pKey = '', pCs
 let rBox = null, mPill = null, mList = null, lRow = null, mRaf = 0, pRaf = 0, tipT = 0;
 let tipEl = null, tipTxt = null, tipAnc = null, tipM = '', tipSv = null, hiEl = null;
 let obsTb = null, hObs = null, tObs = null, lRo = null, lObs = null, oList = null, bObs = null;
-let wExp=true,mColAt=0,keepA=false,foldCool=0,unsubSt=null,subSt=null,lastSbRef=null,lastSpRef=null,lastSbOpen=null,lastKdEv=null;
+let wExp=true,mColAt=0,keepA=false,foldCool=0,unsubSt=null,subSt=null,lastSbRef=null,lastSpRef=null,lastSp2Ref=null,lastSbOpen=null,lastKdEv=null;
 const Tms={},mCar=new Map(),mAv=new Map(),slots=new Map(),ovMem=new Map(),pIds=new Set();
 const repSp=new Set(),mRows=new Set(),mTms=new Set(),rowIds=new WeakMap(),slotTid=new WeakMap(),lsns=[];
 const brOf=n=>n?.getBoundingClientRect?.()||null,raf=fn=>(isFn(root.requestAnimationFrame)?root.requestAnimationFrame(fn):0),pn=n=>n?.parentNode||null;
 const kitOf=()=>root.__agPrismBorealisKitEngine||null,de=()=>doc?.documentElement;
-const gL=()=>qs(doc,LIST_SEL),gTb=()=>qs(doc,TOGGLE_SEL),gSb=()=>qs(doc,SB_ROOT)||doc;
+const gL=()=>qs(doc,LIST_SEL),gTb=()=>{for(const b of qsa(doc,TOGGLE_SEL))if(!cl(b,AUX_EXCL))return b;return null;},gSb=()=>qs(doc,SB_ROOT)||doc;
 const vw=()=>Number(root.innerWidth||de()?.clientWidth||0),isB=v=>typeof v==='boolean';
 const getSt=()=>{const s=mods.userProfile?.getCachedStore?.(doc);return isFn(s?.getState)?s:null;};
 const getSb=s=>ok(()=>s?.getState?.()?.sideBar)||null;
@@ -107,7 +107,7 @@ const setKeep=on=>{const h=de(),nx=!!on;if(!h||nx===keepA)return;keepA=nx;if(nx)
 const dispSb=open=>{const st=getSt();if(!isFn(st?.dispatch))return false;ok(()=>st.dispatch({type:SB_ACT,payload:!!open}));return true;};
 const isHome=()=>g1(de(),BR_HOME),isRed=()=>isRedDoc(de(),deadF,sus,isSuspFn);
 const isNatMo=isFn(root.MutationObserver)&&/\[native code\]/.test(S(root.MutationObserver));
-const isColNow=kp=>{const h=de();return!!(h&&(g1(h,CS_COL)||(!kp&&gf(gTb(),AEXP))));};
+const isColNow=kp=>{const h=de();if(!h)return false;if(g1(h,CS_COL))return true;if(kp)return false;const sb=getSb(getSt());if(isB(sb?.isOpen)&&!isAuxMutex())return !sb.isOpen;return gf(gTb(),AEXP);};
 const mkObs=(el,o,fn)=>(isFn(root.MutationObserver)&&el?ok(()=>{const x=new root.MutationObserver(fn);x.observe(el,o);return x;}):null);
 const hideSp=el=>{if(!el)return;s1(el,REP_SP,1);sp(el,'display','none','important');repSp.add(el);};
 const setT=(k,fn,ms,f)=>{if(deadF||(!f&&Tms[k]))return;if(Tms[k])root.clearTimeout?.(Tms[k]);if(!isFn(root.setTimeout)){Tms[k]=0;fn();return;}let dn=0;const id=root.setTimeout(()=>{dn=1;Tms[k]=0;if(!deadF)fn();},ms);Tms[k]=dn?0:id;};
@@ -491,12 +491,12 @@ const bindStore=()=>{
 const st=getSt();if(!st||!isFn(st.subscribe)||(unsubSt&&subSt===st))return;
 if(unsubSt){ok(unsubSt);unsubSt=subSt=null;}
 const init=ok(()=>st.getState?.())||null;
-lastSbRef=init?.sideBar||null;lastSpRef=init?.sidePanel||null;lastSbOpen=isB(lastSbRef?.isOpen)?lastSbRef.isOpen:null;subSt=st;
+lastSbRef=init?.sideBar||null;lastSpRef=init?.sidePanel||null;lastSp2Ref=init?.sidePanelV2||null;lastSbOpen=isB(lastSbRef?.isOpen)?lastSbRef.isOpen:null;subSt=st;
 unsubSt=ok(()=>st.subscribe(()=>{
 if(deadF)return;
-const cur=ok(()=>st.getState?.())||null,sb=cur?.sideBar||null,sp0=cur?.sidePanel||null;
-if(sb===lastSbRef&&sp0===lastSpRef)return;
-const spChg=sp0!==lastSpRef;lastSbRef=sb;lastSpRef=sp0;
+const cur=ok(()=>st.getState?.())||null,sb=cur?.sideBar||null,sp0=cur?.sidePanel||null,sp2=cur?.sidePanelV2||null;
+if(sb===lastSbRef&&sp0===lastSpRef&&sp2===lastSp2Ref)return;
+const spChg=sp0!==lastSpRef||sp2!==lastSp2Ref;lastSbRef=sb;lastSpRef=sp0;lastSp2Ref=sp2;
 const op=isB(sb?.isOpen)?sb.isOpen:null,prev=lastSbOpen;lastSbOpen=op;
 if(prev===true&&op===false&&sb?.wasAutoClosed!==true){
 const now=nowMs();
@@ -532,7 +532,7 @@ addL(doc,'pointerout',e=>{if(tipAnc&&(!e.relatedTarget||!tipAnc.contains?.(e.rel
 addL(doc,'pointerdown',()=>{if(tipAnc)hideTip();},true);
 addL(doc,'click',e=>{
 const tbHit=cl(e.target,TOGGLE_SEL);
-if(tbHit&&!cl(tbHit,SP_BODY)){if(!interceptMutex(e))flipM();}
+if(tbHit&&!cl(tbHit,AUX_EXCL)){if(!interceptMutex(e))flipM();}
 if(cl(e.target,CLK_SYNC)){lDirty=pDirty=true;schedSync(18);}
 },true);
 const onKd=e=>{
@@ -571,7 +571,7 @@ for(const r of[mRaf,pRaf])if(r)root.cancelAnimationFrame?.(r);mRaf=pRaf=0;
 if(hiEl){ra(hiEl,WS_HI);hiEl=null;}
 for(const o of[hObs,tObs,bObs])off(o);hObs=tObs=obsTb=bObs=null;detachL();
 for(const[t,ev,fn,cap]of lsns)ok(()=>t.removeEventListener?.(ev,fn,cap));
-lsns.length=0;ok(unsubSt);unsubSt=subSt=lastSbRef=lastSpRef=lastSbOpen=lastKdEv=null;
+lsns.length=0;ok(unsubSt);unsubSt=subSt=lastSbRef=lastSpRef=lastSp2Ref=lastSbOpen=lastKdEv=null;
 ok(()=>eng?.destroy?.());eng=null;
 if(keepA||g1(de(),KEEP_A)){ra(de(),KEEP_A);sp(de(),KEEP_W,null);}keepA=false;
 ra(de(),COL_A);ra(mList,M_RDY);for(const n of[mPill,rBox,tipEl])rm(n);

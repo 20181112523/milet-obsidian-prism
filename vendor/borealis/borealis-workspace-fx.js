@@ -4,7 +4,8 @@ if (!root) return;
 const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
 const SVG_NS = 'http://www.w3.org/2000/svg', OW = 'data-ag-prism-theme-pack-owned';
 const SPR = 'cubic-bezier(0.22, 1.04, 0.36, 1)', FST = 'cubic-bezier(0.31, 0.94, 0.34, 1)';
-const FB_SPIN = '[data-testid="status-loading-spinner"],[data-testid="status-task-running"],[data-testid="task-running-spinner"],.animate-spin';
+const FB_SPIN = '[data-testid="status-loading-spinner"],.animate-spin';
+const BG_EXCL = '[data-testid="background-task-row"],[data-testid="running-items-tasks"]';
 const SH_SEL = '[data-ag-br-status-replaced="1"],[data-ag-br-swarm-hidden-native="1"],[data-ag-br-orig-icon-hidden="1"]';
 const CV_SEL = '[data-testid="conversation-view"]', BOX_SEL = '[data-testid="agent-input-box"],[data-testid="subagent-tab-composer"],#antigravity\\.agentSidePanelInputBox';
 const OVERLAY_IGN_SEL = '#ag-prism-pulse-bar,[data-ag-prism-pulse-bar],#ag-prism-pe-root,.ag-br-mp-pop,.ag-br-mp-portal,.ag-br-qs-popover,[data-ag-prism-owned="1"],[data-ag-prism-theme-pack-owned="1"],[data-testid="model-selector-trigger"],[role="menu"],[role="listbox"]';
@@ -185,12 +186,13 @@ lBloom = now;
 try { mods.homeSurge?.playReturnBloom?.(ga(doc?.documentElement, 'data-ag-borealis-preset') || 'terracotta'); } catch {}
 }
 function isSubRun(n) {
-if (!n || n.isConnected === false) return false;
+if (!n || n.isConnected === false || String(n.tagName || '').toLowerCase() === 'svg') return false;
+if (ga(n, 'data-testid') === 'conversation-pill-icon-subagent' || n.matches?.(`${BG_EXCL},[data-testid="running-row"]`) || clOf(n, BG_EXCL)) return false;
 if (ga(n, 'data-ag-sub-running') === '1' || ga(n, 'aria-busy') === 'true' || ga(n, 'data-running') === 'true' || ga(n, 'data-state') === 'running') return true;
-if (Array.from(qa(n, '.ag-br-status-slot[data-state="thinking"],.ag-br-status-slot[data-state="task"],.ag-br-status-slot[data-state="tool"],[data-ag-br-status="thinking"],[data-ag-br-status="task"],[data-ag-br-status="tool"]')).some((el) => !clOf(el, '[data-testid="background-task-row"]'))) return true;
-if (mods.swarmGlyphs?.hasLiveNativeSpinner && (!n.matches?.('[data-testid="subagent-tab-content"]') || !qs(n, '[data-testid="background-task-row"]'))) return mods.swarmGlyphs.hasLiveNativeSpinner(n);
+if (Array.from(qa(n, '.ag-br-status-slot[data-state="thinking"],.ag-br-status-slot[data-state="tool"],[data-ag-br-status="thinking"],[data-ag-br-status="tool"]')).some((el) => !clOf(el, BG_EXCL))) return true;
+if (mods.swarmGlyphs?.hasLiveNativeSpinner && (!n.matches?.('[data-testid="subagent-tab-content"]') || !qs(n, BG_EXCL))) return mods.swarmGlyphs.hasLiveNativeSpinner(n);
 if (typeof n.querySelector === 'function' && !qs(n, FB_SPIN)) return false;
-return Array.from(qa(n, FB_SPIN)).some((sp) => !isDead(sp) && !sp.hidden && !clOf(sp, `[${OW}="1"],[data-testid="background-task-row"]`) && (sp.style?.display !== 'none' || sp.matches?.(SH_SEL) || clOf(sp, SH_SEL)));
+return Array.from(qa(n, FB_SPIN)).some((sp) => !isDead(sp) && !sp.hidden && !clOf(sp, `[${OW}="1"],${BG_EXCL}`) && (sp.style?.display !== 'none' || sp.matches?.(SH_SEL) || clOf(sp, SH_SEL)));
 }
 function swarmStats(cEl) {
 if (!doc?.querySelectorAll) return { v: false, a: 0, t: 0 };
@@ -198,8 +200,8 @@ const ns = qa(doc, '[data-testid="subagent-node"],[data-ag-br-swarm-glyph="1"],[
 let a = 0;
 for (let i = 0; i < ns.length; i += 1) {
 const n = ns[i];
-if (!n || seen.has(n)) continue;
-if (n.matches?.('[data-testid="background-task-row"],[data-testid="running-row"]') || clOf(n, '[data-testid="background-task-row"]')) continue;
+if (!n || seen.has(n) || String(n.tagName || '').toLowerCase() === 'svg') continue;
+if (ga(n, 'data-testid') === 'conversation-pill-icon-subagent' || n.matches?.(`${BG_EXCL},[data-testid="running-row"]`) || clOf(n, BG_EXCL)) continue;
 seen.add(n);
 if (isSubRun(n)) a += 1;
 }
@@ -207,19 +209,22 @@ const sc = cEl || qs(doc, CV_SEL), idle = qs(sc, '[data-testid="idle-status-text
 const m = idle ? String(idle.textContent || '').match(/(\d+)\s+subagents?\s+running|(\d+)\s*\u4e2a\u5b50(?:\u4ee3\u7406|\u667a\u80fd\u4f53)/i) : null;
 const fa = m ? Number(m[1] || m[2]) || 0 : 0;
 if (fa > a) a = fa;
-let fbCnt = 0;
-try {
-  const fb = root.__agPrismHostEnhancer?.getActiveFiberSubagents?.(doc) || root.__agPrismHostEnhancer?._activeFiberSubagents;
-  if (fb && typeof fb.activeCount === 'number' && fb.activeCount > 0) fbCnt = fb.activeCount;
-} catch {}
-let rdxA = 0, rdxT = 0;
+let rdxA = 0, rdxT = 0, hasRdx = false;
 try {
   const rdx = mods.userProfile?.getSwarmLiveStats?.(doc);
   if (rdx && typeof rdx === 'object') {
+    hasRdx = Boolean(rdx.hasStore);
     rdxA = Number(rdx.activeCount) || (rdx.hasRunning ? 1 : 0);
     rdxT = Math.max(Number(rdx.totalCount) || 0, rdxA);
   }
 } catch {}
+let fbCnt = 0;
+if (!hasRdx) {
+  try {
+    const fb = root.__agPrismHostEnhancer?.getActiveFiberSubagents?.(doc) || root.__agPrismHostEnhancer?._activeFiberSubagents;
+    if (fb && typeof fb.activeCount === 'number' && fb.activeCount > 0) fbCnt = fb.activeCount;
+  } catch {}
+}
 if (fbCnt > a) a = fbCnt;
 if (rdxA > a) a = rdxA;
 const hasTrig = Boolean(qs(sc, 'button[aria-label*="Swarm" i], a[href*="swarm"], button[title="Swarm"]') || qs(doc, 'button[title="Swarm"]'));

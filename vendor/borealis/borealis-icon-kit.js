@@ -8,7 +8,7 @@ const KIT_SVG = 'data-ag-br-kit-svg', ICON_WRAP = 'data-ag-br-icon-wrap', AL = '
 const NSH = 'data-ag-br-native-send-hidden', SAV = 'data-ag-br-settings-avatar';
 const T = (s) => `[data-testid="${s}"]`, Ts = (...a) => a.map(T).join(',');
 const BRAND_SEL = Ts('app-logo-menu-trigger', 'app-icon-new-conversation-button');
-const TOGGLE_SEL = Ts('sidebar-toggle', 'toggle-sidebar-button'), SET_SEL = Ts('settings-button', 'open-settings-button');
+const TOGGLE_SEL = Ts('sidebar-toggle', 'toggle-sidebar-button'), SET_SEL = Ts('settings-button', 'open-settings-button'), AUX_SB_EXCL = '[data-side-panel-body],[data-testid="aux-pane-split"],[data-testid="overview-panel"]';
 const EXCLUDED_HOST_SEL = `${Ts('app-logo-menu-trigger', 'borealis-action-orb', 'send-button', 'input-cancel-button', 'stop-button')},.ag-br-orb-btn,.ag-br-orb-slot,.ag-br-action-orb-slot,.ag-br-orb-wrap,[${NSH}="1"],[${SAV}="1"],[data-ag-br-settings-profile="1"],.ag-br-acc-hero,.ag-pe-ear,.ag-br-qs-popover,[${OWNED}="1"]`;
 const p = 'p', c = 'c', r = 'r', l = 'l';
 const REST_PLATE_OV = { sidebar: [['r', 4.2, 5.2, 5, 13.6, 2.2]], 'folder-arrow': [0], filter: [0], bolt: [0], sparkle: [0], 'prism-gem': [0], 'ask-bubble': [0], copy: [0], mic: [0], 'git-branch': [0, 1, 2], sliders: [1, 2], share: [0, 1, 2], settings: [['c', 12, 12, 6]] };
@@ -254,6 +254,7 @@ for (const spec of STATIC_SPECS) {
 if (!ok(() => raw.matches?.(spec[0]))) continue;
 const tag = String(raw.tagName || '').toUpperCase();
 const host = !(spec[4] || 0) && tag !== 'BUTTON' && tag !== 'A' && tag !== 'SPAN' && qs(raw, 'button') ? qs(raw, 'button') : raw;
+if (spec[2] === 'sidebar' && cl(host, AUX_SB_EXCL)) { if (mIcons.has(host)) unmountHost(host); break; }
 if (host !== raw && isFresh(host)) break;
 mountOnHost(host, spec[1], spec[2], spec[3], spec[4]);
 break;

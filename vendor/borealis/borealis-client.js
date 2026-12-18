@@ -55,7 +55,7 @@ return MOTIONS.has(bm) ? bm : 'ultra';
 const emitMotionEv = (doc, tier) => emitEv(doc, 'ag-br:motion-change', { motionLevel: tier, effectiveMotion: tier, off: tier === 'off' });
 const isRed = () => suspended || motionOff;
 const isSusp = (doc) => motionOff || isMotionAttrOff(doc) || Boolean(doc?.hidden) || ga(de(doc), 'data-ag-cs-win-blur') === '1';
-const LIVE_RUN_SEL = '[data-ag-br-thinking-live="1"],[data-ag-cs-thought-streaming="1"],[data-op-thought-state="streaming"],[data-ag-cs-spark-streaming="1"],[data-testid="input-cancel-button"],[data-streaming="true"],[data-testid="running-row"],[data-ag-br-status="running"]';
+const LIVE_RUN_SEL = '[data-ag-br-thinking-live="1"],[data-ag-cs-thought-streaming="1"],[data-op-thought-state="streaming"],[data-ag-cs-spark-streaming="1"],[data-testid="input-cancel-button"],[data-streaming="true"],[data-ag-br-status="running"]';
 const isLiveRun = (doc) => Boolean(actionOrb?.hasActive?.() || qsOf(doc, LIVE_RUN_SEL) || root.__agPrismBorealisModules?.userProfile?.getSwarmLiveStats?.(doc)?.hasRunning);
 const effRun = (doc) => (dbgRun !== null ? dbgRun : isLiveRun(doc));
 const syncLivingRun = (doc, force) => {

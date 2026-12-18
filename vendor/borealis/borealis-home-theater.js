@@ -309,7 +309,7 @@ if(ui.wsBar&&ui.wsBar!==wsBar)ra(ui.wsBar,A_WS);
 if(wsBar){nSh.delete(wsBar);setIf(wsBar,A_WS);ui.wsBar=wsBar;}else ui.wsBar=null;
 ui.shells=syncAttrSet(ui.shells,nSh,A_SH);
 const list=qs(doc,T('conversation-list-sidebar')),nav=qs(doc,T('sidebar-navigation-items')),m=(el,s)=>Boolean(el?.matches?.(s)),g=(el,s)=>Boolean(m(el,s)||el?.closest?.(s)),skip=(el)=>!el||g(el,RAIL_KEEP_SEL)||g(el,RIGHT_GUARD_SEL)||has(list,el)||has(nav,el)||has(homeEl,el),addH=(el)=>{if(el&&!g(el,RAIL_KEEP_SEL)&&!g(el,RIGHT_GUARD_SEL))nHd.add(el);};
-const brand=qs(doc,Ts('app-logo-menu-trigger','app-icon-new-conversation-button')),toggle=qs(doc,Ts('sidebar-toggle','toggle-sidebar-button'));
+const brand=qs(doc,Ts('app-logo-menu-trigger','app-icon-new-conversation-button')),toggle=Array.from(qsa(doc,Ts('sidebar-toggle','toggle-sidebar-button'))).find((b)=>!b.closest?.('[data-side-panel-body],[data-testid="aux-pane-split"],[data-testid="overview-panel"]'))||null;
 let topRow=null,lca=par(toggle||brand);if(brand&&toggle)while(lca&&lca!==doc.body&&lca!==doc.documentElement&&!has(lca,brand))lca=par(lca);
 if(lca&&lca!==doc.body&&lca!==doc.documentElement){
 if(!qs(lca,RIGHT_GUARD_SEL)&&!m(lca,`${T('sidebar-split')},.agy-home`)){

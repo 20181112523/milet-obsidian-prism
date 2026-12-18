@@ -3118,3 +3118,323 @@ test('Stage 2 Ed25519 DLC + repo-meta dev-local persistence & fail-closed bounda
   }
 });
 
+test('R43 hotfix regression locks: aux-pane sidebar-toggle collision immunity & complete Swarm background-task purge', () => {
+  const mkNode = (tag, attrs = {}) => {
+    const map = new Map(Object.entries(attrs).map(([k, v]) => [k, String(v)]));
+    const node = {
+      tagName: String(tag).toUpperCase(),
+      nodeType: 1,
+      isConnected: true,
+      hidden: false,
+      children: [],
+      childNodes: [],
+      parentElement: null,
+      parentNode: null,
+      textContent: '',
+      className: attrs.class || '',
+      style: {
+        _m: new Map(),
+        setProperty(k, v) { this._m.set(k, String(v)); this[k] = String(v); },
+        removeProperty(k) { this._m.delete(k); delete this[k]; },
+      },
+      classList: {
+        contains: (c) => String(node.className || '').split(/\s+/).includes(c),
+        add: (c) => { const s = new Set(String(node.className || '').split(/\s+/).filter(Boolean)); s.add(c); node.className = [...s].join(' '); },
+        remove: (c) => { node.className = String(node.className || '').split(/\s+/).filter((x) => x && x !== c).join(' '); },
+      },
+      getAttribute: (k) => (map.has(k) ? map.get(k) : null),
+      hasAttribute: (k) => map.has(k),
+      setAttribute: (k, v) => { map.set(k, String(v)); if (k === 'class') node.className = String(v); },
+      removeAttribute: (k) => { map.delete(k); },
+      appendChild(ch) { ch.parentElement = node; ch.parentNode = node; node.children.push(ch); node.childNodes.push(ch); return ch; },
+      insertBefore(ch, ref) {
+        ch.parentElement = node; ch.parentNode = node;
+        const i = node.children.indexOf(ref);
+        if (i >= 0) { node.children.splice(i, 0, ch); node.childNodes.splice(i, 0, ch); }
+        else { node.children.push(ch); node.childNodes.push(ch); }
+        return ch;
+      },
+      removeChild(ch) {
+        const i = node.children.indexOf(ch); if (i >= 0) node.children.splice(i, 1);
+        const j = node.childNodes.indexOf(ch); if (j >= 0) node.childNodes.splice(j, 1);
+        ch.parentElement = null; ch.parentNode = null;
+      },
+      remove() { if (node.parentNode?.removeChild) node.parentNode.removeChild(node); },
+      get firstChild() { return node.children[0] || null; },
+      get lastElementChild() { return node.children[node.children.length - 1] || null; },
+      contains(other) { for (let c = other; c; c = c.parentNode) if (c === node) return true; return false; },
+      addEventListener() {},
+      removeEventListener() {},
+      matches(sel) {
+        return String(sel || '').split(',').map((s) => s.trim()).filter(Boolean).some((part) => {
+          if (part.includes('>')) {
+            const segs = part.split('>').map((s) => s.trim()).filter(Boolean);
+            if (!node.matches(segs[segs.length - 1])) return false;
+            let cur = node.parentElement;
+            for (let idx = segs.length - 2; idx >= 0; idx -= 1) {
+              if (!cur || !cur.matches(segs[idx])) return false;
+              cur = cur.parentElement;
+            }
+            return true;
+          }
+          if (part.includes(' ')) {
+            const segs = part.split(/\s+/).filter(Boolean);
+            const last = segs[segs.length - 1];
+            if (!node.matches(last)) return false;
+            let cur = node.parentElement;
+            for (let idx = segs.length - 2; idx >= 0; idx -= 1) {
+              while (cur && !cur.matches(segs[idx])) cur = cur.parentElement;
+              if (!cur) return false;
+              cur = cur.parentElement;
+            }
+            return true;
+          }
+          let rem = part;
+          const tagM = rem.match(/^([a-z0-9-]+)(?=[.#\[]|$)/i);
+          if (tagM) { if (node.tagName !== tagM[1].toUpperCase()) return false; rem = rem.slice(tagM[0].length); }
+          const idM = rem.match(/#([a-z0-9_-]+)/i);
+          if (idM && node.getAttribute('id') !== idM[1]) return false;
+          const clsRe = /\.([a-z0-9_-]+)/gi;
+          let m;
+          while ((m = clsRe.exec(rem))) if (!node.classList.contains(m[1])) return false;
+          const attrRe = /\[([^\]=*~^$|]+)(?:([*~^$|]?=)"([^"]*)"(?:\s+([iI]))?)?\]/g;
+          while ((m = attrRe.exec(rem))) {
+            const [, k, op, val, fl] = m;
+            if (!op) { if (!node.hasAttribute(k)) return false; }
+            else {
+              let actual = node.getAttribute(k);
+              if (actual == null) return false;
+              let exp = val;
+              if (fl) { actual = actual.toLowerCase(); exp = exp.toLowerCase(); }
+              if (op === '=') { if (actual !== exp) return false; }
+              else if (op === '*=') { if (!actual.includes(exp)) return false; }
+              else if (op === '^=') { if (!actual.startsWith(exp)) return false; }
+              else if (op === '$=') { if (!actual.endsWith(exp)) return false; }
+              else return false;
+            }
+          }
+          return true;
+        });
+      },
+      closest(sel) { for (let c = node; c; c = c.parentElement) if (c.matches?.(sel)) return c; return null; },
+      querySelectorAll(sel) {
+        const out = [];
+        const walk = (n) => {
+          for (const ch of n.children || []) {
+            if (ch.matches?.(sel)) out.push(ch);
+            walk(ch);
+          }
+        };
+        walk(node);
+        return out;
+      },
+      querySelector(sel) { return node.querySelectorAll(sel)[0] || null; },
+    };
+    return node;
+  };
+
+  // --- Bug 1: right-pane TOC [data-testid="sidebar-toggle"][aria-expanded="false"] BEFORE real left toggle ---
+  const html1 = mkNode('html');
+  const body1 = mkNode('div');
+  const sbSplit = mkNode('div', { 'data-testid': 'sidebar-split' });
+  const auxSplit = mkNode('div', { 'data-testid': 'aux-pane-split' });
+  const sidePanelBody = mkNode('div', { 'data-side-panel-body': 'true' });
+  const innerTocToggle = mkNode('button', { 'data-testid': 'sidebar-toggle', 'aria-expanded': 'false' });
+  innerTocToggle.appendChild(mkNode('svg'));
+  sidePanelBody.appendChild(innerTocToggle);
+  auxSplit.appendChild(sidePanelBody);
+  sbSplit.appendChild(auxSplit);
+  const outerShell = mkNode('div', { class: 'agy-inset-shell' });
+  const realLeftToggle = mkNode('button', { 'data-testid': 'sidebar-toggle', 'aria-expanded': 'true' });
+  realLeftToggle.appendChild(mkNode('svg'));
+  outerShell.appendChild(realLeftToggle);
+  body1.appendChild(sbSplit);
+  body1.appendChild(outerShell);
+
+  let mockSbOpen = true;
+  let storeSub = null;
+  const mockStore = {
+    getState: () => ({ sideBar: { isOpen: mockSbOpen }, sidePanel: null, sidePanelV2: { open: true } }),
+    subscribe: (fn) => { storeSub = fn; return () => { storeSub = null; }; },
+    dispatch() {},
+  };
+  const doc1 = {
+    documentElement: html1,
+    body: body1,
+    createElement: (t) => mkNode(t),
+    createElementNS: (_n, t) => mkNode(t),
+    querySelectorAll: (s) => body1.querySelectorAll(s),
+    querySelector: (s) => body1.querySelector(s),
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  const win1 = {
+    innerWidth: 1920,
+    document: doc1,
+    __agPrismBorealisModules: { userProfile: { getCachedStore: () => mockStore } },
+    addEventListener() {},
+    removeEventListener() {},
+    setTimeout,
+    clearTimeout,
+  };
+  const ctx1 = vm.createContext({ window: win1, globalThis: win1, document: doc1, Object, Array, Set, Map, WeakMap, String, Number, Boolean, Math, Date, RegExp, Promise, setTimeout, clearTimeout });
+  ctx1.globalThis = win1;
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-icons-status.js'), 'utf8'), ctx1);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-icon-kit.js'), 'utf8'), ctx1);
+
+  const st1 = win1.__agPrismBorealisModules.createIconsStatusController(doc1, { isSuspended: () => false });
+  st1.sync('dark', false);
+  assert.equal(html1.getAttribute('data-ag-borealis-sidebar-collapsed'), null, 'Opening right-pane doc with inner sidebar-toggle[aria-expanded=false] must NOT collapse left sidebar at 1920px');
+  assert.equal(st1.getDebugState().isCollapsed, false);
+  assert.equal(typeof storeSub, 'function', 'bindStore must subscribe to Redux store');
+
+  // Also test pure DOM fallback (no Redux store): gTb() must skip sidePanelBody and read outer realLeftToggle
+  win1.__agPrismBorealisModules.userProfile = { getCachedStore: () => null };
+  st1.sync('dark', false);
+  assert.equal(html1.getAttribute('data-ag-borealis-sidebar-collapsed'), null, 'DOM fallback gTb() must ignore inner aux sidebar-toggle');
+  realLeftToggle.setAttribute('aria-expanded', 'false');
+  st1.sync('dark', false);
+  assert.equal(html1.getAttribute('data-ag-borealis-sidebar-collapsed'), '1', 'Collapsing outer left sidebar-toggle must still collapse rail');
+  st1.destroy();
+
+  // Icon-kit must NOT overwrite right-pane inner TOC sidebar-toggle, while still upgrading real outer sidebar-toggle
+  const ik1 = win1.__agPrismBorealisModules.createIconKitController(doc1);
+  ik1.sync('dark');
+  assert.equal(innerTocToggle.getAttribute('data-ag-br-icon-swapped'), null, 'icon-kit must leave right-pane TOC sidebar-toggle native');
+  assert.equal(realLeftToggle.getAttribute('data-ag-br-icon-swapped'), '1', 'icon-kit must upgrade outer left sidebar-toggle');
+  ik1.destroy();
+
+  // --- Bug 2: complete Swarm background-task purge across Redux, swarm-glyphs, workspace-fx & session-masthead ---
+  const html2 = mkNode('html');
+  const body2 = mkNode('div');
+  const titlebar = mkNode('div', { 'data-testid': 'pane-titlebar-toolbar' });
+  const convView = mkNode('div', { 'data-testid': 'conversation-view' });
+  const vp = mkNode('div', { 'data-testid': 'autoscroll-viewport' });
+  const inn = mkNode('div');
+  vp.appendChild(inn);
+  convView.appendChild(vp);
+  // Leak vectors inside conversation-view & side-panel:
+  const pillSvg = mkNode('svg', { 'data-testid': 'conversation-pill-icon-subagent' });
+  const zhBgBtn = mkNode('button', { 'aria-expanded': 'false' }); zhBgBtn.textContent = '已启动后台任务 npm run dev';
+  const enBgBtn = mkNode('button', { 'aria-expanded': 'false' }); enBgBtn.textContent = 'Started background task dev-server';
+  const zhTimerBtn = mkNode('button', { 'aria-expanded': 'false' }); zhTimerBtn.textContent = '启动了定时任务 heartbeat';
+  const bgTaskWrap = mkNode('div', { 'data-testid': 'running-items-tasks' });
+  const bgRow = mkNode('div', { 'data-testid': 'background-task-row' });
+  bgRow.appendChild(mkNode('svg', { 'data-testid': 'status-task-running' }));
+  bgTaskWrap.appendChild(bgRow);
+  const subNodeWithOnlyTaskIcon = mkNode('div', { 'data-testid': 'subagent-node' });
+  subNodeWithOnlyTaskIcon.appendChild(mkNode('svg', { 'data-testid': 'status-task-running' }));
+  [pillSvg, zhBgBtn, enBgBtn, zhTimerBtn, bgTaskWrap, subNodeWithOnlyTaskIcon].forEach((n) => convView.appendChild(n));
+  const spb2 = mkNode('div', { 'data-side-panel-body': 'true' });
+  const spBg = mkNode('div', { 'data-testid': 'background-task-row' });
+  spBg.appendChild(mkNode('svg', { 'data-testid': 'status-task-running' }));
+  spb2.appendChild(spBg);
+  body2.appendChild(titlebar);
+  body2.appendChild(convView);
+  body2.appendChild(spb2);
+
+  let mockState2 = {
+    conversation: { convoState: { cascadeId: 'conv-main' } },
+    trajectorySummaries: {
+      indexes: {
+        active: { 'conv-main': true, 'child-bg-only': true, 'child-killed': true },
+        byParent: { 'conv-main': { 'child-bg-only': true, 'child-killed': true } },
+        activeSubagentsByParent: { 'conv-main': { 'child-bg-only': true, 'child-killed': true } },
+      },
+      summaries: {
+        'conv-main': { status: 3, notFullyIdle: true, backgroundTaskCount: 1, hasRunningSubagents: false, hasActiveChildren: true },
+        'child-bg-only': { status: 3, notFullyIdle: true, backgroundTaskCount: 2, waitingSteps: 0, hasRunningSubagents: false, hasActiveChildren: false },
+        'child-killed': { status: 2, killed: true, notFullyIdle: true },
+      },
+    },
+  };
+  const reduxStore2 = { getState: () => mockState2 };
+  // Attach Redux store on conversation-view fiber so getCachedStore finds it
+  convView.__reactFiber$test = { memoizedProps: { store: reduxStore2 } };
+
+  const doc2 = {
+    documentElement: html2,
+    body: body2,
+    hidden: false,
+    createElement: (t) => mkNode(t),
+    createElementNS: (_n, t) => mkNode(t),
+    querySelectorAll: (s) => body2.querySelectorAll(s),
+    querySelector: (s) => body2.querySelector(s),
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  const win2 = {
+    document: doc2,
+    __agPrismBorealisModules: {},
+    // Simulate a coarse stale fiber count that must NOT override authoritative Redux store
+    __agPrismHostEnhancer: { getActiveFiberSubagents: () => ({ activeCount: 2, activeRootIds: ['conv-other'], hasActive: true }) },
+    addEventListener() {},
+    removeEventListener() {},
+    setTimeout,
+    clearTimeout,
+  };
+  const ctx2 = vm.createContext({ window: win2, globalThis: win2, document: doc2, Object, Array, Set, Map, WeakMap, WeakSet, String, Number, Boolean, Math, Date, RegExp, setTimeout, clearTimeout });
+  ctx2.globalThis = win2;
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-user-profile.js'), 'utf8'), ctx2);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-swarm-glyphs.js'), 'utf8'), ctx2);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-workspace-fx.js'), 'utf8'), ctx2);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-session-masthead.js'), 'utf8'), ctx2);
+
+  const up = win2.__agPrismBorealisModules.userProfile;
+  const sg = win2.__agPrismBorealisModules.swarmGlyphs;
+
+  // 2a) Redux getSwarmLiveStats purges bgOnly & killed even when present in idx.active & activeSubagentsByParent
+  const rdx0 = up.getSwarmLiveStats(doc2);
+  assert.equal(rdx0.hasStore, true);
+  assert.equal(rdx0.activeCount, 0, 'bgOnly & killed children must yield activeCount === 0');
+  assert.equal(rdx0.hasRunning, false);
+
+  // 2b) swarm-glyphs rejects <svg>, conversation-pill-icon-subagent, zh/en background tasks, timers, and status-task-running
+  assert.equal(sg.isSubagentLaunchRow(pillSvg), false, '<svg conversation-pill-icon-subagent> must never match');
+  assert.equal(sg.isSubagentLaunchRow(zhBgBtn), false, 'Chinese background task row must never match');
+  assert.equal(sg.isSubagentLaunchRow(enBgBtn), false, 'English background task row must never match');
+  assert.equal(sg.isSubagentLaunchRow(zhTimerBtn), false, 'Chinese timer task row must never match');
+  assert.equal(sg.isSubagentLaunchRow(bgRow), false, 'background-task-row must never match');
+  assert.equal(sg.hasLiveNativeSpinner(subNodeWithOnlyTaskIcon), false, 'status-task-running must NOT count as Swarm running spinner');
+
+  // 2c) Masthead & topbar Swarm pill both report standby (0 active) under background tasks + coarse stale fiber
+  const wfx2 = win2.__agPrismBorealisModules.createWorkspaceFxController({ isSuspended: () => true });
+  const mh2 = win2.__agPrismBorealisModules.createSessionMastheadController(doc2, { isSuspended: () => true });
+  try {
+    mh2.sync('dark', true);
+    wfx2.sync();
+    assert.equal(pillSvg.getAttribute('data-ag-br-swarm-glyph'), null, 'conversation-pill-icon-subagent SVG must NEVER get data-ag-br-swarm-glyph');
+    assert.equal(zhBgBtn.getAttribute('data-ag-br-swarm-glyph'), null, 'Chinese background task row must NEVER get Swarm glyph');
+    const mhSwBtn = convView.querySelector('.v4-masthead-bean.is-swarm');
+    assert.equal(mhSwBtn?.getAttribute('data-active'), 'false', 'Masthead Swarm bean must stay standby under background tasks');
+    const tbPill0 = titlebar.querySelector('[data-testid="borealis-topbar-swarm-pill"]');
+    assert.ok(!tbPill0 || tbPill0.getAttribute('data-standby') === 'true', 'Topbar Swarm pill must stay standby (0 active) under background tasks');
+
+    // 2d) Real running subagent DOES activate Swarm cleanly
+    mockState2.trajectorySummaries.indexes.byParent['conv-main']['child-real'] = true;
+    mockState2.trajectorySummaries.indexes.activeSubagentsByParent['conv-main']['child-real'] = true;
+    mockState2.trajectorySummaries.summaries['child-real'] = { status: 2, notFullyIdle: true, backgroundTaskCount: 1 };
+    const rdx1 = up.getSwarmLiveStats(doc2);
+    assert.equal(rdx1.activeCount, 1, 'Real running subagent (status=2) must yield activeCount === 1');
+    assert.equal(rdx1.hasRunning, true);
+    mh2.sync('dark', true);
+    wfx2.sync();
+    assert.equal(mhSwBtn?.getAttribute('data-active'), 'true', 'Masthead Swarm bean must activate for real running subagent');
+    const tbPill1 = titlebar.querySelector('[data-testid="borealis-topbar-swarm-pill"]');
+    assert.ok(tbPill1 && tbPill1.getAttribute('data-standby') !== 'true', 'Topbar Swarm pill must activate for real running subagent');
+  } finally {
+    mh2.destroy();
+    wfx2.destroy();
+  }
+
+  // 2e) Static locks for client LIVE_RUN_SEL and host-workbench-enhancer fiber scoping
+  const clSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-client.js'), 'utf8');
+  const liveRunLine = clSrc.split('\n').find((l) => l.includes('LIVE_RUN_SEL =')) || '';
+  assert.equal(liveRunLine.includes('running-row'), false, 'borealis-client LIVE_RUN_SEL must not include background running-row');
+  const hweSrc = fs.readFileSync(path.join(ROOT, 'host-workbench-enhancer.js'), 'utf8');
+  const probeBlock = hweSrc.slice(hweSrc.indexOf('function probeActiveFiberSubagents'), hweSrc.indexOf('let cachedFiberBridge'));
+  assert.equal(probeBlock.includes('running-items-panel'), false, 'probeActiveFiberSubagents must not anchor on running-items-panel');
+  assert.ok(probeBlock.includes('backgroundTaskCount'), 'probeActiveFiberSubagents must filter bgOnly trajectories');
+});
+
+
