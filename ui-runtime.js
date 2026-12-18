@@ -1908,6 +1908,7 @@ const runSync = (forceFull = false) => {
     else if (fc) { lastFmCv = fc; lastFormalCascadeId = ci; }
     if (sw || cidSwitched || (inHome && prevWasInConv)) { sc.cancelDeferredHydration?.(); getDomBus()?.cancelGroup?.('conv:'); }
     const actualRouteJump = sw || cidSwitched || inHome !== prevWasInHome || !!fc !== prevWasInConv, routeJumped = effectiveFull || actualRouteJump;
+    if (actualRouteJump && perfStats.syncCount > 0) getDomBus()?.beginRouteTransition?.(240);
     const deferRoutePostSync = !effectiveFull && routeJumped && !deferHeavyConvWork && perfStats.syncCount > 0 && isFn(getDomBus()?.scheduleTask);
     const { f, r, c, l, o, t, s, g, a, b, m, tk, cf } = flags, frc = !!(f || r || c);
     runGuardedMut(() => {

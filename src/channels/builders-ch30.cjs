@@ -30,6 +30,7 @@ const BOREALIS_FILES = Object.freeze([
   'vendor/borealis/engines/borealis-kit-status.bundle.js',
   'vendor/borealis/engines/borealis-fluid-stage.bundle.js',
   'vendor/borealis/borealis-prism-compat.js',
+  'vendor/borealis/borealis-bus-router.js',
   'vendor/borealis/borealis-ceramic-audio.js',
   'vendor/borealis/borealis-user-profile.js',
   'vendor/borealis/borealis-icon-kit.js',
@@ -72,6 +73,8 @@ const THEME_PACK_REMOVE_EXPRESSION = `(() => {
   try { document.getElementById?.('ag-prism-borealis-home-style')?.remove?.(); } catch {}
   try { document.getElementById?.('ag-prism-borealis-ws-style')?.remove?.(); } catch {}
   try { document.getElementById?.('ag-prism-borealis-set-style')?.remove?.(); } catch {}
+  try { document.getElementById?.('ag-prism-borealis-aux-style')?.remove?.(); } catch {}
+  try { document.getElementById?.('ag-prism-borealis-pop-style')?.remove?.(); } catch {}
   try { document.getElementById?.('ag-prism-theme-pack-runtime')?.remove?.(); } catch {}
   try {
     document.querySelectorAll?.('[data-ag-prism-theme-pack-owned="1"]')?.forEach?.((node) => node.remove?.());

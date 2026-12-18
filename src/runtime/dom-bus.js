@@ -78,6 +78,7 @@
     let szRo = null, dvOn = false, dvTgt = null, lastVEv = null;
     let bSeq = 0, tSeq = 0, bSched = false, bRaf = 0, bTmr = 0, bFlush = false;
     let scBusy = false, stBusy = false, lsOn = false, curPerf = '', chkEp = 0, mc = null, lastPruneAt = 0;
+    let trUntil = 0, dragOn = false, dragTmr = 0;
     const mcQ = [];
 
     const getDoc = (o) => o || bDoc || (typeof document !== 'undefined' ? document : null);
@@ -102,6 +103,11 @@
       return [bump, () => { t = clrT(t); u = 0; }, () => u > nowMs()];
     };
     const _wSc = mkWin(true), bumpSc = _wSc[0], clrSc = _wSc[1], _wB = mkWin(false), bumpB = _wB[0], clrMb = _wB[1], isMb = _wB[2];
+    const beginRt = (ms) => { const d = isN(ms) && ms > 0 ? M.min(ms, 2000) : 240, nu = nowMs() + d; if (nu > trUntil) trUntil = nu; };
+    const isRt = () => trUntil > nowMs();
+    const setDrag = (on) => { dragOn = !!on; dragTmr = clrT(dragTmr); if (dragOn) dragTmr = setTimeout(() => { dragTmr = 0; dragOn = false; }, 5000); };
+    const isDrag = () => dragOn;
+    const isGuard = () => dragOn || trUntil > nowMs();
     const onScroll = () => bumpSc(200);
     function toggleLs(on, dO, wO) {
       if (on) { if (dO) bDoc = dO; if (wO) bWin = wO; }
@@ -631,7 +637,7 @@
       szCache = new WeakMap(); edCache = new WeakMap(); scopedIoPools = new WeakMap();
       skEls = new WeakSet(); ioSkEls = new WeakSet(); lastVEv = null;
       cancelBRaf(wO);
-      bTmr = clrT(bTmr); clrSc(); clrMb();
+      bTmr = clrT(bTmr); clrSc(); clrMb(); dragTmr = clrT(dragTmr); trUntil = 0; dragOn = false;
       bSched = scBusy = stBusy = false; lastPruneAt = 0; curPerf = '';
       toggleLs(false); toggleDv(false);
       while (mcQ.length) T(mcQ.shift());
@@ -647,6 +653,7 @@
       scheduleTask: schTask, cancelTask: cTask, cancelGroup: cGrp, reprioritizeTask: repriTask, yieldSlice: ySlice, runChunked: runChk,
       observeSize: obsSz, getSize: (el) => (el ? szCache.get(el) || null : null), readBoxSize: rdBox, observeVisibility: obsVis, observeViewportVisibility: obsVpVis, isSkipped: isSk, pruneOffUnsubs,
       setStreaming: (a) => { stBusy = !!a; }, bumpBusy: bumpB, bumpScrollBusy: bumpSc, isBusy: isBsy, isPerfBusy: isBsy, isStreaming: isStr,
+      beginRouteTransition: beginRt, isRouteTransitioning: isRt, setDragResizing: setDrag, isDragResizing: isDrag, isTransitionGuarded: isGuard,
       detectLowEndHardware: isLowEnd, resolveEffectivePerformanceMode: resEffPm, resolveAutoBootPerfMode: resAutoPm, getAdaptiveDprCap: gDprCap,
       normalizePerformanceMode: normPm, applyPerformanceMode: applyPm, getPerfCaps: gCaps,
       getDebugState: () => ({

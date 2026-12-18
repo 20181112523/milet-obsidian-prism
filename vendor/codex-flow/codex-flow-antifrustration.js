@@ -150,7 +150,8 @@
       while (lru.size > LRU_MAX) lru.delete(lru.keys().next().value);
     }
 
-    const distFromBottom = (vp) => Math.max(0, (Number(vp?.scrollHeight) || 0) - (Number(vp?.scrollTop) || 0) - (Number(vp?.clientHeight) || 0));
+    const distFromBottom = (vp, sh, st) => Math.max(0, (sh !== undefined ? sh : (Number(vp?.scrollHeight) || 0)) - (st !== undefined ? st : (Number(vp?.scrollTop) || 0)) - (Number(vp?.clientHeight) || 0));
+    const checkedPosBtns = new WeakSet();
     const isActiveStreaming = () => Boolean(doc?.querySelector?.('[data-testid="status-loading-spinner"], [data-ag-turn-running="1"]'));
 
     function consumeTopPrependShift(sh, top, dist) {
@@ -203,8 +204,11 @@
         dotEl = markOwned(doc.createElement('span'));
         dotEl.className = 'ag-af-new-out-dot';
         dotEl.setAttribute('aria-hidden', 'true');
-        if (scrollBtn.style && (!scrollBtn.style.position || scrollBtn.style.position === 'static')) {
-          try { if (win?.getComputedStyle?.(scrollBtn)?.position === 'static') scrollBtn.style.position = 'relative'; } catch {}
+        if (!checkedPosBtns.has(scrollBtn)) {
+          checkedPosBtns.add(scrollBtn);
+          if (scrollBtn.style && (!scrollBtn.style.position || scrollBtn.style.position === 'static')) {
+            try { if (win?.getComputedStyle?.(scrollBtn)?.position === 'static') scrollBtn.style.position = 'relative'; } catch {}
+          }
         }
         scrollBtn.appendChild(dotEl);
       }
@@ -246,7 +250,7 @@
       const tNow = nowFn();
       const top = Number(curVp.scrollTop) || 0;
       const sh = Number(curVp.scrollHeight) || 0;
-      const dist = distFromBottom(curVp);
+      const dist = distFromBottom(curVp, sh, top);
       if (curCid && resolveCascadeId(win, doc) !== curCid) {
         lastSwitchAt = tNow; hasScrollSample = false;
         lastTop = top; lastScrollH = sh; lastDist = dist;
@@ -294,11 +298,12 @@
       if (!vp) return { vp: null, cid: '', sh: 0, top: 0, dist: 0 };
       const cid = resolveCascadeId(win, doc);
       if (curCid && cid && cid !== curCid) return { vp, cid, sh: 0, top: 0, dist: 0 };
-      return { vp, cid, sh: Number(vp.scrollHeight) || 0, top: Number(vp.scrollTop) || 0, dist: distFromBottom(vp) };
+      const sh = Number(vp.scrollHeight) || 0, top = Number(vp.scrollTop) || 0;
+      return { vp, cid, sh, top, dist: distFromBottom(vp, sh, top) };
     }
 
     function syncScrollGuard(snap) {
-      if (dead || !doc) return;
+      if (dead || !doc || win?.__agPrismDomBus?.isDragResizing?.()) return;
       const hasSnap = Boolean(snap && typeof snap === 'object');
       const vp = hasSnap ? snap.vp : doc.querySelector?.('[data-testid="autoscroll-viewport"]');
       if (!vp) { unbindViewport(); hasNewOutput = false; updateNewOutputDot(); return; }

@@ -12,7 +12,7 @@ const HS_M='/*@BR_HOME_S*/',HE_M='/*@BR_HOME_E*/',WS_M='/*@BR_WS_S*/',WE_M='/*@B
 const SET_LIVE_SEL='[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[role="dialog"]:not(#ag-br-qs-popover,[data-state="closed"],[aria-hidden="true"]),[role="alertdialog"]:not([data-state="closed"],[aria-hidden="true"]),#ag-br-account-hero,[data-ag-cs-settings-dlg="1"]';
 const SET_TRIG_SEL='[data-testid="settings-button"],[data-testid="open-settings-button"],[data-testid="borealis-qs-account-card"],[data-testid="borealis-open-full-settings"]';
 const HM_HOST_SEL='[data-testid="sidebar-split"]>div:first-child,[data-main-content-header="true"],[data-testid="title-menu-bar"],.ag-br-status-tooltip';
-const VT_FRZ_SEL='[data-testid="sidebar-split"]>div:first-child,[data-testid="pane-titlebar-toolbar"]';
+const VT_FRZ_SEL='[data-testid="sidebar-split"]>div:first-child,[data-testid="conversation-list-sidebar"],[data-testid="pane-titlebar-toolbar"]';
 const Z_HOME=1,Z_SB=2,Z_CV=4,Z_CP=8,Z_OV=16,Z_ST=32,Z_PL=64,Z_ALL=127;
 let status='idle',destroyed=false,config=null,preset='terracotta',polarity='dark';
 let motionTier='ultra',motionOff=false,suspended=false,supUntil=0,animUntil=0,setKeepUntil=0,setTimer=0,polLock=null,pendingPreset=null,pendingTimer=0;
@@ -21,7 +21,7 @@ let lastCss='',hasHomeCss=false,hasWsCss=false,hasSetCss=false;
 const obs=new Set(),lsns=[],fScopes=new Set(),pScopes=new Set(),rt={fullScans:0,zonedScans:0,fastFlushes:0};
 const tfOrig=new WeakMap(),tfApplied=new WeakMap(),tfSet=new Set(),tfNudging=new WeakSet(),tfNudges=new Set();
 let actionOrb=null,modelPicker=null,quickSettings=null,sessionMasthead=null,workspaceFx=null,homeStage=null;
-let prismCompat=null,iconKit=null,iconsStatus=null,accountHero=null,composerAttachments=null,conversationFx=null,ceramicAudio=null,ambientStage=null,celebrateFx=null,dbgRun=null,lastRun=false;
+let prismCompat=null,busRouter=null,iconKit=null,iconsStatus=null,accountHero=null,composerAttachments=null,conversationFx=null,ceramicAudio=null,ambientStage=null,celebrateFx=null,dbgRun=null,lastRun=false;
 let vtInFlight=false,vtSafetyTimer=0;
 const isF=(v)=>typeof v==='function',isO=(v)=>Boolean(v&&typeof v==='object'),ga=(e,k)=>e?.getAttribute?.(k),sa=(e,k,v)=>ga(e,k)!==String(v)&&e?.setAttribute?.(k,String(v)),de=(d)=>d?.documentElement;
 const clOf=(e,s)=>e?.closest?.(s),mtOf=(e,s)=>e?.matches?.(s),qsOf=(e,s)=>e?.querySelector?.(s),now=()=>Date.now(),ct=(t)=>t&&root.clearTimeout?.(t);
@@ -249,18 +249,19 @@ scan(doc, m, sr);
 };
 if (!isF(root.setTimeout)) { run(); return; }
 const remAnim = animUntil - now();
-const delay = remAnim > 0 && !(pMask & (Z_PL | Z_HOME)) ? Math.min(260, remAnim + 16) : 80;
-rTimer = root.setTimeout(run, delay);
+if(busRouter?.isDragResizing?.()){pMask|=mask||Z_ALL;if(mask===Z_ALL||!sc){pFull=true;pScopes.clear();}return;}
+const delay=busRouter?.isStreamBurst?.()&&!(pMask&(Z_PL|Z_HOME|Z_ST))?160:(remAnim>0&&!(pMask&(Z_PL|Z_HOME))?Math.min(260,remAnim+16):80);
+rTimer=root.setTimeout(run,delay);
 }
-const readPr = () => { try { const sv = root.localStorage?.getItem?.(PR_KEY); if (PRESETS.has(sv)) return sv; } catch {} return ''; };
-const savePr = (p) => { if (!PRESETS.has(p)) return; try { root.localStorage?.setItem?.(PR_KEY, p); } catch {} };
-const patchSet = (entries) => { if (!isF(root.__agPrismSetting)) return false; try { root.__agPrismSetting(JSON.stringify({ action: 'patch-batch', entries })); return true; } catch { return false; } };
-function loadFont() {
-if (destroyed || fDone || fLoad) return;
-const br = root.__agPrismBorealisAssetBridge, FC = root.FontFace, fs = root.document?.fonts;
-if (!isF(br?.loadAssetObjectUrl) || !isF(FC) || !fs?.add) return;
-fLoad = true;
-Promise.resolve(br.loadAssetObjectUrl('google-sans-flex-latin-full-normal.woff2', 'borealis')).then((u) => (!u || destroyed ? null : new FC('Google Sans Flex', `url("${u}")`, { weight: '100 1000', style: 'normal', display: 'swap' }).load().then((ld) => { if (!destroyed) { fs.add(ld); fFace = ld; fDone = true; } }))).catch(() => {}).finally(() => { fLoad = false; });
+const readPr=()=>{try{const sv=root.localStorage?.getItem?.(PR_KEY);if(PRESETS.has(sv))return sv;}catch{}return'';};
+const savePr=(p)=>{if(!PRESETS.has(p))return;try{root.localStorage?.setItem?.(PR_KEY,p);}catch{}};
+const patchSet=(e)=>{if(!isF(root.__agPrismSetting))return false;try{root.__agPrismSetting(JSON.stringify({action:'patch-batch',entries:e}));return true;}catch{return false;}};
+function loadFont(){
+if(destroyed||fDone||fLoad)return;
+const br=root.__agPrismBorealisAssetBridge,FC=root.FontFace,fs=root.document?.fonts;
+if(!isF(br?.loadAssetObjectUrl)||!isF(FC)||!fs?.add)return;
+fLoad=true;
+Promise.resolve(br.loadAssetObjectUrl('google-sans-flex-latin-full-normal.woff2','borealis')).then((u)=>(!u||destroyed?null:new FC('Google Sans Flex',`url("${u}")`,{weight:'100 1000',style:'normal',display:'swap'}).load().then((ld)=>{if(!destroyed){fs.add(ld);fFace=ld;fDone=true;}}))).catch(()=>{}).finally(()=>{fLoad=false;});
 }
 function commitPresetVisuals(doc, np, tp, sp) {
 if (destroyed) return;
@@ -395,26 +396,27 @@ if (!isF(root.setTimeout)) { syncTermFont(doc); return; }
 tfTimer = root.setTimeout(() => { tfTimer = 0; if (!destroyed) syncTermFont(doc); }, 50);
 tfTimer?.unref?.();
 }
-function initSubs(doc) {
-const m = root.__agPrismBorealisModules;
-if (!m || !doc?.body) return;
-const isS = isRed, gp = () => polarity, mkC = (cur, fn, ...a) => cur || (isF(fn) ? fn(...a) : null);
-prismCompat = mkC(prismCompat, m.createPrismCompatController, doc);
-iconKit = mkC(iconKit, m.createIconKitController, doc);
-iconsStatus = mkC(iconsStatus, m.createIconsStatusController, doc, { isSuspended: isS });
-accountHero = mkC(accountHero, m.createAccountHeroController, doc, { getPolarity: gp, isSuspended: isS });
-workspaceFx = mkC(workspaceFx, m.createWorkspaceFxController, { isSuspended: isS, onHomeReturn: () => homeStage?.playReturnBloom?.() });
-composerAttachments = mkC(composerAttachments, m.createComposerAttachmentsController, doc, { isSuspended: isS });
-conversationFx = mkC(conversationFx, m.createConversationFxController, doc, { isSuspended: isS });
-actionOrb = mkC(actionOrb, m.createActionOrbController, { isReducedMotion: () => motionOff, isSuspended: () => suspended, getPreset: () => preset, getPolarity: gp, triggerSendRipple: (b) => workspaceFx?.triggerSendRipple?.(b) });
-modelPicker = mkC(modelPicker, m.createModelPickerController);
-homeStage = mkC(homeStage, m.homeStage?.createHomeStageController, doc, { onPresetSelected: (np, mt) => applyPreset(doc, np, mt) });
-quickSettings = mkC(quickSettings, m.createQuickSettingsController, doc, { persistSettingBatch: patchSet, toggleTheme: (p, x, y) => { supUntil = Date.now() + 360; if (isF(root.__agPrismToggleTheme)) try { root.__agPrismToggleTheme(p, x, y); } catch {} }, getPolarity: gp });
-sessionMasthead = mkC(sessionMasthead, m.createSessionMastheadController, doc, { isSuspended: isS, getPolarity: gp, onSwarmCountChange: syncSw });
-ceramicAudio = mkC(ceramicAudio, m.createCeramicAudioController, { isSuspended: () => suspended, isReducedMotion: () => motionOff || isMotionAttrOff(doc) });
-const lctx = { doc, root, mods: m, getMotionLevel: () => motionTier, getPreset: () => preset, getPolarity: gp, isReduced: () => isHardRed(doc) };
-ambientStage = mkC(ambientStage, m.ambientStage?.create, lctx);
-celebrateFx = mkC(celebrateFx, m.celebrateFx?.create, lctx);
+function initSubs(doc){
+const m=root.__agPrismBorealisModules;
+if(!m||!doc?.body)return;
+const isS=isRed,gp=()=>polarity,mkC=(c,fn,...a)=>c||(isF(fn)?fn(...a):null);
+prismCompat=mkC(prismCompat,m.createPrismCompatController,doc);
+busRouter=mkC(busRouter,m.createBusRouter,doc,{onRouteTransitionStart:(ms)=>{animUntil=Math.max(animUntil,now()+ms);}});
+iconKit=mkC(iconKit,m.createIconKitController,doc);
+iconsStatus=mkC(iconsStatus,m.createIconsStatusController,doc,{isSuspended:isS});
+accountHero=mkC(accountHero,m.createAccountHeroController,doc,{getPolarity:gp,isSuspended:isS});
+workspaceFx=mkC(workspaceFx,m.createWorkspaceFxController,{isSuspended:isS,onHomeReturn:()=>homeStage?.playReturnBloom?.()});
+composerAttachments=mkC(composerAttachments,m.createComposerAttachmentsController,doc,{isSuspended:isS});
+conversationFx=mkC(conversationFx,m.createConversationFxController,doc,{isSuspended:isS});
+actionOrb=mkC(actionOrb,m.createActionOrbController,{isReducedMotion:()=>motionOff,isSuspended:()=>suspended,getPreset:()=>preset,getPolarity:gp,triggerSendRipple:(b)=>workspaceFx?.triggerSendRipple?.(b)});
+modelPicker=mkC(modelPicker,m.createModelPickerController);
+homeStage=mkC(homeStage,m.homeStage?.createHomeStageController,doc,{onPresetSelected:(np,mt)=>applyPreset(doc,np,mt)});
+quickSettings=mkC(quickSettings,m.createQuickSettingsController,doc,{persistSettingBatch:patchSet,toggleTheme:(p,x,y)=>{supUntil=Date.now()+360;if(isF(root.__agPrismToggleTheme))try{root.__agPrismToggleTheme(p,x,y);}catch{}},getPolarity:gp});
+sessionMasthead=mkC(sessionMasthead,m.createSessionMastheadController,doc,{isSuspended:isS,getPolarity:gp,onSwarmCountChange:syncSw});
+ceramicAudio=mkC(ceramicAudio,m.createCeramicAudioController,{isSuspended:()=>suspended,isReducedMotion:()=>motionOff||isMotionAttrOff(doc)});
+const lctx={doc,root,mods:m,getMotionLevel:()=>motionTier,getPreset:()=>preset,getPolarity:gp,isReduced:()=>isHardRed(doc)};
+ambientStage=mkC(ambientStage,m.ambientStage?.create,lctx);
+celebrateFx=mkC(celebrateFx,m.celebrateFx?.create,lctx);
 root.__agBrLiving = {
 getAmbientState: () => ambientStage?.getState?.() || null, getCelebrateState: () => celebrateFx?.getState?.() || null,
 triggerMoment: (k, el) => celebrateFx?.triggerMoment?.(k, el) ?? false,
@@ -526,7 +528,7 @@ obs.add(o);
 }catch{}
 }
 if(lsns.length===0){
-const onP=()=>setPause(doc),onTog=(ev)=>{if(destroyed)return;if(clOf(ev?.target,'[data-testid="sidebar-toggle"],[data-testid="toggle-sidebar-button"],[data-testid="toggle-aux-sidebar"],[data-testid="toggle-overview-panel"]'))animUntil=now()+240;else if(clOf(ev?.target,SET_TRIG_SEL)){setKeepUntil=now()+650;syncRouteCss(doc,undefined,true);ct(setTimer);if(isF(root.setTimeout))setTimer=root.setTimeout(()=>{setTimer=0;if(!destroyed)syncRouteCss(doc);},680);}},onSw=(ev)=>{
+const onP=()=>setPause(doc),onTog=(ev)=>{if(!destroyed&&clOf(ev?.target,SET_TRIG_SEL)){setKeepUntil=now()+650;syncRouteCss(doc,undefined,true);ct(setTimer);if(isF(root.setTimeout))setTimer=root.setTimeout(()=>{setTimer=0;if(!destroyed)syncRouteCss(doc);},680);}},onSw=(ev)=>{
 if(destroyed)return;
 const rt0=ev?.detail?.resolvedTheme||ev?.detail?.theme,np=rt0==='light'||rt0==='dark'?rt0:getPol(doc,config);
 polLock={pol:np,preset:'',until:now()+1400};
@@ -536,7 +538,7 @@ const tp=preset||readPr()||(np==='dark'?'deep_night':'terracotta');
 polLock.preset=tp;commitPresetVisuals(doc,tp,np,true);
 },addL=(tg,nm,fn,cap)=>{if(isF(tg?.addEventListener)){tg.addEventListener(nm,fn,cap);lsns.push([tg,nm,fn,cap]);}};
 addL(doc,'visibilitychange',onP);addL(doc,'click',onTog,true);
-addL(root,'blur',onP);addL(root,'focus',onP);addL(root,'ag-prism-theme-switch',onSw);
+addL(root,'blur',onP);addL(root,'focus',onP);addL(root,'ag-prism-theme-switch',onSw);addL(root,'ag-br:drag-end',()=>{if(!destroyed&&pMask)schedScan(doc,pMask,pFull?null:[...pScopes]);});
 }
 const hasBind=()=>isF(root.__agPrismThemeAssetCall)||isF(root.__agPrismSetting);
 if(hasBind())hadBind=true;
@@ -588,8 +590,8 @@ if(fRaf&&isF(root.cancelAnimationFrame)){try{root.cancelAnimationFrame(fRaf);}ca
 fRaf=0;pMask=0;pFull=false;pScopes.clear();fPend=false;fScopes.clear();lastCss='';hasHomeCss=hasWsCss=hasSetCss=false;
 for(const o of obs)o.disconnect?.();obs.clear();
 for(const[tg,nm,fn,op]of lsns)tg.removeEventListener?.(nm,fn,op);lsns.length=0;
-for(const c of[actionOrb,modelPicker,workspaceFx,composerAttachments,conversationFx,homeStage,iconsStatus,iconKit,accountHero,prismCompat,quickSettings,sessionMasthead,ceramicAudio,ambientStage,celebrateFx])try{c?.destroy?.();}catch{}
-actionOrb=modelPicker=workspaceFx=composerAttachments=conversationFx=homeStage=iconsStatus=iconKit=accountHero=prismCompat=quickSettings=sessionMasthead=ceramicAudio=ambientStage=celebrateFx=null;
+for(const c of[actionOrb,modelPicker,workspaceFx,composerAttachments,conversationFx,homeStage,iconsStatus,iconKit,accountHero,prismCompat,busRouter,quickSettings,sessionMasthead,ceramicAudio,ambientStage,celebrateFx])try{c?.destroy?.();}catch{}
+actionOrb=modelPicker=workspaceFx=composerAttachments=conversationFx=homeStage=iconsStatus=iconKit=accountHero=prismCompat=busRouter=quickSettings=sessionMasthead=ceramicAudio=ambientStage=celebrateFx=null;
 if(fFace&&root.document?.fonts?.delete)try{root.document.fonts.delete(fFace);}catch{}
 fFace=null;fDone=false;fLoad=false;root.__agPrismBorealisAssetBridge?.revokeAll?.();
 const doc=root.document;for(const id of[CSS_ID,HOME_CSS_ID,WS_CSS_ID,SET_CSS_ID])doc?.getElementById?.(id)?.remove?.();

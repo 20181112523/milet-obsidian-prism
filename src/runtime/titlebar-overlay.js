@@ -110,6 +110,8 @@
     const okC = td || pal === 'host' || Boolean(doc?.getElementById?.(sId)?.sheet);
     const lv = ga('data-ag-wp-live'), wpOn = !td && (ga('data-ag-prism-wallpaper') === 'on' || lv === '1' || lv === 'dark' || lv === 'light') && ga('data-ag-prism-wallpaper-hole') !== '1';
     const dk = typeof opts.isDark === 'boolean' ? opts.isDark : dDk(doc, win);
+    const inVt = !td && h && (h.classList?.contains?.('ag-th-sw') || ga('data-ag-br-vt-freeze') === '1');
+    if (inVt && lO && !opts.force) return cc ? (wc(h, lO.color, lO.symbolColor), null) : { ...lO };
     if (td) ub();
     else {
       if (bW !== win) {
@@ -126,7 +128,7 @@
         : (dk ? ['#09090b', '#c4c4ce'] : lp === 'alabaster' ? ['#ebe6dc', '#3f3830'] : ['#e8eef6', '#334155']);
 
     let cs = null;
-    if (h && (okC || wpOn) && win?.getComputedStyle) try { cs = win.getComputedStyle(h); } catch {}
+    if (!inVt && h && (okC || wpOn) && win?.getComputedStyle) try { cs = win.getComputedStyle(h); } catch {}
     const pC = (k, b) => parseOverlayRgb(String(cs?.getPropertyValue?.(k) || h?.style?.getPropertyValue?.(k) || '').trim(), b, doc);
     const wpBg = wpOn ? pC('--ag-wp-titlebar-overlay-bg') : null;
     const wpFg = wpBg ? pC('--ag-wp-titlebar-overlay-fg', wpBg) : null;
