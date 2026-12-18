@@ -65,47 +65,43 @@ test('Home width changes stay local and restore the titlebar on teardown', () =>
   assert.ok(writes.every(([node, k]) => node === top && k === '--ag-br-home-rail-w'));
 });
 
-test('ResizeObserver sizes the ambient canvases without forced layout or height resets', () => {
-  let callback, reads = 0, disconnected = 0;
+test('Ambient stage uses zero ResizeObserver and zero canvas dimension resets', () => {
+  let reads = 0, roObserved = 0;
   const writes = [];
   const view = {
     getBoundingClientRect() { reads++; return { width: 800, height: 600 }; },
-    insertBefore(el) { this.firstChild = el; el.parentNode = this; },
+    insertBefore(el) { this.firstChild = el; el.parentNode = this; el.isConnected = true; },
+  };
+  const mkNode = () => {
+    const node = { style: { setProperty() {} }, appendChild() {}, setAttribute() {}, removeAttribute() {}, getContext: () => null, remove() { this.isConnected = false; } };
+    for (const axis of ['width', 'height']) {
+      let value;
+      Object.defineProperty(node, axis, {
+        get: () => value, set(v) { writes.push(axis); value = v; },
+      });
+    }
+    return node;
   };
   const document = {
     documentElement: {}, body: {},
     querySelector: s => s === '[data-testid="conversation-view"]' ? view : null,
-    createElement: () => {
-      const node = { style: {}, appendChild() {}, getContext: () => null, remove() {} };
-      for (const axis of ['width', 'height']) {
-        let value;
-        Object.defineProperty(node, axis, {
-          get: () => value, set(v) { writes.push(axis); value = v; },
-        });
-      }
-      return node;
-    },
+    createElement: mkNode,
+    createElementNS: mkNode,
   };
   const win = { document, ResizeObserver: class {
-    constructor(fn) { callback = fn; }
-    observe() {}
-    disconnect() { disconnected++; }
+    observe() { roObserved++; }
+    disconnect() {}
   } };
   const { ambientStage } = load('ambient-stage', win);
-  const stage = ambientStage.create({ document });
-  const resize = inlineSize => callback([{ target: view, borderBoxSize: [{ inlineSize, blockSize: 600 }] }]);
-  resize(800);
-  writes.length = 0;
+  const stage = ambientStage.create({ doc: document, root: win });
   stage.sync();
-  resize(800);
-  resize(720);
+  assert.equal(roObserved, 0);
   assert.equal(reads, 0);
-  assert.deepEqual(writes, ['width', 'width']);
-  assert.equal(stage.getState().width, 720);
+  assert.deepEqual(writes, []);
+  assert.equal(stage.getState().ambientCanvasCount, 0);
+  assert.equal(stage.getState().webgl2CanvasCount, 0);
   stage.destroy();
-  resize(900);
-  assert.equal(disconnected, 1);
-  assert.equal(writes.length, 2);
+  assert.equal(stage.getState().mounted, false);
 });
 
 test('Ch30 coalesces intact boot and theme echoes while recovering missing markers', async () => {
@@ -182,6 +178,7 @@ test('Borealis coalesces pointer bursts and cancels the pending frame on teardow
     cancelAnimationFrame(n) { frames.delete(n); },
   };
   const stage = load('ambient-stage', win).ambientStage.create({ doc: document, root: win });
+  stage.sync({ polarity: 'dark', motionLevel: 'ultra' });
   reads = 0;
   for (let n = 0; n < 100; n++) listeners.get('pointermove')({ clientX: n, clientY: n });
   assert.equal(reads, 0);
@@ -360,23 +357,26 @@ test('Borealis batches passive card measurements, skips the hidden auxiliary pan
   assert.equal(pending.size, 0);
 });
 
-test('Idle conversations defer fluid setup until a visible run, then reuse the engine', () => {
+test('Ambient stage uses zero WebGL2/2D canvases and switches cleanly to SVG/CSS GPU waves', () => {
   let contexts = 0, frames = 0;
   const view = {
     getBoundingClientRect: () => ({ width: 800, height: 600 }),
-    insertBefore(node) { this.firstChild = node; node.parentNode = this; },
+    insertBefore(node) { this.firstChild = node; node.parentNode = this; node.isConnected = true; },
   };
+  const mkMock = () => ({
+    style: { setProperty() {} },
+    className: '',
+    setAttribute() {},
+    removeAttribute() {},
+    appendChild() {},
+    remove() { this.isConnected = false; },
+    getContext() { contexts++; return {}; },
+  });
   const document = {
     documentElement: {}, body: {},
     querySelector: s => s === '[data-testid="conversation-view"]' ? view : null,
-    createElement: () => ({
-      style: {}, appendChild() {}, remove() {},
-      getContext(type) {
-        if (type === 'webgl2') contexts++;
-        if (type === '2d' && this.className === 'ag-br-ambient-fluid') return {};
-        return null;
-      },
-    }),
+    createElement: mkMock,
+    createElementNS: mkMock,
   };
   const win = { document, requestAnimationFrame: () => ++frames, cancelAnimationFrame() {} };
   const stage = load('ambient-stage', win).ambientStage.create({ doc: document, root: win });
@@ -387,13 +387,15 @@ test('Idle conversations defer fluid setup until a visible run, then reuse the e
   assert.equal(frames, 0);
   document.hidden = false;
   stage.sync();
-  assert.equal(stage.getState().fluidEngine, 'canvas2d');
-  assert.equal(stage.getState().fluidActive, true);
+  assert.equal(stage.getState().fluidEngine, 'svg-css-gpu');
+  assert.equal(stage.getState().ambientCanvasCount, 0);
+  assert.equal(stage.getState().webgl2CanvasCount, 0);
+  assert.equal(stage.getState().active, true);
   stage.setRunning(false);
   stage.setRunning(true);
-  assert.equal(contexts, 1);
+  assert.equal(contexts, 0);
   stage.destroy();
-  assert.equal(stage.getState().fluidActive, false);
+  assert.equal(stage.getState().active, false);
 });
 
 test('Closed Home panels keep quota data live without measuring or rebuilding the overview', () => {

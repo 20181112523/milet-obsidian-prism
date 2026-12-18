@@ -183,10 +183,42 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
   const cs = [], rps = [];
   let titleIdx = 0, curTxt = LIVING_TITLES[0];
   let px = null, py = null, cur = 0, sw0 = -99999, swA = 0, swD = 0.95, raf = 0, pMs = 0, dead = false, dirty = true;
-  let flipActive = false, flipT0 = 0, flipStag = 12, flipDur = 245, flipDelay0 = 46, flipEnterPx = 64, flipEndMs = 0;
-  let outEl = null, outTmr = 0, fadeTmr = 0;
+  let flipActive = false, flipT0 = 0, flipStag = 8, flipDur = 245, flipDelay0 = 44, flipEnterPx = 60, flipEndMs = 0;
+  let outEl = null, outTmr = 0, fadeTmr = 0, lockedW = 0, rszTmr = 0;
   const setT = (fn, ms) => (isFn(root.setTimeout) ? root.setTimeout(fn, ms) : 0);
   const clrT = (id) => { if (id) root.clearTimeout?.(id); return 0; };
+  function measureLockedWidth() {
+    if (dead || !titleEl?.style || !isFn(doc?.createElement)) return 0;
+    const vw = Number(root.innerWidth) || 1280, cs0 = isFn(root.getComputedStyle) ? root.getComputedStyle(titleEl) : null;
+    const fsVal = cs0?.fontSize || `${fx(vw <= 820 ? clamp(vw * 0.096, 41, 68) : clamp(vw * 0.0827, 68, 139), 2)}px`;
+    const ffVal = cs0?.fontFamily || 'var(--ag-borealis-sans, sans-serif)', host = doc.body || titleEl.parentElement;
+    let maxW = 0;
+    if (host && isFn(host.appendChild)) {
+      const probe = doc.createElement('span');
+      probe.setAttribute?.('aria-hidden', 'true');
+      if (probe.style) probe.style.cssText = `position:fixed;left:-9999px;top:-9999px;visibility:hidden;pointer-events:none;display:inline-flex;align-items:baseline;white-space:nowrap;font-family:${ffVal};font-size:${fsVal};font-weight:620;font-variation-settings:"wght" 620,"ROND" 20,"wdth" 99,"opsz" 144;letter-spacing:-0.028em;line-height:0.96;transform:none;`;
+      host.appendChild(probe);
+      for (let ti = 0; ti < LIVING_TITLES.length; ti += 1) {
+        const phrase = LIVING_TITLES[ti], parts = [];
+        for (let i = 0; i < phrase.length; i += 1) {
+          const sp = doc.createElement('span');
+          if (phrase[i] === ' ') sp.className = 'ag-br-word-gap';
+          else { sp.className = i === phrase.length - 1 ? 'ag-br-wing-char is-tail' : 'ag-br-wing-char'; sp.textContent = phrase[i]; }
+          parts.push(sp);
+        }
+        if (isFn(probe.replaceChildren)) probe.replaceChildren(...parts);
+        else { while (probe.firstChild) probe.removeChild(probe.firstChild); for (const p of parts) probe.appendChild(p); }
+        const r = rect(probe); if (r && r.width > maxW) maxW = r.width;
+      }
+      probe.remove?.();
+    }
+    if (maxW > 40) { lockedW = Math.ceil(maxW + 2); titleEl.style.width = `${lockedW}px`; titleEl.style.minWidth = `${lockedW}px`; }
+    return lockedW;
+  }
+  const onRsz = () => {
+    rszTmr = clrT(rszTmr);
+    rszTmr = setT(() => { rszTmr = 0; if (!dead) { measureLockedWidth(); dirty = true; } }, 160);
+  };
   const clearOut = () => {
     outTmr = clrT(outTmr);
     if (outEl) { try { outEl.remove?.(); } catch {} outEl = null; }
@@ -254,7 +286,7 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
           node.style.opacity = '';
           node.style.fontVariationSettings = '';
           node.style.color = '';
-          node.style.setProperty?.('--co-d', `${Math.min(ci * 10, 90)}ms`);
+          node.style.setProperty?.('--co-d', `${Math.min(ci * 8, 96)}ms`);
         }
         ci += 1;
       }
@@ -262,8 +294,8 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
     }
     titleEl.appendChild(wrap);
     outEl = wrap;
-    const maxStag = Math.min(Math.max(ci - 1, 0) * 10, 90);
-    outTmr = setT(clearOut, 150 + maxStag + 30);
+    const maxStag = Math.min(Math.max(ci - 1, 0) * 8, 96);
+    outTmr = setT(clearOut, 135 + maxStag);
   }
 
   function measure() {
@@ -345,13 +377,13 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
       if (rest && c.st && !snap) continue;
       c.st = rest;
       const a = rest ? 0 : clamp(c.a, 0, 1), baseDye = Math.pow(a, 0.85), dye = clamp(baseDye + fDye * (1 - baseDye), 0, 1), s = c.el.style;
-      const wght = clamp(620 - fK * 140 + a * 52, 460, 720);
-      const rond = clamp(20 + fK * 76 + a * 76, 8, 100);
-      const slnt = clamp(-fK * 4 + a * 6 * c.sl, -8, 2);
-      const wdth = clamp(99 - fK * 13, 84, 102);
-      const grad = clamp(-fK * 16 + a * 128, -24, 140);
-      s.fontVariationSettings = `"wght" ${fx(wght, 1)}, "ROND" ${fx(rond, 1)}, "slnt" ${fx(slnt)}, "wdth" ${fx(wdth, 1)}, "GRAD" ${fx(grad, 1)}, "opsz" 144`;
-      s.transform = `translate3d(0,${fx(-a * 6 + c.ly)}px,0)`;
+      // Zero-reflow variable axes: keep wght=620 and wdth=99 strictly locked during flip.
+      const rond = fOn ? clamp(20 + fK * 80 + a * 60, 20, 100) : clamp(20 + a * 76, 8, 100);
+      const slnt = clamp(-fK * 3.5 + a * 5 * c.sl, -8, 2);
+      const grad = fOn ? clamp(-75 * fK + (1 - Math.abs(fK - 0.18) * 3.2 > 0 ? 40 * (1 - Math.abs(fK - 0.18) * 3.2) : 0) + a * 100, -75, 140) : clamp(a * 128, -75, 140);
+      const sy = fOn ? clamp(1 - Math.max(0, fK) * 0.14, 0.86, 1.04) : 1;
+      s.fontVariationSettings = `"wght" 620, "ROND" ${fx(rond, 1)}, "slnt" ${fx(slnt)}, "wdth" 99, "GRAD" ${fx(grad, 1)}, "opsz" 144`;
+      s.transform = sy !== 1 ? `translate3d(0,${fx(-a * 6 + c.ly)}px,0) scaleY(${fx(sy, 3)})` : `translate3d(0,${fx(-a * 6 + c.ly)}px,0)`;
       s.color = `rgba(${Math.round(rr + (dr - rr) * dye)},${Math.round(rg + (dg - rg) * dye)},${Math.round(rb + (db - rb) * dye)},${fx(ra0 + (1 - ra0) * dye, 3)})`;
       if (c.op < 0.999) s.opacity = fx(c.op, 3); else if (s.opacity) s.opacity = '';
     }
@@ -392,11 +424,11 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
     const prevNodes = buildChars(t, wantFlip && richOk);
     if (wantFlip && richOk) {
       const vw = Number(root.innerWidth) || 1280;
-      const fs = vw <= 820 ? clamp(vw * 0.102, 44, 72) : clamp(vw * 0.088, 72, 148);
-      flipEnterPx = Math.round(fs * 0.56);
-      flipDelay0 = 46;
-      flipDur = 245;
-      flipStag = Math.min(16, Math.max(8, Math.round(100 / Math.max(cs.length - 1, 1))));
+      const fs = vw <= 820 ? clamp(vw * 0.096, 41, 68) : clamp(vw * 0.0827, 68, 139);
+      flipEnterPx = Math.round(fs * 0.52);
+      flipDelay0 = 44;
+      flipDur = 240;
+      flipStag = 8;
       flipT0 = pnow();
       flipEndMs = flipT0 + flipDelay0 + Math.max(cs.length - 1, 0) * flipStag + flipDur;
       flipActive = true;
@@ -442,11 +474,15 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
   }
 
   buildChars(LIVING_TITLES[0]);
+  measureLockedWidth();
+  if (isFn(root.addEventListener)) root.addEventListener('resize', onRsz, { passive: true });
+  if (doc?.fonts?.ready?.then) doc.fonts.ready.then(() => { if (!dead) { measureLockedWidth(); dirty = true; } }).catch?.(() => {});
 
   return {
     getCount: () => cs.length,
     getTitle: () => curTxt,
     getTitleIndex: () => titleIdx,
+    getLockedWidth: () => lockedW,
     isFlipping: () => flipActive,
     isRafActive: () => Boolean(raf),
     setTitle,
@@ -488,9 +524,12 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
     stop() { stop(); clearFlip(); },
     destroy() {
       dead = true;
+      rszTmr = clrT(rszTmr);
+      try { root.removeEventListener?.('resize', onRsz, { passive: true }); } catch {}
       stop();
       clearFlip();
       try { titleEl?.removeEventListener?.('dblclick', onDbl, false); } catch {}
+      if (titleEl?.style) { titleEl.style.width = ''; titleEl.style.minWidth = ''; }
       rps.length = 0;
       cs.length = 0;
     },
@@ -704,6 +743,9 @@ function createHomeLivingController(doc, hooks = {}) {
       cursorGaze: cursorActive,
       sendHover: sendHovered,
       motionTier: getMotionTier(doc),
+      titleWidthPx: tc?.getLockedWidth?.() ?? 0,
+      titleFlip: Boolean(tc?.isFlipping?.()),
+      rafActive: Boolean(tc?.isRafActive?.()),
       eyeEngine: 'orb-v7-native-shader',
       nativeAutoBlink: true,
     };

@@ -90,6 +90,37 @@ function mountSubCss(doc, id, text) {
   return true;
 }
 
+function isAuxPaneHidden(el) {
+  let cur = el;
+  for (let d = 0; cur && d < 8; d += 1, cur = cur.parentElement) {
+    const st = cur.style;
+    if (cur.hidden || st?.visibility === 'hidden' || st?.display === 'none') return true;
+    const raw = cur.getAttribute?.('style') || '';
+    if (/visibility\s*:\s*hidden|display\s*:\s*none/i.test(raw)) return true;
+    if (d > 0 && cur.getAttribute?.('data-testid') === 'aux-pane-split') break;
+  }
+  if (typeof el?.getBoundingClientRect === 'function') {
+    try {
+      const r = el.getBoundingClientRect();
+      if (r && r.width <= 1 && r.height <= 1) return true;
+    } catch {}
+  }
+  return false;
+}
+
+function hasLiveAux(doc) {
+  try {
+    const els = doc?.querySelectorAll?.(AUX_LIVE_SEL);
+    if (!els?.length) return false;
+    for (let i = 0; i < els.length; i += 1) {
+      const el = els[i];
+      if (!el || el.isConnected === false) continue;
+      if (!isAuxPaneHidden(el)) return true;
+    }
+  } catch {}
+  return false;
+}
+
 function hasLiveListbox(doc) {
   try {
     const lbs = doc?.querySelectorAll?.('[role="listbox"]:not(.ag-br-mp-sheet-top,[data-state="closed"],[data-ending-style],[aria-hidden="true"],[hidden])');
@@ -143,7 +174,7 @@ function createBusRouter(doc, opts = {}) {
     if (el && el.disabled !== !on) el.disabled = !on;
   };
   const isSheetLive = (k) => {
-    if (k === 'aux') return Boolean(qsOf(doc, AUX_LIVE_SEL));
+    if (k === 'aux') return hasLiveAux(doc);
     if (k === 'pop') return Boolean(qsOf(doc, POP_LIVE_SEL) || hasLiveListbox(doc));
     if (k === 'set') return Boolean(isF(opts.isSetLive) ? opts.isSetLive(doc) : qsOf(doc, '[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[role="dialog"]:not(#ag-br-qs-popover,[data-state="closed"],[aria-hidden="true"]),[role="alertdialog"]:not([data-state="closed"],[aria-hidden="true"]),#ag-br-account-hero,[data-ag-cs-settings-dlg="1"]'));
     return false;
@@ -215,7 +246,7 @@ function createBusRouter(doc, opts = {}) {
   function syncOnAdded(node) {
     if (dead || !node || node.nodeType !== 1) return;
     const hasKids = Boolean(node.firstElementChild);
-    const hitA = mtOf(node, AUX_ADD_SEL) || (hasKids && qsOf(node, AUX_ADD_SEL));
+    const hitA = (mtOf(node, AUX_ADD_SEL) && !isAuxPaneHidden(node)) || (hasKids && hasLiveAux(node));
     const hitP = mtOf(node, POP_ADD_SEL) || (hasKids && qsOf(node, POP_ADD_SEL));
     if (hitA) setSheetEnabled('aux', true);
     if (hitP) setSheetEnabled('pop', true);

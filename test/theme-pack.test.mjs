@@ -2827,7 +2827,8 @@ test('Stage 2 Material You 4x2: Quick Settings 4 swatches, Shadow DOM compat & S
   const lDn = resolveStudio('deep_night', 'light');
   assert.equal(lDn.polarity, 'light');
   assert.ok(lDn.wingRestRgba[0] <= 50 && lDn.wingRestRgba[1] <= 50 && lDn.wingRestRgba[2] <= 50, `light:deep_night wing text must stay dark ink, got ${lDn.wingRestRgba}`);
-  assert.match(hpSrc, /Math\.min\(Number\(root\.devicePixelRatio\)\s*\|\|\s*1,\s*1\.5\)/, 'surge canvas DPR must cap at 1.5');
+  assert.equal(/ag-br-home-surge-canvas/.test(hpSrc), false, 'Wave 3 replaces 2D surge canvas with pure GPU ceramic veil');
+  assert.match(hpSrc, /gpu-ceramic-veil/, 'home-popovers surge controller must expose gpu-ceramic-veil engine');
   const hsSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-home-stage.js'), 'utf8');
   assert.match(hsSrc, /hasIntent\s*=\s*lastDraftAt\s*>\s*0\s*&&\s*now\s*-\s*lastDraftAt\s*<\s*3500/, 'leave fallback must require recent send intent');
   assert.match(hsSrc, /\.ag-prism-part-conv-row.*a\[href\*="\/c\/"\]/, 'sidebar nav guard must intercept partition & /c/ links');
@@ -3055,10 +3056,11 @@ test('Wave 5 regression locks: living CSS, ambientStage WebGL2 SDF, action-orb 5
   assert.ok(livCss.includes('[data-ag-br-tree-lvl="0"]') && livCss.includes('.ag-br-ambient-host'), 'living.css must define tree & ambient host');
 
   const ambSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-ambient-stage.js'), 'utf8');
-  assert.ok(ambSrc.includes("'webgl2'") && ambSrc.includes('smin('), 'ambient-stage must implement WebGL2 SDF smin shader');
+  assert.equal(ambSrc.includes("'webgl2'"), false, 'ambient-stage must remove WebGL2 fluid context in Wave 3');
+  assert.ok(ambSrc.includes("'svg-css-gpu'") && ambSrc.includes('WAVE_PALETTE'), 'ambient-stage must implement SVG/CSS GPU dual wave engine');
   assert.ok(ambSrc.includes('#FF8D7E') && ambSrc.includes('#58C0F8') && !ambSrc.includes('#5E3A2A'), 'ambient-stage must use translucent high-luminance dark coral/aqua palette (no muddy brown)');
+  assert.ok(ambSrc.includes('ag-br-ambient-glow-layer') && ambSrc.includes('DOT_SLEEP_MS = 1200'), 'ambient-stage must include GPU glow layer with 1200ms idle sleep');
   assert.equal(/preserveDrawingBuffer\s*:\s*true/.test(ambSrc), false, 'ambient-stage must not set preserveDrawingBuffer: true');
-  assert.ok(ambSrc.includes('preserveDrawingBuffer: false') || !ambSrc.includes('preserveDrawingBuffer: true'));
 
   const orbSrc = fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-action-orb.js'), 'utf8');
   for (const sym of ['voiceIdle', 'voiceHover', 'uStrk', 'uPls', 'uFlsh']) {

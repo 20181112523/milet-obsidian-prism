@@ -30,6 +30,7 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_){
 }
 [data-testid="status-loading-spinner"]::before,[data-testid="status-loading-spinner"]::after,[data-testid="status-task-running"]::before,[data-testid="status-task-running"]::after{display:none!important;content:none!important;animation:none!important}
 .bh-vp{contain:layout style}
+.ag-br-turn-cv{content-visibility:auto;contain-intrinsic-block-size:auto var(--ag-br-turn-h,180px)}
 }
 .ag-br-swarm-pill,.bh-cv{font-variant-numeric:tabular-nums}
 .ag-br-swarm-pill,.ag-br-swarm-wave-wrap,.v4-masthead-bean,.v4-starter-pill,.ag-br-completion-badge,.ag-br-comp-diff,.ag-cs-ctx-toast{display:inline-flex;align-items:center}

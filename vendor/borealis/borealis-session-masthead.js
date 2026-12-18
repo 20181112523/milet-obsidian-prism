@@ -117,7 +117,110 @@ const getPolFn = typeof hooks.getPolarity === 'function' ? hooks.getPolarity : (
 const onSwFn = typeof hooks.onSwarmCountChange === 'function' ? hooks.onSwarmCountChange : null;
 let pol = getPolFn() === 'light' ? 'light' : 'dark', susp = false, dead = false;
 let cMode = 'analog', cTmr = 0, rafId = 0, t1 = null, cSeed = false, lCv = null, lAct = -1, lTot = -1;
+const CV_MIN_TURNS = 12, CV_TAIL_KEEP = 4;
+const CV_EXEMPT_SEL = '[data-turn-content="latest"],[data-ag-br-streaming="1"],[aria-busy="true"],[data-testid="interaction-takeover-card"],[data-testid="changed-files-card"],[data-testid="ask-question-card"],[data-testid="inline-permission-card"],[data-testid="computer-confirmation-card"]';
 const vs = new Map(), gls = new Map(), hNat = new Set(), cGls = new Set();
+const cvTracked = new Set(), cvExempt = new Set(), cvNear = new Set();
+let cvIo = null, cvActive = false, cvEscaped = false, cvHostVp = null;
+function cvClearAll() {
+  for (const el of cvTracked) {
+    el?.classList?.remove?.('ag-br-turn-cv');
+    try { el?.style?.removeProperty?.('--ag-br-turn-h'); } catch {}
+    cvIo?.unobserve?.(el);
+  }
+  cvTracked.clear(); cvExempt.clear(); cvNear.clear(); cvActive = false; cvEscaped = false; cvHostVp = null;
+}
+function ensureCvIo() {
+  if (cvIo || typeof root.IntersectionObserver !== 'function') return cvIo;
+  cvIo = new root.IntersectionObserver((entries) => {
+    if (dead || !cvActive) return;
+    for (let i = 0; i < entries.length; i += 1) {
+      const en = entries[i], el = en?.target;
+      if (!el || !cvTracked.has(el)) continue;
+      if (en.isIntersecting) {
+        cvNear.add(el);
+        el.classList?.remove?.('ag-br-turn-cv');
+      } else {
+        cvNear.delete(el);
+        if (en.boundingClientRect && en.boundingClientRect.height > 20) {
+          try { el.style?.setProperty?.('--ag-br-turn-h', `${Math.round(en.boundingClientRect.height)}px`); } catch {}
+        }
+        if (!cvExempt.has(el)) el.classList?.add?.('ag-br-turn-cv');
+      }
+    }
+  }, { rootMargin: '400px 0px' });
+  return cvIo;
+}
+function isTurnExempt(el) {
+  if (!el || el.isConnected === false) return true;
+  try {
+    if (el.matches?.(':focus-within') || el.matches?.(CV_EXEMPT_SEL)) return true;
+    if (el.querySelector?.(CV_EXEMPT_SEL)) return true;
+    const ae = doc?.activeElement;
+    if (ae && el.contains?.(ae)) return true;
+  } catch {}
+  return false;
+}
+function syncTurnCv(vp) {
+  if (!vp || dead) return;
+  if (cvHostVp && cvHostVp !== vp) cvClearAll();
+  if (cvEscaped) return;
+  const list = vp.querySelector?.('.gap-y-3');
+  const raw = [];
+  if (list?.children?.length) {
+    for (let i = 0; i < list.children.length; i += 1) {
+      const ch = list.children[i];
+      if (ch && ch.tagName === 'DIV' && ch.classList?.contains?.('flex') && ch.classList?.contains?.('items-start')) raw.push(ch);
+    }
+  }
+  if (raw.length < CV_MIN_TURNS) {
+    if (cvTracked.size) cvClearAll();
+    return;
+  }
+  const io = ensureCvIo();
+  if (!io) return;
+  cvActive = true;
+  cvHostVp = vp;
+  const liveSet = new Set(raw);
+  for (const el of Array.from(cvTracked)) {
+    if (!liveSet.has(el) || el.isConnected === false) {
+      el?.classList?.remove?.('ag-br-turn-cv');
+      io.unobserve?.(el);
+      cvTracked.delete(el); cvExempt.delete(el); cvNear.delete(el);
+    }
+  }
+  const keepFrom = Math.max(0, raw.length - CV_TAIL_KEEP);
+  for (let i = 0; i < raw.length; i += 1) {
+    const el = raw[i];
+    const ex = i >= keepFrom || isTurnExempt(el);
+    if (ex) {
+      cvExempt.add(el);
+      el.classList?.remove?.('ag-br-turn-cv');
+    } else {
+      cvExempt.delete(el);
+    }
+    if (!cvTracked.has(el)) {
+      cvTracked.add(el);
+      io.observe(el);
+    }
+  }
+}
+const onCvEscapeKey = (ev) => {
+  if (dead || !cvActive || !ev) return;
+  if ((ev.ctrlKey || ev.metaKey) && String(ev.key || '').toLowerCase() === 'f') {
+    cvEscaped = true;
+    for (const el of cvTracked) { el.classList?.remove?.('ag-br-turn-cv'); cvIo?.unobserve?.(el); }
+  }
+};
+const onCvEscapeClick = (ev) => {
+  if (dead || !cvActive || !ev?.target?.closest) return;
+  const tg = ev.target.closest('button[aria-expanded],summary,[data-testid*="collapsible"]');
+  if (!tg) return;
+  const turn = tg.closest?.('.ag-br-turn-cv');
+  if (turn) { cvExempt.add(turn); turn.classList?.remove?.('ag-br-turn-cv'); }
+};
+doc?.addEventListener?.('keydown', onCvEscapeKey, true);
+doc?.addEventListener?.('click', onCvEscapeClick, true);
 try { if (root.localStorage?.getItem?.(CKEY) === 'stacked') cMode = 'stacked'; } catch {}
 function mkDial() {
 const svg = sn(doc, 'svg', { class: 'v4-masthead-dial-svg', width: 72, height: 72, viewBox: '0 0 100 100', 'aria-hidden': 'true' });
@@ -291,7 +394,7 @@ if (cvs.length === 0) { clrClk(); return; }
 const multi = cvs.length > 1, pl = [];
 for (let i = 0; i < cvs.length; i += 1) {
 const cv = cvs[i], vp = cv.querySelector?.('[data-testid="autoscroll-viewport"]');
-if (vp && !skipSp) pruneStaleSpacers(vp);
+if (vp && !skipSp) { pruneStaleSpacers(vp); syncTurnCv(vp); }
 const inn = (vp && Array.from(vp.children || []).find((c) => c.tagName === 'DIV')) || vp;
 if (inn) pl.push([cv, inn, readMeta(cv, multi)]);
 }
@@ -550,12 +653,15 @@ for (const r of gls.values()) { if (r.m === 'canvas') canvasGlyphCount += 1; els
 return {
 mounted: vs.size > 0, viewCount: vs.size, clockMode: cMode,
 starterVisible: Array.from(vs.values()).some((v) => v.sDk && !v.sDk.hidden),
-glyphCount: gls.size, canvasGlyphCount, svgGlyphCount, rafActive: Boolean(rafId),
+glyphCount: gls.size, canvasGlyphCount, svgGlyphCount, rafActive: Boolean(rafId), cvTurnCount: cvTracked.size, cvActive,
 };
 },
 destroy() {
 dead = true; clrClk(); stopRaf();
 doc?.removeEventListener?.('visibilitychange', onVis);
+doc?.removeEventListener?.('keydown', onCvEscapeKey, true);
+doc?.removeEventListener?.('click', onCvEscapeClick, true);
+cvClearAll(); cvIo?.disconnect?.(); cvIo = null;
 for (const cv of Array.from(vs.keys())) unView(cv);
 for (const [n, r] of Array.from(gls.entries())) { rm(r.w); ra(n, GCA); ra(n, 'data-ag-br-member-kind'); ra(n, 'data-ag-br-subagent-role'); }
 gls.clear(); cGls.clear(); cSeed = false; lCv = null; lAct = -1; lTot = -1;
