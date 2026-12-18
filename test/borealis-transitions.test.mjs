@@ -247,3 +247,186 @@ test('Home visibility probe restores a hidden keep-alive route before returning'
   assert.equal(stage.isHomeVisible(), false);
   stage.destroy();
 });
+
+test('Replacing Home and conversation in one DOM mutation switches both effect controllers', () => {
+  let deliver, home = true;
+  const synced = [], ambient = [], attrs = new Map();
+  const homeNode = { nodeType: 1, matches: selector => selector === '.agy-home' };
+  const conversation = { nodeType: 1, matches: selector => selector === '[data-testid="conversation-view"]' };
+  const container = { nodeType: 1, closest: () => null };
+  const document = {
+    documentElement: {
+      getAttribute: k => attrs.get(k), setAttribute: (k, v) => attrs.set(k, v),
+      removeAttribute: k => attrs.delete(k),
+    },
+    body: {}, getElementById: () => ({ textContent: '', remove() {} }),
+    querySelector: s => s === '.agy-home' && home ? homeNode : null,
+  };
+  const win = {
+    document,
+    MutationObserver: class {
+      constructor(cb) { deliver = cb; }
+      observe() {}
+      disconnect() {}
+    },
+    __agPrismBorealisModules: {
+      homeStage: { createHomeStageController: () => ({ syncVisibility() {} }) },
+      createWorkspaceFxController: () => ({ sync() { synced.push(home); } }),
+      ambientStage: { create: () => ({ sync() { ambient.push(home); } }) },
+    },
+  };
+  load('client', win);
+  const api = win.__agPrismThemePack;
+  api.init({ themeId: 'borealis' });
+  for (const next of [false, true, false]) {
+    home = next;
+    deliver([{ type: 'childList', target: container,
+      addedNodes: [home ? homeNode : conversation], removedNodes: [home ? conversation : homeNode] }]);
+  }
+  assert.deepEqual(synced, [true, false, true, false]);
+  container.closest = s => s.includes('aux-pane-split') ? container : null;
+  home = true;
+  deliver([{ type: 'childList', target: container, addedNodes: [homeNode], removedNodes: [conversation] }]);
+  assert.deepEqual(synced, [true, false, true, false, true], 'split pane ancestry must not mask the Home route');
+  assert.deepEqual(ambient, synced);
+  assert.equal(api.getDebugState().routeTelemetry.fullScans, 1);
+  api.destroy();
+});
+
+test('A quick Home reversal cancels only the return bloom and preserves actual sends', () => {
+  for (const mode of ['return', 'send']) {
+    let home = true, cleared = 0;
+    const homeSurge = { getDebugState: () => ({ active: true, mode }), clear() { cleared++; } };
+    const document = {
+      documentElement: {},
+      querySelector: s => (home ? s === '.agy-home' : s === '[data-testid="conversation-view"]') ? {} : null,
+      querySelectorAll: () => [],
+    };
+    const win = { document, __agPrismBorealisModules: { homeSurge } };
+    const fx = load('workspace-fx', win).createWorkspaceFxController();
+    home = false;
+    fx.sync();
+    assert.equal(fx.getDebugState().lastTransitionMode, mode === 'send' ? 'breakthrough' : 'thread-enter');
+    assert.equal(cleared, mode === 'return' ? 1 : 0);
+    fx.destroy();
+  }
+});
+
+test('Borealis batches passive card measurements, skips the hidden auxiliary pane and disconnects', () => {
+  let callback, disconnected = false, reads = 0, styled = 0;
+  const pending = new Set();
+  class Observer {
+    constructor(fn) { callback = fn; }
+    observe(el) { pending.add(el); }
+    unobserve(el) { pending.delete(el); }
+    disconnect() { disconnected = true; pending.clear(); }
+  }
+  let closed = false, cloned = 0;
+  const card = {
+    nodeType: 1, getBoundingClientRect() { reads++; },
+    closest: s => closed && s.includes('aux-pane-split') ? {} : null,
+    cloneNode() { cloned++; return null; },
+  };
+  const hidden = { ...card, closest: s => s.includes('aux-pane-split') ? {} : null };
+  const document = {
+    body: {}, documentElement: {}, querySelector: () => null,
+    querySelectorAll: s => s.includes('queued-messages-card') ? [card, hidden] : [],
+  };
+  const win = { document, IntersectionObserver: Observer, getComputedStyle() { styled++; return {}; } };
+  const fx = load('workspace-fx', win).createWorkspaceFxController();
+  fx.sync();
+  fx.sync();
+  assert.equal(reads, 0);
+  assert.deepEqual([...pending], [card]);
+  const entries = [{ target: card, boundingClientRect: { left: 0, top: 0, width: 200, height: 56 } }];
+  callback(entries);
+  assert.equal(pending.size, 0);
+  assert.equal(styled, 1);
+  assert.equal(reads, 0);
+  fx.sync();
+  closed = true;
+  callback(entries);
+  card.isConnected = false;
+  fx.sync();
+  assert.equal(cloned, 0, 'closing before delivery must invalidate the prior visible snapshot');
+  card.isConnected = true;
+  closed = false;
+  fx.sync();
+  assert.deepEqual([...pending], [card]);
+  fx.destroy();
+  callback(entries);
+  assert.equal(styled, 1);
+  assert.equal(disconnected, true);
+  assert.equal(pending.size, 0);
+});
+
+test('Idle conversations defer fluid setup until a visible run, then reuse the engine', () => {
+  let contexts = 0, frames = 0;
+  const view = {
+    getBoundingClientRect: () => ({ width: 800, height: 600 }),
+    insertBefore(node) { this.firstChild = node; node.parentNode = this; },
+  };
+  const document = {
+    documentElement: {}, body: {},
+    querySelector: s => s === '[data-testid="conversation-view"]' ? view : null,
+    createElement: () => ({
+      style: {}, appendChild() {}, remove() {},
+      getContext(type) {
+        if (type === 'webgl2') contexts++;
+        if (type === '2d' && this.className === 'ag-br-ambient-fluid') return {};
+        return null;
+      },
+    }),
+  };
+  const win = { document, requestAnimationFrame: () => ++frames, cancelAnimationFrame() {} };
+  const stage = load('ambient-stage', win).ambientStage.create({ doc: document, root: win });
+  stage.sync({ polarity: 'dark' });
+  document.hidden = true;
+  stage.setRunning(true);
+  assert.equal(contexts, 0);
+  assert.equal(frames, 0);
+  document.hidden = false;
+  stage.sync();
+  assert.equal(stage.getState().fluidEngine, 'canvas2d');
+  assert.equal(stage.getState().fluidActive, true);
+  stage.setRunning(false);
+  stage.setRunning(true);
+  assert.equal(contexts, 1);
+  stage.destroy();
+  assert.equal(stage.getState().fluidActive, false);
+});
+
+test('Closed Home panels keep quota data live without measuring or rebuilding the overview', () => {
+  let reads = 0, overviewQueries = 0, pct = 75;
+  const overview = {
+    querySelectorAll() { overviewQueries++; return []; },
+    querySelector: () => null,
+  };
+  const hostEl = {
+    getBoundingClientRect() { reads++; return { left: 64, width: 960 }; },
+    querySelector(s) {
+      if (s.endsWith('.is-quotas')) return { style: {} };
+      if (s.endsWith('.is-overview')) return Object.assign(overview, { style: {} });
+      return null;
+    },
+  };
+  const win = {
+    document: { documentElement: {} },
+    __agPrismBorealisFluidEngine: { createHomeV4StatsPopovers: () => ({ open() {} }) },
+    __agPrismBorealisModules: { prismCompat: { readLiveQuotas: () => ({ gemini: { pct5h: pct } }) } },
+  };
+  const panel = load('home-popovers', win).createHomeStatsPopoversController(win.document, { hostEl });
+  pct = 51;
+  panel.refresh();
+  panel.syncPosition();
+  assert.equal(win.__agBrQuotaSnapshot.gemini.pct5h, 51);
+  assert.equal(reads, 0);
+  assert.equal(overviewQueries, 0);
+  panel.open('overview');
+  assert.equal(reads, 1);
+  assert.ok(overviewQueries > 0);
+  panel.close();
+  panel.syncPosition();
+  assert.equal(reads, 1);
+  panel.destroy();
+});

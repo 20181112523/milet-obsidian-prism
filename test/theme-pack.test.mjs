@@ -1546,6 +1546,17 @@ test('R21 Final-P2-2 regression lock: CSS universal_rules_ <= 4, overlay isolati
   assert.equal(badgeAfter?.tagName, 'BUTTON');
   assert.ok(badgeAfter?.textContent.includes('+12') && badgeAfter?.textContent.includes('-3'));
   assert.equal(tlRow.querySelector('.ag-br-tool-icon')?.getAttribute('data-tool-kind'), 'terminal-run', 'Delayed tool text must upgrade generic icon to terminal-run');
+  const tool = tlRow.querySelector('.ag-br-tool-icon');
+  const glyph = tool.firstChild;
+  fxCtrl.sync('dark', false);
+  assert.equal(tlRow.querySelector('.ag-br-tool-icon')?.firstChild, glyph, 'palette changes reuse the same tool SVG');
+  tool.remove();
+  fxCtrl.sync('dark', false);
+  assert.equal(tlRow.firstChild, tool, 'restore the icon if the host replaces the row contents');
+  tlRow.setAttribute('data-tool-name', 'read_file');
+  tlRow.textContent = 'Reading file';
+  fxCtrl.sync('light', false);
+  assert.equal(tlRow.querySelector('.ag-br-tool-icon')?.getAttribute('data-tool-kind'), 'web-research');
   fxCtrl.destroy();
 });
 

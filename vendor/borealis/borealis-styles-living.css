@@ -147,3 +147,14 @@ html[data-ag-theme-id="borealis"]:not([data-ag-cs-ignore-rm="1"],[data-ag-boreal
 
 /* 6. Browser-hole transparency guard: instantly hide ambient stage */
 html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_):not(#_) body:is([data-has-browser-hole="true"],[data-has-drawer-browser-hole="true"]) .ag-br-ambient-host{display:none!important;opacity:0!important;visibility:hidden!important}
+
+/* The host keeps the auxiliary tab mounted. Skip its contents only at the
+   closed endpoint. The inline visibility flag clears before the opening frame. */
+html[data-ag-theme-id="borealis"] [data-testid="aux-pane-split"] > div:last-child[style*="visibility: hidden"] {
+  container: ag-br-closed-aux / inline-size;
+}
+@container ag-br-closed-aux (width: 0px) {
+  html[data-ag-theme-id="borealis"] [data-testid="aux-pane-split"] > div:last-child[style*="visibility: hidden"] > [data-split-sized]:not(:focus-within) {
+    content-visibility: hidden;
+  }
+}

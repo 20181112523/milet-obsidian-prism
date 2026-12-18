@@ -437,10 +437,11 @@ if (obs.size === 0 && typeof root.MutationObserver === 'function') {
 const hit = (n, s) => mtOf(n, s) || qsOf(n, s);
 const isIgn = (n) => !n || n.nodeType !== 1 || mtOf(n, IGN_SEL);
 const isMenuN = (n) => !!(n && !hit(n, S_ST) && hit(n, S_MENU));
-const routeNode = (an) => {
+const routeNode = (an, scoped) => {
 if (isIgn(an)) return 0;
-if (mtOf(an, '.agy-home')) return Z_HOME | Z_CP | Z_SB;
+if (mtOf(an, '.agy-home')) return Z_HOME | Z_CV | Z_CP | Z_SB;
 if (mtOf(an, '[data-testid="conversation-view"]')) return Z_CV | Z_CP | Z_OV;
+if (scoped) return 0;
 if (hit(an, S_ST)) return Z_ST;
 if (hit(an, S_OV)) {
 let m = Z_OV;
@@ -452,20 +453,16 @@ if (hit(an, S_SB)) return Z_SB;
 return zoneOf(an, doc);
 };
 let homeQueued = false;
-const mountHomeNow = (node) => {
-if (!node || isIgn(node) || !hit(node, '.agy-home')) return false;
-if (!homeQueued && isF(root.queueMicrotask)) {
+const mountHomeNow = () => {
+if (homeQueued || !isF(root.queueMicrotask)) return;
 homeQueued = true;
 root.queueMicrotask(() => { homeQueued = false; if (!destroyed) homeStage?.syncVisibility?.(); });
-}
-return true;
 };
 const leaveHomeNow = (nodes) => {
-if (!nodes?.length || !homeStage) return false;
+if (!homeStage) return false;
 for (let j = 0; j < nodes.length; j += 1) {
 const rn = nodes[j];
-if (!rn || rn.nodeType !== 1 || isIgn(rn)) continue;
-if (hit(rn, '.agy-home')) {
+if (!isIgn(rn) && hit(rn, '.agy-home')) {
 try { homeStage.syncVisibility?.(); } catch {}
 return true;
 }
@@ -525,12 +522,12 @@ if (adds?.length && !isIgn(an) && isMenuN(an)) { schedFast(doc, an); continue; }
 const nz = routeNode(an);
 if (nz) {
 bz |= nz; addSc(an);
-if (adds?.length && (nz & Z_HOME)) mountHomeNow(an);
+if (adds?.length && (nz & Z_HOME)) mountHomeNow();
 if (adds?.length && (nz & (Z_OV | Z_SB))) schedFast(doc, an);
 }
 }
 }
-if (rems?.length && leaveHomeNow(rems)) bz |= Z_HOME;
+if (rems?.length && leaveHomeNow(rems)) bz |= Z_HOME | Z_CV;
 if (bz) mk |= bz;
 continue;
 }
@@ -543,14 +540,18 @@ if (adds?.length && useTermFont(config)) for (let j = 0; j < adds.length && j < 
 }
 if (clOf(t, S_MENU) && !clOf(t, S_ST)) { if (mt.type === 'childList' && adds?.length) schedFast(doc, t); continue; }
 let z = zoneOf(t, doc);
-if (mt.type === 'childList' && rems?.length && leaveHomeNow(rems)) z |= Z_HOME;
-if (!z && mt.type === 'childList' && adds?.length) {
+// A route swap can also be inside the split pane.
+if (adds?.length && (!z || z === Z_OV || z === Z_SB)) {
+const scoped = z;
 for (let j = 0; j < adds.length && j < 4; j += 1) {
 const an = adds[j];
-if (!isIgn(an) && isMenuN(an)) schedFast(doc, an);
-else { const rz = routeNode(an); z |= rz; if (rz & Z_HOME) mountHomeNow(an); }
+if (!scoped && !isIgn(an) && isMenuN(an)) { schedFast(doc, an); continue; }
+const rz = routeNode(an, scoped);
+z |= rz;
+if (rz & Z_HOME) mountHomeNow();
 }
 }
+if (rems?.length && leaveHomeNow(rems)) z |= Z_HOME | Z_CV;
 if (!z) { if (mt.attributeName === 'disabled') z = Z_CP; else continue; }
 if (mt.type === 'childList') {
 const inSb = z === Z_SB ? clOf(t, S_CList) : null;

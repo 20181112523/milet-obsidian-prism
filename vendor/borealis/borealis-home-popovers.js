@@ -116,7 +116,8 @@ for(const e of'pointerleave pointerout blur focusout'.split(' '))addL(dk,e,onO,t
 }
 bindTip(qDock);bindTip(oDock);
 function syncGeom(){
-if(dead)return;
+// Opening always measures the current stage, including after a parked Home returns.
+if(dead || !act)return;
 raw.syncPosition?.();
 const sr=rect(opts.hostEl);if(!sr||sr.width<120)return;
 const cx=`${fx(sr.left+sr.width*0.5,1)}px`,w=`${Math.min(692,Math.max(280,Math.floor(sr.width-28)))}px`;
@@ -128,14 +129,17 @@ if(!qDock||dead)return;
 clrQ();
 const quotas=mods.prismCompat?.readLiveQuotas?.(null)||{gemini:null,partner:null},usage=mods.prismCompat?.readRealUsageBreakdown?.()||null;
 const gM=readPoolModels('gemini',usage),pM=readPoolModels('partner',usage);
-const lm=qs(qDock,'.hv4-island-live-meta span:last-child');
+const visible=act==='quotas';
+const lm=visible&&qs(qDock,'.hv4-island-live-meta span:last-child');
 if(lm)lm.textContent=(quotas.gemini||quotas.partner)?'5h / 周双窗 · 实时同步':'5h / 周双窗 · 等待配额快照';
-const cards=qsa(qDock,'.hv4-island-card.is-pool'),specs=[['gemini','Gemini 共享池',quotas.gemini,gM,'cobalt'],['partner','Claude / GPT 共享池',quotas.partner,pM,'sage']];
+const cards=visible?qsa(qDock,'.hv4-island-card.is-pool'):[],specs=[['gemini','Gemini 共享池',quotas.gemini,gM,'cobalt'],['partner','Claude / GPT 共享池',quotas.partner,pM,'sage']];
 const snap={updatedAt:Date.now(),hasLive:Boolean(quotas.gemini||quotas.partner),gemini:null,partner:null},aB=[];
-for(let i=0;i<cards.length&&i<specs.length;i+=1){
+for(let i=0;i<specs.length;i+=1){
 const card=cards[i],[key,title,q,names,tone]=specs[i];
 const h5=q&&q.pct5h!=null?clamp(Number(q.pct5h),0,100):null,wk=q&&q.pctWeek!=null?clamp(Number(q.pctWeek),0,100):null,stL=poolStatusLabel(h5!=null?h5:wk);
 if(q)snap[key]={label:title,status:stL,pct:q.pct??(h5!=null?h5:wk),pct5h:h5,eta5h:q.eta5h||'',resetMs5h:q.resetMs5h??null,pctWeek:wk,etaWeek:q.etaWeek||'',resetMsWeek:q.resetMsWeek??null,models:names.slice()};
+// The account panel and Home subtitle consume the snapshot even when closed.
+if(!card)continue;
 const setT=(sel,txt)=>{const n=qs(card,sel);if(n)n.textContent=txt;return n;};
 setT('.hv4-pool-name',title);setT('.hv4-pool-status span:last-child',stL);
 setT('.hv4-pool-reset-short',h5!=null?(q.eta5h?`${q.eta5h} 后重置`:'5h 窗口活跃'):(wk!=null?'仅周窗可用':'—'));
@@ -159,7 +163,7 @@ const sig=`${snap.gemini?.pct5h??'-'}|${snap.gemini?.pctWeek??'-'}|${snap.partne
 if(sig!==lQSig){lQSig=sig;try{if(isFn(root.CustomEvent)&&isFn(root.dispatchEvent))root.dispatchEvent(new root.CustomEvent('ag-br:quota-snapshot',{detail:snap}));}catch{}}
 }
 function hydrateOverview(o={}){
-if(!oDock||dead)return;
+if(!oDock||dead||act!=='overview')return;
 const period=raw.getOverviewPeriod?.()||'30d',pLbl=PERIOD_LABELS[period]||'近 30 天',dir=o.dir<0?-1:1,aRoll=Boolean(o.animateRoll),aWave=Boolean(o.animateWave&&!noAnim());
 const usage=mods.prismCompat?.readRealUsageBreakdown?.()||null,gSpec=buildHeatmapSpecs(period,Date.now());
 const rn=(v)=>(fin(Number(v))?Math.max(0,Number(v)):0),pick=(ob,a,b,c)=>rn(ob?.[a]??ob?.[b]??ob?.[c]);
@@ -210,7 +214,12 @@ const rows=qsa(oDock,'.hv4-model-bar-row'),mSum=mItems.reduce((a,m)=>a+(m.tokens
 const setRow=(row,hid,nm,pct,w)=>{row.hidden=hid;const nEl=qs(row,'.hv4-model-bar-name'),pEl=qs(row,'.hv4-model-bar-pct');if(nEl)nEl.textContent=nm;rollNum(pEl,pct,dir,!aRoll);sp(qs(row,'.hv4-model-bar-fill'),'--pct',w);};
 for(let i=0;i<rows.length;i+=1){const it=mItems[i]||null;if(it&&mSum>0){const p=`${Math.max(1,Math.round((it.tokens/mSum)*100))}%`;setRow(rows[i],false,it.name,p,p);}else if(i===0&&!mItems.length)setRow(rows[i],false,empLbl,empPct,'0%');else setRow(rows[i],true,'','','0%');}
 }
-const hydrateAll=()=>{hydrateQuotas(false);hydrateOverview();};
+function refreshActive(entering=false){
+  if(dead)return;
+  hydrateQuotas(entering);
+  if(act==='overview')hydrateOverview({animateWave:entering});
+  syncGeom();
+}
 if(oDock){
 addL(oDock,'click',(ev)=>{if(!ev?.target?.closest?.('.hv4-period-btn'))return;pIdx=P_ORD.indexOf(raw.getOverviewPeriod?.()||'30d');dGuard=true;},true);
 addL(oDock,'click',(ev)=>{if(!ev?.target?.closest?.('.hv4-period-btn'))return;dGuard=false;const nx=P_ORD.indexOf(raw.getOverviewPeriod?.()||'30d');root.__agBrAudio?.play?.('tap');hydrateOverview({animateWave:true,animateRoll:true,dir:nx>=pIdx?1:-1});},false);
@@ -219,15 +228,15 @@ function open(kind){
 if(dead)return;
 const prev=act;act=kind===act?null:kind;hideTip();clrQ();
 dGuard=true;try{raw.open(act);}finally{dGuard=false;}
-hydrateQuotas(act==='quotas'&&prev!=='quotas');hydrateOverview({animateWave:act==='overview'&&prev!=='overview'});syncGeom();
+refreshActive(prev!==act);
 if(act==='overview')mods.prismCompat?.requestUsageSummary?.(()=>hydrateOverview({animateRoll:true}));
 opts.onStateChange?.(act);
 }
 function close(){if(dead||act===null)return;act=null;hideTip();clrQ();dGuard=true;try{raw.open(null);}finally{dGuard=false;}opts.onStateChange?.(null);}
-hydrateAll();syncGeom();
+hydrateQuotas();
 return{
 open,close,getActive:()=>act,getTopCenterAnchor:()=>raw.getTopCenterAnchor?.()||null,
-refresh(){if(!dead){hydrateAll();syncGeom();}},syncPosition:syncGeom,contains:(t)=>Boolean(t&&(qDock?.contains?.(t)||oDock?.contains?.(t))),
+refresh(){refreshActive();},syncPosition:syncGeom,contains:(t)=>Boolean(t&&(qDock?.contains?.(t)||oDock?.contains?.(t))),
 destroy(){if(dead)return;dead=true;act=null;hideTip();clrQ();for(const id of tmrs)root.clearTimeout?.(id);tmrs.clear();for(const[el,ev,fn,cap]of lsns){try{el?.removeEventListener?.(ev,fn,cap);}catch{}}lsns.length=0;try{raw.destroy?.();}catch{}},
 };
 }

@@ -45,9 +45,9 @@ const ghostKindOf = (el) => {
   return 'popover';
 };
 const hasNativeExit = (el) => Boolean(el && (el.hasAttribute?.('data-ending-style') || ga(el, 'data-state') === 'closed' || qs(el, '[data-ending-style],[data-state="closed"]')));
-const snapCard = (el, kindOverride) => {
+const snapCard = (el, kindOverride, bounds) => {
 if (isDead(el) || typeof el.getBoundingClientRect !== 'function' || ga(el, OW) === '1') return;
-const r = el.getBoundingClientRect();
+const r = bounds || el.getBoundingClientRect();
 if (!r || r.width <= 12 || r.height <= 12) return;
 const cs = typeof root.getComputedStyle === 'function' ? root.getComputedStyle(el) : null;
 const st = { left: `${rnd(r.left)}px`, top: `${rnd(r.top)}px`, width: `${rnd(r.width)}px`, height: `${rnd(r.height)}px` };
@@ -62,17 +62,42 @@ if (cs.fontFamily) st.fontFamily = cs.fontFamily;
 rcMap.set(el, { style: st, l: r.left, t: r.top, kind: kindOverride || ghostKindOf(el) });
 trackedCards.add(el);
 };
+// Let the browser deliver a batch of post-layout bounds. A direct click still
+// takes an immediate snapshot before the host can detach the card.
+let cardObserver;
+const inClosedPane = el => clOf(el, '[data-testid="aux-pane-split"] > div:last-child[style*="visibility: hidden"]');
+const forgetCard = el => {
+  rcMap.delete(el);
+  trackedCards.delete(el);
+};
 const scanExitCards = () => {
 if (dead || !doc?.querySelectorAll) return;
 for (const el of Array.from(trackedCards)) {
   if (isDead(el)) spawnExitGhost(el);
 }
-for (const el of qa(doc, EXIT_SEL)) snapCard(el);
+for (const el of qa(doc, EXIT_SEL)) {
+  if (inClosedPane(el)) {
+    cardObserver?.unobserve(el);
+    forgetCard(el);
+    continue;
+  }
+  if (!root.IntersectionObserver || el.nodeType !== 1) { snapCard(el); continue; }
+  if (!cardObserver) cardObserver = new root.IntersectionObserver(entries => {
+    if (dead) return;
+    for (const { target, boundingClientRect } of entries) {
+      cardObserver.unobserve(target);
+      // A close can race the queued measurement. Never animate stale panel contents.
+      if (inClosedPane(target)) forgetCard(target);
+      else snapCard(target, undefined, boundingClientRect);
+    }
+  });
+  cardObserver.observe(el);
+}
 };
 const spawnExitGhost = (card) => {
 const rec = rcMap.get(card);
-rcMap.delete(card); trackedCards.delete(card);
-if (!rec || dead || isSusp() || !doc?.body || typeof card.cloneNode !== 'function' || hasNativeExit(card)) return;
+forgetCard(card);
+if (!rec || dead || isSusp() || !doc?.body || typeof card.cloneNode !== 'function' || inClosedPane(card) || hasNativeExit(card)) return;
 for (const og of Array.from(activeGhosts)) {
   if (og._kind === rec.kind && Math.abs((og._l ?? 0) - rec.l) < 40 && Math.abs((og._t ?? 0) - rec.t) < 40) {
     activeGhosts.delete(og); rm(og);
@@ -299,7 +324,10 @@ anim(v.el, 'translate3d(0, 10px, 0) scale(0.985)', spO(320, 40), true);
 return;
 }
 const ls = Math.max(lSend, Number(root.__agPrismBorealisLastHomeSendAt) || 0);
-const surgeLive = Boolean(mods.homeSurge?.getDebugState?.()?.active);
+// A fast reversal can still have Home's return bloom on screen.
+const surge = mods.homeSurge?.getDebugState?.();
+if (fromH && surge?.mode === 'return') mods.homeSurge.clear?.();
+const surgeLive = surge?.active && surge.mode === 'send';
 if (fromH && (surgeLive || Date.now() - ls < 2200)) {
 lMode = 'breakthrough'; if (!surgeLive) veil('breakthrough', 580);
 anim(v.el, 'translate3d(0, 14px, 0) scale(0.955)', spO(340, 70), true);
@@ -533,6 +561,7 @@ triggerSendRipple, showToast: showBorealisToast,
 getDebugState: () => ({ lastViewKey: lKey, lastTransitionMode: lMode, transitionCount: tCnt, swarmPillMounted: Boolean(sPill && sPill.isConnected), exitGhostCount: exitCnt, aiBeat }),
 destroy() {
 dead = true; bind(false); clearMag();
+cardObserver?.disconnect(); cardObserver = null;
 for (const tid of tms) clearTimeout(tid);
 tms.clear();
 for (const g of activeGhosts) rm(g);

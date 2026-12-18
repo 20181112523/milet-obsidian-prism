@@ -390,7 +390,7 @@ if (isBusy(r) || hasSpin(r)) return true;
 return isLast && /\b(?:running|searching|reading|editing|executing)\b|\u6b63\u5728|\u6267\u884c\u4e2d|\u641c\u7d22\u4e2d/i.test(String(r.textContent || ''));
 }
 const tlSn = (r) => `${ga(r, 'data-tool-name') || ''}|${ga(r, 'data-tool-kind') || ''}|${ga(r, 'aria-label') || ''}|${String(r.textContent || '').slice(0, 80)}`;
-function syncTools(cvsA, strA, force) {
+function syncTools(cvsA, strA, refreshKinds) {
 if (!doc?.querySelectorAll) return;
 const cvs = cvsA || qa(doc, CV_SEL), str = strA !== undefined ? strA : Boolean(qs(doc, STR_SEL));
 const raw = qCvs(cvs, TL_IN), rows = [], seen = new Set(), byG = new Map(), nk = new Map();
@@ -405,7 +405,7 @@ if (!byG.has(gk)) byG.set(gk, []);
 byG.get(gk).push(r);
 }
 const ex = tls.get(r);
-if (force || !ex) nk.set(r, toolKind(r));
+if (refreshKinds || !ex || ex.w.parentNode !== r) nk.set(r, toolKind(r));
 else if (ex.k === 'generic') {
 const a = str || isBusy(r) || ga(r, 'data-ag-br-step-state') === 'active';
 if (a || ex.a || kl(r) !== ex.hk) { ex.a = a; const sn = tlSn(r); if (sn !== ex.ls) { ex.ls = sn; const k2 = toolKind(r); if (k2 !== 'generic') nk.set(r, k2); } }
@@ -419,7 +419,8 @@ for (let i = 0; i < ls.length; i += 1) if (isTlAct(ls[i], str && i === ls.length
 for (let i = 0; i < ls.length; i += 1) sp.push([ls[i], i === 0 ? 'first' : (i === ls.length - 1 ? 'last' : 'mid'), ai < 0 ? 'done' : (i === ai ? 'active' : (i < ai ? 'done' : 'pending')), String(Math.min(i, 12))]);
 }
 const al = new Set(rows);
-for (const r of Array.from(tls.keys())) if (!al.has(r) || r.isConnected === false || force) unTl(r);
+// The stylesheet recolors existing SVGs. Keep their identity across theme changes.
+for (const r of tls.keys()) if (!al.has(r) || r.isConnected === false) unTl(r);
 for (let i = 0; i < rows.length; i += 1) {
 const r = rows[i]; sa(r, TCA, '1');
 const x = tls.get(r);
@@ -429,9 +430,10 @@ if (uk && uk !== x.k && x.w) {
 const ic = toolSvg(doc, uk); tagKit(ic);
 setEl(x.w, ic); sa(x.w, 'data-tool-kind', uk); x.k = uk; x.ls = ''; x.a = false;
 }
-if (x.w?.parentNode === r && r.firstChild === x.w && kl(r) === x.hk) continue;
+if (x.w.parentNode === r && r.firstChild === x.w && kl(r) === x.hk) continue;
 hideNat(r);
-top1(r, x.w);
+if (x.w.parentNode !== r) pre(r, x.w);
+else top1(r, x.w);
 x.hk = kl(r); continue;
 }
 const k = nk.get(r) || 'generic', ic = toolSvg(doc, k);

@@ -46,21 +46,20 @@ eo?.setWhipTintRgb?.(whipRgb);
 }
 const paintOnce =(h)=>{if(!h || dead || doc?.hidden)return;try{if(h.isSuspended?.()){h.setSuspended?.(false);h.setSuspended?.(true);}else h.paintNow?.();}catch{}};
 const snapFrames =()=>{if(dead || doc?.hidden)return;const s = curStudio();if(s)ef?.setPalette?.(s.fluid, true);if(ef?.isSuspended?.())paintOnce(ef);paintOnce(eo);paintOnce(ep);};
-const syncSubPos=()=>{
-if(!ui.stage||!ui.sw)return;
-const sr=rect(ui.stage);if(!sr||sr.height<160)return;
-if(!ui.wsBar&&ui.hh)tagAux(ui.hh);
+const syncSubPos=(withRow=false,sr=rect(ui.stage),ib=getIB())=>{
+if(!ui.sw||!sr)return;
+const br=rect(ib);
+const bar=withRow&&eis?rect(ui.br):null;
 let topY=Infinity;
-const probe=(el)=>{const r=rect(el);if(r&&r.width>10&&r.height>8&&r.top>sr.top+40&&r.top<topY)topY=r.top;};
-const ib=getIB();
-probe(ui.wsBar);
+const probe=(el)=>{const r=el===ib?br:rect(el);if(r&&r.width>10&&r.height>8&&r.top>sr.top+40&&r.top<topY)topY=r.top;};
+probe(ui.wsBar||qs(ui.hh,'[data-ag-br-home-ws-bar="1"]'));
 if(ui.hh){
-probe(qs(ui.hh,'[data-ag-br-home-ws-bar="1"]'));
 for(const el of u.qsa(ui.hh,'[data-testid*="project-selector"],[data-testid*="workspace-selector"],[data-testid*="branch-selector"]'))probe(el);
-const pv=ib?.previousElementSibling;if(pv&&pv!==ui.stage&&pv!==ui.greetWrap&&pv.offsetHeight>0)probe(pv);
+const pv=ib?.previousElementSibling;if(pv&&pv!==ui.stage&&pv!==ui.greetWrap&&pv!==ui.wsBar)probe(pv);
 }
 probe(ib);
-if(topY<Infinity)ui.stage.style.setProperty('--ag-br-sub-bottom',`${Math.max(220,Math.min(Math.round(sr.height-96),Math.round(sr.bottom-topY+16)))}px`);
+if(withRow)eis?.syncPosition(sr,br,bar);
+if(sr.height>=160&&topY<Infinity)ui.sw.style.setProperty('--ag-br-sub-bottom',`${Math.max(220,Math.min(Math.round(sr.height-96),Math.round(sr.bottom-topY+16)))}px`);
 };
 const setSub=(text,holdMs=3400,positioned=false)=>{
 if(!ui.sw||!ui.sb||dead)return;
@@ -74,10 +73,16 @@ subSwap=after(()=>{subSwap=0;if(ui.sb){syncSubPos();ui.sb.textContent=text;ra(ui
 }else{ra(ui.sb,'data-swapping');swC(false);ui.sb.textContent=text;}
 if(holdMs>0)subIdle=after(()=>{subIdle=0;elv?restSub():sa(ui.sw,'data-idle','true');},holdMs);
 };
-const restSub=()=>(cFoc&&ht.FOCUS_SUBTITLE?setSub(ht.FOCUS_SUBTITLE,0):dSub()&&setSub(dSub(),elv?0:3400));
+const restSub=()=>(cFoc&&ht.FOCUS_SUBTITLE?setSub(ht.FOCUS_SUBTITLE,0):setSub(dSub(),elv?0:3400));
 const getOrbC=()=>{const r=rect(ui.os);if(r&&r.width>10)return(lOrb={cx:r.left+r.width*0.5,cy:r.top+r.height*0.5,r:r.width*0.5});const sr=rect(ui.stage);return(lOrb={cx:(sr?.left||0)+(sr?.width||1180)*0.62,cy:(sr?.top||0)+(sr?.height||860)*0.34,r:68});};
 const syncExcl=()=>{const r=ef?.setExclusionZone&&ui.oc?rect(ui.oc):null;if(r?.width>0&&r.height>0)ef.setExclusionZone({cx:r.left+r.width*0.5,cy:r.top+r.height*0.5,halfW:r.width*0.5,halfH:r.height*0.5});};
-const syncInsp=()=>{if(!ui.stage)return;syncSubPos();if(!eis)return;const b=getIB();eis.syncContext?.(ui.hh);eis.syncPosition(ui.stage,b,ui.br);eis.syncBloom({introReady:cRdy,islandOpen:!!popA(),hasPayload:!!ht.hasComposerPayload?.(b),focused:cFoc});};
+const syncInsp=()=>{
+if(!ui.stage)return;
+const box=getIB();
+syncSubPos(true,rect(ui.stage),box);
+eis?.syncContext?.(ui.hh);
+eis?.syncBloom({introReady:cRdy,islandOpen:!!popA(),hasPayload:!!ht.hasComposerPayload?.(box),focused:cFoc});
+};
 const syncLay=()=>{epi?.invalidateLayout?.();syncExcl();syncInsp();};
 const getPodium=()=>{const sr=rect(ui.stage);if(!sr||sr.width<10)return null;const o=getOrbC(),b=rect(getIB());return{cx:o.cx-sr.left,cy:o.cy-sr.top,diameter:Math.max(220,Math.min(sr.width<820?256:392,o.r*2*2.86)),composerX:b?b.left+b.width*0.5-sr.left:sr.width*0.5,composerY:b?b.top+b.height*0.5-sr.top:sr.height*0.78};};
 const trigJelly=(btn)=>{if(!btn||red||susp)return;ra(btn,'data-jelly');void btn.offsetWidth;sa(btn,'data-jelly','true');after(()=>ra(btn,'data-jelly'),380);};
@@ -280,7 +285,7 @@ if(appPr !== effPreset()|| appPol !== st.polarity){ecl?.syncPresetDefault?.(spec
 else{pushRed();syncWhip();syncDock(true);epi?.snapRest?.();}
 ecl?.sync?.(false);egl?.sync?.();syncLay();pLay();popP();
 if(susp)snapFrames();
-if(!susp){elv?.onHomeEnter?.(true);if(dSub())setSub(dSub(),elv?0:4200,true);}
+if(!susp){elv?.onHomeEnter?.(true);setSub(dSub(),elv?0:4200,true);}
 watchOrb(g0);return postLay(homeEl, g0, 0);
 }
 if(ui.stage)unmount();
@@ -291,7 +296,7 @@ ui.bg = mk('canvas', 'ag-br-home-bg-canvas',{id:'fluidBgCanvas'});
 ui.sg = mk('canvas', 'ag-br-home-surge-canvas');ui.pr = mk('canvas', 'ag-br-home-props-canvas');
 addAll(ui.stage,[ui.bg, ui.sg, ui.pr]);
 const rd =()=> red, sp =()=> susp;
-ejl = ht.createHomeRailJellyController?.(doc,{getStage:()=> ui.stage, isReduced:rd, isSuspended:sp, onStep(){syncExcl();popP();syncInsp();}})|| null;
+ejl = ht.createHomeRailJellyController?.(doc,{getStage:()=> ui.stage, isReduced:rd, isSuspended:sp, onStep(sr){syncExcl();syncSubPos(true,sr);popP();}})|| null;
 if(ejl?.el)ui.stage.appendChild(ejl.el);
 egz = ht.createOrbGazeController?.({applyTarget:(x, y)=> eo?.setExternalLookTarget?.(x, y)})|| null;
 const titleEl=mk('h1','ag-br-home-title',{'aria-label':'Make it real'}),hLv=mods.homeLiving,tOpt={getSpec:curStudio,isSuspended:sp,isReduced:rd,onFlip(){yld();syncExcl();}};
@@ -371,7 +376,7 @@ getComposerEls:()=>[getIB(), ui.wsBar, ui.sw].filter(Boolean), getChromeEls:()=>
 isReduced:rd, isSuspended:sp, onComposerReady:()=>{cRdy = true;syncInsp();}, onDone:()=>{cRdy = true;syncLay();},
 })|| null;
 if(eit)eit.start();else{cRdy = true;syncInsp();}
-if(!susp){elv?.onHomeEnter?.(false);if(dSub())setSub(dSub(),elv?0:5200);}
+if(!susp){elv?.onHomeEnter?.(false);setSub(dSub(),elv?0:5200);}
 postLay(homeEl, g0, 1);
 }
 const shakeStudio=()=>{if(dead||red||susp||!isLive())return;ep?.gentleLiftAll?.(1.45);ep?.triggerShowcaseSpin?.();const o=getOrbC();ef?.triggerRadialPulse?.(o.cx,o.cy,0.72);};
@@ -382,7 +387,7 @@ eo?.setBgHex?.(s.baseBg,snap,!snap);eo?.setRimTint?.(s.rimTint,s.rimStrength,sna
 (ep?.setStudioEnv||ep?.setEnv)?.call(ep,s.propsEnv,snap);
 if(snap){if(changed&&vtSusp&&!red)pendShake=true;ef?.setPalette?.(s.fluid,true);syncExcl();if(susp){paintOnce(eo);paintOnce(ep);paintOnce(ef);}}
 else{if(changed)shakeStudio();ef?.transitionToStudio?.(s.fluid,false,syncExcl);}
-epi?.snapRest?.();if(!snap)epi?.triggerSweep?.(0.72,0.85);syncDock();
+epi?.snapRest?.();if(!snap)epi?.triggerSweep?.(0.72,0.85);syncDock(instant);
 }
 const syncStudioSkin=(s,persist,snap)=>{if(!s?.defaultSkin)return;skinId=s.defaultSkin;if(persist)ht.writeSavedSkin?.(skinId);setSk(skinId,snap||isOff(),persist,0);};
 // Commit both inputs before touching the engines. A parked stage catches up on mount.
@@ -451,10 +456,12 @@ const r = getRail();if(r!==ui.rr && ro){if(ui.rr)ro.unobserve?.(ui.rr);ui.rr=r;i
 if(wasV){
 applySusp(false);if(orbLost())mountOrb(curStudio(), true);wakeOrb();
 if(eo && skinId && eo.getSkin?.()!== skinId)setSk(skinId, 1, 0, 0);
-if(appPr !== effPreset()|| appPol !== st.polarity)applyStudio(true, false);else{epi?.snapRest?.();syncDock();}
-ecl?.sync?.(false);syncLay();pLay();maybeBloom(fromConv);
+if(appPr !== effPreset()|| appPol !== st.polarity)applyStudio(true, false);else{epi?.snapRest?.();syncDock(true);}
+ecl?.sync?.(false);
 }
-refreshStats();egl?.sync?.();if(nowMs()>= rCalm){tagAux(homeEl);syncInsp();}
+refreshStats();egl?.sync?.();
+if(wasV){tagAux(homeEl);syncLay();pLay();maybeBloom(fromConv);}
+else if(nowMs()>=rCalm){tagAux(homeEl);syncInsp();}
 }
 wasAct = true;root.__agPrismBorealisLastHomeActiveAt = nowMs();if(!lOrb)getOrbC();
 }
@@ -471,7 +478,7 @@ triggerPropSpin:(i)=> ep?.triggerShowcaseSpin?.(i)|| null, triggerIdleBeat:(i)=>
 triggerPianoKeyRipple:(a)=> epi?.triggerKey?.(a), playIntro:()=> eit?.start?.(), triggerRailPushWave:pushRailWave,
 playReturnBloom(){
 if(dead || susp || red)return;
-navOut = false;egz?.setLocked?.(false);if(dSub())setSub(dSub(), elv ? 0 : 4200);
+navOut = false;egz?.setLocked?.(false);setSub(dSub(), elv ? 0 : 4200,true);
 setM('wake');eo?.setExpression?.('happy', false);ef?.playReturnBloom?.(370);ep?.playReturnBloom?.();
 epi?.triggerSweep?.(0.7, 0.74);ef?.pulseTypingBeat?.(0.5);syncInsp();
 },

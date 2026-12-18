@@ -155,9 +155,9 @@ row.appendChild(rfBtn);applyPage();
 return{
 el:row,getCount:()=>btns.length,getPage:()=>page,getCurrentSparks:()=>curDefs.slice(),refresh:rotate,isVisible:()=>ga(row,'data-bloom')==='true',
 syncContext(homeEl){if(dead)return;const ctx=readWsCtx(doc,homeEl);if(ctx.sig===ctxSig)return;ctxSig=ctx.sig;deck=buildSparks(ctx);applyPage();},
-syncPosition(stg,box,bar){
-if(!stg||!row.isConnected)return;const sr=rect(stg);if(!sr||sr.height<120)return;
-const br=rect(box),bR=rect(bar),maxT=bR&&bR.top>sr.top?Math.max(24,bR.top-sr.top-42):Math.max(24,sr.height-96),s=row.style;
+syncPosition(sr,br,bR){
+if(!row.isConnected||!sr||sr.height<120)return;
+const maxT=bR&&bR.top>sr.top?Math.max(24,bR.top-sr.top-42):Math.max(24,sr.height-96),s=row.style;
 if(br&&br.height>10){s.top=`${fx(Math.min(br.bottom-sr.top+10,maxT),1)}px`;s.left=`${fx(br.left+br.width*0.5-sr.left,1)}px`;s.width=`${Math.min(692,Math.max(260,Math.round(br.width)))}px`;}
 else{s.top=`${fx(maxT,1)}px`;s.left='50%';s.width='min(692px, calc(100% - 48px))';}
 },
@@ -208,11 +208,13 @@ const dt=clamp((now-pMs)/1000,0.001,0.04);pMs=now;
 let mv=st(tS,dt)|st(mS,dt)|st(bS,dt)|st(rS,dt);if(now-t0>=14)mv|=st(cS,dt);if(now-t0>=38)mv|=st(sS,dt);
 lB=mS.p-0.5*(tS.p+bS.p);if(lB>mEB)mEB=lB;if(lB<mCB)mCB=lB;
 const sr=rect(stg),sbr=rect(sbEl),ht=Math.max(160,sbr?.height||sr?.height||720),d=mkP(tS.p,mS.p,bS.p,rS.p,ht);
+// Read the settled host geometry before invalidating the whole stage again.
+h.onStep?.(sr);
 sa(svg,'viewBox',`0 0 360 ${Math.round(ht)}`);sa(pe,'d',d);
 if(sr&&sbr){svg.style.left=`${fx(sbr.left-sr.left,1)}px`;svg.style.top=`${fx(sbr.top-sr.top,1)}px`;svg.style.height=`${fx(ht,1)}px`;}
 sa(svg,'data-active',exp);if(sbEl?.style){try{sbEl.style.clipPath=exp?'':`path("${d}")`;}catch{}}
 const br=1-0.008*Math.min(1,Math.abs(sS.v)/360);if(br<mBr)mBr=br;
-setV(stg,`${f2(sS.p)}px`,fx(br,5),`${f2(cS.p)}px`);h.onStep?.();if(mv)raf=rAF(tick);else clr();
+setV(stg,`${f2(sS.p)}px`,fx(br,5),`${f2(cS.p)}px`);if(mv)raf=rAF(tick);else clr();
 };
 raf=rAF(tick);
 }
