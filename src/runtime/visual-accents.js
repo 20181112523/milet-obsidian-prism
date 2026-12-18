@@ -16,7 +16,7 @@ const PERM_PRESETS = Object.freeze(['request_review', 'default', 'auto', 'turbo'
 const DT = (s) => `[${TI}="${s}"]`;
 // @host-compat: Antigravity host permission trigger & popup menu selectors
 const SEL_TRIGGER = DT('permissions-selector-trigger'), SEL_MENU = DT('permissions-menu');
-const SEL_PRESET_OPT = `[${TI}^="permissions-preset-option-"]`, SEL_GLOBAL_OPT = DT('permissions-global-settings-option');
+const SEL_PRESET_OPT = `[${TI}^="permissions-preset-option-"]`, SEL_GLOBAL_OPT = `${DT('permissions-use-global-settings')},${DT('permissions-global-settings-option')}`;
 const SF_SHIELD_PATH = 'M12 2.25 C12.35 2.25 12.68 2.34 13.02 2.48 L18.88 4.82 C19.48 5.06 19.85 5.62 19.85 6.26 V11.2 C19.85 16.05 16.72 19.85 12.56 21.56 C12.2 21.71 11.8 21.71 11.44 21.56 C7.28 19.85 4.15 16.05 4.15 11.2 V6.26 C4.15 5.62 4.52 5.06 5.12 4.82 L10.98 2.48 C11.32 2.34 11.65 2.25 12 2.25 Z';
 const SF_REVIEW_CUT = 'M8.65 12.05 L10.95 14.35 L15.65 9.35';
 const SF_DEFAULT_CUT = 'M12 8.25 V14.85 M8.7 11.55 H15.3';
@@ -77,7 +77,7 @@ const normalizePresetId = (raw) => (isStr(raw) ? PRESET_MAP[raw.trim().replace(/
 function detectPresetFromTestId(tid) {
 if (!isStr(tid) || !tid) return '';
 const low = tid.trim().toLowerCase();
-if (low === 'permissions-global-settings-option' || low.includes('global-settings')) return 'globe';
+if (low === 'permissions-use-global-settings' || low === 'permissions-global-settings-option' || low.includes('global-settings')) return 'globe';
 const pre = 'permissions-preset-option-';
 if (!low.startsWith(pre)) return '';
 const t = low.slice(pre.length);
@@ -398,7 +398,7 @@ return count;
 function sScan(){if(isGone()||!duoOn()||scanT)return;scanT=setTimeout(()=>{scanT=0;scanNow();},24);if(scanT&&isFn(scanT.unref))scanT.unref();}
 function dBus(){if(unsub){try{unsub();}catch{}unsub=null;}if(popBound){try{win?.removeEventListener?.('popstate',sScan);}catch{}popBound=!1;}if(scanT){clearTimeout(scanT);scanT=0;}}
 const permAnc=nd=>{for(let c=nd,n=0;c&&n<6;c=c.parentElement||c.parentNode,n++)if(c.nodeType===1&&isPermTid(ga(c,TI)))return c;return null;};
-const expK=anc=>ga(anc,TI)==='permissions-global-settings-option'?'globe':detectPresetFromElement(anc,ga(anc,TI)==='permissions-selector-trigger');
+const expK=anc=>{const t=ga(anc,TI);return t==='permissions-use-global-settings'||t==='permissions-global-settings-option'?'globe':detectPresetFromElement(anc,t==='permissions-selector-trigger');};
 function isTextZone(nd){
 for(let c=nd,n=0;c&&n<10;c=c.parentElement||c.parentNode,n++){
 if(c.nodeType!==1)continue;

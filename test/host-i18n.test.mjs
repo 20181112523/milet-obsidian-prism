@@ -399,16 +399,18 @@ function createTestEnv(initialTime = 1000) {
   };
 }
 
-test('dictionary hygiene: vendor/host-i18n/zh-CN.json has 4902 exact + 473 patterns, zero private terms, compact JSON, and safe regexes', () => {
+test('dictionary hygiene: vendor/host-i18n/zh-CN.json has 4911 exact + 474 patterns, zero private terms, compact JSON, and safe regexes', () => {
   const dictPath = path.join(ROOT, 'vendor', 'host-i18n', 'zh-CN.json');
   const raw = fs.readFileSync(dictPath, 'utf8');
   assert.equal(raw.includes('\n  '), false, 'zh-CN.json must be compact JSON without pretty-print indentation');
 
   const dict = JSON.parse(raw);
   const exactKeys = Object.keys(dict.exact || {});
-  assert.equal(exactKeys.length, 4902);
+  assert.equal(exactKeys.length, 4911);
   assert.equal(dict.exact['Instructions and tools'], '指令与工具');
-  assert.equal((dict.patterns || []).length, 473);
+  assert.equal(dict.exact['Agent Access'], '智能体权限');
+  assert.equal(dict.exact['Toggle checkerboard background'], '切换棋盘格背景');
+  assert.equal((dict.patterns || []).length, 474);
   assert.equal(dict.exact.Auto, undefined, 'Effort tier "Auto" must stay excluded from host-i18n exact dictionary');
   assert.equal(dict.exact.Uninstall, '卸载');
   assert.equal(dict.exact['You said'], '你说');
@@ -6231,9 +6233,10 @@ test('Issue #429: zh-TW on-demand Ch4/Ch4.5 routing, dictionary hygiene, liveCfg
   const swTwDict = JSON.parse(swTwRaw);
   assert.equal(twDict.locale, 'zh-TW');
   assert.equal(swTwDict.locale, 'zh-TW');
-  assert.equal(Object.keys(twDict.exact).length, 4902);
+  assert.equal(Object.keys(twDict.exact).length, 4911);
   assert.equal(twDict.exact['Instructions and tools'], '指令與工具');
-  assert.equal(twDict.patterns.length, 473);
+  assert.equal(twDict.exact['Agent Access'], '智慧體權限');
+  assert.equal(twDict.patterns.length, 474);
   assert.equal(Object.keys(swTwDict.exact).length, 201);
   assert.equal(swTwDict.patterns.length, 56);
   const expectedTw = {

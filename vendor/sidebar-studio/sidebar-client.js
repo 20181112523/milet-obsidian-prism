@@ -93,15 +93,15 @@
     ':host([data-ag-chat-minimal="1"]) .pv-qt{margin-top:4px!important;padding-top:8px!important;border-top:1px solid var(--ag-chat-pulse-bd,rgba(255,255,255,.08))!important}',
   ].join('');
 
-  // 可用的 4 款 Gemini 对话模型（简洁日常说明）
+  // Gemini 对话模型（兼容无 "4" 新命名与历史键）
   const DEFAULT_GEMINI_MODELS = [
-    { id: 'Gemini 4 Neon', descKey: 'modelDescNeon', efforts: ['Low', 'Medium', 'High', 'XHigh'], defaultEffort: 'High' },
-    { id: 'Gemini 4 Carbon', descKey: 'modelDescCarbon', efforts: ['Low', 'Medium', 'High'], defaultEffort: 'High' },
-    { id: 'Gemini 4 Hydrogen', descKey: 'modelDescHydrogen', efforts: ['Low', 'Medium', 'High', 'XHigh'], defaultEffort: 'High' },
+    { id: 'Gemini Neon', descKey: 'modelDescNeon', efforts: ['Low', 'Medium', 'High', 'XHigh'], defaultEffort: 'High' },
+    { id: 'Gemini Carbon', descKey: 'modelDescCarbon', efforts: ['Low', 'Medium', 'High'], defaultEffort: 'High' },
+    { id: 'Gemini Hydrogen', descKey: 'modelDescHydrogen', efforts: ['Low', 'Medium', 'High', 'XHigh'], defaultEffort: 'High' },
+    { id: 'Gemini Helium', descKey: '', efforts: ['Low', 'Medium', 'High', 'XHigh'], defaultEffort: 'High' },
     { id: 'Gemini 3.8 Flash', descKey: 'modelDescFlash', efforts: ['Low', 'Medium', 'High'], defaultEffort: 'Medium' },
   ];
-
-  const MODEL_DESC_BY_ID = new Map(DEFAULT_GEMINI_MODELS.map((m) => [m.id.toLowerCase(), m]));
+  const MODEL_DESC_BY_ID = new Map(DEFAULT_GEMINI_MODELS.flatMap((m) => { const k = m.id.toLowerCase(); return k === 'gemini 3.8 flash' || k === 'gemini helium' ? [[k, m]] : [[k, m], [k.replace(' ', ' 4 '), m]]; }));
 
   const CHAT_EFFORT_TIERS = [
     { id: 'Low', lblKey: 'effLow', fullKey: 'effLowFull' },
@@ -806,7 +806,7 @@
               const preset = MODEL_DESC_BY_ID.get(key) || null;
               const rawDesc = typeof m.tagDescription === 'string' && m.tagDescription.trim() ? m.tagDescription.trim() : '';
               grouped.set(key, {
-                id: preset ? preset.id : baseId,
+                id: baseId,
                 descKey: preset ? preset.descKey : '',
                 rawDesc,
                 efforts: new Set(),

@@ -457,7 +457,7 @@ test('v2.34.0 follow-up fixes: usage-core stepCount/hours, renderer-proxy 120s d
   // 3) Model family & context name normalization for Gemini 4 Neon / Orchestrator
   assert.equal(quotaModelFamily('neon'), 'gemini');
   assert.equal(quotaModelFamily('Gemini 4 Neon (XHigh)'), 'gemini');
-  assert.equal(formatModelName('gemini-4-neon-xhigh'), 'Gemini 4 Neon (XHigh)');
+  assert.equal(formatModelName('gemini-4-neon-xhigh'), 'Gemini Neon (XHigh)');
   assert.equal(formatModelName('gemini-pro-orchestrator-neon'), 'Orchestrator (Neon)');
 
   // 4) stream-choreography & inline-fallback include v2.34.0 agent-response [data-markdown-root]
