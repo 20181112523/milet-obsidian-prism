@@ -534,6 +534,10 @@ test('v2.34.0 Orchestrator patch: Claude planner shows Claude icon & tunable Orc
   assert.deepEqual(zcodeRow, { brand: 'zcode', tier: 'high', isOrchestrator: false, camp: 'gemini' });
   const dsRow = mgc.parseModelLabelInfo('DeepSeek V4.1 Flash · routing group Max');
   assert.deepEqual(dsRow, { brand: 'deepseek', tier: 'high', isOrchestrator: false, camp: 'gemini' });
+  const heRow = mgc.parseModelLabelInfo('Gemini Helium (Extra High)');
+  assert.deepEqual(heRow, { brand: 'gemini', tier: 'xhigh', isOrchestrator: false, camp: 'gemini' });
+  const agHeRow = mgc.parseModelLabelInfo('Antigravity Helium (High)');
+  assert.deepEqual(agHeRow, { brand: 'gemini', tier: 'high', isOrchestrator: false, camp: 'gemini' });
 });
 
 test('v2.34.0 renderer-proxy perf: WeakRef LS cache, stale fallback rescan, in-flight coalescing & settled/summary TTL avoid redundant full trajectory deserializations', async () => {

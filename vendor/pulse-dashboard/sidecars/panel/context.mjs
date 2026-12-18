@@ -47,6 +47,8 @@ function identify(model){
  if(match){const fam=match[2].split('-').map(w=>w[0].toUpperCase()+w.slice(1)).join(' ');const eff=fmtEffort(match[3]);return {key:`gemini-2.5-${match[2]}`,explicit,display:`Gemini 2.5 ${fam}`+(eff?` (${eff})`:'')};}
  match=normalized.match(/^gemini-4-(neon|carbon|argon|hydrogen|pro|flash|ultra|lite)(?:-(n|xhigh|extra-high|extra|high|medium|low))?$/);
  if(match){const fam=match[1][0].toUpperCase()+match[1].slice(1);const eff=fmtEffort(match[2]);return {key:`gemini-4-${match[1]}`,explicit,display:`Gemini 4 ${fam}`+(eff?` (${eff})`:'')};}
+ match=normalized.match(/^gemini-(helium)(?:-(n|xhigh|extra-high|extra|high|medium|low))?$/);
+ if(match){const eff=fmtEffort(match[2]);return {key:`gemini-${match[1]}`,explicit,display:'Gemini Helium'+(eff?` (${eff})`:'')};}
  match=normalized.match(/^gemini-4(?:\.\d+)?(?:-(n|xhigh|extra-high|extra|high|medium|low))?$/);
  if(match){const eff=fmtEffort(match[1]);return {key:'gemini-4',explicit,display:'Gemini 4'+(eff?` (${eff})`:'')};}
  match=normalized.match(/^(?:gemini-pro-)?orchestrator(?:-(neon|carbon|argon|hydrogen))?$/);
@@ -64,7 +66,7 @@ function identify(model){
 export function formatModelName(model){return identify(model)?.display||null;}
 function familyReference(key){
  if(key==='gemini-3.8-flash')return {tokens:1048576,label:'1,048,576',kind:'provider-input-limit',source:'https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash',checkedAt:'2026-10-14'};
- if(/^gemini-(?:4|3(?:\.\d+)?|2\.5)(?:-|$)/.test(key)||key==='orchestrator'){
+ if(/^gemini-(?:helium|4|3(?:\.\d+)?|2\.5)(?:-|$)/.test(key)||key==='orchestrator'){
   return {tokens:1048576,label:'1,048,576',kind:'provider-input-limit',source:'https://ai.google.dev/gemini-api/docs/long-context',checkedAt:'2026-12-01'};
  }
  if(key==='gpt-oss-120b')return {tokens:131072,label:'131,072',kind:'provider-context-window',source:'https://developers.openai.com/api/docs/models/gpt-oss-120b',checkedAt:'2026-10-14'};

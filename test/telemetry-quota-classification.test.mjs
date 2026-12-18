@@ -1676,3 +1676,41 @@ test('Home Studio UI syncQuotaNow requires trusted event, isolates warmQuotaSnap
     globalThis.window = origWin;
   }
 });
+
+test('Gemini Helium (2He) classifies into unified Gemini quota pool across usage-keys, store, usage-core, speed-card, and capsule-skin', async () => {
+  const { quotaModelFamily } = await import('../vendor/pulse-dashboard/sidecars/panel/usage-keys.mjs');
+  const { fallbackQuotaFromUserStatus } = await import('../vendor/pulse-dashboard/sidecars/panel/store.mjs');
+  const speedCard = require('../vendor/pulse-dashboard/telemetry-speed-card.js');
+
+  assert.equal(quotaModelFamily('Gemini Helium (High)'), 'gemini');
+  assert.equal(quotaModelFamily('gemini-helium-xhigh'), 'gemini');
+  assert.equal(quotaModelFamily('Helium'), 'gemini');
+  assert.equal(quotaModelFamily('Gemini 4 Argon (High)'), 'gemini');
+
+  const futureIso = new Date(Date.now() + 3600_000).toISOString();
+  const fbGroups = fallbackQuotaFromUserStatus({
+    userStatus: {
+      cascadeModelConfigData: {
+        clientModelConfigs: [
+          { label: 'Gemini Helium (High)', modelId: 'gemini-helium-high', quotaInfo: { remainingFraction: 0.82, resetTime: futureIso, window: '5h' } },
+        ],
+      },
+    },
+  });
+  assert.equal(fbGroups.length, 1);
+  assert.equal(fbGroups[0].id, 'gemini');
+  assert.equal(fbGroups[0].name, 'Gemini');
+
+  const groups = [
+    { id: 'claude', name: 'Claude / GPT', windows: { '5h': { available: true, remaining: 0.5, resetAt: futureIso } } },
+    { id: 'helium-5h', name: 'Helium', windows: { '5h': { available: true, remaining: 0.82, resetAt: futureIso } } },
+  ];
+  const normed = speedCard.syncQuotaGroups({ groups, quotaUpdatedAt: futureIso }, new Map(), true);
+  assert.equal(normed.groups.find((g) => g.id === 'gemini')?.name, 'Gemini');
+
+  assert.equal(usageCore.chooseQuotaGroup(normed.groups, 'Gemini Helium (Extra High)')?.id, 'gemini');
+  assert.equal(usageCore.chooseQuotaGroup(normed.groups, 'Helium')?.id, 'gemini');
+  assert.equal(usageCore.chooseQuotaGroup(normed.groups, 'Gemini 4 Argon')?.id, 'gemini');
+  assert.equal(inlineMod.chooseQuotaGroupFallback(normed.groups, 'Gemini Helium (High)')?.id, 'gemini');
+  assert.equal(inlineMod.chooseQuotaGroupFallback(normed.groups, 'Helium')?.id, 'gemini');
+});

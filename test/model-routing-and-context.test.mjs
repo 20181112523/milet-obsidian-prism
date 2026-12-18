@@ -19,7 +19,8 @@ import {
   detectRouteMismatch,
   trajectoryMetrics,
 } from '../vendor/pulse-dashboard/sidecars/panel/metrics.mjs';
-import { contextMetrics, modelContextCapacity, safeContext } from '../vendor/pulse-dashboard/sidecars/panel/context.mjs';
+import { contextMetrics, formatModelName, modelContextCapacity, safeContext } from '../vendor/pulse-dashboard/sidecars/panel/context.mjs';
+import { normalizeApiProvider } from '../vendor/pulse-dashboard/sidecars/panel/renderer-rpc-normalizers.mjs';
 import { safeMetrics, reconcileMetrics } from '../vendor/pulse-dashboard/sidecars/panel/history.mjs';
 import { MetricsStore } from '../vendor/pulse-dashboard/sidecars/panel/store.mjs';
 import { usageRecords } from '../vendor/pulse-dashboard/sidecars/panel/usage.mjs';
@@ -719,4 +720,65 @@ test('-tiered 3-gate routing: non-fixed-tier same-family -tiered passes, while e
   assert.equal(detectRouteMismatch({ selectedModel: 'Gemini 4 Neon', routedModel: '', customMetadata: { used_claude: 'true' } }), true);
   assert.equal(detectRouteMismatch({ selectedModel: 'Gemini 4 Neon', routedModel: 'gemini-4-neon-canary' }), true);
   assert.equal(detectRouteMismatch({ selectedModel: 'Gemini 4 Neon', routedModel: 'gemini-4-neon-exp' }), true);
+});
+
+test('Gemini Helium (2He) routing, 1M context capacity, RPC provider normalization, and rollup compatibility (with Argon legacy preserved)', () => {
+  assert.equal(formatModelName('gemini-helium-low'), 'Gemini Helium (Low)');
+  assert.equal(formatModelName('gemini-helium-medium'), 'Gemini Helium (Medium)');
+  assert.equal(formatModelName('gemini-helium-high'), 'Gemini Helium (High)');
+  assert.equal(formatModelName('gemini-helium-xhigh'), 'Gemini Helium (XHigh)');
+  assert.equal(formatModelName('Gemini Helium (Extra High)'), 'Gemini Helium (Extra High)');
+  assert.equal(formatModelName('gemini-4-argon-high'), 'Gemini 4 Argon (High)');
+
+  for (const m of ['gemini-helium-low', 'gemini-helium-medium', 'gemini-helium-high', 'gemini-helium-xhigh', 'Gemini Helium (Extra High)']) {
+    assert.equal(modelContextCapacity(m), 1048576, `${m} must resolve 1M context capacity`);
+  }
+  assert.equal(canonicalModelBase('Gemini Helium (Extra High)'), 'gemini helium');
+  assert.equal(canonicalModelBase('gemini-helium-xhigh'), 'gemini helium');
+
+  assert.equal(detectRouteMismatch({ selectedModel: 'Gemini Helium (High)', routedModel: 'gemini-helium-xhigh' }), false);
+  assert.equal(
+    detectRouteMismatch({
+      selectedModel: 'Gemini Helium (High)',
+      routedModel: 'gemini-helium',
+      modelEnum: 'MODEL_GEMINI_HELIUM_HIGH',
+      knownModelEnums: new Map([['1040', 'MODEL_GEMINI_HELIUM_HIGH']]),
+    }),
+    false
+  );
+  assert.equal(detectRouteMismatch({ selectedModel: 'Gemini Helium (High)', routedModel: 'gemini-4-neon' }), true);
+  assert.equal(detectRouteMismatch({ selectedModel: 'Gemini Helium (High)', routedModel: 'claude-sonnet-4-6' }), true);
+
+  assert.equal(normalizeApiProvider(undefined, { modelDisplayName: 'Gemini Helium (High)' }), 'API_PROVIDER_GOOGLE_GEMINI');
+  assert.equal(normalizeApiProvider(0, { responseModel: 'gemini-helium-xhigh' }), 'API_PROVIDER_GOOGLE_GEMINI');
+
+  const rollup = usageCore.aggregateUsageRollup(
+    [
+      {
+        cascadeId: 'he-1',
+        days: {
+          '2026-12-18': {
+            calls: 2,
+            input: 200,
+            output: 100,
+            cacheRead: 0,
+            cacheWrite: 0,
+            total: 300,
+            hours: new Array(24).fill(0),
+            models: {
+              'gemini-helium-high': { calls: 1, input: 100, output: 50, cacheRead: 0, cacheWrite: 0, total: 150 },
+              'Gemini Helium (High)': { calls: 1, input: 100, output: 50, cacheRead: 0, cacheWrite: 0, total: 150 },
+              'gemini-4-argon-high': { calls: 1, input: 50, output: 25, cacheRead: 0, cacheWrite: 0, total: 75 },
+            },
+          },
+        },
+      },
+    ],
+    'all',
+    0.5,
+    false,
+    new Date('2026-12-18T12:00:00Z')
+  );
+  assert.equal(rollup.models.find((m) => m.id === 'Gemini Helium (High)')?.tokens, 300);
+  assert.equal(rollup.models.find((m) => m.id === 'Gemini 4 Argon (High)')?.tokens, 75);
 });

@@ -44,7 +44,7 @@ function toIsoResetTime(raw) {
 }
 
 const QUOTA_CLAUDE_RE = /claude|anthropic|sonnet|opus|haiku|gpt|openai|\bo[134]\b|(?:^|[-_\s])3p(?:$|[-_\s])|third[-_\s]?party/i;
-const QUOTA_GEMINI_RE = /gemini|google|neon|carbon|hydrogen|argon|orchestrator|wtu|pro|flash/i;
+const QUOTA_GEMINI_RE = /gemini|google|neon|carbon|hydrogen|argon|helium|orchestrator|wtu|pro|flash/i;
 const parseResetMs = (w) => { const ms = typeof w?.resetAt === 'string' ? Date.parse(w.resetAt) : NaN; return Number.isFinite(ms) ? ms : NaN; };
 const isUsableWin = (w) => Boolean(w && w.available === true && w.disabled !== true && (w.remaining !== null || w.amount !== null));
 const canonicalQuotaPoolKey = (g) => {
