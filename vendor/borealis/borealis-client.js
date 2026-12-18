@@ -7,8 +7,8 @@ const MOTIONS = new Set(['off', 'subtle', 'standard', 'ultra']);
 const TF_FONT = "'Google Sans Code', 'JetBrains Mono', 'Cascadia Code', Consolas, 'Microsoft YaHei UI', monospace";
 const TF_LH = 1.32, TF_PUB = ['__agTerminal', 'terminal', '__xterm', '_xterm', 'xterm'];
 const BR=(s)=>'data-ag-borealis-'+s,CS=(s)=>'data-ag-cs-'+s,AT_POL=BR('polarity'),AT_PRE=BR('preset'),AT_MOT=BR('motion'),AT_HM=BR('home-active'),AT_TH=CS('theme'),AT_OV=CS('theme-override'),AT_BL=CS('win-blur'),AT_CM=CS('motion'),AT_PM=CS('perf-mode'),CSS_ID='ag-prism-theme-pack-css',OWN='data-ag-prism-theme-pack-owned';
-const PR_KEY='ag_br_preset_v1',HOME_CSS_ID='ag-prism-borealis-home-style',WS_CSS_ID='ag-prism-borealis-ws-style',SET_CSS_ID='ag-prism-borealis-set-style';
-const HS_M='/*@BR_HOME_S*/',HE_M='/*@BR_HOME_E*/',WS_M='/*@BR_WS_S*/',WE_M='/*@BR_WS_E*/',SS_M='/*@BR_SET_S*/',SE_M='/*@BR_SET_E*/';
+const PR_KEY='ag_br_preset_v1',HOME_CSS_ID='ag-prism-borealis-home-style',WS_CSS_ID='ag-prism-borealis-ws-style',SET_CSS_ID='ag-prism-borealis-set-style',AUX_CSS_ID='ag-prism-borealis-aux-style',POP_CSS_ID='ag-prism-borealis-pop-style';
+const HS_M='/*@BR_HOME_S*/',HE_M='/*@BR_HOME_E*/',WS_M='/*@BR_WS_S*/',WE_M='/*@BR_WS_E*/',SS_M='/*@BR_SET_S*/',SE_M='/*@BR_SET_E*/',AS_M='/*@BR_AUX_S*/',AE_M='/*@BR_AUX_E*/',PS_M='/*@BR_POP_S*/',PE_M='/*@BR_POP_E*/';
 const SET_LIVE_SEL='[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[role="dialog"]:not(#ag-br-qs-popover,[data-state="closed"],[aria-hidden="true"]),[role="alertdialog"]:not([data-state="closed"],[aria-hidden="true"]),#ag-br-account-hero,[data-ag-cs-settings-dlg="1"]';
 const SET_TRIG_SEL='[data-testid="settings-button"],[data-testid="open-settings-button"],[data-testid="borealis-qs-account-card"],[data-testid="borealis-open-full-settings"]';
 const HM_HOST_SEL='[data-testid="sidebar-split"]>div:first-child,[data-main-content-header="true"],[data-testid="title-menu-bar"],.ag-br-status-tooltip';
@@ -17,7 +17,7 @@ const Z_HOME=1,Z_SB=2,Z_CV=4,Z_CP=8,Z_OV=16,Z_ST=32,Z_PL=64,Z_ALL=127;
 let status='idle',destroyed=false,config=null,preset='terracotta',polarity='dark';
 let motionTier='ultra',motionOff=false,suspended=false,supUntil=0,animUntil=0,setKeepUntil=0,setTimer=0,polLock=null,pendingPreset=null,pendingTimer=0;
 let rTimer=0,pMask=0,pFull=false,fPend=false,fRaf=0,fFace=null,fLoad=false,fDone=false,hadBind=false,missBind=0,wdTimer=0,tfTimer=0,tfHook=false;
-let lastCss='',hasHomeCss=false,hasWsCss=false,hasSetCss=false;
+let lastCss='',hasHomeCss=false,hasWsCss=false,hasSetCss=false,hasAuxCss=false,hasPopCss=false;
 const obs=new Set(),lsns=[],fScopes=new Set(),pScopes=new Set(),rt={fullScans:0,zonedScans:0,fastFlushes:0};
 const tfOrig=new WeakMap(),tfApplied=new WeakMap(),tfSet=new Set(),tfNudging=new WeakSet(),tfNudges=new Set();
 let actionOrb=null,modelPicker=null,quickSettings=null,sessionMasthead=null,workspaceFx=null,homeStage=null;
@@ -77,22 +77,16 @@ return true;
 const syncRouteCss=(doc,homeHint,setHint)=>{
 if(!doc)return;
 const inHome=homeHint!==undefined?Boolean(homeHint):Boolean(ga(de(doc),AT_HM)==='1'||homeStage?.isHomeVisible?.()||qsOf(doc,'.agy-home'));
-if(hasHomeCss){const hs=doc.getElementById?.(HOME_CSS_ID);if(hs)hs.disabled=!inHome;}
-if(hasWsCss){const ws=doc.getElementById?.(WS_CSS_ID);if(ws)ws.disabled=inHome;}
-if(hasSetCss){const ss=doc.getElementById?.(SET_CSS_ID);if(ss){const on=setHint===true||now()<setKeepUntil||Boolean(qsOf(doc,SET_LIVE_SEL));ss.disabled=!on;}}
+if(busRouter?.syncSheets)busRouter.syncSheets(doc,inHome,setHint===true?{set:true}:null);
+else{const hs=hasHomeCss&&doc.getElementById?.(HOME_CSS_ID),ws=hasWsCss&&doc.getElementById?.(WS_CSS_ID),ss=hasSetCss&&doc.getElementById?.(SET_CSS_ID);if(hs)hs.disabled=!inHome;if(ws)ws.disabled=inHome;if(ss)ss.disabled=!(setHint===true||now()<setKeepUntil||qsOf(doc,SET_LIVE_SEL));}
 try{for(const el of(doc.querySelectorAll?.(HM_HOST_SEL)||[])){if(inHome)sa(el,'data-ag-br-home','1');else el.removeAttribute?.('data-ag-br-home');}}catch{}
 };
 const applyCss=(doc,st,css)=>{
-if(typeof css!=='string')return;
-lastCss=css;
-const hP=pullSlice(css,HS_M,HE_M),wP=pullSlice(hP.rest,WS_M,WE_M),sP=pullSlice(wP.rest,SS_M,SE_M);
-let core=sP.rest;
-if(hP.hit&&mountSubCss(doc,HOME_CSS_ID,hP.slice))hasHomeCss=true;
-else{hasHomeCss=false;if(hP.hit)core+=(core?'\n':'')+hP.slice;doc.getElementById?.(HOME_CSS_ID)?.remove?.();}
-if(wP.hit&&mountSubCss(doc,WS_CSS_ID,wP.slice))hasWsCss=true;
-else{hasWsCss=false;if(wP.hit)core+=(core?'\n':'')+wP.slice;doc.getElementById?.(WS_CSS_ID)?.remove?.();}
-if(sP.hit&&mountSubCss(doc,SET_CSS_ID,sP.slice))hasSetCss=true;
-else{hasSetCss=false;if(sP.hit)core+=(core?'\n':'')+sP.slice;doc.getElementById?.(SET_CSS_ID)?.remove?.();}
+if(typeof css!=='string')return;lastCss=css;
+if(busRouter?.applySheets){const r=busRouter.applySheets(doc,st,css);if(r){hasHomeCss=r.home;hasWsCss=r.ws;hasSetCss=r.set;hasAuxCss=r.aux;hasPopCss=r.pop;return;}}
+const hP=pullSlice(css,HS_M,HE_M),wP=pullSlice(hP.rest,WS_M,WE_M),sP=pullSlice(wP.rest,SS_M,SE_M),aP=pullSlice(sP.rest,AS_M,AE_M),pP=pullSlice(aP.rest,PS_M,PE_M);let core=pP.rest;
+const m=(p,id)=>{const ok=p.hit&&mountSubCss(doc,id,p.slice);if(!ok){if(p.hit)core+=(core?'\n':'')+p.slice;doc.getElementById?.(id)?.remove?.();}return ok;};
+hasHomeCss=m(hP,HOME_CSS_ID);hasWsCss=m(wP,WS_CSS_ID);hasSetCss=m(sP,SET_CSS_ID);hasAuxCss=m(aP,AUX_CSS_ID);hasPopCss=m(pP,POP_CSS_ID);
 if(st.textContent!==core)st.textContent=core;
 };
 const LIVE_RUN_SEL = '[data-ag-br-thinking-live="1"],[data-ag-cs-thought-streaming="1"],[data-op-thought-state="streaming"],[data-ag-cs-spark-streaming="1"],[data-testid="input-cancel-button"],[data-streaming="true"],[data-ag-br-status="running"]';
@@ -263,145 +257,27 @@ if(!isF(br?.loadAssetObjectUrl)||!isF(FC)||!fs?.add)return;
 fLoad=true;
 Promise.resolve(br.loadAssetObjectUrl('google-sans-flex-latin-full-normal.woff2','borealis')).then((u)=>(!u||destroyed?null:new FC('Google Sans Flex',`url("${u}")`,{weight:'100 1000',style:'normal',display:'swap'}).load().then((ld)=>{if(!destroyed){fs.add(ld);fFace=ld;fDone=true;}}))).catch(()=>{}).finally(()=>{fLoad=false;});
 }
-function commitPresetVisuals(doc, np, tp, sp) {
-if (destroyed) return;
-preset = np; polarity = tp;
-if (isO(config)) config = { ...config, borealisHomePreset: np, ...(sp ? { themeOverride: tp } : {}) };
-const h = doc?.documentElement;
-sa(h, 'data-ag-borealis-preset', np);
-if (sp) sa(h, 'data-ag-borealis-polarity', tp);
-syncHomeStudio(tp, np);
-prismCompat?.sync?.(tp, suspended); iconKit?.sync?.(tp); iconsStatus?.sync?.(tp, suspended);
-accountHero?.sync?.(tp, suspended); conversationFx?.sync?.(tp, suspended);
-quickSettings?.sync?.(tp); sessionMasthead?.sync?.(tp, suspended);
-modelPicker?.refreshPolarity?.(tp); actionOrb?.syncDom?.(); syncLiving(doc);
-}
-function applyPreset(doc, np, meta = null) {
-if (destroyed || !PRESETS.has(np)) return false;
-savePr(np);
-const sp = meta?.syncPolarity === true, tp = sp ? (P_POL[np] || polarity) : polarity;
-if (pendingTimer) { ct(pendingTimer); pendingTimer = 0; }
-pendingPreset = null;
-if (sp) {
-polLock = { pol: tp, preset: np, until: now() + 1400 }; supUntil = now() + 700;
-patchSet({ borealisHomePreset: np, themeOverride: tp });
-if (isF(root.__agPrismToggleTheme)) {
-if (isF(doc?.startViewTransition)) {
-pendingPreset = { np, tp };
-if (isF(root.setTimeout)) pendingTimer = root.setTimeout(() => { pendingTimer = 0; if (!destroyed && pendingPreset) { const pp = pendingPreset; pendingPreset = null; commitPresetVisuals(doc, pp.np, pp.tp, true); } }, 60);
-try { root.__agPrismToggleTheme(tp, meta?.originX, meta?.originY); } catch {}
-return true;
-}
-commitPresetVisuals(doc, np, tp, true);
-try { root.__agPrismToggleTheme(tp, meta?.originX, meta?.originY); } catch {}
-return true;
-}
-commitPresetVisuals(doc, np, tp, true); return true;
-}
-commitPresetVisuals(doc, np, tp, false); patchSet({ borealisHomePreset: np }); return true;
-}
+function commitPresetVisuals(doc,np,tp,sp){if(destroyed)return;preset=np;polarity=tp;if(isO(config))config={...config,borealisHomePreset:np,...(sp?{themeOverride:tp}:{})};const h=doc?.documentElement;sa(h,'data-ag-borealis-preset',np);if(sp)sa(h,'data-ag-borealis-polarity',tp);syncHomeStudio(tp,np);prismCompat?.sync?.(tp,suspended);iconKit?.sync?.(tp);iconsStatus?.sync?.(tp,suspended);accountHero?.sync?.(tp,suspended);conversationFx?.sync?.(tp,suspended);quickSettings?.sync?.(tp);sessionMasthead?.sync?.(tp,suspended);modelPicker?.refreshPolarity?.(tp);actionOrb?.syncDom?.();syncLiving(doc);}
+function applyPreset(doc,np,meta=null){if(destroyed||!PRESETS.has(np))return false;savePr(np);const sp=meta?.syncPolarity===true,tp=sp?(P_POL[np]||polarity):polarity;if(pendingTimer){ct(pendingTimer);pendingTimer=0;}pendingPreset=null;if(sp){polLock={pol:tp,preset:np,until:now()+1400};supUntil=now()+700;patchSet({borealisHomePreset:np,themeOverride:tp});if(isF(root.__agPrismToggleTheme)){if(isF(doc?.startViewTransition)){pendingPreset={np,tp};if(isF(root.setTimeout))pendingTimer=root.setTimeout(()=>{pendingTimer=0;if(!destroyed&&pendingPreset){const pp=pendingPreset;pendingPreset=null;commitPresetVisuals(doc,pp.np,pp.tp,true);}},60);try{root.__agPrismToggleTheme(tp,meta?.originX,meta?.originY);}catch{}return true;}commitPresetVisuals(doc,np,tp,true);try{root.__agPrismToggleTheme(tp,meta?.originX,meta?.originY);}catch{}return true;}commitPresetVisuals(doc,np,tp,true);return true;}commitPresetVisuals(doc,np,tp,false);patchSet({borealisHomePreset:np});return true;}
 const useTermFont = (cfg) => { const v = String(cfg?.terminalFont || 'default').trim().toLowerCase(); return !v || v === 'default'; };
-const isXtermObj = (o, xEl) => isO(o) && Boolean((() => { try { return o.options && isF(o.resize) && isF(o.refresh) && o.element && (!xEl || o.element === xEl); } catch { return false; } })());
-const findXtermForEl = (xEl) => {
-for (let cur = xEl, u = 0; cur && u < 5; u++, cur = cur.parentElement) for (const k of TF_PUB) {
-let c = null; try { c = cur[k]; } catch { continue; }
-if (isXtermObj(c, xEl)) return c;
-if (isO(c)) { try { if (isXtermObj(c.current, xEl)) return c.current; } catch {} }
-}
-for (let el = xEl, u = 0; el && u < 4; u++, el = el.parentElement) {
-let fb = null;
-try { for (const k of Object.keys(el)) if (k.startsWith('__reactFiber$') || k.startsWith('__reactInternalInstance$')) { fb = el[k]; break; } } catch {}
-for (let d = 0; fb && d < 12; d++, fb = fb.return) {
-try {
-if (isXtermObj(fb.stateNode, xEl)) return fb.stateNode;
-if (isO(fb.ref) && isXtermObj(fb.ref.current, xEl)) return fb.ref.current;
-for (let hk = fb.memoizedState, s = 0; hk && s < 12; s++, hk = hk.next) {
-const mv = hk.memoizedState;
-if (isXtermObj(mv, xEl)) return mv;
-if (isO(mv) && isXtermObj(mv.current, xEl)) return mv.current;
-}
-const mp = fb.memoizedProps;
-if (isO(mp)) { if (isXtermObj(mp.terminal, xEl)) return mp.terminal; if (isXtermObj(mp.xterm, xEl)) return mp.xterm; }
-} catch { break; }
-}
-}
-return null;
-};
-const settleTfNudge = (ent, res) => {
-if (!ent || ent.done) return; ent.done = true; tfNudges.delete(ent);
-if (ent.id && isF(root.cancelAnimationFrame)) { try { root.cancelAnimationFrame(ent.id); } catch {} }
-if (ent.tid) ct(ent.tid);
-if (ent.host) { if (res && ent.mod) { try { if (ent.host.style?.width === 'calc(100% - 1px)') ent.host.style.width = ent.pw; } catch {} } tfNudging.delete(ent.host); }
-};
-const nudgeTermResize = (term) => {
-const host = term?.element?.parentElement;
-if (!host?.style || tfNudging.has(host) || !isF(root.requestAnimationFrame)) return;
-tfNudging.add(host);
-const ent = { id: 0, tid: 0, host, pw: host.style.width || '', mod: false, done: false };
-tfNudges.add(ent);
-if (isF(root.setTimeout)) { ent.tid = root.setTimeout(() => { ent.tid = 0; settleTfNudge(ent, true); }, 120); ent.tid?.unref?.(); }
-try {
-ent.id = root.requestAnimationFrame(() => {
-if (ent.done) return;
-try { host.style.width = 'calc(100% - 1px)'; ent.mod = true; } catch { settleTfNudge(ent, false); return; }
-try { ent.id = root.requestAnimationFrame(() => settleTfNudge(ent, true)); } catch { settleTfNudge(ent, true); }
-});
-} catch { settleTfNudge(ent, false); }
-};
-function collectXterms(doc) {
-const out = [], seen = new Set(), add = (t) => { if (isXtermObj(t) && t.element?.isConnected !== false && !seen.has(t)) { seen.add(t); out.push(t); } };
-try { const reg = root.__agXtermInstances; if (reg) for (const t of (Array.isArray(reg) ? reg : Array.from(reg))) add(t); } catch {}
-for (const el of (doc?.querySelectorAll?.('.xterm') || [])) add(findXtermForEl(el));
-for (const t of Array.from(tfSet)) if (t.element?.isConnected === false) { tfSet.delete(t); tfOrig.delete(t); tfApplied.delete(t); }
-return out;
-}
-function restoreTermFonts() {
-tfTimer = ct(tfTimer) || 0;
-for (const term of Array.from(tfSet)) {
-const orig = tfOrig.get(term), ap = tfApplied.get(term);
-tfSet.delete(term); tfOrig.delete(term); tfApplied.delete(term);
-if (!orig || !term?.options || term.element?.isConnected === false) continue;
-try {
-let chg = false;
-if ((!ap || term.options.fontFamily === ap.fontFamily) && term.options.fontFamily !== orig.fontFamily) { term.options.fontFamily = orig.fontFamily; chg = true; }
-if (!ap || term.options.lineHeight === ap.lineHeight) {
-if (orig.lineHeight === undefined) { if (term.options.lineHeight !== undefined) { delete term.options.lineHeight; chg = true; } }
-else if (term.options.lineHeight !== orig.lineHeight) { term.options.lineHeight = orig.lineHeight; chg = true; }
-}
-if (chg) nudgeTermResize(term);
-} catch {}
-}
-}
-function syncTermFont(doc) {
-if (destroyed || !doc) return;
-if (!useTermFont(config)) { restoreTermFonts(); return; }
-if (!tfHook && doc.fonts?.ready?.then) { tfHook = true; Promise.resolve(doc.fonts.ready).then(() => { if (!destroyed && useTermFont(config)) syncTermFont(doc); }).catch(() => {}); }
-for (const term of collectXterms(doc)) {
-if (!tfOrig.has(term)) {
-let ff = 'monospace', lh; try { ff = typeof term.options.fontFamily === 'string' && term.options.fontFamily ? term.options.fontFamily : 'monospace'; lh = term.options.lineHeight; } catch {}
-tfOrig.set(term, { fontFamily: ff, lineHeight: lh });
-}
-tfSet.add(term);
-try {
-const prev = tfApplied.get(term);
-if (prev && term.options.fontFamily === TF_FONT && term.options.lineHeight === TF_LH) continue;
-term.options.fontFamily = TF_FONT; term.options.lineHeight = TF_LH;
-tfApplied.set(term, { fontFamily: TF_FONT, lineHeight: TF_LH }); nudgeTermResize(term);
-} catch {}
-}
-}
-function schedTf(doc) {
-if (destroyed || tfTimer || !doc) return;
-if (!isF(root.setTimeout)) { syncTermFont(doc); return; }
-tfTimer = root.setTimeout(() => { tfTimer = 0; if (!destroyed) syncTermFont(doc); }, 50);
-tfTimer?.unref?.();
-}
+const isXtermObj=(o,xEl)=>isO(o)&&Boolean((()=>{try{return o.options&&isF(o.resize)&&isF(o.refresh)&&o.element&&(!xEl||o.element===xEl);}catch{return false;}})());
+const findXtermForEl=(xEl)=>{
+for(let cur=xEl,u=0;cur&&u<5;u++,cur=cur.parentElement)for(const k of TF_PUB){let c=null;try{c=cur[k];}catch{continue;}if(isXtermObj(c,xEl))return c;if(isO(c)){try{if(isXtermObj(c.current,xEl))return c.current;}catch{}}}
+for(let el=xEl,u=0;el&&u<4;u++,el=el.parentElement){let fb=null;try{for(const k of Object.keys(el))if(k.startsWith('__reactFiber$')||k.startsWith('__reactInternalInstance$')){fb=el[k];break;}}catch{}
+for(let d=0;fb&&d<12;d++,fb=fb.return){try{if(isXtermObj(fb.stateNode,xEl))return fb.stateNode;if(isO(fb.ref)&&isXtermObj(fb.ref.current,xEl))return fb.ref.current;for(let hk=fb.memoizedState,s=0;hk&&s<12;s++,hk=hk.next){const mv=hk.memoizedState;if(isXtermObj(mv,xEl))return mv;if(isO(mv)&&isXtermObj(mv.current,xEl))return mv.current;}const mp=fb.memoizedProps;if(isO(mp)){if(isXtermObj(mp.terminal,xEl))return mp.terminal;if(isXtermObj(mp.xterm,xEl))return mp.xterm;}}catch{break;}}}
+return null;};
+const settleTfNudge=(ent,res)=>{if(!ent||ent.done)return;ent.done=true;tfNudges.delete(ent);if(ent.id&&isF(root.cancelAnimationFrame))try{root.cancelAnimationFrame(ent.id);}catch{}if(ent.tid)ct(ent.tid);if(ent.host){if(res&&ent.mod)try{if(ent.host.style?.width==='calc(100% - 1px)')ent.host.style.width=ent.pw;}catch{}tfNudging.delete(ent.host);}};
+const nudgeTermResize=(term)=>{const host=term?.element?.parentElement;if(!host?.style||tfNudging.has(host)||!isF(root.requestAnimationFrame))return;tfNudging.add(host);const ent={id:0,tid:0,host,pw:host.style.width||'',mod:false,done:false};tfNudges.add(ent);if(isF(root.setTimeout)){ent.tid=root.setTimeout(()=>{ent.tid=0;settleTfNudge(ent,true);},120);ent.tid?.unref?.();}try{ent.id=root.requestAnimationFrame(()=>{if(ent.done)return;try{host.style.width='calc(100% - 1px)';ent.mod=true;}catch{settleTfNudge(ent,false);return;}try{ent.id=root.requestAnimationFrame(()=>settleTfNudge(ent,true));}catch{settleTfNudge(ent,true);}});}catch{settleTfNudge(ent,false);}};
+function collectXterms(doc){const out=[],seen=new Set(),add=(t)=>{if(isXtermObj(t)&&t.element?.isConnected!==false&&!seen.has(t)){seen.add(t);out.push(t);}};try{const reg=root.__agXtermInstances;if(reg)for(const t of(Array.isArray(reg)?reg:Array.from(reg)))add(t);}catch{}for(const el of(doc?.querySelectorAll?.('.xterm')||[]))add(findXtermForEl(el));for(const t of Array.from(tfSet))if(t.element?.isConnected===false){tfSet.delete(t);tfOrig.delete(t);tfApplied.delete(t);}return out;}
+function restoreTermFonts(){tfTimer=ct(tfTimer)||0;for(const term of Array.from(tfSet)){const orig=tfOrig.get(term),ap=tfApplied.get(term);tfSet.delete(term);tfOrig.delete(term);tfApplied.delete(term);if(!orig||!term?.options||term.element?.isConnected===false)continue;try{let chg=false;if((!ap||term.options.fontFamily===ap.fontFamily)&&term.options.fontFamily!==orig.fontFamily){term.options.fontFamily=orig.fontFamily;chg=true;}if(!ap||term.options.lineHeight===ap.lineHeight){if(orig.lineHeight===undefined){if(term.options.lineHeight!==undefined){delete term.options.lineHeight;chg=true;}}else if(term.options.lineHeight!==orig.lineHeight){term.options.lineHeight=orig.lineHeight;chg=true;}}if(chg)nudgeTermResize(term);}catch{}}}
+function syncTermFont(doc){if(destroyed||!doc)return;if(!useTermFont(config)){restoreTermFonts();return;}if(!tfHook&&doc.fonts?.ready?.then){tfHook=true;Promise.resolve(doc.fonts.ready).then(()=>{if(!destroyed&&useTermFont(config))syncTermFont(doc);}).catch(()=>{});}for(const term of collectXterms(doc)){if(!tfOrig.has(term)){let ff='monospace',lh;try{ff=typeof term.options.fontFamily==='string'&&term.options.fontFamily?term.options.fontFamily:'monospace';lh=term.options.lineHeight;}catch{}tfOrig.set(term,{fontFamily:ff,lineHeight:lh});}tfSet.add(term);try{const prev=tfApplied.get(term);if(prev&&term.options.fontFamily===TF_FONT&&term.options.lineHeight===TF_LH)continue;term.options.fontFamily=TF_FONT;term.options.lineHeight=TF_LH;tfApplied.set(term,{fontFamily:TF_FONT,lineHeight:TF_LH});nudgeTermResize(term);}catch{}}}
+function schedTf(doc){if(destroyed||tfTimer||!doc)return;if(!isF(root.setTimeout)){syncTermFont(doc);return;}tfTimer=root.setTimeout(()=>{tfTimer=0;if(!destroyed)syncTermFont(doc);},50);tfTimer?.unref?.();}
 function initSubs(doc){
 const m=root.__agPrismBorealisModules;
 if(!m||!doc?.body)return;
 const isS=isRed,gp=()=>polarity,mkC=(c,fn,...a)=>c||(isF(fn)?fn(...a):null);
 prismCompat=mkC(prismCompat,m.createPrismCompatController,doc);
-busRouter=mkC(busRouter,m.createBusRouter,doc,{onRouteTransitionStart:(ms)=>{animUntil=Math.max(animUntil,now()+ms);}});
+busRouter=mkC(busRouter,m.createBusRouter,doc,{onRouteTransitionStart:(ms)=>{animUntil=Math.max(animUntil,now()+ms);},isSetLive:(d)=>Boolean(qsOf(d,SET_LIVE_SEL))});
 iconKit=mkC(iconKit,m.createIconKitController,doc);
 iconsStatus=mkC(iconsStatus,m.createIconsStatusController,doc,{isSuspended:isS});
 accountHero=mkC(accountHero,m.createAccountHeroController,doc,{getPolarity:gp,isSuspended:isS});
@@ -499,8 +375,9 @@ if(mt.type==='childList'&&(adds?.length||rems?.length)){
 let real=false;
 for(const lst of[adds,rems])if(!real&&lst?.length)for(let j=0;j<lst.length&&j<8;j++)if(!isIgn(lst[j])){real=true;break;}
 if(!real)continue;
-if(adds?.length&&useTermFont(config))for(let j=0;j<adds.length&&j<6;j++){const an=adds[j];if(an?.nodeType===1&&!isIgn(an)&&(mtOf(an,'.xterm')||qsOf(an,'.xterm'))){schedTf(doc);break;}}
+if(adds?.length)for(let j=0;j<adds.length&&j<6;j++){const an=adds[j];if(an?.nodeType===1&&!isIgn(an))busRouter?.syncOnAdded?.(an);}
 }
+if(adds?.length&&useTermFont(config))for(let j=0;j<adds.length&&j<6;j++){const an=adds[j];if(an?.nodeType===1&&!isIgn(an)&&(mtOf(an,'.xterm')||qsOf(an,'.xterm'))){schedTf(doc);break;}}
 if(clOf(t,S_MENU)&&!clOf(t,S_ST)){if(mt.type==='childList'&&adds?.length)schedFast(doc,t);continue;}
 let z=zoneOf(t,doc);
 if(adds?.length&&(!z||z===Z_OV||z===Z_SB)){
@@ -528,7 +405,7 @@ obs.add(o);
 }catch{}
 }
 if(lsns.length===0){
-const onP=()=>setPause(doc),onTog=(ev)=>{if(!destroyed&&clOf(ev?.target,SET_TRIG_SEL)){setKeepUntil=now()+650;syncRouteCss(doc,undefined,true);ct(setTimer);if(isF(root.setTimeout))setTimer=root.setTimeout(()=>{setTimer=0;if(!destroyed)syncRouteCss(doc);},680);}},onSw=(ev)=>{
+const onP=()=>setPause(doc),onTog=(ev)=>{if(!destroyed&&clOf(ev?.target,SET_TRIG_SEL)){setKeepUntil=now()+560;busRouter?.warmSheet?.('set',560);busRouter?.warmSheet?.('pop',560);syncRouteCss(doc,undefined,true);ct(setTimer);if(isF(root.setTimeout))setTimer=root.setTimeout(()=>{setTimer=0;if(!destroyed)syncRouteCss(doc);},580);}},onSw=(ev)=>{
 if(destroyed)return;
 const rt0=ev?.detail?.resolvedTheme||ev?.detail?.theme,np=rt0==='light'||rt0==='dark'?rt0:getPol(doc,config);
 polLock={pol:np,preset:'',until:now()+1400};
@@ -563,12 +440,13 @@ if(firstMount||pr!==preset)savePr(pr);
 preset=pr;motionTier=tier;motionOff=tier==='off';
 config={...cfg,borealisHomePreset:pr,motionLevel:tier};
 if(!st){st=doc.createElement('style');st.id=CSS_ID;sa(st,OWN,'1');(doc.head||h).appendChild(st);}
+if(!busRouter&&isF(root.__agPrismBorealisModules?.createBusRouter))busRouter=root.__agPrismBorealisModules.createBusRouter(doc,{onRouteTransitionStart:(ms)=>{animUntil=Math.max(animUntil,now()+ms);},isSetLive:(d)=>Boolean(qsOf(d,SET_LIVE_SEL))});
 applyCss(doc,st,cfg.cssText??root.__agPrismBorealisCss);
 const prevPol=polarity;polarity=initPol;
 sa(h,'data-ag-theme-id','borealis');sa(h,AT_PRE,pr);sa(h,AT_POL,polarity);sa(h,AT_MOT,motionTier);
 if(!firstMount&&motionTier!==prevTier)emitMotionEv(doc,motionTier);
 root.__agBrAnchorReveal=anchorReveal;
-loadFont();initSubs(doc);
+loadFont();initSubs(doc);busRouter?.tagHotHost?.(doc);
 syncRouteCss(doc);syncHomeStudio(polarity,pr);scan(doc);status='mounted';
 return{ok:true,status,preset:pr,polarity,motionLevel:motionTier};
 }
@@ -587,14 +465,14 @@ ct(rTimer);rTimer=0;ct(pendingTimer);pendingTimer=0;ct(vtSafetyTimer);vtSafetyTi
 ct(tfTimer);tfTimer=0;restoreTermFonts();tfHook=false;pendingPreset=null;polLock=null;setKeepUntil=0;
 if(wdTimer){root.clearInterval?.(wdTimer);wdTimer=0;}
 if(fRaf&&isF(root.cancelAnimationFrame)){try{root.cancelAnimationFrame(fRaf);}catch{}}
-fRaf=0;pMask=0;pFull=false;pScopes.clear();fPend=false;fScopes.clear();lastCss='';hasHomeCss=hasWsCss=hasSetCss=false;
+fRaf=0;pMask=0;pFull=false;pScopes.clear();fPend=false;fScopes.clear();lastCss='';hasHomeCss=hasWsCss=hasSetCss=hasAuxCss=hasPopCss=false;
 for(const o of obs)o.disconnect?.();obs.clear();
 for(const[tg,nm,fn,op]of lsns)tg.removeEventListener?.(nm,fn,op);lsns.length=0;
 for(const c of[actionOrb,modelPicker,workspaceFx,composerAttachments,conversationFx,homeStage,iconsStatus,iconKit,accountHero,prismCompat,busRouter,quickSettings,sessionMasthead,ceramicAudio,ambientStage,celebrateFx])try{c?.destroy?.();}catch{}
 actionOrb=modelPicker=workspaceFx=composerAttachments=conversationFx=homeStage=iconsStatus=iconKit=accountHero=prismCompat=busRouter=quickSettings=sessionMasthead=ceramicAudio=ambientStage=celebrateFx=null;
 if(fFace&&root.document?.fonts?.delete)try{root.document.fonts.delete(fFace);}catch{}
 fFace=null;fDone=false;fLoad=false;root.__agPrismBorealisAssetBridge?.revokeAll?.();
-const doc=root.document;for(const id of[CSS_ID,HOME_CSS_ID,WS_CSS_ID,SET_CSS_ID])doc?.getElementById?.(id)?.remove?.();
+const doc=root.document;for(const id of[CSS_ID,HOME_CSS_ID,WS_CSS_ID,SET_CSS_ID,AUX_CSS_ID,POP_CSS_ID])doc?.getElementById?.(id)?.remove?.();
 try{for(const n of(doc?.querySelectorAll?.(`[${OWN}="1"]`)||[]))n.remove?.();for(const n of(doc?.querySelectorAll?.('[data-ag-br-home],[data-ag-br-rail],[data-ag-br-vt-freeze]')||[])){n.removeAttribute?.('data-ag-br-home');n.removeAttribute?.('data-ag-br-rail');n.removeAttribute?.('data-ag-br-vt-freeze');}}catch{}
 const h=de(doc);h?.removeAttribute?.('data-ag-theme-id');
 try{h?.classList?.remove?.('ag-th-sw');for(const p of['--vt-x','--vt-y','--vt-r'])h?.style?.removeProperty?.(p);}catch{}

@@ -87,6 +87,9 @@ const THEME_PACK_REMOVE_EXPRESSION = `(() => {
     document.querySelectorAll?.('[class]')?.forEach?.((node) => {
       const cls = String(node?.getAttribute?.('class') ?? node?.className ?? '');
       if (/(?:^|\s)ag-br-/.test(cls)) node.remove?.();
+      else if (/(?:^|\s)bh-/.test(cls) && node?.classList?.remove) {
+        for (const c of cls.split(/\s+/)) if (c.startsWith('bh-')) node.classList.remove(c);
+      }
     });
   } catch {}
   try {
@@ -385,6 +388,8 @@ document.getElementById?.('ag-prism-theme-pack-css')?.remove();
 document.getElementById?.('ag-prism-borealis-home-style')?.remove();
 document.getElementById?.('ag-prism-borealis-ws-style')?.remove();
 document.getElementById?.('ag-prism-borealis-set-style')?.remove();
+document.getElementById?.('ag-prism-borealis-aux-style')?.remove();
+document.getElementById?.('ag-prism-borealis-pop-style')?.remove();
 ${isBorealis ? 'rootWin.__agPrismBorealisCss=css;' : ''}
 ${runtimeBody}
 const mounted=rootWin.__agPrismThemePack;if(mounted&&typeof mounted==='object')mounted.__prismCodeHash=targetHash;
@@ -478,9 +483,11 @@ function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
           const homeParts = [];
           const wsParts = [];
           const setParts = [];
+          const auxParts = [];
+          const popParts = [];
           const splitTaggedCss = (raw) => {
             const coreChunks = [];
-            const re = /\/\*!@BR_(HOME|WS|SET)_S\*\/([\s\S]*?)\/\*!@BR_\1_E\*\//g;
+            const re = /\/\*!@BR_(HOME|WS|SET|AUX|POP)_S\*\/([\s\S]*?)\/\*!@BR_\1_E\*\//g;
             let last = 0;
             let m;
             while ((m = re.exec(raw)) !== null) {
@@ -489,7 +496,9 @@ function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
               if (body) {
                 if (m[1] === 'HOME') homeParts.push(body);
                 else if (m[1] === 'WS') wsParts.push(body);
-                else setParts.push(body);
+                else if (m[1] === 'SET') setParts.push(body);
+                else if (m[1] === 'AUX') auxParts.push(body);
+                else popParts.push(body);
               }
               last = re.lastIndex;
             }
@@ -517,6 +526,8 @@ function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
           if (homeParts.length) cssParts.push(`/*@BR_HOME_S*/${homeParts.join('\n')}/*@BR_HOME_E*/`);
           if (wsParts.length) cssParts.push(`/*@BR_WS_S*/${wsParts.join('\n')}/*@BR_WS_E*/`);
           if (setParts.length) cssParts.push(`/*@BR_SET_S*/${setParts.join('\n')}/*@BR_SET_E*/`);
+          if (auxParts.length) cssParts.push(`/*@BR_AUX_S*/${auxParts.join('\n')}/*@BR_AUX_E*/`);
+          if (popParts.length) cssParts.push(`/*@BR_POP_S*/${popParts.join('\n')}/*@BR_POP_E*/`);
           theme = {
             cssText: cssParts.join('\n'),
             sourceBodies: { bridge: bridgeParts.join(';\n'), engines: engineParts.join('\n'), rest: restParts.join(';\n'), client: '' },

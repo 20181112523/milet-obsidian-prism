@@ -5,11 +5,102 @@ const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {
 
 const SASH_SEL = '[data-testid="sidebar-sash"],[data-testid="side-panel-sash"],[data-panel-resize-handle-id]';
 const ROUTE_TRIG_SEL = '[data-testid="sidebar-toggle"],[data-testid="toggle-sidebar-button"],[data-testid="toggle-aux-sidebar"],[data-testid="toggle-overview-panel"],[data-testid="new-conversation-button"],a[href^="/c/"],[data-testid="conversation-row-sidebar"],.ag-prism-part-conv-row';
+const SET_TRIG_SEL = '[data-testid="settings-button"],[data-testid="open-settings-button"],[data-testid="borealis-qs-account-card"],[data-testid="borealis-open-full-settings"]';
+const POP_TRIG_SEL = '[data-testid="model-selector-trigger"],[data-testid="permissions-selector-trigger"],[data-testid="add-context-button"],[data-testid="ag-prism-dock-trigger"],[data-testid="titlebar-more-actions"],[data-testid="app-logo-menu-trigger"],[data-testid="title-menu-bar-item"],[data-testid="side-question-toolbar-button"],[data-testid="diff-view-mode-trigger"],[data-testid="overview-panel-customize-trigger"],[data-testid="customize-sidebar-button"],[data-testid="sidebar-search-button"],[data-testid="settings-button"],[data-testid="open-settings-button"]';
+const AUX_TRIG_SEL = '[data-testid="toggle-aux-sidebar"],[data-testid="toggle-overview-panel"],[data-testid="toggle-maximize-pane"],[data-testid="changed-files-card-review"],[data-testid="artifact-card"],[data-testid="bubble-artifact-card"],[data-testid="terminal-tab"],[data-testid="plugins-button"],[data-testid="automations-button"]';
 const RESIZE_ATTR = 'data-ag-cs-resizing';
+const OWN = 'data-ag-prism-theme-pack-owned';
+
+const SHEET_META = Object.freeze({
+  home: { id: 'ag-prism-borealis-home-style', s: '/*@BR_HOME_S*/', e: '/*@BR_HOME_E*/' },
+  ws: { id: 'ag-prism-borealis-ws-style', s: '/*@BR_WS_S*/', e: '/*@BR_WS_E*/' },
+  set: { id: 'ag-prism-borealis-set-style', s: '/*@BR_SET_S*/', e: '/*@BR_SET_E*/' },
+  aux: { id: 'ag-prism-borealis-aux-style', s: '/*@BR_AUX_S*/', e: '/*@BR_AUX_E*/' },
+  pop: { id: 'ag-prism-borealis-pop-style', s: '/*@BR_POP_S*/', e: '/*@BR_POP_E*/' },
+});
+const SHEET_KEYS = ['home', 'ws', 'set', 'aux', 'pop'];
+
+const AUX_LIVE_SEL = '[data-side-panel-body],[data-testid="overview-panel"],[data-ag-cs-overview-shell="1"],.animate-overview-panel,[data-testid="bottom-terminal-panel"]:not([data-state="closed"],[data-ending-style]),[data-testid="terminal-panel"]:not([data-state="closed"],[data-ending-style]),[data-testid="diff-view"],[data-testid="artifact-view"],[data-testid="artifact-content"],[data-testid="empty-file-view"],[data-testid="customizations-view"],[data-testid="customizations-detail"],[data-testid="sidecars-view"],[data-testid="tab-file-tree-sidebar"],[data-testid="subagent-tab-content"],[data-testid="subagent-conversation"],[data-ag-vtabs-strip="1"],.ag-omni-aux-overlay,[data-testid="omni-viewer-shell"],.aux-drawer-popup:not([data-state="closed"],[data-ending-style])';
+const POP_LIVE_SEL = '#ag-br-qs-popover[data-open="true"],#ag-br-qs-popover[data-open="1"],.ag-br-mp-portal[data-open="1"],.ag-br-orch-subcard[data-open="1"],[role="menu"]:not([data-state="closed"],[data-ending-style]),[role="tooltip"]:not([data-state="closed"],[data-ending-style]),[data-radix-menu-content]:not([data-state="closed"]),[data-base-ui-popup]:not([data-state="closed"],[data-ending-style]),[data-testid="context-menu-popup"]:not([data-state="closed"]),[data-testid="context-menu-submenu-popup"]:not([data-state="closed"]),[data-testid="slash-command-menu"]:not([data-state="closed"]),[data-testid="mention-menu"]:not([data-state="closed"]),[data-testid="attach-menu"]:not([data-state="closed"]),[data-testid="attachment-menu"]:not([data-state="closed"]),[data-testid="permissions-menu"]:not([data-state="closed"]),[data-testid="fastpick"],.agy-fastpick,.quick-input-widget,[data-hover-card-popup],[data-peek-surface],.floating-comment-card,.scrollbar-markers-popover,.ag-cs-ctx-menu,.ag-cs-ctx-submenu,.ag-cs-nav-outline-popover:not([hidden]),.ag-prism-part-popup,.ag-prism-part-submenu,.ag-prism-part-dialog,.ag-prism-modal,.ag-prism-share-dialog,.ag-btw-card,[data-testid="prism-btw-card"],[data-testid="ask-question-card"],[data-testid="interaction-takeover-card"],[data-testid="inline-permission-card"],[data-testid="computer-confirmation-card"],[data-testid="computer-permissions-card"],[data-testid="input-box-notification-card"],[data-testid="side-question-panel"],.agy-dialog:not([data-state="closed"],[data-ending-style]),[role="dialog"]:not(#ag-br-qs-popover,[data-state="closed"],[aria-hidden="true"]),[role="alertdialog"]:not([data-state="closed"],[aria-hidden="true"]),[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[data-ag-cs-settings-dlg="1"],.agy-toast,.toast-root,.ag-br-toast,.ag-br-toast-split';
+const POP_ADD_SEL = POP_LIVE_SEL;
+const AUX_ADD_SEL = AUX_LIVE_SEL;
+
+// Top-20 high-frequency host containers tagged with bh-* classes (never ag-br-* so remove expression never removes host DOM).
+const HOT_HOST_MAP = Object.freeze([
+  ['bh-sb', '[data-testid="sidebar-split"]>div:first-child'],
+  ['bh-cl', '[data-testid="conversation-list-sidebar"]'],
+  ['bh-row', '[data-testid="conversation-row-sidebar"],.agy-sidebar-row,.ag-prism-part-conv-row,.ag-prism-sb-row'],
+  ['bh-proj', '[data-testid="project-header"],.ag-prism-part-proj-btn'],
+  ['bh-hdr', '[data-main-content-header="true"]'],
+  ['bh-body', '[data-main-content-body]'],
+  ['bh-cv', '[data-testid="conversation-view"]'],
+  ['bh-vp', '[data-testid="autoscroll-viewport"]'],
+  ['bh-turn', '[data-testid="turn-container"],[data-testid="assistant-message"],[data-testid="user-input-step"]'],
+  ['bh-bub', '[data-testid="user-message-bubble"],.agy-user-bubble'],
+  ['bh-tool', '[data-testid="tool-call-row"],[data-testid="tool-group-collapsible"],[data-testid="running-row"],[data-testid="background-task-row"]'],
+  ['bh-cp', '[data-testid="agent-input-box"],[data-testid="subagent-tab-composer"],#antigravity\\.agentSidePanelInputBox'],
+  ['bh-tb', '[data-testid="pane-titlebar-toolbar"]'],
+  ['bh-ft', '.agy-composer-footer,[data-testid="input-box-bottom-toolbar"]'],
+  ['bh-ov', '[data-testid="overview-panel"]'],
+  ['bh-ovh', '[data-testid="overview-panel-host"]'],
+  ['bh-aux', '[data-testid="aux-pane-split"]'],
+  ['bh-spb', '[data-side-panel-body]'],
+  ['bh-term', '[data-testid="bottom-terminal-panel"],[data-testid="terminal-panel"]'],
+  ['bh-dlg', '[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"]'],
+]);
+const HOT_CLASSES = HOT_HOST_MAP.map((x) => x[0]);
+const HOT_QUICK_SEL = HOT_HOST_MAP.map((x) => x[1]).join(',');
+
 const isF = (v) => typeof v === 'function';
 const clOf = (e, s) => { try { return e?.closest?.(s) || null; } catch { return null; } };
+const mtOf = (e, s) => { try { return Boolean(e?.matches?.(s)); } catch { return false; } };
+const qsOf = (e, s) => { try { return e?.querySelector?.(s) || null; } catch { return null; } };
 const nowMs = () => (isF(root.performance?.now) ? root.performance.now() : Date.now());
 const getBus = () => root.__agPrismDomBus || root.__agDomBus || null;
+
+function pullSlice(src, sm, em) {
+  let out = '';
+  let rest = src;
+  let pos = 0;
+  let hit = false;
+  for (;;) {
+    const i0 = rest.indexOf(sm, pos);
+    if (i0 < 0) break;
+    const i1 = rest.indexOf(em, i0 + sm.length);
+    if (i1 < 0) break;
+    hit = true;
+    const seg = rest.slice(i0 + sm.length, i1);
+    if (seg) out += (out ? '\n' : '') + seg;
+    rest = rest.slice(0, i0) + rest.slice(i1 + em.length);
+    pos = i0;
+  }
+  return { hit, slice: out, rest };
+}
+
+function mountSubCss(doc, id, text) {
+  let el = doc?.getElementById?.(id);
+  if (!el && isF(doc?.createElement)) {
+    el = doc.createElement('style');
+    el.id = id;
+    el.setAttribute?.(OWN, '1');
+    (doc.head || doc.documentElement)?.appendChild?.(el);
+  }
+  if (!el) return false;
+  if (el.textContent !== text) el.textContent = text;
+  return true;
+}
+
+function hasLiveListbox(doc) {
+  try {
+    const lbs = doc?.querySelectorAll?.('[role="listbox"]:not(.ag-br-mp-sheet-top,[data-state="closed"],[data-ending-style],[aria-hidden="true"],[hidden])');
+    if (!lbs?.length) return false;
+    for (let i = 0; i < lbs.length; i++) {
+      const el = lbs[i];
+      if (el && !el.hidden && (el.childElementCount > 0 || (el.getAttribute?.('data-state') === 'open'))) return true;
+    }
+  } catch {}
+  return false;
+}
 
 function createBusRouter(doc, opts = {}) {
   let dead = false;
@@ -20,6 +111,10 @@ function createBusRouter(doc, opts = {}) {
   let streamTimer = 0;
   let streamUntil = 0;
   const lsns = [];
+  const hasSheet = { home: false, ws: false, set: false, aux: false, pop: false };
+  const keepUntil = { set: 0, aux: 0, pop: 0 };
+  const reclaimTimers = { set: 0, aux: 0, pop: 0 };
+  const taggedSet = new WeakSet();
 
   const de = () => doc?.documentElement || null;
   const emit = (name, detail) => {
@@ -36,6 +131,132 @@ function createBusRouter(doc, opts = {}) {
       lsns.push([tg, nm, fn, cap]);
     }
   };
+  const clearReclaim = (k) => {
+    if (reclaimTimers[k]) {
+      root.clearTimeout?.(reclaimTimers[k]);
+      reclaimTimers[k] = 0;
+    }
+  };
+  const setSheetEnabled = (k, on) => {
+    if (!hasSheet[k]) return;
+    const el = doc?.getElementById?.(SHEET_META[k].id);
+    if (el && el.disabled !== !on) el.disabled = !on;
+  };
+  const isSheetLive = (k) => {
+    if (k === 'aux') return Boolean(qsOf(doc, AUX_LIVE_SEL));
+    if (k === 'pop') return Boolean(qsOf(doc, POP_LIVE_SEL) || hasLiveListbox(doc));
+    if (k === 'set') return Boolean(isF(opts.isSetLive) ? opts.isSetLive(doc) : qsOf(doc, '[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[role="dialog"]:not(#ag-br-qs-popover,[data-state="closed"],[aria-hidden="true"]),[role="alertdialog"]:not([data-state="closed"],[aria-hidden="true"]),#ag-br-account-hero,[data-ag-cs-settings-dlg="1"]'));
+    return false;
+  };
+  function scheduleReclaim(k, delayMs = 540) {
+    if (dead || !SHEET_META[k] || k === 'home' || k === 'ws') return;
+    clearReclaim(k);
+    if (!isF(root.setTimeout)) return;
+    const wait = Math.max(80, Math.min(590, Number(delayMs) || 540));
+    reclaimTimers[k] = root.setTimeout(() => {
+      reclaimTimers[k] = 0;
+      if (dead) return;
+      if (Date.now() < keepUntil[k]) {
+        const rem = Math.max(40, Math.min(560, keepUntil[k] - Date.now() + 20));
+        scheduleReclaim(k, rem);
+        return;
+      }
+      setSheetEnabled(k, isSheetLive(k));
+    }, wait);
+  }
+  function warmSheet(k, ms = 520) {
+    if (dead || !hasSheet[k] || k === 'home' || k === 'ws') return;
+    const dur = Math.max(120, Math.min(580, Number(ms) || 520));
+    const until = Date.now() + dur;
+    if (until > keepUntil[k]) keepUntil[k] = until;
+    setSheetEnabled(k, true);
+    scheduleReclaim(k, dur + 20);
+  }
+  function applySheets(d, baseStyleEl, css) {
+    if (!d || typeof css !== 'string') return null;
+    let rest = css;
+    let core = '';
+    const extracted = {};
+    for (const k of SHEET_KEYS) {
+      const m = SHEET_META[k];
+      const p = pullSlice(rest, m.s, m.e);
+      extracted[k] = p;
+      rest = p.rest;
+    }
+    core = rest;
+    for (const k of SHEET_KEYS) {
+      const p = extracted[k];
+      const id = SHEET_META[k].id;
+      if (p.hit && mountSubCss(d, id, p.slice)) hasSheet[k] = true;
+      else {
+        hasSheet[k] = false;
+        if (p.hit) core += (core ? '\n' : '') + p.slice;
+        d.getElementById?.(id)?.remove?.();
+      }
+    }
+    if (baseStyleEl && baseStyleEl.textContent !== core) baseStyleEl.textContent = core;
+    return { ...hasSheet };
+  }
+  function syncSheets(d, inHome, hints = null) {
+    if (!d) return;
+    setSheetEnabled('home', Boolean(inHome));
+    setSheetEnabled('ws', !inHome);
+    const t = Date.now();
+    for (const k of ['set', 'aux', 'pop']) {
+      if (!hasSheet[k]) continue;
+      const hint = hints && hints[k] === true;
+      const on = hint || t < keepUntil[k] || isSheetLive(k);
+      setSheetEnabled(k, on);
+      if (on && !isSheetLive(k) && !reclaimTimers[k] && t < keepUntil[k]) {
+        scheduleReclaim(k, Math.max(60, Math.min(560, keepUntil[k] - t + 20)));
+      }
+    }
+  }
+  function syncOnAdded(node) {
+    if (dead || !node || node.nodeType !== 1) return;
+    const hasKids = Boolean(node.firstElementChild);
+    const hitA = mtOf(node, AUX_ADD_SEL) || (hasKids && qsOf(node, AUX_ADD_SEL));
+    const hitP = mtOf(node, POP_ADD_SEL) || (hasKids && qsOf(node, POP_ADD_SEL));
+    if (hitA) setSheetEnabled('aux', true);
+    if (hitP) setSheetEnabled('pop', true);
+    if (isStreamBurst() && !hitA && !hitP) return;
+    if (hasKids || mtOf(node, HOT_QUICK_SEL)) tagHotHost(node);
+  }
+  function tagHotHost(scope) {
+    if (dead || !scope) return;
+    const isDoc = scope === doc;
+    const isEl = scope.nodeType === 1;
+    if (!isDoc && !isEl) return;
+    for (let i = 0; i < HOT_HOST_MAP.length; i++) {
+      const [cls, sel] = HOT_HOST_MAP[i];
+      if (isEl && mtOf(scope, sel)) {
+        try {
+          if (!scope.classList?.contains?.(cls)) scope.classList?.add?.(cls);
+        } catch {}
+      }
+      let list;
+      try { list = scope.querySelectorAll?.(sel); } catch { continue; }
+      if (!list?.length) continue;
+      for (let j = 0; j < list.length; j++) {
+        const el = list[j];
+        if (!el || el.nodeType !== 1) continue;
+        try {
+          if (!el.classList?.contains?.(cls)) el.classList?.add?.(cls);
+          taggedSet.add(el);
+        } catch {}
+      }
+    }
+  }
+  function clearHotHost() {
+    if (!doc?.querySelectorAll) return;
+    try {
+      for (let i = 0; i < HOT_CLASSES.length; i++) {
+        const cls = HOT_CLASSES[i];
+        const els = doc.querySelectorAll('.' + cls);
+        for (let j = 0; j < els.length; j++) els[j]?.classList?.remove?.(cls);
+      }
+    } catch {}
+  }
 
   function beginRouteTransition(ms = 240) {
     const dur = Math.max(60, Math.min(800, Number(ms) || 240));
@@ -46,12 +267,10 @@ function createBusRouter(doc, opts = {}) {
       try { opts.onRouteTransitionStart(dur); } catch {}
     }
   }
-
   function isRouteTransitioning() {
     if (routeUntil > nowMs()) return true;
     try { return Boolean(getBus()?.isRouteTransitioning?.()); } catch { return false; }
   }
-
   function setDragResizing(on) {
     const nx = Boolean(on);
     if (dragTimer) { root.clearTimeout?.(dragTimer); dragTimer = 0; }
@@ -80,24 +299,18 @@ function createBusRouter(doc, opts = {}) {
       else fire();
     }
   }
-
   function isDragResizing() {
     if (dragging) return true;
     const h = de();
     if (h?.getAttribute?.(RESIZE_ATTR) === '1') return true;
     try { return Boolean(getBus()?.isDragResizing?.()); } catch { return false; }
   }
-
-  function isGuarded() {
-    return isDragResizing() || isRouteTransitioning();
-  }
-
+  function isGuarded() { return isDragResizing() || isRouteTransitioning(); }
   function isStreamBurst() {
     const h = de();
     if (h?.getAttribute?.('data-ag-cs-stream-active') === '1') return true;
     try { return Boolean(getBus()?.isStreaming?.()); } catch { return false; }
   }
-
   function scheduleStreamBatch(cb, ms = 160) {
     if (dead || !isF(cb)) return;
     const now = nowMs();
@@ -117,21 +330,51 @@ function createBusRouter(doc, opts = {}) {
     }, wait);
   }
 
-  const onPtrDown = (ev) => {
-    if (dead || (ev?.button !== undefined && ev.button !== 0)) return;
-    const t = ev?.target;
-    if (t && clOf(t, SASH_SEL)) setDragResizing(true);
+  const warmByTarget = (t, ms) => {
+    if (!t) return;
+    if (clOf(t, SET_TRIG_SEL)) { warmSheet('set', 560); warmSheet('pop', 560); }
+    else if (clOf(t, POP_TRIG_SEL)) warmSheet('pop', ms);
+    if (clOf(t, AUX_TRIG_SEL)) warmSheet('aux', ms);
   };
-  const onPtrEnd = () => {
-    if (!dead && dragging) setDragResizing(false);
+  const onPtrEnter = (ev) => {
+    if (dead) return;
+    warmByTarget(ev?.target, 420);
+  };
+  const onPtrDown = (ev) => {
+    if (dead) return;
+    const t = ev?.target;
+    if (t) warmByTarget(t, 560);
+    if ((ev?.button === undefined || ev.button === 0) && t && clOf(t, SASH_SEL)) setDragResizing(true);
+  };
+  const onPtrEnd = () => { if (!dead && dragging) setDragResizing(false); };
+  const onCtxMenu = () => { if (!dead) warmSheet('pop', 560); };
+  const onKeyDown = (ev) => {
+    if (dead || !ev) return;
+    const k = String(ev.key || '').toLowerCase();
+    const mod = ev.ctrlKey || ev.metaKey;
+    if (k === 'escape') {
+      scheduleReclaim('set', 420);
+      scheduleReclaim('pop', 420);
+      scheduleReclaim('aux', 420);
+      return;
+    }
+    if (mod && (k === 'k' || k === 'p' || k === '.')) warmSheet('pop', 560);
+    else if (mod && k === ',') { warmSheet('set', 560); warmSheet('pop', 560); }
+    else if (mod && (k === '`' || k === 'j' || k === 'b')) warmSheet('aux', 560);
   };
   const onClick = (ev) => {
     if (dead) return;
     const t = ev?.target;
     if (t && clOf(t, ROUTE_TRIG_SEL)) beginRouteTransition(240);
+    if (t && clOf(t, AUX_TRIG_SEL)) scheduleReclaim('aux', 560);
+    scheduleReclaim('pop', 560);
+    scheduleReclaim('set', 560);
   };
 
+  addL(doc, 'pointerenter', onPtrEnter, true);
   addL(doc, 'pointerdown', onPtrDown, true);
+  addL(doc, 'contextmenu', onCtxMenu, true);
+  addL(doc, 'keydown', onKeyDown, true);
   addL(root, 'pointerup', onPtrEnd, true);
   addL(root, 'pointercancel', onPtrEnd, true);
   addL(root, 'blur', onPtrEnd, false);
@@ -145,18 +388,35 @@ function createBusRouter(doc, opts = {}) {
     isGuarded,
     isStreamBurst,
     scheduleStreamBatch,
+    applySheets,
+    syncSheets,
+    warmSheet,
+    scheduleReclaim,
+    syncOnAdded,
+    tagHotHost,
+    clearHotHost,
+    getSheetStates: () => {
+      const out = {};
+      for (const k of SHEET_KEYS) {
+        const el = doc?.getElementById?.(SHEET_META[k].id);
+        out[k] = el ? { present: true, disabled: Boolean(el.disabled), len: String(el.textContent || '').length } : { present: false, disabled: null, len: 0 };
+      }
+      return out;
+    },
     getState: () => ({
       dead,
       dragging,
       routeTransitioning: isRouteTransitioning(),
       guarded: isGuarded(),
       streamBurst: isStreamBurst(),
+      hasSheet: { ...hasSheet },
     }),
     destroy() {
       if (dead) return;
       dead = true;
       if (dragTimer) { root.clearTimeout?.(dragTimer); dragTimer = 0; }
       if (streamTimer) { root.clearTimeout?.(streamTimer); streamTimer = 0; }
+      for (const k of ['set', 'aux', 'pop']) clearReclaim(k);
       if (dragEndRaf && isF(root.cancelAnimationFrame)) { try { root.cancelAnimationFrame(dragEndRaf); } catch {} dragEndRaf = 0; }
       if (dragging) {
         dragging = false;
@@ -167,9 +427,17 @@ function createBusRouter(doc, opts = {}) {
         try { tg?.removeEventListener?.(nm, fn, cap); } catch {}
       }
       lsns.length = 0;
+      clearHotHost();
+      for (const k of SHEET_KEYS) {
+        hasSheet[k] = false;
+        doc?.getElementById?.(SHEET_META[k].id)?.remove?.();
+      }
     },
   };
 }
 
 mods.createBusRouter = createBusRouter;
+mods.HOT_HOST_MAP = HOT_HOST_MAP;
+mods.AUX_LIVE_SEL = AUX_LIVE_SEL;
+mods.POP_LIVE_SEL = POP_LIVE_SEL;
 })(typeof window !== 'undefined' ? window : globalThis);
