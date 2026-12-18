@@ -12,7 +12,7 @@ const{T, qs, sa, ga, ra, rect, addAll, hasHole, isMOff, bindTpSurge, rAF}= u;
 const mk =(t, c, a, txt)=> u.mkNode(doc, t, c, a, txt), vw =()=> Number(root.innerWidth)|| 1280, nowMs =()=> Date.now();
 const IB_SEL = T('agent-input-box'), CV_SEL = T('conversation-view'), TB_SEL = `${T('sidebar-toggle')},${T('toggle-sidebar-button')}`, NAV_SEL = `${T('sidebar-split')}>div:first-child,${T('conversation-row-sidebar')},.ag-prism-part-conv-row,.ag-pp-cw,a[href*="/c/"],${T('nav-back-button')},${T('nav-forward-button')}`, ACT_A = 'data-ag-borealis-home-active', PR_A = 'data-ag-borealis-preset', PAS ={passive:true};
 const ui ={}, st ={presetId:'terracotta', polarity:ga(doc?.documentElement, 'data-ag-borealis-polarity')=== 'dark' ? 'dark':'light'};
-let ef = null, eo = null, ep = null, epop = null, epi = null, ecl = null, egl = null, eth = null, eas = null, eit = null, eis = null, ejl = null, egz = null;
+let ef = null, eo = null, ep = null, epop = null, epi = null, ecl = null, egl = null, eth = null, eas = null, eit = null, eis = null, ejl = null, egz = null, elv = null;
 let appPr = '', appPol = '', skinId = ht.readSavedSkin?.()|| 'classic', whipRgb =[0.32, 0.59, 1.0];
 let susp = false, extSusp = false, visSusp = false, vtSusp = false, vtTimer = 0, pendShake = false, red = false, extRed = false, pHid = !!doc?.hidden, dead = false;
 let cFoc = false, compF = false, navOut = false, cRdy = false, wasAct = false, lOrb = null, lConv = false, lSbClick = 0;
@@ -21,25 +21,22 @@ let gen = 0, homeW = 0, uReqAt = 0, sAt = 0, uSig = '', subIdle = 0, subSwap = 0
 const vReq ={pile:false, normal:false};
 let pBtns =[], sBtns =[], lsns =[], vtLsns =[];
 const tmrs = new Set(), asTmrs = new Set();
-const htmlEl =()=> doc?.documentElement, dSub =()=> ht.DEFAULT_SUBTITLE, yld =()=> eth?.yieldActivity?.();
-const addT =(s, fn, ms)=>{if(!isFn(root.setTimeout))return 0;const id = root.setTimeout(()=>{s.delete(id);if(!dead)fn();}, ms);s.add(id);return id;};
-const after =(fn, ms)=> addT(tmrs, fn, ms), afterAs =(fn, ms)=> addT(asTmrs, fn, ms);
-const clrSet =(s)=>{for(const id of s)root.clearTimeout?.(id);s.clear();};
-const clrT =(id)=>{if(id){tmrs.delete(id);root.clearTimeout?.(id);}};
-const listen =(t, ev, fn, o)=>{if(t?.addEventListener){t.addEventListener(ev, fn, o);lsns.push([t, ev, fn, o]);}};
-const getRail =()=> qs(doc, `${T('sidebar-split')} > div:first-child`), getIB =()=> qs(ui.hh, IB_SEL);
-const isRailExp =()=>(rect(getRail())?.width || 0)> 120, effPreset =()=> st.presetId, curStudio =()=>(resolveStudio ? resolveStudio(effPreset(), st.polarity):null);
-const getCol =()=> ga(htmlEl(), 'data-ag-borealis-sidebar-collapsed')|| ga(htmlEl(), 'data-ag-cs-sidebar-collapsed')|| '0';
-const isRed =()=> !!(extRed || isMOff(doc) || ga(htmlEl(), 'data-ag-borealis-motion') === 'reduced');
-const pushRed =()=>{red = isRed();for(const x of[ef, eo, ep])x?.setReducedMotion?.(red);};
-const stopAnims =()=>{eit?.finish?.();ejl?.stop?.();};
-const syncAttrs =(s)=>{if(!s)return;const h = htmlEl();if(h && ga(h, PR_A)!== st.presetId)sa(h, PR_A, st.presetId);if(ui.stage){sa(ui.stage, 'data-env', s.studioId);sa(ui.stage, 'data-drawer', isRailExp()? 'open':'closed');}};
-const isLive =()=> !!ui.stage?.isConnected, tagAux =(el, width)=> ht.tagHomeAuxDom?.(doc, el, ui, width), surg =()=> mods.homeSurge;
-const fireSurge =(cx, cy, p)=> surg()?.triggerSendBreakthrough?.(cx, cy, p), whip =(n, a)=> eo?.triggerWhip?.(n, a);
-const pntO =()=> eo?.paintNow?.(), setM =(m)=> eo?.setAiMode?.(m), popA =()=> epop?.getActive?.()|| null, popP =()=> epop?.syncPosition?.();
-const pLay =()=> ep?.syncLayout?.(), onClk =(el, fn)=> el.addEventListener('click', fn), setGaze =(k, x, y)=> egz?.setSource?.(k, x, y), isOff =()=> red || susp;
-const setSk =(s, i, p, f)=> eo?.setSkin?.(s,{instant:!!i, persist:!!p, fx:!!f});
-const playToy =(p)=> root.__agBrAudio?.play?.('toy',{pitch:p});
+const htmlEl =()=> doc?.documentElement, dSub =()=> elv?.getRestSubtitle?.()|| ht.DEFAULT_SUBTITLE, yld =()=>{eth?.yieldActivity?.();elv?.noteActivity?.();};
+const addT=(s,fn,ms)=>{if(!isFn(root.setTimeout))return 0;const id=root.setTimeout(()=>{s.delete(id);if(!dead)fn();},ms);s.add(id);return id;};
+const after=(fn,ms)=>addT(tmrs,fn,ms),afterAs=(fn,ms)=>addT(asTmrs,fn,ms),clrSet=(s)=>{for(const id of s)root.clearTimeout?.(id);s.clear();},clrT=(id)=>{if(id){tmrs.delete(id);root.clearTimeout?.(id);}};
+const listen=(t,ev,fn,o)=>{if(t?.addEventListener){t.addEventListener(ev,fn,o);lsns.push([t,ev,fn,o]);}};
+const getRail=()=>qs(doc,`${T('sidebar-split')} > div:first-child`),getIB=()=>qs(ui.hh,IB_SEL);
+const isRailExp=()=>(rect(getRail())?.width||0)>120,effPreset=()=>st.presetId,curStudio=()=>(resolveStudio?resolveStudio(effPreset(),st.polarity):null);
+const getCol=()=>ga(htmlEl(),'data-ag-borealis-sidebar-collapsed')||ga(htmlEl(),'data-ag-cs-sidebar-collapsed')||'0';
+const isRed=()=>!!(extRed||isMOff(doc)||ga(htmlEl(),'data-ag-borealis-motion')==='reduced');
+const pushRed=()=>{red=isRed();for(const x of[ef,eo,ep])x?.setReducedMotion?.(red);elv?.syncMotion?.();};
+const stopAnims=()=>{eit?.finish?.();ejl?.stop?.();};
+const syncAttrs=(s)=>{if(!s)return;const h=htmlEl();if(h&&ga(h,PR_A)!==st.presetId)sa(h,PR_A,st.presetId);if(ui.stage){sa(ui.stage,'data-env',s.studioId);sa(ui.stage,'data-drawer',isRailExp()?'open':'closed');}};
+const isLive=()=>!!ui.stage?.isConnected,tagAux=(el,width)=>ht.tagHomeAuxDom?.(doc,el,ui,width),surg=()=>mods.homeSurge;
+const fireSurge=(cx,cy,p)=>surg()?.triggerSendBreakthrough?.(cx,cy,p),whip=(n,a)=>eo?.triggerWhip?.(n,a);
+const pntO=()=>eo?.paintNow?.(),setM=(m)=>eo?.setAiMode?.(m),popA=()=>epop?.getActive?.()||null,popP=()=>epop?.syncPosition?.();
+const pLay=()=>ep?.syncLayout?.(),onClk=(el,fn)=>el.addEventListener('click',fn),setGaze=(k,x,y)=>egz?.setSource?.(k,x,y),isOff=()=>red||susp;
+const setSk=(s,i,p,f)=>eo?.setSkin?.(s,{instant:!!i,persist:!!p,fx:!!f}),playToy=(p)=>root.__agBrAudio?.play?.('toy',{pitch:p});
 const P_PITCH={terracotta:.88,lilac_mint:1,porcelain:1.12,deep_night:1.24},S_PITCH={classic:.92,aurora:1.04,mint_sky:1.16,amber_gold:1.28},PROP_PITCH={prism_star:1.22,brace_sculpture:.94,torus_pair:1.08,glass_keycap:1.3};
 function syncWhip(){
 const pol = curStudio()?.polarity || st.polarity;
@@ -70,13 +67,14 @@ if(!ui.sw||!ui.sb||dead)return;
 clrT(subIdle);clrT(subSwap);subIdle=subSwap=0;
 if(!text)return sa(ui.sw,'data-idle','true');
 if(!positioned)syncSubPos();sa(ui.sw,'data-idle','false');
+const swC=(on)=>ui.sb?.classList?.toggle?.('ag-br-sub-swap',on);
 if(ui.sb.textContent&&ui.sb.textContent!==text&&!red&&!susp){
-sa(ui.sb,'data-swapping','true');
-subSwap=after(()=>{subSwap=0;if(ui.sb){syncSubPos();ui.sb.textContent=text;ra(ui.sb,'data-swapping');}},120);
-}else{ra(ui.sb,'data-swapping');ui.sb.textContent=text;}
-if(holdMs>0)subIdle=after(()=>{subIdle=0;sa(ui.sw,'data-idle','true');},holdMs);
+sa(ui.sb,'data-swapping','true');swC(true);
+subSwap=after(()=>{subSwap=0;if(ui.sb){syncSubPos();ui.sb.textContent=text;ra(ui.sb,'data-swapping');swC(false);}},120);
+}else{ra(ui.sb,'data-swapping');swC(false);ui.sb.textContent=text;}
+if(holdMs>0)subIdle=after(()=>{subIdle=0;elv?restSub():sa(ui.sw,'data-idle','true');},holdMs);
 };
-const restSub=()=>(cFoc&&ht.FOCUS_SUBTITLE?setSub(ht.FOCUS_SUBTITLE,0):dSub()&&setSub(dSub(),3400));
+const restSub=()=>(cFoc&&ht.FOCUS_SUBTITLE?setSub(ht.FOCUS_SUBTITLE,0):dSub()&&setSub(dSub(),elv?0:3400));
 const getOrbC=()=>{const r=rect(ui.os);if(r&&r.width>10)return(lOrb={cx:r.left+r.width*0.5,cy:r.top+r.height*0.5,r:r.width*0.5});const sr=rect(ui.stage);return(lOrb={cx:(sr?.left||0)+(sr?.width||1180)*0.62,cy:(sr?.top||0)+(sr?.height||860)*0.34,r:68});};
 const syncExcl=()=>{const r=ef?.setExclusionZone&&ui.oc?rect(ui.oc):null;if(r?.width>0&&r.height>0)ef.setExclusionZone({cx:r.left+r.width*0.5,cy:r.top+r.height*0.5,halfW:r.width*0.5,halfH:r.height*0.5});};
 const syncInsp=()=>{if(!ui.stage)return;syncSubPos();if(!eis)return;const b=getIB();eis.syncContext?.(ui.hh);eis.syncPosition(ui.stage,b,ui.br);eis.syncBloom({introReady:cRdy,islandOpen:!!popA(),hasPayload:!!ht.hasComposerPayload?.(b),focused:cFoc});};
@@ -140,14 +138,14 @@ for(const pid of PRESET_IDS){
 const sp=PRESET_SPECS[pid];if(!sp)continue;
 const btn=mkB('ag-br-swatch-btn',{'data-preset':pid,'aria-label':`Studio preset ${sp.label}`,title:sp.label});
 btn.style.background=sp.swatch;bindMag(btn,4);
-onClk(btn,(ev)=>{playToy(P_PITCH[pid]||1);const r=rect(btn),apply=()=>{setPreset(pid);setSub(`已切换至「${sp.label}」画室`);onPresetSelected?.(pid,{originX:r?Math.round(r.left+r.width*0.5):undefined,originY:r?Math.round(r.top+r.height*0.5):undefined,syncPolarity:false});};if(isFn(root.__agBrAnchorReveal))root.__agBrAnchorReveal(ev||btn,apply);else apply();});
+onClk(btn,(ev)=>{playToy(P_PITCH[pid]||1);const r=rect(btn),apply=()=>{setPreset(pid);if(!elv)setSub(`已切换至「${sp.label}」画室`);onPresetSelected?.(pid,{originX:r?Math.round(r.left+r.width*.5):undefined,originY:r?Math.round(r.top+r.height*.5):undefined,syncPolarity:false});};if(isFn(root.__agBrAnchorReveal))root.__agBrAnchorReveal(ev||btn,apply);else apply();});
 pBtns.push(btn);pGrp.appendChild(btn);
 }
 const sGrp=mk('div','ag-br-home-dock-group'),oE=root.__agPrismBorealisOrbEngine,sk=oE?.SKINS||{},swM=ht.SKIN_SW||{};
 for(const sid of oE?.SKIN_IDS||['classic','aurora','mint_sky','amber_gold']){
 const ss=sk[sid],btn=mkB('ag-br-swatch-btn is-pearl',{'data-skin':sid,'aria-label':`Orb skin ${ss?.en||sid}`,title:ss?.name||sid});
 btn.style.background=ss?.swatch||swM[sid]||'#c25e28';bindMag(btn,4);
-onClk(btn,()=>{playToy(S_PITCH[sid]||1);skinId=sid;ht.writeSavedSkin?.(sid);setSk(sid,isOff(),1,!isOff());syncWhip();if(susp)paintOnce(eo);const o=getOrbC();ef?.triggerRadialPulse?.(o.cx,o.cy,0.78);setSub(`极光球已换装「${ss?.name||sid}」丝绒皮肤`);syncDock();});
+onClk(btn,()=>{playToy(S_PITCH[sid]||1);skinId=sid;ht.writeSavedSkin?.(sid);setSk(sid,isOff(),1,!isOff());syncWhip();if(susp)paintOnce(eo);const o=getOrbC();ef?.triggerRadialPulse?.(o.cx,o.cy,.78);setSub(`极光球已换装「${ss?.name||sid}」丝绒皮肤`);syncDock();});
 sBtns.push(btn);sGrp.appendChild(btn);
 }
 addAll(controls,[pGrp,mk('span','ag-br-group-sep'),sGrp]);
@@ -155,19 +153,18 @@ addAll(bar,[ui.qb,mk('span','ag-br-ruler-divider'),ui.ob,mk('span','ag-br-ruler-
 ui.br=bar;refreshStats();return bar;
 }
 function detachHost(){
-gen += 1;cFoc = compF = navOut = false;ra(htmlEl(), ACT_A);
-clrSet(tmrs);subIdle = subSwap = rPend = 0;
+gen+=1;cFoc=compF=navOut=false;ra(htmlEl(),ACT_A);clrSet(tmrs);subIdle=subSwap=rPend=0;
 for(const[t,ev,fn,o]of lsns){try{t?.removeEventListener?.(ev,fn,o);}catch{}}lsns=[];
 try{ro?.disconnect?.();}catch{}ro=null;
-stopAnims();epi?.stop?.();ecl?.stopRaf?.();epop?.close?.();egz?.clearAll?.();ht.clearHomeAuxDom?.(ui);
+stopAnims();epi?.stop?.();ecl?.stopRaf?.();epop?.close?.();egz?.clearAll?.();elv?.disarm?.();ht.clearHomeAuxDom?.(ui);
 if(ui.hh)for(const a of ht.HOME_ATTRS||[])ra(ui.hh,a);
 ra(ui.stage,'data-composer-focused');ui.hh=ui.rr=null;
 }
 const parkStage=()=>{if(!ui.stage)return;detachHost();visSusp=true;applySusp(false);ui.stage.remove?.();cached=true;};
 function unmount(){
 detachHost();clrSet(asTmrs);cRdy=cached=oRdy=oHeal=pendShake=false;appPr=appPol='';
-for(const x of[eit,ejl,eis,eth,ecl,egl,epi,epop,ef,eo,ep]){try{x?.destroy?.();}catch{}}
-ef=eo=ep=epop=epi=ecl=egl=eth=eit=eis=ejl=egz=null;
+for(const x of[eit,ejl,eis,eth,ecl,egl,epi,epop,ef,eo,ep,elv]){try{x?.destroy?.();}catch{}}
+ef=eo=ep=epop=epi=ecl=egl=eth=eit=eis=ejl=egz=elv=null;
 try{eas?.revokeFallbacks?.();}catch{}eas=null;ui.stage?.remove?.();
 for(const k of Object.keys(ui))ui[k]=null;pBtns=[];sBtns=[];
 }
@@ -195,13 +192,14 @@ kickUsage();for(const ms of[220,620,1400,2600,4200])after(kickUsage,ms);
 listen(root,'ag-prism-usage-updated',kickUsage,false);
 listen(root,'storage',(ev)=>{if(!ev?.key||String(ev.key).includes('usage'))kickUsage();},false);
 const aL=(ev,fn,op)=>listen(homeEl,ev,fn,op),dL=(ev,fn,op)=>listen(doc,ev,fn,op),boxOf=(ev)=>ev?.target?.closest?.(IB_SEL);
-aL('pointermove',(ev)=>{if(dead||susp)return;epi?.setPointer?.(ev.clientX,ev.clientY);ef?.setPointer?.(ev.clientX,ev.clientY);if(Math.hypot(ev.clientX-tx,ev.clientY-ty)>6){tx=ev.clientX;ty=ev.clientY;yld();}},PAS);
+aL('pointermove',(ev)=>{if(dead||susp)return;epi?.setPointer?.(ev.clientX,ev.clientY);ef?.setPointer?.(ev.clientX,ev.clientY);elv?.onPointerMove?.(ev);if(Math.hypot(ev.clientX-tx,ev.clientY-ty)>6){tx=ev.clientX;ty=ev.clientY;yld();}},PAS);
 aL('pointerdown',()=>!dead&&!susp&&yld(),PAS);
-aL('pointerleave',()=>{epi?.setPointer?.(null,null);ef?.setPointer?.(null,null);},PAS);
+aL('pointerleave',()=>{epi?.setPointer?.(null,null);ef?.setPointer?.(null,null);elv?.onPointerLeave?.();},PAS);
+elv?.bindHost?.(homeEl,listen);
 aL('input',(ev)=>{const b=boxOf(ev);if(dead||!b)return;noteDraft(b);syncInsp();if(susp)return;yld();ef?.pulseTypingBeat?.(.9);epi?.triggerKey?.(1);egz?.guideComposer?.(b);},true);
 aL('compositionend',(ev)=>{const b=boxOf(ev);if(!dead&&b){noteDraft(b);syncInsp();if(!susp)egz?.guideComposer?.(b);}},true);
 aL('focusin',(ev)=>{const b=boxOf(ev);if(!b)return;cFoc=true;noteDraft(b);yld();syncFoc(b,true);ef?.setComposerActive?.(true);if(ht.FOCUS_SUBTITLE)setSub(ht.FOCUS_SUBTITLE,0);if(!compF&&!susp&&!navOut){compF=true;if(eo?.getSnapshot?.()?.aiMode==='idle')setM('wake');}if(!susp)egz?.guideComposer?.(b);syncInsp();},true);
-aL('focusout',(ev)=>{const b=boxOf(ev);if(!b||(ev.relatedTarget&&b.contains?.(ev.relatedTarget)))return;cFoc=compF=false;syncFoc(b,false);ef?.setComposerActive?.(false);setGaze('typing',null,null);if(!navOut){setM('idle');if(dSub())setSub(dSub(),3400);}syncInsp();},true);
+aL('focusout',(ev)=>{const b=boxOf(ev);if(!b||(ev.relatedTarget&&b.contains?.(ev.relatedTarget)))return;cFoc=compF=false;syncFoc(b,false);ef?.setComposerActive?.(false);setGaze('typing',null,null);if(!navOut){setM('idle');restSub();}syncInsp();},true);
 const onEnter=(ev)=>{if(dead||susp||!ui.hh?.isConnected)return;const t=ev?.target;if(!t||(t!==ui.hh&&!ui.hh.contains?.(t)))return;yld();const b=t.closest?.(IB_SEL)||getIB();if(!b)return;if(ev?.key!=='Enter')return noteDraft(b);if(!ht.isValidHomeEnter?.(doc,b,ev))return;if(!hasDraft(b))return void whip('eye_sweep',1);fireSend(b);};
 const onHomeClick=(ev)=>{
 if(dead||susp||!ui.hh?.isConnected)return;const t=ev?.target;if(!t||!ui.hh.contains?.(t))return;
@@ -217,7 +215,7 @@ dL('click',(ev)=>{if(dead||susp)return;const t=ev?.target;if(markNav(t))return;c
 listen(root,'ag-borealis-sidebar-toggle',(ev)=>{if(!dead&&!susp)fireRail(!!ev?.detail?.expanded);},false);
 dL('pointerdown',(ev)=>{const t=ev?.target;markNav(t);if(popA()&&!epop.contains(t)&&!ui.qb?.contains(t)&&!ui.ob?.contains(t))epop.close();},true);
 dL('keydown',(ev)=>{if(ev?.key==='Escape'&&popA())epop.close();},true);
-const onReveal=()=>{if(dead||gen!==g0)return;pHid=!!doc?.hidden;if(pHid)return stopAnims();ecl?.sync?.(false);egl?.sync?.();refreshStats();syncExcl();syncInsp();if(susp)snapFrames();};
+const onReveal=()=>{if(dead||gen!==g0)return;pHid=!!doc?.hidden;if(pHid){elv?.disarm?.();return stopAnims();}elv?.syncMotion?.();ecl?.sync?.(false);egl?.sync?.();refreshStats();syncExcl();syncInsp();if(susp)snapFrames();};
 dL('visibilitychange',onReveal,false);listen(root,'focus',onReveal,false);
 if(isFn(root.ResizeObserver)){
 const rail=getRail();ui.rr=rail;homeW=0;rCol=getCol();
@@ -253,7 +251,7 @@ const glLost=()=>Boolean(ui.oc?.getContext?.('webgl2')?.isContextLost?.());
 const orbLost=()=>Boolean(!eo||glLost()||(oRdy&&!eo.isReady?.()));
 const mkOrbCvs=()=>{ui.oc=mk('canvas','ag-br-home-orb-canvas',{id:'orb','aria-label':'Borealis 3D Velvet Orb'});ui.oc.addEventListener?.('pointerdown',()=>playToy(1.02),PAS);ui.wc=mk('canvas','ag-br-home-whip-canvas');};
 const fbPx=(rel)=>{try{const c=doc.createElement('canvas');c.width=c.height=1;const g=c.getContext?.('2d');if(g){g.fillStyle=String(rel).includes('normal')?'#8080ff':'#808080';g.fillRect(0,0,1,1);}return c.toDataURL?.('image/png')||'';}catch{return'';}};
-const wakeOrb=()=>{if(ui.od?.style){ui.od.style.opacity='';ui.od.style.transform='';}if(susp||!eo)return;eo.setSuspended?.(false);setM('idle');pntO();rAF?.(()=>!dead&&isLive()&&!susp&&pntO());};
+const wakeOrb=()=>{if(ui.od?.style)ui.od.style.opacity=ui.od.style.transform='';if(susp||!eo)return;eo.setSuspended?.(false);setM('idle');pntO();rAF?.(()=>!dead&&isLive()&&!susp&&pntO());};
 function mountOrb(spec,rec){
 const oE=root.__agPrismBorealisOrbEngine;if(!oE?.createBorealisOrbHost||!ui.oa)return;
 try{eo?.destroy?.();}catch{}eo=null;oRdy=false;
@@ -261,11 +259,9 @@ if(rec||glLost()){ui.oc?.remove?.();ui.wc?.remove?.();mkOrbCvs();addAll(ui.oa,[u
 if(!eas)eas=ht.createVelvetAssetLoader?.({isAlive:()=>!dead&&!!ui.stage,after:afterAs,markReq(rel){const s=String(rel);if(s.includes('pile'))vReq.pile=true;if(s.includes('normal'))vReq.normal=true;}})||null;
 const loadUrl=(rel)=>(!eas?Promise.reject(new Error('no_asset_loader')):!rec?eas.loadAssetUrl(rel):new Promise((res)=>{let ok=0;const t=afterAs(()=>{if(!ok){const u0=fbPx(rel);if(u0){ok=1;res(u0);}}},900);Promise.resolve(eas.loadAssetUrl(rel)).then((ur)=>{if(!ok){ok=1;asTmrs.delete(t);root.clearTimeout?.(t);res(ur);}});}));
 try{
-eo=oE.createBorealisOrbHost({
-orbCanvas:ui.oc,whipCanvas:ui.wc,initialSkin:skinId,initialBgHex:spec.baseBg,initialRimTint:spec.rimTint,initialRimStrength:spec.rimStrength,initialSuspended:susp,loadAssetUrl:loadUrl,
+eo=oE.createBorealisOrbHost({orbCanvas:ui.oc,whipCanvas:ui.wc,initialSkin:skinId,initialBgHex:spec.baseBg,initialRimTint:spec.rimTint,initialRimStrength:spec.rimStrength,initialSuspended:susp,loadAssetUrl:loadUrl,
 onReady(){if(dead||!eo)return;oRdy=true;oHeal=false;const cur=curStudio();red=isRed();eo.setReducedMotion?.(red);if(skinId)setSk(skinId,1,0,0);eo.setBgHex?.(cur.baseBg,true,false);eo.setRimTint?.(cur.rimTint,cur.rimStrength,true);syncWhip();if(!doc?.hidden&&isLive()){if(susp)paintOnce(eo);else pntO();}syncDock();},
-onSkinChange:()=>{syncWhip();syncDock();},onTiltChange:(v)=>sa(ui.or,'data-visible',!!v),onRetreatChange:(v)=>sa(ui.hh,'data-retreating',!!v),
-});
+onSkinChange:()=>{syncWhip();syncDock();},onTiltChange:(v)=>sa(ui.or,'data-visible',!!v),onRetreatChange:(v)=>sa(ui.hh,'data-retreating',!!v)});
 eo?.setReducedMotion?.(red);
 }catch{eo=null;}
 }
@@ -284,7 +280,7 @@ if(appPr !== effPreset()|| appPol !== st.polarity){ecl?.syncPresetDefault?.(spec
 else{pushRed();syncWhip();syncDock(true);epi?.snapRest?.();}
 ecl?.sync?.(false);egl?.sync?.();syncLay();pLay();popP();
 if(susp)snapFrames();
-if(!susp && dSub())setSub(dSub(), 4200,true);
+if(!susp){elv?.onHomeEnter?.(true);if(dSub())setSub(dSub(),elv?0:4200,true);}
 watchOrb(g0);return postLay(homeEl, g0, 0);
 }
 if(ui.stage)unmount();
@@ -298,8 +294,9 @@ const rd =()=> red, sp =()=> susp;
 ejl = ht.createHomeRailJellyController?.(doc,{getStage:()=> ui.stage, isReduced:rd, isSuspended:sp, onStep(){syncExcl();popP();syncInsp();}})|| null;
 if(ejl?.el)ui.stage.appendChild(ejl.el);
 egz = ht.createOrbGazeController?.({applyTarget:(x, y)=> eo?.setExternalLookTarget?.(x, y)})|| null;
-const titleEl = mk('h1', 'ag-br-home-title',{'aria-label':'Make it real'});
-if(isFn(hh.createWingPianoController))epi = hh.createWingPianoController(doc, titleEl,{getSpec:curStudio, isSuspended:sp, isReduced:rd});
+const titleEl=mk('h1','ag-br-home-title',{'aria-label':'Make it real'}),hLv=mods.homeLiving,tOpt={getSpec:curStudio,isSuspended:sp,isReduced:rd,onFlip(){yld();syncExcl();}};
+epi=hLv?.createLivingTitleController?.(doc,titleEl,tOpt)||hh.createWingPianoController?.(doc,titleEl,tOpt)||null;
+elv=hLv?.createHomeLivingController?.(doc,{getPreset:effPreset,getOrbC,isBusy:()=>!!(cFoc||popA()||navOut),isFocused:()=>cFoc,isSuspended:sp,isReduced:rd,setGaze,getOrb:()=>eo,setSub,getTitleCtrl:()=>epi,sendSel:ht.SEND_SEL})||null;
 ui.os = mk('span', 'ag-br-home-orb-slot',{'data-testid':'borealis-home-orb'});
 mkOrbCvs();
 ui.or = mk('button', 'ag-br-orb-reset-btn',{type:'button', 'data-visible':'false', 'aria-label':'Reset orb orientation'}, '↺ 回正');
@@ -374,7 +371,7 @@ getComposerEls:()=>[getIB(), ui.wsBar, ui.sw].filter(Boolean), getChromeEls:()=>
 isReduced:rd, isSuspended:sp, onComposerReady:()=>{cRdy = true;syncInsp();}, onDone:()=>{cRdy = true;syncLay();},
 })|| null;
 if(eit)eit.start();else{cRdy = true;syncInsp();}
-if(!susp && dSub())setSub(dSub(), 5200);
+if(!susp){elv?.onHomeEnter?.(false);if(dSub())setSub(dSub(),elv?0:5200);}
 postLay(homeEl, g0, 1);
 }
 const shakeStudio=()=>{if(dead||red||susp||!isLive())return;ep?.gentleLiftAll?.(1.45);ep?.triggerShowcaseSpin?.();const o=getOrbC();ef?.triggerRadialPulse?.(o.cx,o.cy,0.72);};
@@ -398,15 +395,15 @@ st.presetId=pid;st.polarity=np;
 const s=curStudio(),live=!!ui.stage&&!cached;
 if(changed||(polChanged&&np==='dark'))syncStudioSkin(s,true,!live);
 ecl?.syncPresetDefault?.(s.defaultClockShape,!live);
-if(live)applyStudio(false,true);
+if(live){applyStudio(false,true);if(changed){elv?.onStudioSwitch?.();if(!cFoc&&!susp)restSub();}}
 }
 const setPreset=id=>syncStudio(st.polarity,id),setPolarity=p=>syncStudio(p,effPreset());
 function applySusp(clearSurge){
 const next = !!(extSusp || visSusp || vtSusp), wasH = pHid;pHid = !!doc?.hidden;
 if(next === susp){if(next && !visSusp && !vtSusp && !pHid && isLive()&&(wasH || eo?.getDrawCount?.()=== 0 || ep?.getDrawCount?.()=== 0))snapFrames();return;}
 susp = next;for(const x of[eo, ep, ef])x?.setSuspended?.(susp);
-if(susp){stopAnims();epi?.stop?.();ecl?.stopRaf?.();if(clearSurge)surg()?.clear?.();}
-else{pushRed();if(isLive()&& !doc?.hidden){pntO();ecl?.sync?.(false);}}
+if(susp){stopAnims();epi?.stop?.();ecl?.stopRaf?.();elv?.disarm?.();if(clearSurge)surg()?.clear?.();}
+else{pushRed();if(isLive()&& !doc?.hidden){pntO();ecl?.sync?.(false);elv?.syncMotion?.();}}
 }
 function setVtSusp(flag){
 if(dead)return;
@@ -474,21 +471,20 @@ triggerPropSpin:(i)=> ep?.triggerShowcaseSpin?.(i)|| null, triggerIdleBeat:(i)=>
 triggerPianoKeyRipple:(a)=> epi?.triggerKey?.(a), playIntro:()=> eit?.start?.(), triggerRailPushWave:pushRailWave,
 playReturnBloom(){
 if(dead || susp || red)return;
-navOut = false;egz?.setLocked?.(false);if(dSub())setSub(dSub(), 4200);
+navOut = false;egz?.setLocked?.(false);if(dSub())setSub(dSub(), elv ? 0 : 4200);
 setM('wake');eo?.setExpression?.('happy', false);ef?.playReturnBloom?.(370);ep?.playReturnBloom?.();
 epi?.triggerSweep?.(0.7, 0.74);ef?.pulseTypingBeat?.(0.5);syncInsp();
 },
 openStatsPopover:(k)=> epop?.open?.(k),
 getDebugState(){
-const os = eo?.getSnapshot?.()|| null, sp = curStudio(), th = eth?.getStats?.()||{beatCount:0, lastLabel:null}, cs = ecl?.getState?.()||{shape:'Cookie7Sided', analog:false};
+const os=eo?.getSnapshot?.()||null,sp=curStudio(),th=eth?.getStats?.()||{beatCount:0,lastLabel:null},cs=ecl?.getState?.()||{shape:'Cookie7Sided',analog:false};
 return{
-mounted:isLive(), cached, homeVisible:!!(ui.hh && !visSusp), presetId:effPreset(), studioEnv:sp?.studioId || null, polarity:sp?.polarity || st.polarity, suspended:susp, vtSuspended:vtSusp, reducedMotion:red,
-backdropEngine:ef ? 'fluid-1d-verbatim':'none', backdropDraws:ef?.getDrawCount?.()?? 0, wingCharCount:epi?.getCount?.()?? 0,
-activeStatsPopover:popA(), clockShape:cs.shape, clockAnalog:cs.analog, intro:eit?.getState?.()||{done:true, active:false, durationMs:800},
-inspireCount:eis?.getCount?.()?? 0, inspireVisible:!!eis?.isVisible?.(), inspirePage:eis?.getPage?.()?? 0, glance:egl?.getState?.()|| null, gazeSource:egz?.getActiveSource?.()|| null, railJelly:ejl?.getStats?.()|| null, idleTheater:th, whipTintRgb:whipRgb, homeSurge:surg()?.getDebugState?.()|| null,
-orb:eo ?{engine:'v7-verbatim', ready:!!eo.isReady?.(), skinId:eo.getSkin?.()|| skinId, glError:os ? os.glError:0, drawCount:eo.getDrawCount?.()?? 0, suspended:!!eo.isSuspended?.(), velvetAssetsRequested:{...vReq}, snapshot:os}:null,
-props:ep ?{engine:'r21-three-verbatim', webgl2:true, glError:ep.getGlError?.()?? 0, drawCount:ep.getDrawCount?.()?? 0, suspended:!!ep.isSuspended?.(), sculptures:ep.getSnapshots?.()||[]}:null,
-};
+mounted:isLive(),cached,homeVisible:!!(ui.hh&&!visSusp),presetId:effPreset(),studioEnv:sp?.studioId||null,polarity:sp?.polarity||st.polarity,suspended:susp,vtSuspended:vtSusp,reducedMotion:red,
+backdropEngine:ef?'fluid-1d-verbatim':'none',backdropDraws:ef?.getDrawCount?.()??0,wingCharCount:epi?.getCount?.()??0,
+activeStatsPopover:popA(),clockShape:cs.shape,clockAnalog:cs.analog,intro:eit?.getState?.()||{done:true,active:false,durationMs:800},
+inspireCount:eis?.getCount?.()??0,inspireVisible:!!eis?.isVisible?.(),inspirePage:eis?.getPage?.()??0,glance:egl?.getState?.()||null,gazeSource:egz?.getActiveSource?.()||null,railJelly:ejl?.getStats?.()||null,idleTheater:th,living:elv?.getState?.()||null,whipTintRgb:whipRgb,homeSurge:surg()?.getDebugState?.()||null,
+orb:eo?{engine:'v7-verbatim',ready:!!eo.isReady?.(),skinId:eo.getSkin?.()||skinId,glError:os?os.glError:0,drawCount:eo.getDrawCount?.()??0,suspended:!!eo.isSuspended?.(),velvetAssetsRequested:{...vReq},snapshot:os}:null,
+props:ep?{engine:'r21-three-verbatim',webgl2:true,glError:ep.getGlError?.()??0,drawCount:ep.getDrawCount?.()??0,suspended:!!ep.isSuspended?.(),sculptures:ep.getSnapshots?.()||[]}:null};
 },
 destroy(){if(dead)return;dead = true;vtSusp = false;if(vtTimer){asTmrs.delete(vtTimer);root.clearTimeout?.(vtTimer);vtTimer = 0;}for(const[t, ev, fn]of vtLsns){try{t?.removeEventListener?.(ev, fn, false);}catch{}}vtLsns =[];unmount();surg()?.destroy?.();try{delete root.__agPrismBorealisHomeSurge;delete root.__agPrismBorealisLastHomeActiveAt;delete root.__agBrTriggerHomeSend;}catch{}},
 };

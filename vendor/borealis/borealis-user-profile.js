@@ -95,11 +95,18 @@ const tone = pickTone(email || name || initial1);
 const effectiveAvatarUrl = avatarUrl;
 return { name, email, initials, initial1, tone, avatarUrl, effectiveAvatarUrl, plans, privacyHidden };
 }
+function isBgSummary(sum) {
+if (!sum || typeof sum !== 'object') return false;
+const tt = String(sum.trajectoryType || sum.trajectoryMetadata?.trajectoryType || '');
+return /background.?task/i.test(tt);
+}
 function isSubSummaryRunning(sum, actMap, id) {
+if (isBgSummary(sum)) return false;
 if (actMap && actMap[id]) return true;
 if (!sum || typeof sum !== 'object') return false;
 const waitCnt = Array.isArray(sum.waitingSteps) ? sum.waitingSteps.length : (Number(sum.waitingSteps) || 0);
-return Boolean(sum.status === 2 || sum.notFullyIdle === true || waitCnt > 0 || sum.hasRunningSubagents || sum.hasActiveChildren || (Number(sum.backgroundTaskCount) || 0) > 0);
+const bgOnly = (Number(sum.backgroundTaskCount) || 0) > 0 && sum.status !== 2 && waitCnt === 0 && !sum.hasRunningSubagents && !sum.hasActiveChildren;
+return Boolean(sum.status === 2 || (!bgOnly && sum.notFullyIdle === true) || waitCnt > 0 || sum.hasRunningSubagents || sum.hasActiveChildren);
 }
 function getSwarmLiveStats(doc) {
 const d = doc || root.document;
@@ -118,12 +125,12 @@ const collectFromParent = (pId) => {
 const actMapP = actByParentAll[pId], allMapP = byParentAll[pId];
 if (actMapP && typeof actMapP === 'object') {
 for (const [id, v] of Object.entries(actMapP)) {
-if (v && id && id !== pId) { actSet.add(id); totSet.add(id); }
+if (v && id && id !== pId && !isBgSummary(sums[id])) { actSet.add(id); totSet.add(id); }
 }
 }
 if (allMapP && typeof allMapP === 'object') {
 for (const [id, v] of Object.entries(allMapP)) {
-if (!v || !id || id === pId) continue;
+if (!v || !id || id === pId || isBgSummary(sums[id])) continue;
 totSet.add(id);
 if (isSubSummaryRunning(sums[id], actMap, id)) actSet.add(id);
 }
@@ -134,9 +141,8 @@ else {
 for (const pId of Object.keys(actByParentAll)) collectFromParent(pId);
 }
 const pSum = cid && sums[cid] && typeof sums[cid] === 'object' ? sums[cid] : null;
-const pRun = Boolean(pSum && (pSum.hasRunningSubagents || pSum.hasActiveChildren || (Number(pSum.backgroundTaskCount) || 0) > 0));
-const bgCnt = pSum ? (Number(pSum.backgroundTaskCount) || 0) : 0;
-const activeCount = Math.max(actSet.size, pRun ? Math.max(bgCnt, 1) : 0);
+const pRun = Boolean(pSum && (pSum.hasRunningSubagents || pSum.hasActiveChildren));
+const activeCount = Math.max(actSet.size, pRun ? 1 : 0);
 const totalCount = Math.max(totSet.size, activeCount);
 return { cascadeId: cid, activeCount, totalCount, hasRunning: activeCount > 0 || pRun, activeIds: Array.from(actSet) };
 }

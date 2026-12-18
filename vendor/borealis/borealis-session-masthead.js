@@ -12,7 +12,7 @@ const HIDE_NAT = '.ag-br-status-slot, .ag-br-tool-icon, [data-testid="status-loa
 const AUX_RE = /\b(swarm|worker|coordinator|orchestrator|subagent|explore|research|browser|coder|review|agent|eng-|ws-|home-|sidebar-|native-|craft)\b|\u5b50\u4ee3\u7406|\u5b50\u667a\u80fd\u4f53|\u5e2d\u4f4d/i;
 const CONV_IN = [
 '[data-testid="subagent-node"]', '[data-testid*="subagent"]', '[data-testid="tool-call-row"]',
-'[data-testid="running-row"]', '[data-testid="background-task-row"]', 'button[aria-expanded]',
+'button[aria-expanded]',
 'div[aria-expanded]', '[data-testid="tool-group-collapsible"] + div button',
 '[data-testid="tool-group-collapsible"] + div div[role="button"]',
 '[data-testid="worked-for-collapsible"] + div button', '[data-testid="worked-for-collapsible"] + div div[role="button"]',
@@ -83,12 +83,12 @@ const dateZh = (d) => `${d.getMonth() + 1}\u6708${d.getDate()}\u65e5 \u5468${WKS
 const hasSpin = (n) => {
 if (mods.swarmGlyphs?.hasLiveNativeSpinner) return mods.swarmGlyphs.hasLiveNativeSpinner(n);
 if (typeof n.querySelector === 'function' && !n.querySelector(FB_SPIN)) return false;
-return Array.from(n.querySelectorAll?.(FB_SPIN) || []).some((sp) => sp && sp.isConnected !== false && !sp.hidden && !sp.closest?.(`[${OW}="1"]`) && (sp.style?.display !== 'none' || sp.matches?.(SH_SEL) || sp.closest?.(SH_SEL)));
+return Array.from(n.querySelectorAll?.(FB_SPIN) || []).some((sp) => sp && sp.isConnected !== false && !sp.hidden && !sp.closest?.(`[${OW}="1"], [data-testid="background-task-row"]`) && (sp.style?.display !== 'none' || sp.matches?.(SH_SEL) || sp.closest?.(SH_SEL)));
 };
 function isSubRun(n) {
 if (!n || n.isConnected === false) return false;
 if (ga(n, 'data-ag-sub-running') === '1' || ga(n, 'aria-busy') === 'true' || ga(n, 'data-running') === 'true' || ga(n, 'data-state') === 'running') return true;
-if (n.querySelector?.('.ag-br-status-slot[data-state="thinking"], .ag-br-status-slot[data-state="task"], .ag-br-status-slot[data-state="tool"], [data-ag-br-status="thinking"], [data-ag-br-status="task"], [data-ag-br-status="tool"]')) return true;
+if (Array.from(n.querySelectorAll?.('.ag-br-status-slot[data-state="thinking"], .ag-br-status-slot[data-state="task"], .ag-br-status-slot[data-state="tool"], [data-ag-br-status="thinking"], [data-ag-br-status="task"], [data-ag-br-status="tool"]') || []).some((el) => !el.closest?.('[data-testid="background-task-row"]'))) return true;
 return hasSpin(n);
 }
 const isTrail = (s, c) => Boolean(s && (CHV_RE.test(String(ga(s, 'class') || '')) || (c && String(c.textContent || '').trim() && s === c.lastElementChild)));
@@ -226,12 +226,17 @@ if (!dfCnt && !multi) {
   const rvNum = rvRow ? Number(String(rvRow.querySelector?.('.rounded-full')?.textContent || rvRow.textContent || '').match(/\b(\d+)\b/)?.[1] || 0) : 0;
   dfCnt = rvNum || (doc.querySelectorAll?.('[data-testid="changed-files-card"] button[data-diff-action="accept"], [data-testid="changed-files-card"] [data-testid="changed-file-row"]')?.length || 0);
 }
-const sSel = '[data-testid="subagent-node"], [data-ag-br-swarm-glyph="1"], [data-testid="running-items-panel"] [data-testid="running-row"], [data-side-panel-body] [data-testid="subagent-row"]';
+const sSel = '[data-testid="subagent-node"], [data-ag-br-swarm-glyph="1"], [data-side-panel-body] [data-testid="subagent-row"]';
 const sSrc = pn ? pn.querySelectorAll?.(sSel) : doc.querySelectorAll?.(sSel);
 const sNs = sSrc && sSrc.length ? sSrc : (!multi ? (doc.querySelectorAll?.(sSel) || []) : []);
 let aSw = 0;
 const seen = new Set();
-for (let i = 0; i < sNs.length; i += 1) { if (sNs[i] && !seen.has(sNs[i])) { seen.add(sNs[i]); if (isSubRun(sNs[i]) || ga(sNs[i], 'data-testid') === 'running-row') aSw += 1; } }
+for (let i = 0; i < sNs.length; i += 1) {
+const n = sNs[i];
+if (!n || seen.has(n) || n.matches?.('[data-testid="background-task-row"], [data-testid="running-row"]') || n.closest?.('[data-testid="background-task-row"]')) continue;
+seen.add(n);
+if (isSubRun(n)) aSw += 1;
+}
 try {
   const fb = root.__agPrismHostEnhancer?.getActiveFiberSubagents?.(doc) || root.__agPrismHostEnhancer?._activeFiberSubagents;
   if (fb && typeof fb.activeCount === 'number' && fb.activeCount > aSw) aSw = fb.activeCount;
@@ -304,7 +309,7 @@ const rawCand = [], seen = new Set();
 const skip = (n) => {
 const tid = String(ga(n, 'data-testid') || '').toLowerCase();
 if (tid.startsWith('subagent-tab-') || tid === 'subagent-conversation' || tid === 'subagent-sidebar' || tid === 'subagent-header' || tid === 'subagent-composer') return true;
-if (tid === 'subagent-stop' || tid === 'subagent-group-collapsible' || tid === 'worked-for-collapsible' || tid === 'thinking-collapsible-trigger' || tid === 'step-plan-item') return true;
+if (tid === 'subagent-stop' || tid === 'subagent-group-collapsible' || tid === 'worked-for-collapsible' || tid === 'thinking-collapsible-trigger' || tid === 'step-plan-item' || tid === 'background-task-row' || tid === 'running-row') return true;
 if (tid.includes('scroll-to-bottom') || n.matches?.('.agy-scroll-bottom')) return true;
 const lbl = cleanLbl(n);
 if (tid !== 'subagent-node' && tid !== 'subagent-row' && /^(?:full\s*view|working|completed|scroll\s*to\s*bottom|close\s*review|review)$/i.test(lbl)) return true;
@@ -348,7 +353,7 @@ for (let i = 0; i < ls.length; i += 1) {
 const n = ls[i];
 if (!n || seen.has(n)) continue;
 if (gls.has(n)) { cm.push(n); continue; }
-if (skip(n) || n.closest?.(`[${OW}="1"], [data-testid="overview-panel"], [data-side-panel-body]`)) continue;
+if (skip(n) || n.closest?.(`[${OW}="1"], [data-testid="overview-panel"], [data-side-panel-body], [data-testid="background-task-row"]`)) continue;
 if (sg ? sg.isSubagentLaunchRow(n) : ga(n, 'data-testid') === 'subagent-node') cm.push(n);
 }
 }

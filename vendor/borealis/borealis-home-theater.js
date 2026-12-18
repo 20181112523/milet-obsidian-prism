@@ -219,7 +219,7 @@ raf=rAF(tick);
 return{el:svg,trigger,stop,getStats:()=>({active:Boolean(raf),lastBulgePx:Number(f2(lB)),maxExpandBulgePx:Number(f2(mEB)),minCollapseBulgePx:Number(f2(mCB)),minBreathScale:Number(fx(mBr,5))}),destroy(){dead=true;stop();svg.remove?.();}};
 }
 function createOrbGazeController(hooks={}){
-const ORDER=['drag','popover','typing','hover','rail','idle'],slots=Object.create(null);let rTmr=0,locked=false,active=null,lx=null,ly=null;
+const ORDER=['drag','popover','send','typing','hover','cursor','rail','idle'],slots=Object.create(null);let rTmr=0,locked=false,active=null,lx=null,ly=null;
 function flush(){let ns=null,nx=null,ny=null;if(!locked)for(const k of ORDER){const e=slots[k];if(e&&fin(e.x)&&fin(e.y)){ns=k;nx=e.x;ny=e.y;break;}}active=ns;if(nx===lx&&ny===ly)return;lx=nx;ly=ny;hooks.applyTarget?.(nx,ny,ns);}
 const setSource=(s,x,y)=>{if(x==null||y==null||!fin(x)||!fin(y))delete slots[s];else slots[s]={x,y};flush();};
 return{setSource,guideComposer(box){if(!box)return setSource('typing',null,null);const r=rect(findComposerEditor(box)||box);if(r&&r.width>0&&r.height>0)setSource('typing',r.left+r.width*Math.min(0.84,0.16+Math.min(readComposerText(box).length,42)*0.016),r.top+Math.min(r.height*0.52,26));},triggerRailGlance(open,o){rTmr=clearT(rTmr);if(!o||!fin(o.cx)||!fin(o.cy))return;setSource('rail',o.cx+(open?245:-245),o.cy-14);rTmr=setT(()=>{rTmr=0;setSource('rail',null,null);},400);},setLocked(f){locked=Boolean(f);flush();},getActiveSource:()=>active,clearAll(){rTmr=clearT(rTmr);for(const k of ORDER)delete slots[k];locked=false;flush();}};

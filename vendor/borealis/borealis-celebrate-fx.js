@@ -17,9 +17,22 @@ const L2_SEL = [
 const ART_SEL = '[data-testid="artifact-card"], [data-testid="bubble-artifact-card"], .artifact-card, .ag-cf-gallery';
 const APPROVE_SEL = 'button[data-diff-action="accept"], button[aria-label*="Accept" i], button[aria-label*="Allow" i]';
 const SEND_BTN_SEL = '[data-testid="input-send-button"], [data-testid="send-button"], .ag-br-orb-btn[data-mode="ready"], .ag-br-orb-btn[data-mode="steer"]';
+const COMP_SEL = '[data-testid="agent-input-box"], [data-testid="subagent-tab-composer"], #antigravity\\.agentSidePanelInputBox';
+const ED_SEL = '[data-lexical-editor="true"], [contenteditable="true"], textarea';
+const ATT_SEL = '[data-testid="attached-context-pill"], [data-testid="input-attachment"], [data-testid="user-message-document-chip"], [data-testid="quote-scope-pill"], [data-ag-attachment-chip="1"]';
+const POPUP_SEL = '[role="menu"], [data-radix-menu-content], [data-testid="fastpick"], .agy-fastpick, [data-testid="model-selector-panel"], .ag-br-mp-sheet-top';
+const SWARM_LBL_SEL = '[data-testid="borealis-topbar-swarm-pill"] .ag-br-swarm-label';
+const SWARM_TXT_RE = /^(Swarm\s*\u00b7\s*)(\d+)$/;
 const COPY_RE = /\bcopy\b|\u590d\u5236/i;
 const LIKE_RE = /thumb.?up|thumbs.?up|\bgood\b|\blike\b|\bupvote\b|\u70b9\u8d5e|\u597d\u8bc4/i;
 const DISLIKE_RE = /thumb.?down|thumbs.?down|\bbad\b|\bdislike\b|\bdownvote\b|\u70b9\u8e29|\u5dee\u8bc4/i;
+const CLOCK_STARS = [
+  [-24, -22, -95, 'var(--b-ac)', 'star'],
+  [26, -20, 105, 'var(--b-ai,#9ee0f8)', 'star'],
+  [-20, 18, -120, 'var(--lv-part-a,var(--b-ac))', 'star'],
+  [22, 16, 115, 'var(--lv-cobalt,#5b9bff)', 'star'],
+];
+const DEEP_LABEL = '\u6df1\u5ea6\u63a8\u6f14';
 
 const ga = (e, k) => e?.getAttribute?.(k) ?? null;
 const sa = (e, k, v) => { if (!e?.setAttribute) return; if (v == null) { if (e.hasAttribute?.(k)) e.removeAttribute(k); } else if (ga(e, k) !== String(v)) e.setAttribute(k, String(v)); };
@@ -63,18 +76,68 @@ function mkConfettiSvg(doc, sp) {
   return s;
 }
 
+function parseThinkSec(el, trackedMs) {
+  const txt = String(el?.textContent || '').replace(/\s+/g, ' ');
+  const hm = txt.match(/(\d+(?:\.\d+)?)\s*(?:min(?:utes?)?|m(?!s|[a-z])|\u5206\u949f?)\s*(?:(\d+(?:\.\d+)?)\s*(?:s(?:ec(?:onds?)?)?|\u79d2))?/i);
+  if (hm) return Number(hm[1]) * 60 + (hm[2] ? Number(hm[2]) : 0);
+  const sm = txt.match(/(?:for|\u4e86|\u601d\u8003|\u5de5\u4f5c)\s*(\d+(?:\.\d+)?)\s*(?:s(?:ec)?|\u79d2)/i) || txt.match(/(\d+(?:\.\d+)?)\s*(?:s(?![a-z])|\u79d2)/i);
+  if (sm) return Number(sm[1]);
+  return trackedMs > 0 ? trackedMs / 1000 : 0;
+}
+
+function getDraftText(box) {
+  const ed = qs(box, ED_SEL);
+  if (!ed) return '';
+  const raw = ed.value !== undefined ? ed.value : (ed.textContent || '');
+  return String(raw).replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+}
+
+function hasAttachments(box) {
+  if (!box) return false;
+  if (typeof mods.countComposerAttachments === 'function') {
+    try { if (mods.countComposerAttachments(box).length > 0) return true; } catch {}
+  }
+  const list = qa(box, ATT_SEL);
+  for (let i = 0; i < list.length; i += 1) if (visEl(list[i])) return true;
+  return false;
+}
+
+function hasOpenPopup(doc, box) {
+  if (box && qs(box, '[aria-expanded="true"][aria-haspopup]')) return true;
+  const pops = qa(doc, POPUP_SEL);
+  for (let i = 0; i < pops.length; i += 1) {
+    const p = pops[i];
+    if (!visEl(p)) continue;
+    const r = p.getBoundingClientRect?.();
+    if (!r || (r.width > 4 && r.height > 4)) return true;
+  }
+  const lbs = qa(doc, '[role="listbox"]');
+  for (let i = 0; i < lbs.length; i += 1) {
+    const lb = lbs[i];
+    if (!visEl(lb)) continue;
+    const opts = qa(lb, '[role="option"]');
+    if (opts.some((o) => visEl(o))) return true;
+    const txt = String(lb.textContent || '').trim();
+    const r = lb.getBoundingClientRect?.();
+    if (txt.length > 0 && (!r || (r.width > 4 && r.height > 4))) return true;
+  }
+  return false;
+}
+
 function createCelebrateFx(ctx = {}) {
   const rObj = ctx.root || root;
   const doc = ctx.doc || rObj.document;
   if (!doc) return { sync() {}, destroy() {}, getState: () => ({ dead: true }), triggerMoment: () => ({ ok: false }) };
 
   let dead = false, motionLevel = 'ultra', preset = 'terracotta', polarity = 'dark';
-  let lastMoment = null, sendArmedAt = 0, scanTmr = 0;
+  let lastMoment = null, sendArmedAt = 0, scanTmr = 0, draftTmr = 0, hourTmr = 0;
+  let swarmLbl = null, swarmObs = null, swarmPrev = '', swarmMut = false;
   const hydratedAt = Date.now();
+  const dialClicks = [];
   const tagged = new Set(), hotBranch = new Set(), particles = new Map(), bursts = new Set();
-  const timers = new Set(), obsMap = new Map(), liveTrack = new Map();
+  const timers = new Set(), obsMap = new Map(), liveTrack = new Map(), deepNotes = new Set();
   const doneSeen = new WeakSet(), artSeen = new WeakSet();
-  const momentCounts = { complete: 0, send: 0, approve: 0, artifact: 0, like: 0, copy: 0 };
+  const momentCounts = { complete: 0, send: 0, approve: 0, artifact: 0, like: 0, copy: 0, swarm_flip: 0, empty_shake: 0, clock_hour: 0, clock_easter: 0, deep_think: 0 };
   let treeCounts = { l0: 0, l1: 0, l2: 0, l3: 0, live: 0 };
 
   const normM = (v) => {
@@ -114,7 +177,13 @@ function createCelebrateFx(ctx = {}) {
     if (s === 'approve' || s === 'diff_accept' || s === 'accept') return 'approve';
     if (s === 'artifact' || s === 'share' || s === 'card') return 'artifact';
     if (s === 'like' || s === 'thumbs_up' || s === 'upvote') return 'like';
-    return s === 'copy' ? 'copy' : '';
+    if (s === 'copy') return 'copy';
+    if (s === 'swarm_flip' || s === 'swarm_odo') return 'swarm_flip';
+    if (s === 'empty_shake' || s === 'empty_enter') return 'empty_shake';
+    if (s === 'clock_hour' || s === 'hour_chime') return 'clock_hour';
+    if (s === 'clock_easter' || s === 'clock_spin') return 'clock_easter';
+    if (s === 'deep_think' || s === 'deep_note') return 'deep_think';
+    return '';
   };
   const clearHot = () => { for (const el of hotBranch) ra(el, LVB); hotBranch.clear(); };
   const addTransientClass = (el, cls, ms) => {
@@ -136,6 +205,107 @@ function createCelebrateFx(ctx = {}) {
     return [Math.round((rObj.innerWidth || 1280) * 0.5), Math.round((rObj.innerHeight || 800) * 0.5)];
   };
 
+  function mountDeepNote(host) {
+    if (!host || host.isConnected === false || qs(host, '.ag-br-deep-note')) return false;
+    const note = mk(doc, 'span', 'ag-br-deep-note', { [OW]: '1', 'data-testid': 'borealis-deep-think-note', 'aria-hidden': 'true' });
+    note.textContent = DEEP_LABEL;
+    const kids = host.children || [];
+    let tailSvg = null;
+    for (let i = kids.length - 1; i >= 0; i -= 1) {
+      const ch = kids[i];
+      if (!ch || ga(ch, OW) === '1') continue;
+      if (String(ch.tagName || '').toLowerCase() === 'svg') tailSvg = ch;
+      break;
+    }
+    if (tailSvg && typeof host.insertBefore === 'function') host.insertBefore(note, tailSvg);
+    else host.appendChild?.(note);
+    deepNotes.add(note);
+    return true;
+  }
+
+  function applySwarmOdo(lbl, prevNum, nextNum, prefix) {
+    if (!lbl || !nextNum) return;
+    const allow = (motionLevel === 'ultra' || motionLevel === 'standard') && !readReduced();
+    if (!allow || !prevNum || prevNum === nextNum) return;
+    const dir = Number(nextNum) >= Number(prevNum) ? 'up' : 'down';
+    const minCh = Math.max(String(prevNum).length, String(nextNum).length);
+    swarmMut = true;
+    try {
+      while (lbl.firstChild) lbl.firstChild.remove();
+      const pf = mk(doc, 'span', 'ag-br-swarm-prefix');
+      pf.textContent = prefix;
+      const odo = mk(doc, 'span', 'ag-br-swarm-odo', { 'data-old': prevNum, 'data-dir': dir });
+      try { odo.style.minWidth = `${minCh}ch`; } catch {}
+      const cur = mk(doc, 'span', 'ag-br-swarm-cur');
+      cur.textContent = nextNum;
+      odo.appendChild(cur);
+      lbl.appendChild(pf);
+      lbl.appendChild(odo);
+      momentCounts.swarm_flip += 1;
+      lastMoment = { kind: 'swarm_flip', at: Date.now() };
+      addTimer(() => {
+        if (odo.isConnected !== false) { ra(odo, 'data-old'); ra(odo, 'data-dir'); }
+      }, 290);
+    } finally {
+      try { swarmObs?.takeRecords?.(); } catch {}
+      swarmMut = false;
+    }
+  }
+
+  function syncSwarmOdo() {
+    const lbl = qs(doc, SWARM_LBL_SEL);
+    if (!lbl) {
+      if (swarmObs) { try { swarmObs.disconnect(); } catch {} swarmObs = null; }
+      swarmLbl = null; swarmPrev = '';
+      return;
+    }
+    const handleText = () => {
+      if (dead || swarmMut || !lbl.isConnected) return;
+      const m = String(lbl.textContent || '').match(SWARM_TXT_RE);
+      if (!m) { swarmPrev = ''; return; }
+      const prefix = m[1], num = m[2];
+      if (swarmPrev && swarmPrev !== num) {
+        const old = swarmPrev;
+        swarmPrev = num;
+        applySwarmOdo(lbl, old, num, prefix);
+      } else {
+        swarmPrev = num;
+      }
+    };
+    if (lbl !== swarmLbl) {
+      if (swarmObs) { try { swarmObs.disconnect(); } catch {} swarmObs = null; }
+      swarmLbl = lbl;
+      const m0 = String(lbl.textContent || '').match(SWARM_TXT_RE);
+      swarmPrev = m0 ? m0[2] : '';
+      if (typeof rObj.MutationObserver === 'function') {
+        swarmObs = new rObj.MutationObserver(handleText);
+        try { swarmObs.observe(lbl, { childList: true, characterData: true, subtree: true }); } catch {}
+      }
+    } else {
+      handleText();
+    }
+  }
+
+  function scheduleHourChime() {
+    if (dead || hourTmr || typeof rObj.setTimeout !== 'function') return;
+    const now = new Date();
+    const waitMs = Math.max(1000, (60 - now.getMinutes()) * 60000 - now.getSeconds() * 1000 - now.getMilliseconds() + 60);
+    hourTmr = addTimer(() => {
+      hourTmr = 0;
+      if (dead) return;
+      if (!doc.hidden && new Date().getMinutes() === 0) triggerMoment('clock_hour');
+      scheduleHourChime();
+    }, waitMs);
+  }
+
+  function syncLongDraftBox(box) {
+    if (!box) return;
+    const ld = getDraftText(box).length >= 150;
+    const sl = qs(box, '.ag-br-orb-slot'), btn = qs(box, '[data-testid="borealis-action-orb"]');
+    if (sl) sa(sl, 'data-ag-br-long-draft', ld ? '1' : null);
+    if (btn) sa(btn, 'data-ag-br-long-draft', ld ? '1' : null);
+  }
+
   function triggerMoment(rawKind, targetEl) {
     if (dead) return { ok: false, reason: 'destroyed' };
     const kind = normKind(rawKind);
@@ -144,8 +314,10 @@ function createCelebrateFx(ctx = {}) {
     if (motionLevel === 'off' || readReduced()) return { ok: false, kind, reason: 'motion-off' };
 
     const isSubtle = motionLevel === 'subtle';
-    momentCounts[kind] += 1;
-    lastMoment = { kind, at: Date.now() };
+    if (kind !== 'swarm_flip') {
+      momentCounts[kind] += 1;
+      lastMoment = { kind, at: Date.now() };
+    }
 
     if (kind === 'complete') {
       const host = targetEl || qs(doc, '[data-testid="worked-for-collapsible"], [data-testid="thinking-collapsible-trigger"]');
@@ -158,7 +330,7 @@ function createCelebrateFx(ctx = {}) {
       }
       try { rObj.__agBrAudio?.play?.('complete'); } catch {}
     } else if (kind === 'send') {
-      const comp = cl(targetEl, '[data-testid="agent-input-box"]') || qs(doc, '[data-testid="agent-input-box"]');
+      const comp = cl(targetEl, COMP_SEL) || qs(doc, COMP_SEL);
       const card = comp ? (qs(comp, '.surface-composer-card') || comp) : null;
       if (card) addTransientClass(card, 'ag-br-lv-comp-press', 290);
       const bub = (targetEl?.matches?.(BUB_SEL) ? targetEl : null)
@@ -205,6 +377,44 @@ function createCelebrateFx(ctx = {}) {
     } else if (kind === 'copy') {
       const btn = targetEl || qs(doc, 'pre button, [data-ag-br-msg-footer="1"] button');
       if (btn) addTransientClass(btn, 'ag-br-lv-copy-check', 300);
+    } else if (kind === 'swarm_flip') {
+      const lbl = (targetEl ? (qs(targetEl, '.ag-br-swarm-label') || targetEl) : null) || qs(doc, SWARM_LBL_SEL);
+      const m = String(lbl?.textContent || '').match(SWARM_TXT_RE);
+      if (m && !isSubtle) {
+        const prev = swarmPrev && swarmPrev !== m[2] ? swarmPrev : String(Math.max(1, Number(m[2]) - 1));
+        swarmPrev = m[2];
+        applySwarmOdo(lbl, prev, m[2], m[1]);
+      } else {
+        momentCounts.swarm_flip += 1;
+        lastMoment = { kind: 'swarm_flip', at: Date.now() };
+      }
+    } else if (kind === 'empty_shake') {
+      if (!isSubtle) {
+        const box = cl(targetEl, COMP_SEL) || qs(doc, COMP_SEL);
+        const host = box ? (qs(box, '.ag-br-orb-slot') || qs(box, '.surface-composer-card') || box) : targetEl;
+        if (host) addTransientClass(host, 'ag-br-lv-empty-shake', 310);
+      }
+    } else if (kind === 'clock_hour') {
+      if (!isSubtle) {
+        const dial = targetEl || qs(doc, '.v4-masthead-dial');
+        if (dial) addTransientClass(dial, 'ag-br-lv-dial-hour', 660);
+      }
+    } else if (kind === 'clock_easter') {
+      const dial = targetEl || qs(doc, '.v4-masthead-dial');
+      if (!isSubtle && dial) {
+        addTransientClass(dial, 'ag-br-lv-dial-spin', 660);
+        if (doc.body) {
+          const [cx, cy] = centerOf(dial);
+          const bx = mk(doc, 'div', 'ag-br-celebrate-burst is-clock-stars', { [OW]: '1', 'aria-hidden': 'true' });
+          try { bx.style.left = `${cx}px`; bx.style.top = `${cy}px`; } catch {}
+          for (let i = 0; i < CLOCK_STARS.length; i += 1) bx.appendChild(mkConfettiSvg(doc, CLOCK_STARS[i]));
+          trackBurst(bx, doc.body, 520);
+        }
+        try { rObj.__agBrAudio?.play?.('toy'); } catch {}
+      }
+    } else if (kind === 'deep_think') {
+      const host = targetEl || qs(doc, '[data-testid="thinking-collapsible-trigger"], [data-testid="worked-for-collapsible"]');
+      if (host) mountDeepNote(host);
     }
     return { ok: true, kind, tier: motionLevel, activeBursts: bursts.size };
   }
@@ -259,6 +469,7 @@ function createCelebrateFx(ctx = {}) {
         if (live) { if (!liveTrack.has(h)) liveTrack.set(h, now); counts.live += 1; }
         else if (liveTrack.has(h)) {
           const dt = now - liveTrack.get(h); liveTrack.delete(h);
+          if (parseThinkSec(h, dt) >= 15 && !qs(h, '.ag-br-deep-note')) { mountDeepNote(h); momentCounts.deep_think += 1; }
           if (!doneSeen.has(h) && (dt >= 900 || (body && qa(body, L2_SEL).length >= 2))) { doneSeen.add(h); triggerMoment('complete', h); }
         }
       }
@@ -268,6 +479,7 @@ function createCelebrateFx(ctx = {}) {
         if (live) { if (!liveTrack.has(th)) liveTrack.set(th, now); }
         else if (liveTrack.has(th)) {
           const dt = now - liveTrack.get(th); liveTrack.delete(th);
+          if (parseThinkSec(th, dt) >= 15 && !qs(th, '.ag-br-deep-note')) { mountDeepNote(th); momentCounts.deep_think += 1; }
           if (!doneSeen.has(th) && dt >= 1100 && !cl(th, `[${LV0}="0"]`)) { doneSeen.add(th); triggerMoment('complete', th); }
         }
         const tb = th.nextElementSibling;
@@ -379,6 +591,14 @@ function createCelebrateFx(ctx = {}) {
     if (dead) return;
     const t = ev?.target?.nodeType === 1 ? ev.target : ev?.target?.parentElement;
     if (!t) return;
+    const dial = cl(t, '.v4-masthead-dial');
+    if (dial) {
+      const now = Date.now();
+      while (dialClicks.length && now - dialClicks[0] > 1200) dialClicks.shift();
+      dialClicks.push(now);
+      if (dialClicks.length >= 3) { dialClicks.length = 0; triggerMoment('clock_easter', dial); }
+      return;
+    }
     const sendBtn = cl(t, SEND_BTN_SEL);
     if (sendBtn) { armSendPress(sendBtn); return; }
     if (!cl(t, CV_SEL)) return;
@@ -391,15 +611,27 @@ function createCelebrateFx(ctx = {}) {
     if (LIKE_RE.test(meta) && !DISLIKE_RE.test(meta) && cl(btn, '[data-ag-br-msg-footer="1"], [data-testid="cascade-system-message-toolbar"]')) triggerMoment('like', btn);
   };
   const onKeyDown = (ev) => {
-    if (dead || ev?.key !== 'Enter' || ev.shiftKey || ev.ctrlKey || ev.altKey || ev.metaKey || ev.isComposing) return;
+    if (dead || ev?.key !== 'Enter' || ev.shiftKey || ev.ctrlKey || ev.altKey || ev.metaKey || ev.isComposing || ev.keyCode === 229 || ev.defaultPrevented) return;
     const t = ev?.target?.nodeType === 1 ? ev.target : ev?.target?.parentElement;
-    if (t && cl(t, '[data-testid="agent-input-box"]')) armSendPress(t);
+    const box = t ? cl(t, COMP_SEL) : null;
+    if (!box || hasOpenPopup(doc, box)) return;
+    if (getDraftText(box).length === 0 && !hasAttachments(box)) triggerMoment('empty_shake', box);
+    else armSendPress(t);
+  };
+  const onInput = (ev) => {
+    if (dead) return;
+    const t = ev?.target?.nodeType === 1 ? ev.target : ev?.target?.parentElement;
+    const box = t ? cl(t, COMP_SEL) : null;
+    if (!box) return;
+    if (draftTmr) { rObj.clearTimeout?.(draftTmr); timers.delete(draftTmr); draftTmr = 0; }
+    draftTmr = addTimer(() => { draftTmr = 0; if (!dead && box.isConnected !== false) syncLongDraftBox(box); }, 120);
   };
 
   doc.addEventListener?.('pointerover', onPointerOver, true);
   doc.addEventListener?.('pointerout', onPointerOut, true);
   doc.addEventListener?.('click', onClick, true);
   doc.addEventListener?.('keydown', onKeyDown, true);
+  doc.addEventListener?.('input', onInput, true);
 
   function sync(cfg) {
     if (dead) return;
@@ -411,6 +643,8 @@ function createCelebrateFx(ctx = {}) {
     bindObservers(cvs);
     scanTree(cvs);
     syncMastheadParticles();
+    syncSwarmOdo();
+    scheduleHourChime();
   }
 
   function destroy() {
@@ -420,17 +654,22 @@ function createCelebrateFx(ctx = {}) {
     doc.removeEventListener?.('pointerout', onPointerOut, true);
     doc.removeEventListener?.('click', onClick, true);
     doc.removeEventListener?.('keydown', onKeyDown, true);
+    doc.removeEventListener?.('input', onInput, true);
     for (const tid of timers) rObj.clearTimeout?.(tid);
-    timers.clear(); scanTmr = 0;
+    timers.clear(); scanTmr = 0; draftTmr = 0; hourTmr = 0;
+    if (swarmObs) { try { swarmObs.disconnect(); } catch {} swarmObs = null; }
+    swarmLbl = null; swarmPrev = '';
     for (const ob of obsMap.values()) { try { ob.disconnect(); } catch {} }
     obsMap.clear();
     for (const b of bursts) rm(b);
     bursts.clear();
+    for (const n of deepNotes) rm(n);
+    deepNotes.clear();
     for (const pair of particles.values()) { rm(pair[0]); rm(pair[1]); }
     particles.clear();
     clearHot();
     for (const el of tagged) { ra(el, LV0); ra(el, LVH); ra(el, LVL); ra(el, LVB); }
-    tagged.clear(); liveTrack.clear();
+    tagged.clear(); liveTrack.clear(); dialClicks.length = 0;
   }
 
   sync();
@@ -439,7 +678,9 @@ function createCelebrateFx(ctx = {}) {
     getState: () => ({
       dead, motionLevel, preset, polarity,
       treeCounts: { ...treeCounts }, mastheadParticles: particles.size * 2,
-      activeBursts: bursts.size, lastMoment: lastMoment ? { ...lastMoment } : null,
+      activeBursts: bursts.size, deepNotes: deepNotes.size, swarmCount: swarmPrev || null,
+      hourChimeArmed: Boolean(hourTmr),
+      lastMoment: lastMoment ? { ...lastMoment } : null,
       momentCounts: { ...momentCounts },
     }),
   };

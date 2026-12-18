@@ -15,8 +15,8 @@ const ha = (e, k) => Boolean(e?.hasAttribute?.(k));
 const ap = (p, ...cs) => { for (let i = 0; i < cs.length; i += 1) if (cs[i]) p.appendChild(cs[i]); return p; };
 const sa = (e, m) => { if (m) for (const k in m) e.setAttribute(k, String(m[k])); return e; };
 const ce = (d, t, m) => sa(d.createElement(t), m);
-const TARGETS = JSON.parse('{"idle":{"ax":1,"sc":0.94,"wb":0,"sp":0.05,"ch":0.3,"inn":0,"rm":0,"sk":0,"ab":0,"sh":0,"dm":1,"strk":0,"pls":0},"voiceIdle":{"ax":1,"sc":0.96,"wb":0,"sp":0.08,"ch":0.32,"inn":0.06,"rm":0.14,"sk":0.1,"ab":0,"sh":0,"dm":1,"strk":0,"pls":0},"voiceHover":{"ax":1,"sc":1.03,"wb":0.24,"sp":0.92,"ch":1.15,"inn":0.42,"rm":1.12,"sk":0.38,"ab":0.56,"sh":0.1,"dm":0.25,"strk":0,"pls":0.12},"ready":{"ax":1,"sc":1.04,"wb":0.12,"sp":0.62,"ch":1.22,"inn":0.56,"rm":1.42,"sk":0.62,"ab":0.82,"sh":0.08,"dm":0,"strk":0,"pls":0},"voice":{"ax":1,"sc":1.05,"wb":0.48,"sp":1.32,"ch":1.28,"inn":0.48,"rm":1.26,"sk":0.4,"ab":0.76,"sh":0.18,"dm":0,"strk":0,"pls":0.45},"running":{"ax":1,"sc":1,"wb":0.82,"sp":2.15,"ch":1.32,"inn":0.48,"rm":1.24,"sk":0.36,"ab":0.88,"sh":0.26,"dm":0,"strk":0,"pls":1},"steer":{"ax":1.38,"sc":1.02,"wb":0.46,"sp":2.35,"ch":1.3,"inn":0.46,"rm":1.22,"sk":0.42,"ab":0.92,"sh":0.34,"dm":0,"strk":1,"pls":0.45},"waiting":{"ax":1,"sc":0.96,"wb":0.05,"sp":0.22,"ch":0.64,"inn":0.16,"rm":0.38,"sk":0.1,"ab":0.16,"sh":0.05,"dm":0.34,"strk":0,"pls":0},"settling":{"ax":1,"sc":0.94,"wb":0,"sp":0.12,"ch":0.42,"inn":0.12,"rm":0.24,"sk":0.28,"ab":0.08,"sh":0,"dm":0.72,"strk":0,"pls":0}}');
-const targetFor = (s) => (s.st === 'voice' ? (s.vp !== 'idle' ? TARGETS.voice : (s.hov ? TARGETS.voiceHover : TARGETS.voiceIdle)) : (TARGETS[s.st] || TARGETS.idle));
+const TARGETS = JSON.parse('{"idle":{"ax":1,"sc":0.94,"wb":0,"sp":0.05,"ch":0.3,"inn":0,"rm":0,"sk":0,"ab":0,"sh":0,"dm":1,"strk":0,"pls":0},"voiceIdle":{"ax":1,"sc":0.96,"wb":0,"sp":0.08,"ch":0.32,"inn":0.06,"rm":0.14,"sk":0.1,"ab":0,"sh":0,"dm":1,"strk":0,"pls":0},"voiceHover":{"ax":1,"sc":1.03,"wb":0.24,"sp":0.92,"ch":1.15,"inn":0.42,"rm":1.12,"sk":0.38,"ab":0.56,"sh":0.1,"dm":0.25,"strk":0,"pls":0.12},"ready":{"ax":1,"sc":1.04,"wb":0.12,"sp":0.62,"ch":1.22,"inn":0.56,"rm":1.42,"sk":0.62,"ab":0.82,"sh":0.08,"dm":0,"strk":0,"pls":0},"readyLong":{"ax":1,"sc":1.06,"wb":0.18,"sp":0.88,"ch":1.34,"inn":0.74,"rm":1.72,"sk":0.86,"ab":0.92,"sh":0.12,"dm":0,"strk":0,"pls":0.22},"voice":{"ax":1,"sc":1.05,"wb":0.48,"sp":1.32,"ch":1.28,"inn":0.48,"rm":1.26,"sk":0.4,"ab":0.76,"sh":0.18,"dm":0,"strk":0,"pls":0.45},"running":{"ax":1,"sc":1,"wb":0.82,"sp":2.15,"ch":1.32,"inn":0.48,"rm":1.24,"sk":0.36,"ab":0.88,"sh":0.26,"dm":0,"strk":0,"pls":1},"steer":{"ax":1.38,"sc":1.02,"wb":0.46,"sp":2.35,"ch":1.3,"inn":0.46,"rm":1.22,"sk":0.42,"ab":0.92,"sh":0.34,"dm":0,"strk":1,"pls":0.45},"waiting":{"ax":1,"sc":0.96,"wb":0.05,"sp":0.22,"ch":0.64,"inn":0.16,"rm":0.38,"sk":0.1,"ab":0.16,"sh":0.05,"dm":0.34,"strk":0,"pls":0},"settling":{"ax":1,"sc":0.94,"wb":0,"sp":0.12,"ch":0.42,"inn":0.12,"rm":0.24,"sk":0.28,"ab":0.08,"sh":0,"dm":0.72,"strk":0,"pls":0}}');
+const targetFor = (s) => (s.st === 'voice' ? (s.vp !== 'idle' ? TARGETS.voice : (s.hov ? TARGETS.voiceHover : TARGETS.voiceIdle)) : (s.st === 'ready' && s.ld ? TARGETS.readyLong : (TARGETS[s.st] || TARGETS.idle)));
 const { P: PALETTES, W: DORMANT_WS, H: DORMANT_HOME } = JSON.parse('{"P":{"light":["#246BFD","#FF3D7F","#FFBD14","#00DC9C"],"dark":["#3B8BFF","#FF5495","#FFD22E","#19F0B2"]},"W":{"light":["#DFE3EC","#CED4E0"],"dark":["#3A3D47","#4A4E5B"]},"H":{"light":{"terracotta":["#ECDAD0","#DFC7B8"],"porcelain":["#D7E2F4","#C4D4EE"],"lilac_mint":["#E0D7FA","#CBE5DC"],"deep_night":["#2E3B61","#3D4F80"]},"dark":{"terracotta":["#3E312D","#4E3E38"],"porcelain":["#2A344B","#374461"],"lilac_mint":["#332C4A","#42395E"],"deep_night":["#2E3B61","#3D4F80"]}}}');
 const VS = '#version 300 es\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.-1.,0.,1.);}';
 const FS = '#version 300 es\nprecision highp float;precision highp int;\nuniform vec2 uR,uRc;uniform vec3 uL[4],uDL[2];\nuniform float uP,uD,uS,uAX,uW,uC,uSh,uI,uRm,uSp,uAb,uG,uSq,uRR,uRA,uStrk,uPls,uFlsh;\nout vec4 O;\nconst float TAU=6.2831853,RAD=' + RAD.toFixed(4) + ',RMAX=' + RMAX.toFixed(5) + ';\n' +
@@ -237,7 +237,7 @@ ap(sl, ap(btn, cv, buildGlyphLayer(doc)));
 const s = {
 box, sl, btn, cv, c2, st: 'idle', sr: 'done', saT: 0, pAt: -9999, ph: 4.3,
 cur: { ...TARGETS.idle }, isH: Boolean(box.closest?.('.agy-home')), nb: null, hv: [],
-hov: false, prs: false, vp: 'idle', rx: 0, ry: 0, tx: 0, ty: 0,
+hov: false, prs: false, ld: false, vp: 'idle', rx: 0, ry: 0, tx: 0, ty: 0,
 tk: null, tAt: -9999, tCr: false, pa: null, sTm: 0, pKey: '',
 };
 const onEn = () => { s.hov = true; s.pKey = ''; sa1(sl, 'data-hovered', 'true'); eLp(); };
@@ -343,7 +343,12 @@ if (np !== 'idle') sa1(s.sl, 'data-voice-live', '1'); else ra(s.sl, 'data-voice-
 }
 function detSt(s, vpA) {
 const b = s.box, cancel = qs(b, CANCEL_BTN_SEL), hc = isCancelLive(cancel);
-const hd = getDraft(b).length > 0 || hasAttach(b), vp = vpA !== undefined ? vpA : detectVoice(b);
+const dr = getDraft(b), hd = dr.length > 0 || hasAttach(b), ld = dr.length >= 150, vp = vpA !== undefined ? vpA : detectVoice(b);
+if (s.ld !== ld) {
+s.ld = ld; s.pKey = '';
+if (ld) { sa1(s.sl, 'data-ag-br-long-draft', '1'); sa1(s.btn, 'data-ag-br-long-draft', '1'); }
+else { ra(s.sl, 'data-ag-br-long-draft'); ra(s.btn, 'data-ag-br-long-draft'); }
+}
 s.isH = Boolean(b.closest?.('.agy-home')); s.pa = null;
 const str = hc || (!s.isH && isStreaming(b, doc));
 if (hc) { setSt(s, hd ? 'steer' : 'running'); return; }
@@ -497,7 +502,7 @@ syncDom, pause, resume: () => { syncDom(); eLp(); },
 hasActive: () => { for (const s of insts.values()) if (s.st === 'running' || s.st === 'steer') return true; return false; },
 getStateSummary() {
 const states = [], fluid = [];
-for (const s of insts.values()) { states.push(s.st); fluid.push({ st: s.st, hov: s.hov, dm: +s.cur.dm.toFixed(3), strk: +s.cur.strk.toFixed(3), pls: +s.cur.pls.toFixed(3), sp: +s.cur.sp.toFixed(2) }); }
+for (const s of insts.values()) { states.push(s.st); fluid.push({ st: s.st, hov: s.hov, ld: Boolean(s.ld), dm: +s.cur.dm.toFixed(3), strk: +s.cur.strk.toFixed(3), pls: +s.cur.pls.toFixed(3), sp: +s.cur.sp.toFixed(2) }); }
 return { count: insts.size, states, fluid, drawCount, rafActive: rafId !== 0, vtPaused, glError: sharedGl?.gl ? sharedGl.gl.getError() : 0 };
 },
 destroy() {

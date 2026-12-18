@@ -162,16 +162,22 @@ try { mods.homeSurge?.playReturnBloom?.(ga(doc?.documentElement, 'data-ag-boreal
 function isSubRun(n) {
 if (!n || n.isConnected === false) return false;
 if (ga(n, 'data-ag-sub-running') === '1' || ga(n, 'aria-busy') === 'true' || ga(n, 'data-running') === 'true' || ga(n, 'data-state') === 'running') return true;
-if (qs(n, '.ag-br-status-slot[data-state="thinking"],.ag-br-status-slot[data-state="task"],.ag-br-status-slot[data-state="tool"],[data-ag-br-status="thinking"],[data-ag-br-status="task"],[data-ag-br-status="tool"]')) return true;
-if (mods.swarmGlyphs?.hasLiveNativeSpinner) return mods.swarmGlyphs.hasLiveNativeSpinner(n);
+if (Array.from(qa(n, '.ag-br-status-slot[data-state="thinking"],.ag-br-status-slot[data-state="task"],.ag-br-status-slot[data-state="tool"],[data-ag-br-status="thinking"],[data-ag-br-status="task"],[data-ag-br-status="tool"]')).some((el) => !clOf(el, '[data-testid="background-task-row"]'))) return true;
+if (mods.swarmGlyphs?.hasLiveNativeSpinner && (!n.matches?.('[data-testid="subagent-tab-content"]') || !qs(n, '[data-testid="background-task-row"]'))) return mods.swarmGlyphs.hasLiveNativeSpinner(n);
 if (typeof n.querySelector === 'function' && !qs(n, FB_SPIN)) return false;
-return Array.from(qa(n, FB_SPIN)).some((sp) => !isDead(sp) && !sp.hidden && !clOf(sp, `[${OW}="1"]`) && (sp.style?.display !== 'none' || sp.matches?.(SH_SEL) || clOf(sp, SH_SEL)));
+return Array.from(qa(n, FB_SPIN)).some((sp) => !isDead(sp) && !sp.hidden && !clOf(sp, `[${OW}="1"],[data-testid="background-task-row"]`) && (sp.style?.display !== 'none' || sp.matches?.(SH_SEL) || clOf(sp, SH_SEL)));
 }
 function swarmStats(cEl) {
 if (!doc?.querySelectorAll) return { v: false, a: 0, t: 0 };
-const ns = qa(doc, '[data-testid="subagent-node"],[data-ag-br-swarm-glyph="1"],[data-testid="running-items-panel"] [data-testid="running-row"],[data-testid="running-items-panel"] [data-testid="subagent-node"],[data-side-panel-body] [data-testid="subagent-row"],[data-testid="aux-pane-split"] [data-testid="subagent-row"],[data-testid="subagent-tab-content"]'), seen = new Set();
+const ns = qa(doc, '[data-testid="subagent-node"],[data-ag-br-swarm-glyph="1"],[data-side-panel-body] [data-testid="subagent-row"],[data-testid="aux-pane-split"] [data-testid="subagent-row"],[data-testid="subagent-tab-content"]'), seen = new Set();
 let a = 0;
-for (let i = 0; i < ns.length; i += 1) { const n = ns[i]; if (n && !seen.has(n)) { seen.add(n); if (isSubRun(n) || ga(n, 'data-testid') === 'running-row') a += 1; } }
+for (let i = 0; i < ns.length; i += 1) {
+const n = ns[i];
+if (!n || seen.has(n)) continue;
+if (n.matches?.('[data-testid="background-task-row"],[data-testid="running-row"]') || clOf(n, '[data-testid="background-task-row"]')) continue;
+seen.add(n);
+if (isSubRun(n)) a += 1;
+}
 const sc = cEl || qs(doc, CV_SEL), idle = qs(sc, '[data-testid="idle-status-text"]');
 const m = idle ? String(idle.textContent || '').match(/(\d+)\s+subagents?\s+running|(\d+)\s*\u4e2a\u5b50(?:\u4ee3\u7406|\u667a\u80fd\u4f53)/i) : null;
 const fa = m ? Number(m[1] || m[2]) || 0 : 0;
@@ -214,7 +220,7 @@ if (ds) { ds.click(); return; }
 const foc = () => {
 if (dead) return false;
 const tg = qs(doc, '[data-testid="overview-panel"] [data-testid="subagent-node"][data-ag-sub-running="1"]')
-|| qs(doc, '[data-testid="overview-panel"] [data-testid="subagent-node"]') || qs(doc, '[data-testid="subagent-node"], [data-testid="running-items-panel"] [data-testid="running-row"]');
+|| qs(doc, '[data-testid="overview-panel"] [data-testid="subagent-node"]') || qs(doc, '[data-testid="subagent-node"], [data-testid="subagent-row"]');
 tg?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' }); return Boolean(tg);
 };
 if (qs(doc, '[data-testid="overview-panel"]') && foc()) return;

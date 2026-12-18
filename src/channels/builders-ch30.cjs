@@ -42,6 +42,7 @@ const BOREALIS_FILES = Object.freeze([
   'vendor/borealis/borealis-conversation-fx.js',
   'vendor/borealis/borealis-home-popovers.js',
   'vendor/borealis/borealis-home-theater.js',
+  'vendor/borealis/borealis-home-living.js',
   'vendor/borealis/borealis-home-stage.js',
   'vendor/borealis/borealis-quick-settings.js',
   'vendor/borealis/borealis-swarm-glyphs.js',

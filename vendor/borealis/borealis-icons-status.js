@@ -9,6 +9,7 @@ const OWNED = 'data-ag-prism-theme-pack-owned', OWN_S = `[${OWNED}="1"]`, KIT_SV
 const ROW_ACT = A('row-active-status'), ROW_TM = A('row-time'), M_RDY = A('mercury-ready'), WS_HI = A('ws-highlight'), SET_OP = A('settings-open'), SET_AV = A('settings-avatar');
 const R_TIP = A('rail-tip'), R_TIER = A('rail-tier'), COL_A = BR('sidebar-collapsed'), BR_HOME = BR('home-active'), BR_MOT = BR('motion');
 const CS_COL = CS('sidebar-collapsed'), CS_RES = CS('resizing'), CS_BLUR = CS('win-blur'), CS_MOT = CS('motion'), CS_IGRM = CS('ignore-rm'), ROW_ERR = CS('row-error'), ROW_RUN = CS('row-running');
+const KEEP_A='data-ag-sb-aux-keep',KEEP_W='--ag-sb-keep-w',KEEP_WV='clamp(216px, 24vw, 256px)',SB_ACT='sideBar/setIsOpenInternal',AUX_DUAL=CS('aux-dual'),MIN_KW=820,MUTEX_W=1024,SP_BODY='[data-side-panel-body]';
 const AG_ST = 'data-agent-state', DSEL = 'data-selected', DACT = 'data-active', SUB_RUN = 'data-ag-sub-running', DST_A = 'data-status', AL = 'aria-label';
 const PP_W = 'data-ag-pp-waiting', PP_Q = 'data-ag-pp-question', PP_A = 'data-ag-pp-approval';
 const VIS = 'data-visible', DST = 'data-state', AEXP = 'aria-expanded', AHID = 'aria-hidden', TID = 'data-testid', DINST = 'data-instant';
@@ -29,7 +30,7 @@ const W_QUES = /question|reply|\bask\b|提问|回复|追问/i;
 const R_TIP_S = `.${RL}mono-btn,${Ts('new-conversation-button', 'automations-button', 'plugins-button')},${SET_SEL},.ag-cs-sb-more-btn`;
 const SET_DLG = '#ag-br-qs-popover[data-open="true"],[data-ag-cs-settings-dlg="1"],div[role="dialog"][aria-label*="Settings" i],div[role="dialog"][aria-label*="设置"]';
 const CLK_SYNC = `${TOGGLE_SEL},${ROW_SB},${ROW_PP},${PROJ_HDR},.${PP}proj-btn,${SET_SEL}`;
-const AUX_OPEN = Ts('toggle-aux-sidebar', 'toggle-overview-panel', 'side-question-toolbar-button', 'overview-panel-row-review-detail', 'changed-files-card-review', 'borealis-completion-badge');
+const AUX_BTN = T('toggle-aux-sidebar'), AUX_SP = T('aux-pane-split');
 const WS_ATTRS =['data-project-id', `${SS}drop-id`, `${SS}id`, 'data-workspace-id', 'data-path'];
 const TIME_RE = /^(?:刚刚|今天|昨天|now|just\s*now|today|yesterday|\d+\s*(?:s(?:ecs?|econds?)?|m(?:ins?|inutes?|os?)?|hrs?|hours?|days?|wks?|weeks?|months?|yrs?|years?|h|d|w|y|秒|分钟?|小时|天|周|星期|个月|月|年)(?:\s*(?:ago|前))?)$/i, RM_RE = /^(?:standard|ultra)$/;
 const TRANK ={none:0, unread:1, waiting:2, running:3, error:4};
@@ -90,19 +91,26 @@ let lDirty = true, pDirty = true, eng = null, wid = 1, rSig = '', pKey = '', pCs
 let rBox = null, mPill = null, mList = null, lRow = null, mRaf = 0, pRaf = 0, tipT = 0;
 let tipEl = null, tipTxt = null, tipAnc = null, tipM = '', tipSv = null, hiEl = null;
 let obsTb = null, hObs = null, tObs = null, lRo = null, lObs = null, oList = null, bObs = null;
-let wExp = true, mColAt = 0, auxU = 0, auxC = 0, gClk = false;
-const Tms ={}, mCar = new Map(), mAv = new Map(), slots = new Map(), ovMem = new Map(), pIds = new Set();
-const repSp = new Set(), mRows = new Set(), mTms = new Set(), rowIds = new WeakMap(), slotTid = new WeakMap(), lsns =[];
-const brOf =(n)=> n?.getBoundingClientRect?.()|| null, raf =(fn)=>(isFn(root.requestAnimationFrame)? root.requestAnimationFrame(fn):0), pn =(n)=> n?.parentNode || null;
-const kitOf =()=> root.__agPrismBorealisKitEngine || null, de =()=> doc?.documentElement;
-const gL =()=> qs(doc, LIST_SEL), gTb =()=> qs(doc, TOGGLE_SEL), gSb =()=> qs(doc, SB_ROOT)|| doc, wide =()=>(root.innerWidth || 0)>= 1080;
-const isHome =()=> g1(de(), BR_HOME), isRed =()=> isRedDoc(de(), deadF, sus, isSuspFn);
-const isNatMo = isFn(root.MutationObserver)&& /\[native code\]/.test(S(root.MutationObserver));
-const isColNow =()=>{const h = de();return !!(h &&(g1(h, CS_COL)|| gf(gTb(), AEXP)));};
-const mkObs =(el, o, fn)=>(isFn(root.MutationObserver)&& el ? ok(()=>{const x = new root.MutationObserver(fn);x.observe(el, o);return x;}):null);
-const hideSp =(el)=>{if(!el)return;s1(el, REP_SP, 1);sp(el, 'display', 'none', 'important');repSp.add(el);};
-const setT =(k, fn, ms, f)=>{if(deadF ||(!f && Tms[k]))return;if(Tms[k])root.clearTimeout?.(Tms[k]);Tms[k]= isFn(root.setTimeout)? root.setTimeout(()=>{Tms[k]= 0;if(!deadF)fn();}, ms):(fn(), 0);};
-const clk =(n)=>{gClk = true;ok(()=> n.click());gClk = false;};
+let wExp=true,mColAt=0,keepA=false,foldCool=0,unsubSt=null,subSt=null,lastSbRef=null,lastSpRef=null,lastSbOpen=null,lastKdEv=null;
+const Tms={},mCar=new Map(),mAv=new Map(),slots=new Map(),ovMem=new Map(),pIds=new Set();
+const repSp=new Set(),mRows=new Set(),mTms=new Set(),rowIds=new WeakMap(),slotTid=new WeakMap(),lsns=[];
+const brOf=n=>n?.getBoundingClientRect?.()||null,raf=fn=>(isFn(root.requestAnimationFrame)?root.requestAnimationFrame(fn):0),pn=n=>n?.parentNode||null;
+const kitOf=()=>root.__agPrismBorealisKitEngine||null,de=()=>doc?.documentElement;
+const gL=()=>qs(doc,LIST_SEL),gTb=()=>qs(doc,TOGGLE_SEL),gSb=()=>qs(doc,SB_ROOT)||doc;
+const vw=()=>Number(root.innerWidth||de()?.clientWidth||0),isB=v=>typeof v==='boolean';
+const getSt=()=>{const s=mods.userProfile?.getCachedStore?.(doc);return isFn(s?.getState)?s:null;};
+const getSb=s=>ok(()=>s?.getState?.()?.sideBar)||null;
+const isAuxOpen=()=>{const sh=qs(doc,'.agy-sheet');return!!((sh&&(gt(sh,'data-side-panel-docked')||gt(sh,'data-side-panel-maximized')))||gt(qs(doc,AUX_BTN),AEXP)||g1(qs(doc,AUX_SP),AUX_DUAL));};
+const isAuxMutex=()=>{const w=vw();return w>=MIN_KW&&w<MUTEX_W&&isAuxOpen();};
+const shouldKeep=sb=>{const h=de();return!!(h&&!g1(h,CS_COL)&&isAuxMutex()&&(sb!==undefined?sb:getSb(getSt()))?.isOpen===true);};
+const setKeep=on=>{const h=de(),nx=!!on;if(!h||nx===keepA)return;keepA=nx;if(nx){sa(h,KEEP_A,'1');sp(h,KEEP_W,KEEP_WV);}else{ra(h,KEEP_A);sp(h,KEEP_W,null);}};
+const dispSb=open=>{const st=getSt();if(!isFn(st?.dispatch))return false;ok(()=>st.dispatch({type:SB_ACT,payload:!!open}));return true;};
+const isHome=()=>g1(de(),BR_HOME),isRed=()=>isRedDoc(de(),deadF,sus,isSuspFn);
+const isNatMo=isFn(root.MutationObserver)&&/\[native code\]/.test(S(root.MutationObserver));
+const isColNow=kp=>{const h=de();return!!(h&&(g1(h,CS_COL)||(!kp&&gf(gTb(),AEXP))));};
+const mkObs=(el,o,fn)=>(isFn(root.MutationObserver)&&el?ok(()=>{const x=new root.MutationObserver(fn);x.observe(el,o);return x;}):null);
+const hideSp=el=>{if(!el)return;s1(el,REP_SP,1);sp(el,'display','none','important');repSp.add(el);};
+const setT=(k,fn,ms,f)=>{if(deadF||(!f&&Tms[k]))return;if(Tms[k])root.clearTimeout?.(Tms[k]);if(!isFn(root.setTimeout)){Tms[k]=0;fn();return;}let dn=0;const id=root.setTimeout(()=>{dn=1;Tms[k]=0;if(!deadF)fn();},ms);Tms[k]=dn?0:id;};
 const tx =(e, v)=>{if(e)e.textContent = v;};
 const pruneRefs =()=>{
 for(const[k, v]of[...mCar])if(dead(k)|| dead(v)){rm(v);mCar.delete(k);}
@@ -239,7 +247,7 @@ const setSt =(tid, host, spEl, kind, wn)=>{alive.add(tid);const r = ensureSlot(t
 const hasSwarm =(h)=> g1(h, A('swarm-glyph'))|| !!ga(h, A('member-kind'))|| !!qs(h, `.ag-br-swarm-glyph,.ag-br-swarm-glyph-slot,${T('borealis-swarm-glyph')},[${A('swarm-glyph')}]`)||(ga(h, TID)=== 'subagent-node' &&(isFn(mods.createSessionMastheadController)|| isFn(mods.createSwarmGlyphsController)));
 const isTask =(spEl, h)=>{const t = ga(spEl, TID);return t === 'status-task-running' || t === 'task-running-spinner' || ga(h, TID)=== 'background-task-row';};
 for(const ov of qsa(doc, OV_ROOT)){
-const inSide = Boolean((ov.matches?.('[data-side-panel-body]')|| cl(ov, '[data-side-panel-body]'))&& !cl(ov, T('overview-panel')));
+const inSide=!!((ov.matches?.(SP_BODY)||cl(ov,SP_BODY))&&!cl(ov,T('overview-panel')));
 for(const spEl of qsa(ov, OV_SP)){
 if(!spEl || cl(spEl, `${ROW_SB},${EX_S},.agy-hover-actions`))continue;
 const host = cl(spEl, SUB_H)||(inSide ? null:spEl.parentElement);if(!host)continue;
@@ -263,8 +271,7 @@ const stA = ga(spEl, AG_ST)|| ga(host, AG_ST)|| '', w = detectWaiting(host);
 setSt(rowTid(spEl, 'hc'), host, spEl, stA === 'error' ? 'error':(w.kind ||(stA === 'waiting' ? 'approval':(isTask(spEl, host)? 'task':'thinking'))), w.nodes);
 }
 }
-const ovOpen = Boolean(qs(doc, T('overview-panel')));
-const fbRun = Boolean(ok(() => root.__agPrismHostEnhancer?.getActiveFiberSubagents?.(doc)?.hasActive || root.__agPrismHostEnhancer?._activeFiberSubagents?.hasActive));
+const ovOpen=!!qs(doc,T('overview-panel')),fbRun=!!ok(()=>root.__agPrismHostEnhancer?.getActiveFiberSubagents?.(doc)?.hasActive||root.__agPrismHostEnhancer?._activeFiberSubagents?.hasActive);
 for(const[tid, rec]of[...slots])if(!alive.has(tid)|| dead(rec.host)|| dead(rec.slot)){
 if(S(tid).startsWith('ov:') && !ovOpen && (rec.state === 'thinking' || rec.state === 'task' || rec.state === 'approval' || rec.state === 'question')){
 if(ovMem.size >= 32) ovMem.delete(ovMem.keys().next().value);
@@ -303,8 +310,8 @@ if(tipSv && tipSv[0]!== anc){sa(tipSv[0], 'title', tipSv[1]);tipSv = null;}
 if(mode === 'rail' && !tipSv && anc.hasAttribute?.('title')){const t = ga(anc, 'title');if(t !== null){tipSv =[anc, t];ra(anc, 'title');}}
 if(!tipEl || !tipEl.isConnected){tipTxt = mk(doc, 'span');tipEl = app(mk(doc, 'div', 'ag-br-status-tooltip',{role:'tooltip',[VIS]:'0'}, 1), mk(doc, 'span', 'ag-br-status-tooltip-dot'), tipTxt);doc.body.appendChild(tipEl);}
 tipAnc = anc;tipM = mode || 'status';updTip();if(!tipAnc)return;
-const r = brOf(anc), tw = tipEl.offsetWidth || 112, th = tipEl.offsetHeight || 26, vw = root.innerWidth || 1280, vh = root.innerHeight || 800;
-let lf = r.right + 10;if(lf + tw + 10 > vw)lf = Math.max(8, r.left - tw - 10);
+const r=brOf(anc),tw=tipEl.offsetWidth||112,th=tipEl.offsetHeight||26,w0=root.innerWidth||1280,vh=root.innerHeight||800;
+let lf=r.right+10;if(lf+tw+10>w0)lf=Math.max(8,r.left-tw-10);
 tipEl.style.left = `${Math.round(lf)}px`;tipEl.style.top = `${Math.round(Math.max(8, Math.min(vh - th - 8, r.top +(r.height - th)/ 2)))}px`;
 sa(tipEl, VIS, '1');if(tipT){root.clearInterval?.(tipT);tipT = 0;}
 if(tipM === 'status'){const st = ga(anc, DST);if((st === 'thinking' || st === 'task')&& isFn(root.setInterval)&& !isRed())tipT = root.setInterval(updTip, 200);}
@@ -415,7 +422,8 @@ return out;
 const expandWs =(id, norm)=>{
 wExp = true;mColAt = 0;
 const html = de(), tb = gTb();ra(html, CS_COL);
-if(gf(tb, AEXP))clk(tb);
+if(isAuxMutex()&&dispSb(true))schedSync(0);
+else if(gf(tb,AEXP))ok(()=>tb.click());
 schedSync(20);
 setT('exp',()=>{
 const hs = wsHdrs(gL()), live =(id && hs.find((h)=> wsId(h)=== id))|| hs.find((h)=> wsName(h).toLowerCase()=== norm)|| null;
@@ -429,22 +437,14 @@ hiEl = live;sa(live, WS_HI, '1');
 if(isFn(root.setTimeout))setT('hi',()=>{if(hiEl)ra(hiEl, WS_HI);hiEl = null;}, 700, 1);
 }, 95, 1);
 };
-const restSb =()=>{
-if(deadF || !wide()|| nowMs()- mColAt <= 800)return;
-const html = de(), tb = gTb(), sc = g1(html, CS_COL)|| gf(tb, AEXP);
-ra(html, CS_COL);
-if(sc && tb && !gt(tb, AEXP))clk(tb);
-schedSync(16);
-};
-const syncRail =(la, na)=>{
+const syncRail =(la, na, kp)=>{
 const html = de();if(!html)return;
-const next = typeof na === 'boolean' ? na:isColNow();
+const keep = typeof kp === 'boolean' ? kp:shouldKeep();
+setKeep(keep);
+const next = typeof na === 'boolean' ? na:isColNow(keep);
 if(!rInit){rInit = true;wExp = !next;}
 const chg = next !== col;
-if(chg && next){
-const now = nowMs();
-if(now < auxU && now > auxC && wExp && wide()&& now - mColAt > 800){auxU = 0;auxC = now + 900;setT('aux', restSb, 36, 1);}
-}else if(chg && !next)wExp = true;
+if(chg && !next)wExp = true;
 col = next;s1(html, COL_A, next);
 if(chg){
 pDirty = true;hideTip();
@@ -472,11 +472,11 @@ app(rBox, btn);
 }
 };
 const runBatch =(full)=>{
-const list = gL(), nc = isColNow(), hm = isHome();
-if(nc !== col || hm !== lHome)pDirty = true;
+const list = gL(), kp = shouldKeep(), nc = isColNow(kp), hm = isHome();
+if(nc !== col || hm !== lHome || kp !== keepA)pDirty = true;
 lHome = hm;
 if(full){pruneRefs();syncSet(gSb(), 1);syncStatuses(list);}
-syncRail(list, nc);syncCaretSt();
+syncRail(list, nc, kp);syncCaretSt();
 // Measure the moving row after the host has committed its sidebar mutations.
 if(!nc && !hm && pDirty && list === mList && lRo && isNatMo && isFn(root.requestAnimationFrame)){
 if(!pRaf)pRaf = raf(()=>{pRaf = 0;syncPill(false);});
@@ -485,75 +485,105 @@ return;
 const ps = readPill(list, nc, hm, false);
 applyPill(list, ps, false);
 };
-const schedSync =(ms)=> setT('loc',()=> runBatch(false), ms || 16);
+const schedSync =(ms)=> setT('loc',()=> runBatch(false), ms == null ? 16:ms);
 const hasHc =()=>{for(const k of slots.keys())if(k.startsWith('hc:'))return true;return false;};
-const setupWatchers =()=>{
-if(!lsns.length && doc?.addEventListener){
-const addL =(t, ev, fn, cap)=>{if(t?.addEventListener){t.addEventListener(ev, fn, cap);lsns.push([t, ev, fn, cap]);}};
-const flipM =()=>{if(!col){wExp = false;mColAt = nowMs();auxU = 0;}else{wExp = true;mColAt = 0;}};
-addL(doc, 'pointerover',(e)=>{
-const s = cl(e.target, SLOT_S);if(s){if(s !== tipAnc)showTip(s, 'status');return;}
-if(col){const rb = cl(e.target, R_TIP_S);if(rb && rb !== tipAnc)showTip(rb, 'rail');}
-else if(cl(e.target, `${ROW_SB},${ROW_PP}`))setT('hc2',()=>{if(qs(doc, HC_SEL))syncStatuses(gL());}, 340, 1);
-}, true);
-addL(doc, 'pointerout',(e)=>{if(tipAnc &&(!e.relatedTarget || !tipAnc.contains?.(e.relatedTarget))&&(e.target === tipAnc || tipAnc.contains?.(e.target)))hideTip();}, true);
-addL(doc, 'pointerdown',()=>{if(tipAnc)hideTip();}, true);
-addL(doc, 'click',(e)=>{
-if(!gClk && cl(e.target, TOGGLE_SEL))flipM();
-else if(cl(e.target, AUX_OPEN)&& !col && wExp && wide()&& nowMs()- mColAt > 800){auxU = nowMs()+ 650;schedSync(90);}
-if(cl(e.target, CLK_SYNC)){lDirty = pDirty = true;schedSync(18);}
-}, true);
-addL(doc, 'keydown',(e)=>{
-if(e.defaultPrevented || isEdit(e.target))return;
-const k = S(e.key);
-if((k === '[' && !e.ctrlKey && !e.metaKey && !e.altKey)||((e.ctrlKey || e.metaKey)&& !e.shiftKey && !e.altKey && k.toLowerCase()=== 'b'))flipM();
-}, true);
-addL(root, 'blur', hideTip, false);
-addL(root, 'resize',()=>{hideTip();pDirty = true;schedSync(24);}, false);
-}
-if(!hObs && de())hObs = mkObs(de(),{attributes:true, attributeFilter:[CS_COL, CS_RES, BR_HOME, CS_BLUR, BR_MOT, CS_MOT, CS_IGRM]},(muts)=>{
-let lay = false, mot = false;
-for(const m of muts ||[]){const a = m?.attributeName;if(!a || a === CS_COL || a === CS_RES || a === BR_HOME)lay = true;else mot = true;}
-if(mot)ok(()=> eng?.refreshReducedMotion?.());
-if(lay){pDirty = true;schedSync(0);}
-});
-const tb = gTb();
-if(tb !== obsTb){off(tObs);tObs = null;obsTb = tb;if(tb)tObs = mkObs(tb,{attributes:true, attributeFilter:[AEXP]},()=>{pDirty = true;schedSync(0);});}
-if(!bObs && doc?.body)bObs = mkObs(doc.body,{childList:true},()=>{if(!deadF &&(qs(doc, HC_SEL)|| hasHc()))setT('hc',()=> syncStatuses(gL()), 16);});
-};
-const sync =(np, ns, overviewOnly=false)=>{
+const bindStore=()=>{
+const st=getSt();if(!st||!isFn(st.subscribe)||(unsubSt&&subSt===st))return;
+if(unsubSt){ok(unsubSt);unsubSt=subSt=null;}
+const init=ok(()=>st.getState?.())||null;
+lastSbRef=init?.sideBar||null;lastSpRef=init?.sidePanel||null;lastSbOpen=isB(lastSbRef?.isOpen)?lastSbRef.isOpen:null;subSt=st;
+unsubSt=ok(()=>st.subscribe(()=>{
 if(deadF)return;
-const norm = np === 'light' ? 'light':'dark', chg = norm !== pol;
-pol = norm;if(typeof ns === 'boolean')sus = ns;
-if(chg)lDirty = true;
+const cur=ok(()=>st.getState?.())||null,sb=cur?.sideBar||null,sp0=cur?.sidePanel||null;
+if(sb===lastSbRef&&sp0===lastSpRef)return;
+const spChg=sp0!==lastSpRef;lastSbRef=sb;lastSpRef=sp0;
+const op=isB(sb?.isOpen)?sb.isOpen:null,prev=lastSbOpen;lastSbOpen=op;
+if(prev===true&&op===false&&sb?.wasAutoClosed!==true){
+const now=nowMs();
+if(now-mColAt>600&&vw()>=MIN_KW&&now>=foldCool&&isFn(st.dispatch)){
+foldCool=now+1200;wExp=true;
+const run=()=>{if(deadF||nowMs()-mColAt<=600||vw()<MIN_KW)return;const s2=getSb(st);if(s2?.isOpen===false&&s2?.wasAutoClosed!==true){ok(()=>st.dispatch({type:SB_ACT,payload:true}));schedSync(0);}};
+if(typeof Promise==='function')Promise.resolve().then(run);else run();
+return;
+}
+}
+if(prev!==op||(spChg&&vw()>=MIN_KW&&vw()<MUTEX_W)){pDirty=true;schedSync(0);}
+}))||null;
+};
+const interceptMutex=e=>{
+if(!isAuxMutex())return false;
+const st=getSt();if(!isFn(st?.dispatch))return false;
+const wantOpen=g1(de(),CS_COL)?true:getSb(st)?.isOpen!==true;
+ok(()=>{e.preventDefault?.();e.stopPropagation?.();e.stopImmediatePropagation?.();});
+if(wantOpen){wExp=true;mColAt=0;ra(de(),CS_COL);}else{wExp=false;mColAt=nowMs();}
+ok(()=>st.dispatch({type:SB_ACT,payload:wantOpen}));setKeep(shouldKeep());pDirty=true;schedSync(0);return true;
+};
+const setupWatchers=()=>{
+bindStore();
+if(!lsns.length&&doc?.addEventListener){
+const addL=(t,ev,fn,cap)=>{if(t?.addEventListener){t.addEventListener(ev,fn,cap);lsns.push([t,ev,fn,cap]);}};
+const flipM=()=>{const cur=getSb(getSt()),exp=isB(cur?.isOpen)?cur.isOpen&&!g1(de(),CS_COL):!col;if(exp){wExp=false;mColAt=nowMs();}else{wExp=true;mColAt=0;}};
+addL(doc,'pointerover',e=>{
+const s=cl(e.target,SLOT_S);if(s){if(s!==tipAnc)showTip(s,'status');return;}
+if(col){const rb=cl(e.target,R_TIP_S);if(rb&&rb!==tipAnc)showTip(rb,'rail');}
+else if(cl(e.target,`${ROW_SB},${ROW_PP}`))setT('hc2',()=>{if(qs(doc,HC_SEL))syncStatuses(gL());},340,1);
+},true);
+addL(doc,'pointerout',e=>{if(tipAnc&&(!e.relatedTarget||!tipAnc.contains?.(e.relatedTarget))&&(e.target===tipAnc||tipAnc.contains?.(e.target)))hideTip();},true);
+addL(doc,'pointerdown',()=>{if(tipAnc)hideTip();},true);
+addL(doc,'click',e=>{
+const tbHit=cl(e.target,TOGGLE_SEL);
+if(tbHit&&!cl(tbHit,SP_BODY)){if(!interceptMutex(e))flipM();}
+if(cl(e.target,CLK_SYNC)){lDirty=pDirty=true;schedSync(18);}
+},true);
+const onKd=e=>{
+if(!e||e===lastKdEv||e.defaultPrevented||isEdit(e.target))return;
+const k=S(e.key),isBr=k==='['&&!e.ctrlKey&&!e.metaKey&&!e.altKey,isModB=(e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&k.toLowerCase()==='b';
+if(!isBr&&!isModB)return;
+lastKdEv=e;if(isModB&&interceptMutex(e))return;flipM();
+};
+if(root!==doc&&isFn(root.addEventListener))addL(root,'keydown',onKd,true);
+addL(doc,'keydown',onKd,true);addL(root,'blur',hideTip,false);
+addL(root,'resize',()=>{hideTip();const kp=shouldKeep();if(kp!==keepA)setKeep(kp);pDirty=true;schedSync(24);},false);
+}
+if(!hObs&&de())hObs=mkObs(de(),{attributes:true,attributeFilter:[CS_COL,CS_RES,BR_HOME,CS_BLUR,BR_MOT,CS_MOT,CS_IGRM]},muts=>{
+let lay=false,mot=false;for(const m of muts||[]){const a=m?.attributeName;if(!a||a===CS_COL||a===CS_RES||a===BR_HOME)lay=true;else mot=true;}
+if(mot)ok(()=>eng?.refreshReducedMotion?.());
+if(lay){const kp=shouldKeep();if(kp!==keepA)setKeep(kp);pDirty=true;schedSync(0);}
+});
+const tb=gTb();
+if(tb!==obsTb){off(tObs);tObs=null;obsTb=tb;if(tb)tObs=mkObs(tb,{attributes:true,attributeFilter:[AEXP]},()=>{const kp=shouldKeep();if(kp!==keepA){setKeep(kp);runBatch(false);return;}pDirty=true;schedSync(0);});}
+if(!bObs&&doc?.body)bObs=mkObs(doc.body,{childList:true},()=>{if(!deadF&&(qs(doc,HC_SEL)||hasHc()))setT('hc',()=>syncStatuses(gL()),16);});
+};
+const sync=(np,ns,overviewOnly=false)=>{
+if(deadF)return;
+const norm=np==='light'?'light':'dark',chg=norm!==pol;
+pol=norm;if(isB(ns))sus=ns;if(chg)lDirty=true;
 // An isolated overview mutation does not change left-rail geometry or identity.
-if(overviewOnly && !chg && !lDirty && !pDirty && oList && oList===gL())return syncStatuses(oList);
+if(overviewOnly&&!chg&&!lDirty&&!pDirty&&oList&&oList===gL())return syncStatuses(oList);
 setupWatchers();runBatch(true);
 if(eng){if(chg)eng.setTheme(pol);eng.refreshReducedMotion();}
 };
-const setSuspended =(f)=>{const n = !!f;if(n === sus)return;sus = n;if(n)hideTip();eng?.refreshReducedMotion?.();};
-const destroy =()=>{
-if(deadF)return;
-deadF = true;hideTip();
-for(const k in Tms)if(Tms[k]){root.clearTimeout?.(Tms[k]);Tms[k]= 0;}
-for(const r of[mRaf, pRaf])if(r)root.cancelAnimationFrame?.(r);
-mRaf = pRaf = 0;
-if(hiEl){ra(hiEl, WS_HI);hiEl = null;}
-for(const o of[hObs, tObs, bObs])off(o);
-hObs = tObs = obsTb = bObs = null;detachL();
-for(const[t, ev, fn, cap]of lsns)ok(()=> t.removeEventListener?.(ev, fn, cap));
-lsns.length = 0;ok(()=> eng?.destroy?.());eng = null;
-ra(de(), COL_A);ra(mList, M_RDY);
-for(const n of[mPill, rBox, tipEl])rm(n);
-mList = mPill = rBox = tipEl = tipTxt = lRow = null;pKey = '';pIds.clear();ovMem.clear();
-const clrM =(m, attr, fn)=>{for(const[k, v]of m){if(attr)ra(k, attr);rm(fn ? fn(v):v);}m.clear();};
-const clrS =(s, attr, prop)=>{for(const el of s){ra(el, attr);if(prop)sp(el, prop, null);}s.clear();};
-clrM(mCar, SET_OP);clrM(mAv, SET_AV,(v)=> v.wrap);clrM(slots, null,(v)=> v.slot);
-clrS(mRows, ROW_ACT);clrS(mTms, ROW_TM);clrS(repSp, REP_SP, 'display');
+const setSuspended=f=>{const n=!!f;if(n===sus)return;sus=n;if(n)hideTip();eng?.refreshReducedMotion?.();};
+const destroy=()=>{
+if(deadF)return;deadF=true;hideTip();
+for(const k in Tms)if(Tms[k]){root.clearTimeout?.(Tms[k]);Tms[k]=0;}
+for(const r of[mRaf,pRaf])if(r)root.cancelAnimationFrame?.(r);mRaf=pRaf=0;
+if(hiEl){ra(hiEl,WS_HI);hiEl=null;}
+for(const o of[hObs,tObs,bObs])off(o);hObs=tObs=obsTb=bObs=null;detachL();
+for(const[t,ev,fn,cap]of lsns)ok(()=>t.removeEventListener?.(ev,fn,cap));
+lsns.length=0;ok(unsubSt);unsubSt=subSt=lastSbRef=lastSpRef=lastSbOpen=lastKdEv=null;
+ok(()=>eng?.destroy?.());eng=null;
+if(keepA||g1(de(),KEEP_A)){ra(de(),KEEP_A);sp(de(),KEEP_W,null);}keepA=false;
+ra(de(),COL_A);ra(mList,M_RDY);for(const n of[mPill,rBox,tipEl])rm(n);
+mList=mPill=rBox=tipEl=tipTxt=lRow=null;pKey='';pIds.clear();ovMem.clear();
+const clrM=(m,attr,fn)=>{for(const[k,v]of m){if(attr)ra(k,attr);rm(fn?fn(v):v);}m.clear();};
+const clrS=(s,attr,prop)=>{for(const el of s){ra(el,attr);if(prop)sp(el,prop,null);}s.clear();};
+clrM(mCar,SET_OP);clrM(mAv,SET_AV,v=>v.wrap);clrM(slots,null,v=>v.slot);
+clrS(mRows,ROW_ACT);clrS(mTms,ROW_TM);clrS(repSp,REP_SP,'display');
 };
 return{
 sync, setSuspended, destroy,
-getDebugState:()=>({polarity:pol, suspended:sus, isCollapsed:col, userWantedExp:wExp, mountedCaretCount:mCar.size, mountedAvatarCount:mAv.size, statusSlotCount:slots.size, engineEntryCount:eng?.entries?.size ?? 0, mercuryReady:g1(mList, M_RDY), rafActive:!!eng?.isRafActive?.()}),
+getDebugState:()=>({polarity:pol, suspended:sus, isCollapsed:col, userWantedExp:wExp, auxKeepActive:keepA, storeBound:!!unsubSt, mountedCaretCount:mCar.size, mountedAvatarCount:mAv.size, statusSlotCount:slots.size, engineEntryCount:eng?.entries?.size ?? 0, mercuryReady:g1(mList, M_RDY), rafActive:!!eng?.isRafActive?.()}),
 };
 }
 mods.createIconsStatusController = createIconsStatusController;

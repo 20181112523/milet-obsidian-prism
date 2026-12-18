@@ -60,7 +60,7 @@ const doc = root.document, host = typeof root.addEventListener === 'function' ? 
 const EFFORT_ORDER = mf?.EFFORT_ORDER || ['low', 'medium', 'high', 'xhigh'];
 const EFFORT_LABELS = mf?.EFFORT_LABELS || { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh' };
 const POOL_TITLES = mf?.POOL_TITLES || { gemini: { title: 'Gemini 池', tone: 'cobalt' }, partner: { title: 'Claude / GPT 池', tone: 'sage' }, other: { title: '其他模型', tone: 'cobalt' } };
-const remEf = new Map(), trigIcons = new Map(), hidIcons = new Set(), deadPortals = new Set(), popTms = new Map();
+const remEf = new Map(), trigIcons = new Map(), auxIcons = new Map(), hidIcons = new Set(), deadPortals = new Set(), popTms = new Map();
 let portal = null, sub = null, dom = null, actTrig = null, hCtx = null;
 let prevExp = null, hadExp = false, open = false, subOpen = false, cTm = 0, pRaf = 0, tRo = null;
 let cat = [], plFams = [], selM = 0, selP = 0, selEf = 'high', kbdI = -1;
@@ -115,6 +115,28 @@ if (switched) pulseIcon(ic);
 }
 for (const [trig, rec] of Array.from(trigIcons.entries())) {
 if (!trig || trig.isConnected === false) { rm(rec.e); trigIcons.delete(trig); }
+}
+const imgs = doc.querySelectorAll('img[data-testid="model-selector-icon"]');
+for (let i = 0; i < imgs.length; i += 1) {
+const img = imgs[i];
+if (!img || img.closest?.(TRIGGER_SEL) || img.closest?.(`[${OW}="1"]`)) continue;
+const par = img.parentNode;
+if (!par) continue;
+const hostEl = img.closest?.('[data-testid="orchestrator-picker-row"],[data-testid="model-selector-item"],[data-testid="model-selector-custom-item"],[data-testid="model-selector-orchestrator"],[data-testid="model-selector-effort-group-row"],[data-testid="model-selector-plan-locked-item"],.agy-select-trigger,button,[role="menuitem"],[role="option"]') || par;
+const txt = `${ga(hostEl, 'data-model-label') || ''} ${ga(hostEl, 'data-model-base') || ''} ${ga(hostEl, 'aria-label') || ''} ${String(hostEl.textContent || '')}`;
+const isOrch = ga(hostEl, 'data-testid') === 'model-selector-orchestrator' || /\borchestrator\b|编排器/i.test(txt);
+const kind = (mf?.classifyModelMeta ? mf.classifyModelMeta(txt, isOrch) : { icon: 'gemini' }).icon || 'gemini';
+if (ga(img, 'data-ag-br-orig-trig-icon') !== '1') { sa(img, 'data-ag-br-orig-trig-icon', '1'); hidIcons.add(img); }
+const prev = auxIcons.get(img);
+if (prev && prev.k === kind && prev.e.parentNode === par) continue;
+if (prev?.e) rm(prev.e);
+const sz = Number(ga(img, 'width')) || 14;
+const w = ap(mk(doc, 'span', 'ag-br-mp-aux-icon', null, { [OW]: '1', 'aria-hidden': 'true' }), mkIcon(doc, kind, 'ag-br-mp-trig-svg', sz));
+par.insertBefore(w, img);
+auxIcons.set(img, { e: w, k: kind });
+}
+for (const [img, rec] of Array.from(auxIcons.entries())) {
+if (!img || img.isConnected === false) { rm(rec.e); auxIcons.delete(img); }
 }
 }
 const efOwner = () => {
@@ -529,6 +551,8 @@ ra(doc?.documentElement, 'data-ag-br-mp-open');
 open = false; remEf.clear();
 for (const [t, rec] of trigIcons.entries()) { try { ra(t, 'data-ag-br-trig-icon'); rm(rec.e); } catch {} }
 trigIcons.clear();
+for (const [, rec] of auxIcons.entries()) { try { rm(rec.e); } catch {} }
+auxIcons.clear();
 for (const o of hidIcons) { try { ra(o, 'data-ag-br-orig-trig-icon'); } catch {} }
 hidIcons.clear(); bind(false);
 },
