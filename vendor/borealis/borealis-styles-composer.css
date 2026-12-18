@@ -112,7 +112,7 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_){
 .surface-composer.is-br-send-ripple,.surface-composer.is-fluid-send,.surface-composer.is-fluid-attach,[data-ag-br-chip-enter="1"]{animation-duration:.001ms!important}
 .ag-br-orb-btn,.ag-br-orb-canvas,.ag-br-orb-scrim{transition-duration:.001ms!important}
 }
-&[data-ag-cs-win-blur="1"]{.ag-br-wait-d1,.ag-br-wait-d2,.ag-br-wait-d3,.ag-br-vb1,.ag-br-vb2,.ag-br-vb3,.ag-br-orb-voice-bars>span,.ag-br-orb-voice-bars>rect{animation-play-state:paused!important}
+&[data-ag-cs-win-blur="1"]{.ag-br-wait-d1,.ag-br-wait-d2,.ag-br-wait-d3,.ag-br-vb1,.ag-br-vb2,.ag-br-vb3,.ag-br-voice-bar{animation-play-state:paused!important}
 }
 }
 html[data-ag-theme-id="borealis"]:not(#_):not(#_){

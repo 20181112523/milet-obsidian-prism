@@ -496,3 +496,91 @@ test('Borealis 2.42.0 Settings h2 icon recovery, Helium/no-4 model recognition, 
   api.destroy();
   assert.equal(styles.has('ag-prism-borealis-home-style'), false);
 });
+
+test('Phase 2 Blink invalidation purge & 4-sheet on-demand CSS split', () => {
+  const cssFiles = [
+    'tokens', 'host-native', 'workspace', 'composer', 'sidebar',
+    'home', 'islands', 'prism-addons', 'motion', 'living',
+  ];
+  for (const name of cssFiles) {
+    const css = readFileSync(new URL(`../vendor/borealis/borealis-styles-${name}.css`, import.meta.url), 'utf8');
+    assert.equal(css.includes('ag-th-sw'), false, `${name}.css must not reintroduce ag-th-sw`);
+    assert.equal(
+      /\[data-ag-borealis-sidebar-collapsed="1"\]|\[data-ag-cs-sidebar-collapsed="1"\]/.test(css),
+      false,
+      `${name}.css must use local [data-ag-br-rail="1"] instead of root sidebar-collapsed attrs`,
+    );
+    assert.equal(
+      /\[data-ag-cs-win-blur="1"\][^{]*>:first-child/.test(css),
+      false,
+      `${name}.css must not put >:first-child under root win-blur`,
+    );
+  }
+  const sbCss = readFileSync(new URL('../vendor/borealis/borealis-styles-sidebar.css', import.meta.url), 'utf8');
+  assert.equal(
+    /&\[data-ag-borealis-home-active="1"\]:not\(#_\)\{--sh:/.test(sbCss),
+    false,
+    'sidebar.css must not redefine --sh..--sts on html[data-ag-borealis-home-active="1"]',
+  );
+
+  // Verify 4-sheet split (CORE + HOME + WS + SET) dynamic .disabled toggles & teardown
+  const styles = new Map();
+  const mkStyle = (id = '') => ({
+    id, textContent: '', disabled: false, attrs: new Map(),
+    setAttribute(k, v) { this.attrs.set(k, v); },
+    remove() { styles.delete(this.id); },
+  });
+  const baseSt = mkStyle('ag-prism-theme-pack-css');
+  styles.set(baseSt.id, baseSt);
+  const attrs = new Map();
+  let homeEl = null, dlgEl = null;
+  const document = {
+    documentElement: {
+      setAttribute: (k, v) => attrs.set(k, v), getAttribute: (k) => attrs.get(k) ?? null,
+      removeAttribute: (k) => attrs.delete(k), appendChild(el) { if (el?.id) styles.set(el.id, el); return el; },
+    },
+    head: { appendChild(el) { if (el?.id) styles.set(el.id, el); return el; } },
+    body: {},
+    createElement: () => mkStyle(),
+    getElementById: (id) => styles.get(id) || null,
+    querySelector: (sel) => {
+      if (sel === '.agy-home') return homeEl;
+      if (/settings|dialog|account-hero/.test(sel)) return dlgEl;
+      return null;
+    },
+    querySelectorAll: () => [],
+  };
+  const win = { document, __agPrismBorealisModules: {} };
+  load('client', win);
+  const api = win.__agPrismThemePack;
+  const bundle = 'html{color:#111}/*@BR_HOME_S*/.agy-home{color:#222}/*@BR_HOME_E*//*@BR_WS_S*/.ws{color:#333}/*@BR_WS_E*//*@BR_SET_S*/.st{color:#444}/*@BR_SET_E*/';
+  api.syncConfig({ cssText: bundle, themeOverride: 'dark' });
+  const homeSt = styles.get('ag-prism-borealis-home-style');
+  const wsSt = styles.get('ag-prism-borealis-ws-style');
+  const setSt = styles.get('ag-prism-borealis-set-style');
+  assert.ok(homeSt && wsSt && setSt, 'all 3 on-demand sheets must be split out');
+  assert.equal(homeSt.disabled, true);
+  assert.equal(wsSt.disabled, false);
+  assert.equal(setSt.disabled, true);
+  assert.equal(/@BR_(HOME|WS|SET)_/.test(baseSt.textContent), false);
+  homeEl = { isConnected: true, hidden: false, style: {}, getAttribute: () => null };
+  dlgEl = { isConnected: true, hidden: false, style: {}, getAttribute: () => null };
+  api.syncConfig({ cssText: bundle, themeOverride: 'light' });
+  assert.equal(homeSt.disabled, false);
+  assert.equal(wsSt.disabled, true);
+  assert.equal(setSt.disabled, false);
+  api.destroy();
+  assert.equal(styles.has('ag-prism-borealis-home-style'), false);
+  assert.equal(styles.has('ag-prism-borealis-ws-style'), false);
+  assert.equal(styles.has('ag-prism-borealis-set-style'), false);
+});
+
+test('Phase 2 sidebar spinner unstick: stale data-ag-cs-row-running never locks thinking without spinner', () => {
+  const iconsSrc = readFileSync(new URL('../vendor/borealis/borealis-icons-status.js', import.meta.url), 'utf8');
+  const clientSrc = readFileSync(new URL('../vendor/borealis/borealis-client.js', import.meta.url), 'utf8');
+  const rtSrc = readFileSync(new URL('../ui-runtime.js', import.meta.url), 'utf8');
+  assert.match(iconsSrc, /else if\s*\(\s*lDirty\s*\)/, 'lObs must flush syncStatuses even on pure child removal');
+  assert.equal(/if\s*\(\s*g1\(row,\s*ROW_RUN\)\s*\|\|\s*!!spEl\s*\)/.test(iconsSrc), false, 'stale ROW_RUN alone must not lock thinking');
+  assert.match(clientSrc, /rems\?\.length/, 'Z_SB mutation router must handle removedNodes without addedNodes');
+  assert.match(rtSrc, /raAll\('data-ag-cs-row-running'\)/, 'ui-runtime must clear stale data-ag-cs-row-running entering Borealis');
+});

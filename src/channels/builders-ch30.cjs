@@ -70,6 +70,8 @@ const THEME_PACK_REMOVE_EXPRESSION = `(() => {
   try { window.__agPrismThemePackPending?.(); } catch {}
   try { document.getElementById?.('ag-prism-theme-pack-css')?.remove?.(); } catch {}
   try { document.getElementById?.('ag-prism-borealis-home-style')?.remove?.(); } catch {}
+  try { document.getElementById?.('ag-prism-borealis-ws-style')?.remove?.(); } catch {}
+  try { document.getElementById?.('ag-prism-borealis-set-style')?.remove?.(); } catch {}
   try { document.getElementById?.('ag-prism-theme-pack-runtime')?.remove?.(); } catch {}
   try {
     document.querySelectorAll?.('[data-ag-prism-theme-pack-owned="1"]')?.forEach?.((node) => node.remove?.());
@@ -378,6 +380,8 @@ if(${isBorealis ? 'true' : 'false'}&&previous&&previous.__prismCodeHash===target
 if(previous&&typeof previous.destroy==='function')previous.destroy();
 document.getElementById?.('ag-prism-theme-pack-css')?.remove();
 document.getElementById?.('ag-prism-borealis-home-style')?.remove();
+document.getElementById?.('ag-prism-borealis-ws-style')?.remove();
+document.getElementById?.('ag-prism-borealis-set-style')?.remove();
 ${isBorealis ? 'rootWin.__agPrismBorealisCss=css;' : ''}
 ${runtimeBody}
 const mounted=rootWin.__agPrismThemePack;if(mounted&&typeof mounted==='object')mounted.__prismCodeHash=targetHash;
@@ -468,16 +472,48 @@ function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
           const bridgeParts = [];
           const engineParts = [];
           const restParts = [];
+          const homeParts = [];
+          const wsParts = [];
+          const setParts = [];
+          const splitTaggedCss = (raw) => {
+            const coreChunks = [];
+            const re = /\/\*!@BR_(HOME|WS|SET)_S\*\/([\s\S]*?)\/\*!@BR_\1_E\*\//g;
+            let last = 0;
+            let m;
+            while ((m = re.exec(raw)) !== null) {
+              if (m.index > last) coreChunks.push(raw.slice(last, m.index));
+              const body = minifyCss(m[2]);
+              if (body) {
+                if (m[1] === 'HOME') homeParts.push(body);
+                else if (m[1] === 'WS') wsParts.push(body);
+                else setParts.push(body);
+              }
+              last = re.lastIndex;
+            }
+            if (last < raw.length) coreChunks.push(raw.slice(last));
+            return minifyCss(coreChunks.join('\n'));
+          };
           for (const file of fileEntries) {
             const src = Buffer.isBuffer(file.buf) ? file.buf.toString('utf8') : fs.readFileSync(file.fullPath, 'utf8');
             if (file.rel.endsWith('.css')) {
-              const minCss = minifyCss(src);
-              cssParts.push(file.rel === 'vendor/borealis/borealis-styles-home.css' ? `/*@BR_HOME_S*/${minCss}/*@BR_HOME_E*/` : minCss);
+              if (file.rel === 'vendor/borealis/borealis-styles-home.css') {
+                const minCss = minifyCss(src);
+                if (minCss) homeParts.unshift(minCss);
+              } else if (file.rel === 'vendor/borealis/borealis-styles-workspace.css' || file.rel === 'vendor/borealis/borealis-styles-living.css') {
+                const minCss = minifyCss(src);
+                if (minCss) wsParts.push(minCss);
+              } else {
+                const coreCss = splitTaggedCss(src);
+                if (coreCss) cssParts.push(coreCss);
+              }
             }
             else if (isPrebuiltEngineFile(file.rel)) engineParts.push(src.trim().replace(/;?\s*$/, ';'));
             else if (file.rel === 'vendor/borealis/borealis-asset-bridge.js') bridgeParts.push(minifySingleSource(src, { allowMemberProps: false }));
             else restParts.push(minifySingleSource(src, { allowMemberProps: false }));
           }
+          if (homeParts.length) cssParts.push(`/*@BR_HOME_S*/${homeParts.join('\n')}/*@BR_HOME_E*/`);
+          if (wsParts.length) cssParts.push(`/*@BR_WS_S*/${wsParts.join('\n')}/*@BR_WS_E*/`);
+          if (setParts.length) cssParts.push(`/*@BR_SET_S*/${setParts.join('\n')}/*@BR_SET_E*/`);
           theme = {
             cssText: cssParts.join('\n'),
             sourceBodies: { bridge: bridgeParts.join(';\n'), engines: engineParts.join('\n'), rest: restParts.join(';\n'), client: '' },

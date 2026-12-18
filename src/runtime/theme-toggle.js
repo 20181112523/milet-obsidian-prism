@@ -31,6 +31,7 @@
     const de = () => D.documentElement;
     const qs = (s, r = D) => r?.querySelector?.(s) || null;
     const clHas = (e, c) => Boolean(e?.classList?.contains?.(c));
+    const isExt = (e) => { const t = e?.getAttribute?.('data-ag-theme-id'); return Boolean((t && t !== 'classic') || e?.getAttribute?.('data-ag-prism-theme-pack')); };
     const sp = (e, k, v) => e?.style?.setProperty?.(k, v);
     const gp = (e, k) => e?.style?.getPropertyValue?.(k) || '';
 
@@ -152,7 +153,8 @@
       const x = ox > 0 || ox === 0 ? ox : r?.width ? (r.left + r.width / 2) | 0 : iw - 110;
       const y = oy > 0 || oy === 0 ? oy : r?.height ? (r.top + r.height / 2) | 0 : 48;
       const ok = () => !isD() && g === gn;
-      pd = ed; CT(gT); h.classList?.add?.(NT);
+      const ext = isExt(h);
+      pd = ed; CT(gT); if (!ext) h.classList?.add?.(NT);
 
       let pDone = 0;
       const persistNow = () => { if (!pDone && ok()) { pDone = 1; try { eO(nv); } catch {} } };

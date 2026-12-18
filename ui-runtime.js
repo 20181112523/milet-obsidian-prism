@@ -633,7 +633,7 @@ heroState: { wasInHome: false, wasInFormalConv: false, lastModelSig: null, pendi
 scheduleTransient: (fn, ms) => ST(fn, ms),
 measureSidebarSelectionSnapshot: safe,
 });
-const syncMP = (m) => safe(() => modelGlyphCtl.syncModelSelectorPanel?.(m)), syncWf = (s) => scCtl.syncWorkedForAutoUnfold?.(s), syncDs = () => scCtl.syncDualStreamEngine?.(), stSbRun = (r) => scCtl.stampSidebarRowRunningImmediate?.(r), trigLift = () => scCtl.triggerHomeLiftoffRippleBurst?.();
+const syncMP = (m) => safe(() => modelGlyphCtl.syncModelSelectorPanel?.(m)), syncWf = (s) => scCtl.syncWorkedForAutoUnfold?.(s), syncDs = () => scCtl.syncDualStreamEngine?.(), stSbRun = (r) => (!isExtTheme() ? scCtl.stampSidebarRowRunningImmediate?.(r) : false), trigLift = () => scCtl.triggerHomeLiftoffRippleBurst?.();
 let lastThemeKey = '';
 let lastAppliedLang = '';
 let lastAppliedMotion = '';
@@ -845,7 +845,7 @@ syncAbsorbedModules(forceAbsorbed);
 tA(html, 'data-ag-prism-thought-view', tvOn, tv);
 syncCaretListeners(scOn);
 const extTh = isExtTheme();
-if (extTh !== lastExtTheme) { lastExtTheme = extTh; safe(() => { rippleCtl.sync?.(); convAuraCtl.sync?.(); if (extTh) { motionBinding?.unbind?.(); motionBinding = null; rmAll('.ag-cs-sidebar-glide-pill'); scCtl.flushAllStreamArtifacts?.(true); restoreAllHostAnimatedIcons(); unmountCrab(); syncTitleBarOv(true); } else { if (lcStarted && !motionBinding && isFn(W.addEventListener)) motionBinding = safe(() => motionEngine?.bindMicroInteractions?.(W)) || null; dirtyFlags.f = true; } invRim(); }); }
+if (extTh !== lastExtTheme) { lastExtTheme = extTh; safe(() => { rippleCtl.sync?.(); convAuraCtl.sync?.(); if (extTh) { motionBinding?.unbind?.(); motionBinding = null; rmAll('.ag-cs-sidebar-glide-pill'); ra(html, 'data-ag-cs-sidebar-collapsed'); raAll('data-ag-cs-row-running'); scCtl.flushAllStreamArtifacts?.(true); restoreAllHostAnimatedIcons(); unmountCrab(); syncTitleBarOv(true); } else { if (lcStarted && !motionBinding && isFn(W.addEventListener)) motionBinding = safe(() => motionEngine?.bindMicroInteractions?.(W)) || null; dirtyFlags.f = true; } invRim(); }); }
 if (tel !== lastAppliedTelemetry) { const p = lastAppliedTelemetry; lastAppliedTelemetry = tel; if (p) ensurePulseBridge(tel !== 'off'); }
 const rfO = () => { rippleCtl.refreshTheme?.(); convAuraCtl.sync?.(); convAuraCtl.refreshTheme?.(); invRim(); };
 const mKey = `${mLv}|${+igRm}|${pm}`;
@@ -2129,7 +2129,7 @@ return cv;
     }
     if (ev.key === '[' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !isEditableTarget(et) && !cl(et, `${S_DLG},.monaco-editor`)) {
       const html = de(), k = 'data-ag-cs-sidebar-collapsed';
-      if (!html || cfg.sidebarRestyle === false) return;
+      if (!html || cfg.sidebarRestyle === false || isExtTheme()) return;
       bumpResizingPulse(); invCaretLay();
       ga(html, k) === '1' ? ra(html, k) : sa(html, k, '1');
     }
@@ -2182,7 +2182,7 @@ return cv;
       trackActivePaneFromTarget(t, true);
       const sbRow = cl(t, S_SBR);
       if (sbRow) {
-        sc.lockSidebarRowRunningOnPointerDown?.(sbRow);
+        if (!isExtTheme()) sc.lockSidebarRowRunningOnPointerDown?.(sbRow);
         if (!isSbAct(t)) sc.prepareConvPressDip?.(sbRow);
       }
       if (isSplitResizeHandle(t)) {
