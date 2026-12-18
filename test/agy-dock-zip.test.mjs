@@ -27,7 +27,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
 const rootCdp = require(path.join(ROOT_DIR, 'cdp.js'));
 const { createFreshInstallConfig } = require(path.join(ROOT_DIR, 'src', 'config', 'schema.cjs'));
-const { isPeriodic3dSourcePath } = require(path.join(ROOT_DIR, 'src', 'platform', 'install-manifest.cjs'));
+const { isPeriodic3dSourcePath, isThemePackDlcSourcePath } = require(path.join(ROOT_DIR, 'src', 'platform', 'install-manifest.cjs'));
 
 function parseZipEntries(buf) {
   let eocd = -1;
@@ -227,10 +227,11 @@ test('buildAgyDockZip packages complete v1.0.8 archive, strips standalone files 
     }
     for (const ch of rootCdp.CHANNEL_REGISTRY) {
       for (const f of ch.files || []) {
+        const isDlcStripped = isPeriodic3dSourcePath(f) || isThemePackDlcSourcePath(f);
         assert.equal(
           entries.has(f),
-          !isPeriodic3dSourcePath(f),
-          isPeriodic3dSourcePath(f) ? `3D DLC file must be stripped from zip: ${f}` : `missing channel[${ch.id}] file in zip: ${f}`
+          !isDlcStripped,
+          isDlcStripped ? `DLC file must be stripped from zip: ${f}` : `missing channel[${ch.id}] file in zip: ${f}`
         );
       }
     }

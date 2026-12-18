@@ -7,7 +7,8 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { handleThemeAssetBinding, resolveThemeAssetPayload } from '../src/daemon/theme-asset-rpc.mjs';
-import { getThemeManifest } from '../src/dlc/dlc-manager.mjs';
+import { resolveVerifiedDevRepoFromMeta } from '../src/daemon/repo-update-coordinator.mjs';
+import { getDlcState, getThemeManifest } from '../src/dlc/dlc-manager.mjs';
 import { createWorkbenchServer } from '../workbench/server.cjs';
 
 const require = createRequire(import.meta.url);
@@ -268,6 +269,8 @@ test('theme asset RPC resolves Borealis and verified DLC blobs and rejects unsaf
     assert.equal(Buffer.from(external.base64, 'base64').toString(), externalBytes.toString());
 
     fs.writeFileSync(path.join(rootDir, 'vendor', 'borealis', 'assets', 'large.webp'), Buffer.alloc(8 * 1024 * 1024 + 1));
+    assert.equal(resolveThemeAssetPayload({ themeId: 'borealis', assetPath: 'large.webp', rootDir }).error, 'asset_unavailable');
+    fs.mkdirSync(path.join(rootDir, '.git'));
     assert.equal(resolveThemeAssetPayload({ themeId: 'borealis', assetPath: 'large.webp', rootDir }).error, 'asset_too_large');
 
     const calls = [];
@@ -3063,6 +3066,44 @@ test('Wave 5 regression locks: living CSS, ambientStage WebGL2 SDF, action-orb 5
 
   for (const td of ['.ag-br-ambient-host', '.ag-br-celebrate-burst', '.ag-br-masthead-particle', 'data-ag-br-tree-lvl', 'data-ag-br-tree-live', '__agBrLiving']) {
     assert.ok(ch30.THEME_PACK_REMOVE_EXPRESSION.includes(td), `THEME_PACK_REMOVE_EXPRESSION must clean ${td}`);
+  }
+});
+
+test('Stage 2 Ed25519 DLC + repo-meta dev-local persistence & fail-closed boundaries', async () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-stage2-meta-'));
+  const pluginDir = path.join(tempDir, 'plugin');
+  const dlcDir = path.join(tempDir, 'dlc');
+  fs.mkdirSync(path.join(pluginDir, 'vendor', 'borealis'), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, 'vendor', 'borealis', 'borealis-asset-bridge.js'), path.join(pluginDir, 'vendor', 'borealis', 'borealis-asset-bridge.js'));
+  fs.mkdirSync(dlcDir, { recursive: true });
+  try {
+    assert.equal(resolveVerifiedDevRepoFromMeta(pluginDir), null);
+    fs.writeFileSync(path.join(pluginDir, 'repo-meta.json'), JSON.stringify({ sourceRepoDir: '\\\\evil-unc\\share' }), 'utf8');
+    assert.equal(resolveVerifiedDevRepoFromMeta(pluginDir), null, 'UNC sourceRepoDir must be rejected');
+
+    fs.writeFileSync(path.join(pluginDir, 'repo-meta.json'), JSON.stringify({ sourceRepoDir: ROOT }), 'utf8');
+    const resolvedRepo = resolveVerifiedDevRepoFromMeta(pluginDir);
+    assert.equal(resolvedRepo.toLowerCase(), fs.realpathSync(ROOT).toLowerCase());
+
+    assert.equal(ch30.buildThemePackChannel({ ...cdp.DEFAULT_CONFIG, themeId: 'borealis' }, { rootDir: pluginDir, dlcDir, noCache: true }), '', 'Non-.git plugin dir without gitRepoDir must fail closed');
+    const expr = ch30.buildThemePackChannel({ ...cdp.DEFAULT_CONFIG, themeId: 'borealis' }, { rootDir: pluginDir, gitRepoDir: resolvedRepo, dlcDir, noCache: true });
+    assert.ok(expr.includes('__agPrismThemePack') && expr.includes('__agBrLiving'));
+
+    const asset = resolveThemeAssetPayload({ themeId: 'borealis', assetPath: 'velvet_micro_pile_2k.webp', rootDir: pluginDir, gitRepoDir: resolvedRepo, dlcOpts: { dlcDir } });
+    assert.equal(asset.ok, true);
+    assert.ok(asset.bytes > 10000);
+
+    const dlcState = await getDlcState({ dlcDir, gitRepoDir: resolvedRepo, showDownloadableContent: false });
+    const bor = dlcState.packs.find((p) => p.id === 'theme-borealis');
+    assert.ok(bor && bor.installed === true && bor.source === 'dev-local' && bor.removable === false);
+
+    const man = getThemeManifest('borealis', { dlcDir, gitRepoDir: resolvedRepo });
+    assert.equal(man.id, 'theme-borealis');
+    assert.equal(man.source, 'dev-local');
+    assert.equal(man.capabilities.palette, false);
+    assert.equal(man.capabilities.supportsWallpaper, false);
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
 

@@ -110,8 +110,8 @@ color-scheme:dark!important;
 --k0:#15121d;--k1:#f2eefc;--k2:#f2eefcb3;--k3:#f2eefc75;--k4:#201c2d;--k5:#2a243b;--k6:#28213e;--k7:#f2ecff;--k8:#e8e0fcb3;--k9:#b399f4;--ka:#4ecdc4;
 --kb:0 18px 42px -12px #06041094,0 3px 10px -2px #0604104d;--kc:0 26px 56px -12px #060410b3,0 5px 14px -2px #06041061;
 }
-&:not([data-ag-borealis-polarity="dark"]):is([data-ag-borealis-polarity="light"],[data-ag-cs-theme="light"],.theme-light),
-&:not([data-ag-borealis-polarity],[data-ag-cs-theme="dark"])>body.theme-light{
+&:not([data-ag-borealis-polarity="dark"],[data-ag-cs-theme="dark"],[data-ag-cs-theme-override="dark"]):is([data-ag-borealis-polarity="light"],[data-ag-cs-theme="light"],.theme-light),
+&:not([data-ag-borealis-polarity],[data-ag-cs-theme="dark"],[data-ag-cs-theme-override="dark"])>body.theme-light{
 color-scheme:light!important;
 --b-sh:#f1ece6;--b-cv:#f8f5f0;--b-sf:#fff;--b-ov:#fff;--b-hi:#ebe4dc;
 --b-wl:#eee8e0;--b-wb:#e7dfd6;--b-hv:#e6ddd3;--b-hf:#584c4418;

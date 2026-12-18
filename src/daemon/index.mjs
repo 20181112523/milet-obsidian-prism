@@ -32,6 +32,7 @@ import {
   formatJsonArgForEval,
 } from './fs-atomic.mjs';
 import { DaemonLogger, sanitizeSecretText, sanitizeLogLine } from './logger.mjs';
+import { resolveVerifiedDevRepoFromMeta } from './repo-update-coordinator.mjs';
 import {
   PidLockManager,
   parseTasklistCsvImageName,
@@ -574,11 +575,12 @@ export function readCliPollIntervalMs(rootDir) {
 
 export function runDaemonCli(argv = process.argv) {
   const cli = parseArgs(argv);
-  const shardedCachePath = resolveCliShardedBundleCachePath(cli.rootDir, cli.gitRepoDir);
+  const resolvedGitRepo = cli.gitRepoDir || resolveVerifiedDevRepoFromMeta(cli.rootDir);
+  const shardedCachePath = resolveCliShardedBundleCachePath(cli.rootDir, resolvedGitRepo);
   const cfgPollMs = readCliPollIntervalMs(cli.rootDir);
   const daemon = new PrismDaemon({
     rootDir: cli.rootDir,
-    gitRepoDir: cli.gitRepoDir,
+    gitRepoDir: resolvedGitRepo,
     overridePort: cli.port,
     dynamicPollInterval: true,
     ...(cfgPollMs !== undefined ? { pollIntervalMs: cfgPollMs } : {}),

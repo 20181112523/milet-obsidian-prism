@@ -1,9 +1,13 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { DEFAULT_ROOT_DIR, THEME_ASSET_MAX_PAYLOAD_BYTES } from './constants.mjs';
 import { formatJsonArgForEval } from './fs-atomic.mjs';
 import { verifyDlcPackage } from './dlc-manager-service.mjs';
+
+const require = createRequire(import.meta.url);
+const { readVerifiedThemePackFiles, resolvePackIdFromThemeId } = require('../channels/theme-pack-reader.cjs');
 
 const THEME_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const ASSET_EXTENSIONS = new Set(['.webp', '.png', '.woff2', '.glsl']);
@@ -57,7 +61,7 @@ function readRegularFile(rootDir, relativePath) {
   return fs.readFileSync(current);
 }
 
-function resolveThemeAssetPayloadUnsafe({ themeId, assetPath, rootDir, dlcOpts }) {
+function resolveThemeAssetPayloadUnsafe({ themeId, assetPath, rootDir, gitRepoDir, dlcOpts }) {
   if (typeof themeId !== 'string' || !THEME_ID_RE.test(themeId) || themeId === 'classic') {
     return { ok: false, error: 'invalid_theme_id' };
   }
@@ -66,12 +70,32 @@ function resolveThemeAssetPayloadUnsafe({ themeId, assetPath, rootDir, dlcOpts }
 
   let fileRoot;
   let declaredDigest = '';
-  let responsePath = relative;
+  const responsePath = relative;
+  let bytes = null;
   if (themeId === 'borealis') {
-    fileRoot = assertSafeDirectoryTree(rootDir || DEFAULT_ROOT_DIR, 'vendor/borealis/assets');
+    const dOpts = dlcOpts && typeof dlcOpts === 'object' ? dlcOpts : {};
+    const verified = readVerifiedThemePackFiles('borealis', {
+      dlcDir: dOpts.dlcDir,
+      userDataDir: dOpts.baseDir,
+      baseDir: dOpts.baseDir,
+      repoRoot: rootDir || DEFAULT_ROOT_DIR,
+      gitRepoDir: gitRepoDir || dOpts.gitRepoDir || '',
+      trustedEd25519Pubkeys: dOpts.trustedEd25519Pubkeys,
+      forceDevLocal: dOpts.forceDevLocal === true,
+    });
+    if (!verified || !verified.files) return { ok: false, error: 'asset_unavailable' };
+    const subPath = `assets/${relative}`;
+    const vBuf = verified.files.get(subPath);
+    if (!vBuf) return { ok: false, error: 'asset_unavailable' };
+    bytes = vBuf;
   } else {
-    const verified = verifyDlcPackage(themeId, dlcOpts && typeof dlcOpts === 'object' ? dlcOpts : {});
-    if (!verified?.ok || verified.manifest?.kind !== 'theme' || verified.manifest?.id !== themeId) {
+    const dOpts = dlcOpts && typeof dlcOpts === 'object' ? dlcOpts : {};
+    let verified = verifyDlcPackage(themeId, dOpts);
+    if (!verified?.ok) {
+      const pId = resolvePackIdFromThemeId(themeId);
+      if (pId && pId !== themeId) verified = verifyDlcPackage(pId, dOpts);
+    }
+    if (!verified?.ok || verified.manifest?.kind !== 'theme') {
       return { ok: false, error: 'theme_unverified' };
     }
     const files = verified.manifest?.integrity?.files;
@@ -82,11 +106,12 @@ function resolveThemeAssetPayloadUnsafe({ themeId, assetPath, rootDir, dlcOpts }
     declaredDigest = String(files[relative] || '').toLowerCase();
   }
 
-  let bytes;
-  try {
-    bytes = readRegularFile(fileRoot, relative);
-  } catch (error) {
-    return { ok: false, error: error?.message === 'asset_too_large' ? 'asset_too_large' : 'asset_unavailable' };
+  if (!bytes) {
+    try {
+      bytes = readRegularFile(fileRoot, relative);
+    } catch (error) {
+      return { ok: false, error: error?.message === 'asset_too_large' ? 'asset_too_large' : 'asset_unavailable' };
+    }
   }
   if (bytes.byteLength > MAX_ASSET_BYTES) return { ok: false, error: 'asset_too_large' };
   if (declaredDigest) {
@@ -146,6 +171,7 @@ export async function handleThemeAssetBinding(
     themeId: parsed.themeId,
     assetPath: parsed.assetPath,
     rootDir: rpc?.channelOrchestrator?._rootDir,
+    gitRepoDir: rpc?.channelOrchestrator?._gitRepoDir,
     dlcOpts: rpc?.channelOrchestrator?._deps?.dlcOpts,
   });
   if (!isTrusted() || entry?.session?.closed) return result;

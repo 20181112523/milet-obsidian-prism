@@ -98,7 +98,7 @@ final class PluginManifest {
         if let rawDef = raw["defaultConfig"]?.objectValue { for (k, v) in rawDef { if case .null = v { continue }; defaultConfig[k] = v } }
         var validators = CdpHelper.createDefaultValidators()
         if let rawVal = raw["validators"]?.objectValue { for (k, v) in rawVal { if case .null = v { continue }; validators[k] = v } }
-        let version = raw["version"]?.stringValue ?? "1.1.0-beta.5"
+        let version = raw["version"]?.stringValue ?? "1.1.0-beta.6"
         return PluginManifest(
             version: version,
             styleId: raw["styleId"]?.stringValue ?? "ag-prism-css",
@@ -404,7 +404,7 @@ enum CdpHelper {
     private static let enumSchemaSpecs: [(String, String, String)] = [
         ("borealisHomePreset", "terracotta", "terracotta,porcelain,lilac_mint,deep_night"),
     ("language","auto","L"),("lang","auto","L"),("palette","obsidian","host,obsidian,warm,claude"),("preAstraPalette","",",obsidian,warm,claude"),("themeOverride","auto","auto,dark,light"),("lightPreset","crystal","crystal,alabaster"),("darkAuraStyle","prism","prism,neon"),
-    ("motionLevel","ultra","off,subtle,standard,ultra"),("performanceMode","balanced","balanced,performance,quality,auto,eco"),("targetFps","180","60,120,180,native"),("telemetryModule","auto","A"),("telemetryQuotaMode","compact","compact,both"),
+    ("motionLevel","ultra","off,subtle,standard,ultra"),("performanceMode","balanced","balanced,performance,quality,auto,eco"),("targetFps","180","60,120,180,native"),("telemetryModule","auto","A"),("telemetryQuotaMode","compact","compact,both"),("telemetryVialMode","vial","vial,bar"),
     ("effortSliderModule","auto","A"),("effortMemory","on","O"),("periodicModelPicker","standard","standard,keyboard3d,off"),("thoughtTranslate","off","off,machine,ai"),("thoughtTrigger","preload","preload,expand"),
     ("homeLayout","studio","studio,classic,off"),("homeMode","studio","studio,classic,off"),("convRipple","off","off,subtle,medium,full"),("ripple","on","O"),("composer","on","O"),("placeholderStyle","studio","studio,host"),("promptStyle","studio","studio,host"),
     ("mascot","crab","crab,minis,quad,quad-minis,dual,off"),("logoInk","accent","accent,foreground"),("sidebar","on","O"),("sidebarNavFold","off","off,on"),("projectPartitions","off","O"),("scrollBottomMotion","smooth","smooth,instant"),

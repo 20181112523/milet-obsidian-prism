@@ -264,15 +264,21 @@ return imp(p,
 ps + '{$anone$!;$knone$!}@media (prefers-reduced-motion:reduce){' + rm + ' ' + Z + ',' + rm + ' $Eear::before{$anone$!;$knone$!}}'
 );
 }
+const DK_V = 'sh,cv,sf,wl,hi,hv,hf,pk,sa,i1,i2,i3,ac,as,sg,ss,am,ms,rt,sc,is,e1,e2,e3'.split(',');
+const DK_R = Object.fromEntries(DK_V.map((k) => [k, `var(--br-${k})`]));
+const defBr = (p) => DK_V.map((k) => `--br-${k}:${p[k]};`).join('');
 function mkDock(L, pr) {
-const p = pal(L, pr);
-const h = ':host,:host([data-theme]),:host([data-dark-tone]),:host([data-theme][data-dark-tone]),:host(:not([$L])[data-dark-tone])';
+const pD = pal(false, pr), pL = pal(true, pr), v = DK_R;
 const vs = '--font-sans:"Google Sans Flex","Google Sans","Inter","Noto Sans SC","PingFang SC","Microsoft YaHei UI",sans-serif$!;--font-mono:"Google Sans Code","JetBrains Mono","Cascadia Code",ui-monospace,SFMono-Regular,"PingFang SC","Microsoft YaHei UI","Noto Sans SC",monospace$!;'
-+ vars(p, 'shell:sh|canvas:cv|stage:wl|stage-inner:sf|stage-bar:sh|notice:sf|seam:$t|baseline:#80869638|tick:#80869647|tick-major:#80869685|cursor:i1|qpill:hv|qpill-hover:hf|signal-off:i3', '--swiss-')
-+ vars(p, 'surf:sf|surf-bd:$t|surf-in:wl|sep:#8086961c|trk:wl|trk-bd:$t|thmb:pk|thmb-bd:$t|thmb-sh:e1|seg-ink:i2', '--sw-')
-+ vars(p, 'rail-bg:sh|dock-bg:cv|dock-solid:cv|group-bg:sf|group-hover:hv|recessed:wl|recessed-focus:hi|mod-card-bg:sf|ink-primary:i1|ink-secondary:i2|ink-muted:i3|seg-active-bg:pk|seg-active-ink:i1|seg-active-shadow:e1|switch-track:hi|switch-track-on:i1|switch-thumb:sf|switch-thumb-on:cv|btn-primary-bg:i1|btn-primary-bg-hover:i2|btn-primary-border:$t|btn-primary-ink:sf|rail-active-bg:sa|rail-blade:i1|accent:ac|accent-soft:as|accent-edge:$t|ok:sg|ok-soft:ss|warn:am|warn-soft:ms|hairline:$t|hairline-strong:$t|sheen-opacity:0|prism-top-sheen:none|dock-blur:none|dock-shadow:e3|radius-group:16px|radius-control:10px');
-return imp(p,
-h + '{color-scheme:' + (L ? 'light' : 'dark') + '$!;' + vs + '}$Pdock{$b^cv;$f-webkit-backdrop-filter:none$!;$dborder-top-left-radius:20px$!;$s^e3}' +
++ vars(v, 'shell:sh|canvas:cv|stage:wl|stage-inner:sf|stage-bar:sh|notice:sf|seam:$t|baseline:#80869638|tick:#80869647|tick-major:#80869685|cursor:i1|qpill:hv|qpill-hover:hf|signal-off:i3', '--swiss-')
++ vars(v, 'surf:sf|surf-bd:$t|surf-in:wl|sep:#8086961c|trk:wl|trk-bd:$t|thmb:pk|thmb-bd:$t|thmb-sh:e1|seg-ink:i2', '--sw-')
++ vars(v, 'rail-bg:sh|dock-bg:cv|dock-solid:cv|group-bg:sf|group-hover:hv|recessed:wl|recessed-focus:hi|mod-card-bg:sf|ink-primary:i1|ink-secondary:i2|ink-muted:i3|seg-active-bg:pk|seg-active-ink:i1|seg-active-shadow:e1|switch-track:hi|switch-track-on:i1|switch-thumb:sf|switch-thumb-on:cv|btn-primary-bg:i1|btn-primary-bg-hover:i2|btn-primary-border:$t|btn-primary-ink:sf|rail-active-bg:sa|rail-blade:i1|accent:ac|accent-soft:as|accent-edge:$t|ok:sg|ok-soft:ss|warn:am|warn-soft:ms|hairline:$t|hairline-strong:$t|sheen-opacity:0|prism-top-sheen:none|dock-blur:none|dock-shadow:e3|radius-group:16px|radius-control:10px');
+return `:host,:host([data-dark-tone]){color-scheme:${L ? 'light' : 'dark'}!important;${defBr(L ? pL : pD)}${imp(v, vs)}}`
++ `:host([data-theme="dark"]),:host([data-theme="dark"][data-dark-tone]){color-scheme:dark!important;${defBr(pD)}}`
++ `:host([data-theme="light"]),:host([data-theme="light"][data-dark-tone]){color-scheme:light!important;${defBr(pL)}}`
++ imp(v,
+':host-context(html.ag-th-sw) :is($Pdock,$Dmain,$Dhead,$Drail,$Dsearch-wrap,$Dgroup,$Dcard,$Ddlc-node,.pd-theme-ext-slot,.btn-primary,.btn-subtle,.rail-btn,.head-btn){$knone$!}' +
+'$Pdock{$b^cv;$f-webkit-backdrop-filter:none$!;$dborder-top-left-radius:20px$!;$s^e3}' +
 '$Pdock::before,.rail-btn.$T::before,$Srail-needle-fly,$Dsubtab-btn.$T::after,$Sflip-line{$N}' +
 '$Dhead{$b^sh;$d$p12px 16px 10px$!}.head-btn{$r9px$!;$c^i2}$Dsearch-wrap{$h30px$!;$p0 10px$!;$d$z$b^sf;$s^is}' +
 '$Drail{$b^sh;$d$p12px 6px 10px$!}.rail-btn{$w36px$!;$h36px$!;$r11px$!;$m0 auto$!;$c^i2}:is(.head-btn,.rail-btn,$8>$Pfold-summary):hover{$b^hv;$c^i1}.rail-btn.$T,$9 .rail-btn.$T{$b^sa;$c^i1;$s^is}' +
@@ -283,7 +289,8 @@ h + '{color-scheme:' + (L ? 'light' : 'dark') + '$!;' + vs + '}$Pdock{$b^cv;$f-w
 '$Dsubtabs{$d$p8px 16px 4px$!;gap:4px$!}$Dsubtab-btn{$q$p6px 10px$!;$c^i2}$Dsubtab-btn.$T,$9 $Dsubtab-btn.$T{$b^pk;$c^i1;$s^e1}' +
 ':is(.seg-group,$Pseg,$Dsegment,$Dzoom-bar){$b^wl;$d$q$p3px$!;$n}:is(.seg-btn,$Pseg-btn,$Dseg-btn,$Dzoom-btn){$d$q}' +
 ':is(.seg-btn.$T,$Pseg-btn.$T,$Pseg-btn[data-active="1"],$Pseg-btn$Y,$Dseg-btn.$T,$Dzoom-val,$Sflip-thumb){$b^pk;$d$q$s^e1;$c^i1}' +
-':is($Pselect,$Pinput,$Dinput,$Dtextarea){background-color:^wl;$d$z$n$c^i1}:is(.btn-subtle,$Dbtn,$Pbtn-ghost,$Ddlc-node,.micro-badge,$Dbadge,$Dbadge-subtle,$Dbadge-key){$b^wl;$d$q$n$c^i1}' +
+':is($Pselect,$Pinput,$Dinput,$Dtextarea){background-color:^wl;$d$z$n$c^i1}:is(.btn-subtle,$Dbtn,$Pbtn-ghost,.micro-badge,$Dbadge,$Dbadge-subtle,$Dbadge-key){$b^wl;$d$q$n$c^i1}' +
+'$Ddlc-node{$b^wl;$d$r12px$!;$n$c^i1}.pd-theme-gallery $Ddlc-node{$b^sf;$d$r15px$!;$s^is;$c^i1}.pd-theme-gallery $Ddlc-node.$T.has-slot{$b^wl;$y$n}' +
 ':is(.btn-primary,$Dbtn-primary,$Pbtn-accent){$b^i1;$c^sf;$d$q$n}:is($Pswitch,$Dswitch){$d$n$q}:is($Sspecimen,$Stype-plate,.wp-current-strip$Sviewfinder){$b^wl;$d$y$n}$Sspec-ide{$b^sf;$d$z$s^e1}' +
 '$Sspec-side,$Sspec-comp,$Sspec-user,$Sstatus-bar,$Dfooter-note,$Dfooter-quiet,$Pquiet-strip,$Dmod-dlc-tree{$d}.wp-strip-meta$Svf-hud,$9 .wp-strip-meta$Svf-hud,:host([$L][data-dark-tone="host"]) .wp-strip-meta$Svf-hud{left:8px$!;right:8px$!;bottom:8px$!;$d$z$b^sf;$f$s^e1}.rail-tooltip{$b^sf;$d$z$s^e2;$c^i1}$Dmodal-backdrop{$b^sc;$f}'
 );

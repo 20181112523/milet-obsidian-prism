@@ -51,6 +51,7 @@ const SLOT_CSS=exp('@keyframes ag-br-dts-in{from{$O0;$Ttranslate3d(0,4px,0)}to{$
   +'$Dat{$W44px;$P0;$R5px 12px 12px 5px;$Ci2);align-items:center;justify-content:center;$G1px}&[data-audio="on"] $Dat{$R5px 999px 999px 5px}$Dat:hover{$Ci1)}&[data-audio="on"] $Dat:hover{$O.92}$Dat:active{$Tscale(.92);$R10px}'
   +'$Dpl:active,$Dsw:active,$Dmb:active,$Dac:active,$Dat:active{transition-duration:75ms}'
   +'$Dal{$F580 9.5px/1 inherit}$Dic{$W16px;$H16px;justify-content:center}$Dtx{flex:1;$G1.5px}$Dtt{$F580 11.5px/1.2 inherit}$Dsb1{$F460 10px/1.15 inherit;$Ci2)}$Dac$A $Dsb1{$Csai);$O.82}}'
+  +'.pd-theme-ext-slot[data-theme-slot-id] .ag-br-dts{$G5px;$Dst{$R11px 11px 5px 5px;$Snone}$Dsu{$Snone}$Dct{$R5px 5px 11px 11px;$Snone}}'
   +'.ag-br-dts[data-motion="off"],.ag-br-dts[data-motion="off"] $Dan{$M}'
   +'@media (prefers-reduced-motion:reduce){:host-context(html:not([data-ag-cs-ignore-rm="1"]):not([data-ag-borealis-motion="full"]):not([data-ag-borealis-motion="standard"]):not([data-ag-borealis-motion="ultra"]):not([data-ag-cs-motion="standard"]):not([data-ag-cs-motion="ultra"])) .ag-br-dts,:host-context(html:not([data-ag-cs-ignore-rm="1"]):not([data-ag-borealis-motion="full"]):not([data-ag-borealis-motion="standard"]):not([data-ag-borealis-motion="ultra"]):not([data-ag-cs-motion="standard"]):not([data-ag-cs-motion="ultra"])) .ag-br-dts $Dan,html:not([data-ag-cs-ignore-rm="1"]):not([data-ag-borealis-motion="full"]):not([data-ag-borealis-motion="standard"]):not([data-ag-borealis-motion="ultra"]):not([data-ag-cs-motion="standard"]):not([data-ag-cs-motion="ultra"]) .ag-br-dts,html:not([data-ag-cs-ignore-rm="1"]):not([data-ag-borealis-motion="full"]):not([data-ag-borealis-motion="standard"]):not([data-ag-borealis-motion="ultra"]):not([data-ag-cs-motion="standard"]):not([data-ag-cs-motion="ultra"]) .ag-br-dts $Dan{$M}}');
 
@@ -242,4 +243,5 @@ if(typeof globalThis!=='undefined'&&globalThis&&globalThis!==root){
   globalThis.__agPrismThemeDockSlots.borealis=slotApi;
 }
 mods.dockThemesSlot=slotApi;
+emitEv('ag-prism-theme-slot-ready',{themeId:'borealis'});
 })(typeof window!=='undefined'?window:globalThis);

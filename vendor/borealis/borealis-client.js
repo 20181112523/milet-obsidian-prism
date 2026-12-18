@@ -10,7 +10,7 @@ const PR_KEY = 'ag_br_preset_v1';
 const Z_HOME = 1, Z_SB = 2, Z_CV = 4, Z_CP = 8, Z_OV = 16, Z_ST = 32, Z_PL = 64, Z_ALL = 127;
 let status = 'idle', destroyed = false, config = null, preset = 'terracotta', polarity = 'dark';
 let motionTier = 'ultra', motionOff = false, suspended = false, supUntil = 0, animUntil = 0, polLock = null, pendingPreset = null, pendingTimer = 0;
-let rTimer = 0, pMask = 0, pScope, fPend = false, fFace = null, fLoad = false, fDone = false, hadBind = false, missBind = 0, wdTimer = 0, tfTimer = 0, tfHook = false;
+let rTimer = 0, pMask = 0, pScope, fPend = false, fFace = null, fLoad = false, fDone = false, hadBind = false, missBind = 0, wdTimer = 0, tfTimer = 0, tfHook = false, thSwTimer = 0;
 const rafs = new Set(), obs = new Set(), lsns = [], fScopes = new Set(), rt = { fullScans: 0, zonedScans: 0, fastFlushes: 0 };
 const tfOrig = new WeakMap(), tfApplied = new WeakMap(), tfSet = new Set(), tfNudging = new WeakSet(), tfNudges = new Set();
 let actionOrb = null, modelPicker = null, quickSettings = null, sessionMasthead = null, workspaceFx = null, homeStage = null;
@@ -82,6 +82,20 @@ for (const c of [homeStage, prismCompat, iconKit, iconsStatus, accountHero, conv
 syncLiving(doc);
 }
 const emitVtEv = (doc, n) => emitEv(doc, n);
+function pulseThSw(doc) {
+if (destroyed || vtInFlight || !doc) return;
+const h = de(doc);
+if (!h?.classList || (h.classList.contains('ag-th-sw') && !thSwTimer)) return;
+ct(thSwTimer); thSwTimer = 0;
+try { h.classList.add('ag-th-sw'); } catch { return; }
+const clear = () => { thSwTimer = 0; if (!vtInFlight) try { de(doc)?.classList?.remove?.('ag-th-sw'); } catch {} };
+if (isF(root.setTimeout)) {
+thSwTimer = root.setTimeout(clear, 64);
+try { thSwTimer?.unref?.(); } catch {}
+} else {
+clear();
+}
+}
 function anchorReveal(origin, applyFn) {
 const doc = root.document, h = de(doc);
 let applied = false;
@@ -491,12 +505,17 @@ if (motionTier !== prevTier) emitMotionEv(doc, motionTier);
   continue;
 }
 if (mt.attributeName === 'data-has-browser-hole') { mk |= Z_HOME; continue; }
+if (mt.attributeName === 'class' && getPol(doc, config) === polarity) continue;
+if ((mt.attributeName === 'data-ag-cs-theme-override' || mt.attributeName === 'data-ag-cs-theme') && polLock && now() >= supUntil) {
+const hv = ga(de(doc), mt.attributeName);
+if ((hv === 'light' || hv === 'dark') && hv !== polLock.pol) polLock = null;
+}
 mk |= Z_PL; sc = null; continue;
 }
 if (t === doc.body) {
 if (mt.type === 'attributes') {
 if (mt.attributeName === 'data-has-browser-hole' || mt.attributeName === 'data-has-drawer-browser-hole') mk |= Z_HOME;
-else if (mt.attributeName === 'data-agy-theme' || mt.attributeName === 'class') { mk |= Z_PL; sc = null; }
+else if ((mt.attributeName === 'data-agy-theme' || mt.attributeName === 'class') && getPol(doc, config) !== polarity) { mk |= Z_PL; sc = null; }
 continue;
 }
 const ns = adds?.length ? adds : rems;
@@ -550,7 +569,17 @@ if (adds?.length && (z & (Z_OV | Z_SB))) schedFast(doc, t);
 addSc(t);
 mk |= z;
 }
-if (mk) schedScan(doc, mk, sc || null);
+if (mk) {
+if ((mk & Z_PL) && getPol(doc, config) !== polarity) {
+ct(rTimer); rTimer = 0;
+const m = (pMask || 0) | Z_ALL;
+pMask = 0; pScope = undefined;
+pulseThSw(doc);
+scan(doc, m, null);
+return;
+}
+schedScan(doc, mk, sc || null);
+}
 });
 try {
 o.observe(de(doc), { attributes: true, attributeFilter: ['data-ag-cs-theme', 'data-ag-cs-theme-override', 'data-ag-cs-win-blur', 'data-ag-borealis-motion', 'data-ag-cs-motion', 'data-ag-cs-perf-mode', 'data-agy-theme', 'data-has-browser-hole', 'class'] });
@@ -588,7 +617,7 @@ wdTimer?.unref?.();
 function sync(cfg = {}) {
 if (destroyed) return { ok: false, status: 'destroyed' };
 const doc = root.document, h = de(doc);
-if (polLock && (now() >= polLock.until || (cfg.themeOverride && cfg.themeOverride === polLock.pol))) polLock = null;
+if (polLock && (now() >= polLock.until || (cfg.themeOverride && (cfg.themeOverride === polLock.pol || (now() >= supUntil && (cfg.themeOverride === 'light' || cfg.themeOverride === 'dark')))))) polLock = null;
 const initPol = getPol(doc, cfg);
 let pr = PRESETS.has(cfg.borealisHomePreset) ? cfg.borealisHomePreset : (readPr() || preset || (initPol === 'dark' ? 'deep_night' : 'terracotta'));
 if (polLock && now() < polLock.until && polLock.preset && cfg.themeOverride && cfg.themeOverride !== polLock.pol) pr = polLock.preset;
@@ -602,7 +631,9 @@ let st = doc.getElementById?.('ag-prism-theme-pack-css');
 if (!st) { st = doc.createElement('style'); st.id = 'ag-prism-theme-pack-css'; sa(st, 'data-ag-prism-theme-pack-owned', '1'); (doc.head || h).appendChild(st); }
 const css = typeof cfg.cssText === 'string' ? cfg.cssText : (typeof root.__agPrismBorealisCss === 'string' ? root.__agPrismBorealisCss : st.textContent);
 if (typeof css === 'string') st.textContent = css;
+const prevPol = polarity;
 polarity = getPol(doc, config);
+if (!firstMount && polarity !== prevPol) pulseThSw(doc);
 sa(h, 'data-ag-theme-id', 'borealis'); sa(h, 'data-ag-borealis-preset', pr);
 sa(h, 'data-ag-borealis-polarity', polarity); sa(h, 'data-ag-borealis-motion', motionTier);
 if (!firstMount && motionTier !== prevTier) emitMotionEv(doc, motionTier);
@@ -626,7 +657,7 @@ ambientStage: ambientStage?.getState?.() || null, celebrateFx: celebrateFx?.getS
 function destroy() {
 if (destroyed) return;
 destroyed = true; status = 'destroyed'; dbgRun = null; lastRun = false;
-ct(rTimer); rTimer = 0; ct(pendingTimer); pendingTimer = 0; ct(vtSafetyTimer); vtSafetyTimer = 0; vtInFlight = false;
+ct(rTimer); rTimer = 0; ct(pendingTimer); pendingTimer = 0; ct(vtSafetyTimer); vtSafetyTimer = 0; ct(thSwTimer); thSwTimer = 0; vtInFlight = false;
 ct(tfTimer); tfTimer = 0; restoreTermFonts(); tfHook = false;
 pendingPreset = null; polLock = null;
 if (wdTimer) { root.clearInterval?.(wdTimer); wdTimer = 0; }

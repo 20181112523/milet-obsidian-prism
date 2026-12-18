@@ -29,7 +29,7 @@ to{opacity:1;transform:scale(1) rotate(0deg)}
 ::view-transition-old(root){z-index:1}
 ::view-transition-new(root){z-index:2147483646;animation:ag-br-vt-reveal .46s cubic-bezier(.22,1,.36,1) both}
 html[data-ag-theme-id="borealis"].ag-th-sw:not(#_):not(#_):not(#_){
-body,.agy-shell,.agy-inset-shell,.agy-sheet,.surface-composer,.surface-composer-card,.ag-br-qs-card,.ag-br-mp-portal,[data-testid="pane-titlebar"],[data-testid="conversation-view"],[data-testid="sidebar-split"],[data-testid="agent-input-box"]{transition-duration:.001ms!important;animation-duration:.001ms!important;view-transition-name:none!important}
+body,.agy-shell,.agy-inset-shell,.agy-sheet,.surface-composer,.surface-composer-card,.ag-br-qs-card,.ag-br-mp-portal,[data-testid="pane-titlebar"],[data-testid="conversation-view"],[data-testid="sidebar-split"],[data-testid="sidebar-split"]>div:first-child,[data-testid="project-header"],.ag-prism-part-proj-btn,[data-testid="settings-button"],[data-testid="open-settings-button"],[data-testid="model-selector-trigger"],[data-testid="agent-input-box"]{transition-duration:.001ms!important;animation-duration:.001ms!important;view-transition-name:none!important}
 }
 
 html[data-ag-theme-id="borealis"]:not(#_):not(#_){

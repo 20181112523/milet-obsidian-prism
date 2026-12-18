@@ -10,6 +10,7 @@ const { minifySingleSource } = require('../compiler/js-string-pool.cjs');
 const { computeHash, getFileSig, serializeJsonForEval, sha256Text } = require('../utils/fs-safe.cjs');
 const { CHANNEL_MAIN_FRAME_HOST_GUARD } = require('./host-guard.cjs');
 const { tagChannelExpressionHash } = require('./channel-spec.cjs');
+const { readVerifiedThemePackFiles } = require('./theme-pack-reader.cjs');
 
 const DEFAULT_ROOT_DIR = path.resolve(__dirname, '..', '..');
 const BOREALIS_FILES = Object.freeze([
@@ -392,6 +393,42 @@ function setMemCache(key, value) {
   if (MEM_CACHE.size > MAX_MEM_CACHE_ENTRIES) MEM_CACHE.delete(MEM_CACHE.keys().next().value);
 }
 
+function resolveBorealisVerifiedEntries(options, fallbackRootDir) {
+  const effectiveRoot = options.rootDir || fallbackRootDir;
+  const dlcDir = resolveDefaultDlcDir(options);
+  const verified = readVerifiedThemePackFiles('borealis', {
+    dlcDir,
+    userDataDir: options.baseDir,
+    baseDir: options.baseDir,
+    repoRoot: options.repoRoot || effectiveRoot,
+    gitRepoDir: options.gitRepoDir || '',
+    trustedEd25519Pubkeys: options.trustedEd25519Pubkeys,
+    forceDevLocal: options.forceDevLocal === true,
+  });
+  if (!verified || !verified.files || !verified.files.size) return null;
+  const entries = [];
+  for (const rel of BOREALIS_FILES) {
+    const subRel = rel.replace(/^vendor\/borealis\//, '');
+    const verifiedBuf = verified.files.get(subRel);
+    if (verifiedBuf) {
+      entries.push({
+        rel,
+        fullPath: path.join(verified.installDir, ...subRel.split('/')),
+        buf: verifiedBuf,
+      });
+      continue;
+    }
+    if (rel === 'vendor/borealis/borealis-asset-bridge.js') {
+      const bridgePath = path.join(effectiveRoot, 'vendor', 'borealis', 'borealis-asset-bridge.js');
+      if (!fs.existsSync(bridgePath) || fs.lstatSync(bridgePath).isSymbolicLink()) return null;
+      entries.push({ rel, fullPath: bridgePath, buf: null });
+      continue;
+    }
+    return null;
+  }
+  return entries;
+}
+
 function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null, bundleCache = null } = {}) {
   const resolveInputConfig = (config) =>
     config && typeof config === 'object' ? config : typeof readConfig === 'function' ? readConfig() : DEFAULT_CONFIG;
@@ -409,8 +446,8 @@ function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
       let extraTag = '';
       let external = null;
       if (themeId === 'borealis') {
-        const files = BOREALIS_FILES.map((rel) => ({ rel, fullPath: path.join(options.rootDir || rootDir, ...rel.split('/')) }));
-        if (files.some((file) => !fs.existsSync(file.fullPath) || fs.lstatSync(file.fullPath).isSymbolicLink())) return '';
+        const files = resolveBorealisVerifiedEntries(options, rootDir);
+        if (!files) return '';
         fileEntries = files;
       } else {
         external = options.externalTheme
@@ -429,7 +466,7 @@ function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
           const engineParts = [];
           const restParts = [];
           for (const file of fileEntries) {
-            const src = fs.readFileSync(file.fullPath, 'utf8');
+            const src = Buffer.isBuffer(file.buf) ? file.buf.toString('utf8') : fs.readFileSync(file.fullPath, 'utf8');
             if (file.rel.endsWith('.css')) cssParts.push(minifyCss(src));
             else if (isPrebuiltEngineFile(file.rel)) engineParts.push(src.trim().replace(/;?\s*$/, ';'));
             else if (file.rel === 'vendor/borealis/borealis-asset-bridge.js') bridgeParts.push(minifySingleSource(src, { allowMemberProps: false }));

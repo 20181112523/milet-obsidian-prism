@@ -21,7 +21,7 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_){
 --lv-part-b:color-mix(in srgb,var(--b-ai) 52%,var(--4));
 --lv-stamp-bg:#1d352b;--lv-stamp-ink:#5ce0a0;--lv-stamp-ring:#5ce0a066;
 }
-html[data-ag-theme-id="borealis"]:not([data-ag-borealis-polarity="dark"]):is([data-ag-borealis-polarity="light"],[data-ag-cs-theme="light"],.theme-light):not(#_):not(#_){
+html[data-ag-theme-id="borealis"]:not([data-ag-borealis-polarity="dark"],[data-ag-cs-theme="dark"],[data-ag-cs-theme-override="dark"]):is([data-ag-borealis-polarity="light"],[data-ag-cs-theme="light"],.theme-light):not(#_):not(#_){
 --lv-spine:#1f1e1c1c;--lv-spine-hot:#2563eb85;--lv-sub:#1f1e1c13;--lv-sub-hot:#2563eb6b;
 --lv-cobalt:#2563eb;
 --lv-l3-bg:color-mix(in srgb,var(--4) 64%,var(--6));
