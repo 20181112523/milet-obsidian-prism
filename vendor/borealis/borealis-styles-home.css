@@ -100,10 +100,10 @@ position:absolute;left:50%;bottom:-16px;z-index:20;display:inline-flex;align-ite
 &:active{transform:translate3d(calc(-50% + var(--mag-x,0px)),var(--mag-y,0px),0) scale(.94);transition-duration:75ms}
 }
 .ag-br-home-subtitle-wrap{
-position:absolute;left:50%;bottom:var(--ag-br-sub-bottom,clamp(284px,32vh,324px));transform:translate3d(-50%,0,0);z-index:10;height:22px;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none;opacity:1;transition:opacity .22s var(--he),transform .28s var(--he);&[data-idle="true"]{opacity:0;transform:translate3d(-50%,5px,0)}
+position:absolute;left:50%;bottom:var(--ag-br-sub-bottom,clamp(284px,32vh,324px));transform:translate3d(-50%,0,0);z-index:10;height:26px;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none;opacity:1;transition:opacity .22s var(--he),transform .28s var(--he);&[data-idle="true"]{opacity:0;transform:translate3d(-50%,5px,0)}
 }
 .ag-br-home-subtitle{
-margin:0;font-family:var(--hf);font-size:13px;font-weight:500;letter-spacing:-.005em;color:var(--h2);white-space:nowrap;opacity:1;transform:translate3d(0,0,0);transition:opacity .18s ease,transform .26s var(--hsp);&[data-swapping="true"]{opacity:0;transform:translate3d(0,8px,0)}
+margin:0;font-family:var(--hf);font-size:13px;line-height:1.45;font-weight:500;letter-spacing:-.005em;color:var(--h2);white-space:nowrap;opacity:1;transform:translate3d(0,0,0);transition:opacity .18s ease,transform .26s var(--hsp);&[data-swapping="true"]{opacity:0;transform:translate3d(0,8px,0)}
 }
 .ag-br-clock{
 position:absolute;left:18px;top:14px;z-index:12;width:82px;height:82px;border:0;outline:0;background:0 0;padding:0;cursor:pointer;pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;transform:translate3d(var(--ag-br-clock-x,0px),0,0) scale(1);transition:transform .24s var(--hsp),opacity .24s ease;&:hover{transform:translate3d(var(--ag-br-clock-x,0px),-2px,0) scale(1.06);& .ag-br-clock-svg{transform:rotate(12deg)}
@@ -151,7 +151,7 @@ width:6px;height:6px;border-radius:999px;background:var(--h-sa);flex:none;animat
 .hv4-roll-num{
 display:inline-flex;align-items:baseline;font-variant-numeric:tabular-nums}
 .hv4-roll-slot{
-position:relative;display:inline-block;overflow:hidden;vertical-align:bottom;line-height:1.12}
+position:relative;display:inline-block;overflow:hidden;vertical-align:bottom;line-height:1.3}
 .hv4-roll-out{
 position:absolute;left:0;top:0;display:inline-block;animation:ag-br-roll-out-up .31s var(--he) forwards}
 .hv4-roll-in{

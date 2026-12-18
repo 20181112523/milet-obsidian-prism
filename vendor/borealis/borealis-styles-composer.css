@@ -265,7 +265,7 @@ position:absolute;left:8px;right:8px;top:0;height:32px;border-radius:12px;backgr
 .ag-br-orch-mercury{
 left:0;right:0}
 .ag-br-mp-row{
-position:relative;z-index:1;width:100%;height:32px;padding:0 10px;border:0;border-radius:12px;background:0 0;color:var(--b-i2);font:520 13px/1 var(--b-fn);display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;text-align:left;transition:background-color .15s var(--b-eo),color .15s var(--b-eo),transform .34s var(--b-sp);&:active{transform:scale(.985);transition-duration:75ms}
+position:relative;z-index:1;width:100%;height:32px;padding:0 10px;border:0;border-radius:12px;background:0 0;color:var(--b-i2);font:520 13px/1.4 var(--b-fn);display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;text-align:left;transition:background-color .15s var(--b-eo),color .15s var(--b-eo),transform .34s var(--b-sp);&:active{transform:scale(.985);transition-duration:75ms}
 &:hover .ag-br-mp-icon{color:var(--b-i1);opacity:.94}
 &:hover:not([aria-selected="true"]){background-color:var(--cmrh);color:var(--b-i1)}
 &[aria-selected="true"]{color:var(--b-i1);background:0 0;.ag-br-mp-icon{color:var(--b-i1);opacity:1}

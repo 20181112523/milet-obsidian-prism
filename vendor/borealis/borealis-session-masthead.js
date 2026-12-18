@@ -255,6 +255,27 @@ diff: dfCnt, aSw,
 empty: !cv.querySelector?.('[data-testid="user-input-step"], [data-testid="planner-response-text"], [data-testid="agent-response"]'),
 };
 }
+function clearSpacer(el) {
+if (!el) return;
+if (el.style?.minHeight && /(?:cqh|px)/i.test(el.style.minHeight)) el.style.minHeight = '';
+if (typeof el.getAnimations === 'function') {
+for (const an of el.getAnimations()) { try { if (an?.effect?.getKeyframes?.().some((k) => k && 'minHeight' in k)) an.cancel(); } catch {} }
+}
+}
+function pruneStaleSpacers(vp) {
+const list = vp?.querySelector?.('.gap-y-3');
+if (!list || !list.children?.length) return;
+const turns = [];
+for (let i = 0; i < list.children.length; i += 1) {
+const ch = list.children[i];
+if (ch && ch.tagName === 'DIV' && ch.classList?.contains?.('flex') && ch.classList?.contains?.('items-start')) turns.push(ch);
+}
+for (let i = 0; i < turns.length; i += 1) {
+const t = turns[i], pm = t.querySelector?.('[data-testid="pending-user-messages"]');
+if ((i < turns.length - 1 && !t.querySelector?.('[data-turn-content="latest"]')) || pm) clearSpacer(t);
+if (pm && pm.children?.length > 1) for (let j = 0; j < pm.children.length - 1; j += 1) clearSpacer(pm.children[j]);
+}
+}
 function unView(cv) { const r = vs.get(cv); if (!r) return; rm(r.el); rm(r.sDk); vs.delete(cv); }
 function syncMh(cvsA) {
 const cvs = cvsA || (doc.querySelector?.('.agy-home') ? [] : Array.from(doc.querySelectorAll?.('[data-testid="conversation-view"]') || []));
@@ -264,6 +285,7 @@ if (cvs.length === 0) { clrClk(); return; }
 const multi = cvs.length > 1, pl = [];
 for (let i = 0; i < cvs.length; i += 1) {
 const cv = cvs[i], vp = cv.querySelector?.('[data-testid="autoscroll-viewport"]');
+if (vp) pruneStaleSpacers(vp);
 const inn = (vp && Array.from(vp.children || []).find((c) => c.tagName === 'DIV')) || vp;
 if (inn) pl.push([cv, inn, readMeta(cv, multi)]);
 }

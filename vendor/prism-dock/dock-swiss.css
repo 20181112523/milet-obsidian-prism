@@ -129,7 +129,7 @@
 .prism-dock { background:var(--swiss-canvas); border-top-left-radius:10px; }
 .prism-dock::before { right:0; height:1.5px; z-index:20; }
 .dock-head { background:var(--swiss-shell); grid-template-rows:34px 30px; gap:6px; padding:10px 16px 9px; border-bottom:1px solid var(--swiss-seam); }
-.dock-title { font-size:18px; font-weight:600; letter-spacing:0.015em; line-height:1.25; color:var(--ink-primary); }
+.dock-title { font-size:18px; font-weight:600; letter-spacing:0.015em; line-height:1.38; color:var(--ink-primary); }
 .head-btn { width:26px; height:26px; border-radius:5px; color:var(--ink-muted); transition:background-color var(--sw-df) ease,color var(--sw-df) ease,transform var(--sw-df) var(--sw-esm); }
 .head-btn:hover { background:var(--swiss-qpill-hover); color:var(--ink-primary); }
 .head-btn.is-active { background:transparent; box-shadow:none; color:var(--ink-primary); }
