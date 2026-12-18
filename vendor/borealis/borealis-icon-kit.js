@@ -108,7 +108,7 @@ const mBrands = new Map(), mIcons = new Map(), mNavs = new Set(), hidSvgs = new 
 const getKit = () => root.__agPrismBorealisKitEngine || null;
 const canMicro = () => isFn(root.DOMParser) && isFn(doc?.importNode);
 const isExcludedHost = (h) => !h || !!h.hidden || !!cl(h, EXCLUDED_HOST_SEL);
-const markWrap = (h, w) => { for (let x = w?.parentElement; x && x !== h; x = x.parentElement) sa(x, ICON_WRAP, '1'); };
+const markWrap = (h, w) => { for (let x = w?.parentElement; x && x !== h; x = x.parentElement) if (!String(x.textContent || '').trim()) sa(x, ICON_WRAP, '1'); };
 const mkWrap = (cls, sz, kid) => {
 const w = doc.createElement('span'); w.className = cls; sa(w, OWNED, '1'); sa(w, 'aria-hidden', 'true');
 if (sz && w.style) { w.style.width = `${sz}px`; w.style.height = `${sz}px`; }
@@ -192,6 +192,7 @@ markWrap(host, wrap);
 mIcons.set(host, { wrap, specKey, mode, childCount: chN(host), origSvg: first || null, parent: host.parentElement, isProj: key === 'folder-arrow', lbl });
 };
 const syncModelChevron = (scope) => {
+ok(() => mods.syncModelTriggerIcons?.());
 for (const trig of queryScope(scope, T('model-selector-trigger'))) {
 if (!trig) continue;
 const cur = mIcons.get(trig), cLen = chN(trig);

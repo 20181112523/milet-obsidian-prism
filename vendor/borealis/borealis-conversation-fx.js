@@ -519,7 +519,24 @@ if (r.st !== st || r.arc !== wantArc) { setTodoContent(r, st, vis); r.st = st; }
 if (kl(it) !== r.hk || it.firstChild !== r.w) { hideNat(it); top1(it, r.w); r.hk = kl(it); }
 }
 }
-function stampSvg(v) {
+function modelKindOf(mn) {
+const s = String(mn || '');
+if (mods.modelFiber?.classifyModelMeta) return mods.modelFiber.classifyModelMeta(s, /orchestrator|\u7f16\u6392/i.test(s))?.icon || 'gemini';
+const l = s.toLowerCase();
+if (l.includes('orchestrator') || s.includes('\u7f16\u6392')) return 'orch';
+if (/claude|anthropic|opus|sonnet|haiku/.test(l)) return 'claude';
+if (/gpt|codex|openai/.test(l)) return 'gpt';
+return 'gemini';
+}
+function stampSvg(v, mn) {
+if (v !== 'files') {
+const fam = modelKindOf(mn);
+const s = typeof mods.mkModelIcon === 'function'
+? mods.mkModelIcon(doc, fam, 'ag-br-comp-model-svg', 14)
+: ap(sn(doc, 'svg', { class: 'ag-br-comp-model-svg ag-br-mp-gem', width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true', 'data-gem-family': fam }),
+sn(doc, 'path', { d: 'M12 1.8C13.2 7.3 16.7 10.8 22.2 12C16.7 13.2 13.2 16.7 12 22.2C10.8 16.7 7.3 13.2 1.8 12C7.3 10.8 10.8 7.3 12 1.8Z', fill: 'currentColor' }));
+tagKit(s); return s;
+}
 const s = sn(doc, 'svg', { class: 'ag-br-comp-stamp-svg', width: '15', height: '15', viewBox: '0 0 100 100', 'aria-hidden': 'true' });
 const ke = root.__agPrismBorealisKitEngine;
 let d = '';
@@ -527,9 +544,7 @@ if (ke && typeof ke.getStaticShapePathD === 'function') try { d = ke.getStaticSh
 const fd = d || 'M50 6C68 6 72 28 50 50 72 28 94 32 94 50 94 68 72 72 50 50 72 72 68 94 50 94 32 94 28 72 50 50 28 72 6 68 6 50 6 32 28 28 50 50 28 28 32 6 50 6Z';
 const ba = { class: 'ag-br-comp-stamp-bg', d: fd };
 if (ke && d) ba.transform = 'translate(4 4)';
-ap(s, sn(doc, 'path', ba));
-if (v === 'files') ap(s, sn(doc, 'path', { class: 'ag-br-comp-stamp-check', d: 'M32 52L45 64L70 37', fill: 'none', 'stroke-width': '10', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-else ap(s, sn(doc, 'path', { class: 'ag-br-comp-stamp-star', d: 'M50 20C50 42 58 50 80 50 58 50 50 58 50 80 50 58 42 50 20 50 42 50 50 42 50 20Z' }), sn(doc, 'path', { class: 'ag-br-comp-stamp-glint', d: 'M50 20C50 42 58 50 80 50 58 50 50 58 50 80Z' }), sn(doc, 'circle', { class: 'ag-br-comp-stamp-core', cx: '50', cy: '50', r: '6.5' }));
+ap(s, sn(doc, 'path', ba), sn(doc, 'path', { class: 'ag-br-comp-stamp-check', d: 'M32 52L45 64L70 37', fill: 'none', 'stroke-width': '10', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
 tagKit(s); return s;
 }
 const readDf = (dc) => {
@@ -605,7 +620,7 @@ if (ex) rm(ex.bg);
 const bg = mk(doc, isF ? 'button' : 'div', 'ag-br-completion-badge', { [OW]: '1', 'data-testid': 'borealis-completion-badge', 'data-variant': inf.v });
 if (isF) bg.type = 'button';
 const st = mk(doc, 'span', 'ag-br-comp-stamp', { 'aria-hidden': 'true' }), mt = mk(doc, 'span', 'ag-br-comp-meta');
-ap(bg, ap(st, stampSvg(inf.v)), mt);
+ap(bg, ap(st, stampSvg(inf.v, inf.mn)), mt);
 if (isF) {
 mt.textContent = inf.el ? `${inf.el} \u00b7 ${inf.fc} \u6587\u4ef6` : `${inf.fc} \u6587\u4ef6\u53d8\u66f4`;
 if (inf.add || inf.del) ap(bg, ap(mk(doc, 'span', 'ag-br-comp-diff'), mk(doc, 'span', 'is-add', null, `+${inf.add}`), mk(doc, 'span', 'is-del', null, `-${inf.del}`)));

@@ -19,45 +19,27 @@ if (text != null) el.textContent = text;
 return setA(el, attrs);
 }
 const sv = (doc, tag, attrs) => setA(doc.createElementNS(SVG_NS, tag), attrs);
-const GEM_STAR = 'M12 1.8C13.3 7.4 16.6 10.7 22.2 12C16.6 13.3 13.3 16.6 12 22.2C10.7 16.6 7.4 13.3 1.8 12C7.4 10.7 10.7 7.4 12 1.8Z';
-const GEM_FACET = 'M12 5.6C12.7 8.9 15.1 11.3 18.4 12C15.1 12.7 12.7 15.1 12 18.4C11.3 15.1 8.9 12.7 5.6 12C8.9 11.3 11.3 8.9 12 5.6Z';
-const CLAUDE_RAYS = 'M12 2.4V21.6M2.4 12H21.6M5.2 5.2L18.8 18.8M18.8 5.2L5.2 18.8';
-const ORCH_S1 = 'M9.8 2.2C10.9 6.6 13.4 9.1 17.8 10.4C13.4 11.7 10.9 14.2 9.8 18.6C8.7 14.2 6.2 11.7 1.8 10.4C6.2 9.1 8.7 6.6 9.8 2.2Z';
-const ORCH_S2 = 'M17.6 12.8C18.2 15.3 19.7 16.8 22.2 17.4C19.7 18 18.2 19.5 17.6 22C17 19.5 15.5 18 13 17.4C15.5 16.8 17 15.3 17.6 12.8Z';
-const GPT_ARCS = ['M12 6.2A5.8 5.8 0 0 1 17.5 13.8', 'M16.4 16.4A5.8 5.8 0 0 1 6.8 14.2', 'M7.4 7.8A5.8 5.8 0 0 1 15.8 7.4'];
-const GEM_STOPS = {
-gemini_light: ['#2563EB', '#7C3AED'], gemini_dark: ['#60A5FA', '#A78BFA'],
-claude: ['#D97757', '#F59E0B'], gpt: ['#0D9488', '#34D399'], orch: ['#38BDF8', '#8B5CF6'],
-};
-let gemSeq = 0;
-const readPol = (doc) => {
-const h = doc?.documentElement;
-const p = ga(h, 'data-ag-borealis-polarity') || ga(h, 'data-ag-cs-theme');
-if (p === 'light' || p === 'dark') return p;
-return /\btheme-light\b/.test(String(h?.className || '')) ? 'light' : 'dark';
-};
-function mkIcon(doc, kind, cls) {
+const GEM_STAR = 'M12 1.8C13.2 7.3 16.7 10.8 22.2 12C16.7 13.2 13.2 16.7 12 22.2C10.8 16.7 7.3 13.2 1.8 12C7.3 10.8 10.8 7.3 12 1.8Z';
+const CLAUDE_BURST = 'M11.28 9.74L10.36 1.99A0.94 0.94 0 0 1 12.23 1.86L12.4 9.67ZM12.74 9.75L15.84 4.26A0.84 0.84 0 0 1 17.27 5.15L13.69 10.35ZM13.92 10.62L20.83 7.44A0.92 0.92 0 0 1 21.52 9.14L14.34 11.66ZM14.37 12.01L20.64 13.29A0.84 0.84 0 0 1 20.24 14.92L14.1 13.1ZM13.91 13.4L19.21 19.13A0.94 0.94 0 0 1 17.77 20.34L13.05 14.12ZM12.72 14.26L13.44 20.52A0.84 0.84 0 0 1 11.76 20.64L11.6 14.33ZM11.26 14.25L7.53 20.88A0.92 0.92 0 0 1 5.97 19.91L10.31 13.65ZM10.08 13.38L4.25 16.04A0.84 0.84 0 0 1 3.62 14.48L9.66 12.34ZM9.63 11.99L1.97 10.47A0.94 0.94 0 0 1 2.43 8.64L9.9 10.9ZM10.09 10.6L5.83 5.95A0.84 0.84 0 0 1 7.12 4.87L10.95 9.88Z';
+const ORCH_S1 = 'M9.4 2.8C10.4 7.1 12.9 9.6 17.2 10.6C12.9 11.6 10.4 14.1 9.4 18.4C8.4 14.1 5.9 11.6 1.6 10.6C5.9 9.6 8.4 7.1 9.4 2.8Z';
+const ORCH_S2 = 'M18.2 13C18.8 15.3 20.1 16.6 22.4 17.2C20.1 17.8 18.8 19.1 18.2 21.4C17.6 19.1 16.3 17.8 14 17.2C16.3 16.6 17.6 15.3 18.2 13Z';
+const GPT_KNOT = 'M9.62 13.37L9.62 7.76A3.24 3.24 0 1 0 4.76 10.57M9.62 10.63L14.48 7.82A3.24 3.24 0 1 0 9.62 5.01M12 9.25L16.86 12.06A3.24 3.24 0 1 0 16.86 6.45M14.38 10.63L14.38 16.24A3.24 3.24 0 1 0 19.24 13.43M14.38 13.37L9.52 16.18A3.24 3.24 0 1 0 14.38 18.99M12 14.75L7.14 11.94A3.24 3.24 0 1 0 7.14 17.55';
+function mkIcon(doc, kind, cls, size) {
 const k = kind === 'orch' || kind === 'claude' || kind === 'gpt' ? kind : 'gemini';
-const pol = readPol(doc), stops = k === 'gemini' ? GEM_STOPS[`gemini_${pol}`] : GEM_STOPS[k];
-const gid = `ag-br-mp-g-${++gemSeq}`, gu = `url(#${gid})`;
-const s = sv(doc, 'svg', { class: `${cls || 'ag-br-mp-icon'} ag-br-mp-gem`, viewBox: '0 0 24 24', width: 14, height: 14, fill: 'none', 'aria-hidden': 'true', 'data-ag-br-kit-svg': '1', 'data-gem-family': k });
-const lg = ap(sv(doc, 'linearGradient', { id: gid, x1: '0%', y1: '0%', x2: '100%', y2: '100%' }),
-sv(doc, 'stop', { offset: '0%', 'stop-color': stops[0] }),
-sv(doc, 'stop', { offset: '100%', 'stop-color': stops[1] }));
-ap(s, ap(sv(doc, 'defs'), lg));
+const sz = size || (cls && cls.includes('trig') ? 14 : 15);
+const s = sv(doc, 'svg', { class: `${cls || 'ag-br-mp-icon'} ag-br-mp-gem`, viewBox: '0 0 24 24', width: sz, height: sz, fill: 'none', 'aria-hidden': 'true', 'data-ag-br-kit-svg': '1', 'data-gem-family': k });
 if (k === 'orch') {
-ap(s, sv(doc, 'path', { d: ORCH_S1, fill: gu }), sv(doc, 'path', { d: ORCH_S2, fill: gu, 'fill-opacity': '0.92' }), sv(doc, 'circle', { cx: 9.4, cy: 9.8, r: 1.15, fill: '#fff', 'fill-opacity': '0.34' }));
+ap(s, sv(doc, 'path', { d: ORCH_S1, fill: 'currentColor' }), sv(doc, 'path', { d: ORCH_S2, fill: 'currentColor' }));
 } else if (k === 'claude') {
-ap(s, sv(doc, 'path', { d: CLAUDE_RAYS, stroke: gu, 'stroke-width': 2.5, 'stroke-linecap': 'round' }), sv(doc, 'circle', { cx: 12, cy: 12, r: 3.3, fill: gu }), sv(doc, 'circle', { cx: 12, cy: 12, r: 1.35, fill: '#fff', 'fill-opacity': '0.32' }));
+ap(s, sv(doc, 'path', { d: CLAUDE_BURST, fill: 'currentColor' }), sv(doc, 'circle', { cx: 12, cy: 12, r: 2.65, fill: 'currentColor' }));
 } else if (k === 'gpt') {
-ap(s, sv(doc, 'circle', { cx: 12, cy: 12, r: 8.2, stroke: gu, 'stroke-width': 2.2, 'stroke-dasharray': '4.8 2.2', 'stroke-linecap': 'round' }));
-for (let i = 0; i < GPT_ARCS.length; i += 1) ap(s, sv(doc, 'path', { d: GPT_ARCS[i], stroke: gu, 'stroke-width': 1.85, 'stroke-linecap': 'round', 'stroke-opacity': '0.88' }));
-ap(s, sv(doc, 'circle', { cx: 12, cy: 12, r: 2.75, fill: gu }), sv(doc, 'circle', { cx: 11.3, cy: 11.3, r: 0.9, fill: '#fff', 'fill-opacity': '0.4' }));
+ap(s, sv(doc, 'path', { d: GPT_KNOT, stroke: 'currentColor', 'stroke-width': 1.65, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
 } else {
-ap(s, sv(doc, 'path', { d: GEM_STAR, fill: gu }), sv(doc, 'path', { d: GEM_FACET, fill: '#fff', 'fill-opacity': '0.28' }));
+ap(s, sv(doc, 'path', { d: GEM_STAR, fill: 'currentColor' }));
 }
 return s;
 }
+mods.mkModelIcon = mkIcon;
 function mkBadge(doc, cls, size, d, sw) {
 const w = mk(doc, 'span', cls, null, { 'aria-hidden': 'true' });
 const s = sv(doc, 'svg', { viewBox: '0 0 14 14', width: size, height: size, fill: 'none' });
@@ -78,21 +60,39 @@ const doc = root.document, host = typeof root.addEventListener === 'function' ? 
 const EFFORT_ORDER = mf?.EFFORT_ORDER || ['low', 'medium', 'high', 'xhigh'];
 const EFFORT_LABELS = mf?.EFFORT_LABELS || { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh' };
 const POOL_TITLES = mf?.POOL_TITLES || { gemini: { title: 'Gemini 池', tone: 'cobalt' }, partner: { title: 'Claude / GPT 池', tone: 'sage' }, other: { title: '其他模型', tone: 'cobalt' } };
-const remEf = new Map(), trigIcons = new Map(), hidIcons = new Set(), deadPortals = new Set();
+const remEf = new Map(), trigIcons = new Map(), hidIcons = new Set(), deadPortals = new Set(), popTms = new Map();
 let portal = null, sub = null, dom = null, actTrig = null, hCtx = null;
 let prevExp = null, hadExp = false, open = false, subOpen = false, cTm = 0, pRaf = 0, tRo = null;
 let cat = [], plFams = [], selM = 0, selP = 0, selEf = 'high', kbdI = -1;
 let passOnce = false, supUntil = 0, dead = false, hold = null;
 const isLocked = (t, c) => !t || t.isConnected === false || t.disabled === true || Boolean(t.hasAttribute?.('disabled'))
 || ga(t, 'aria-disabled') === 'true' || ga(t, 'data-disabled') === 'true' || c?.disabled === true;
-function syncTriggerIcons() {
+const isMotionOff = () => {
+const h = doc?.documentElement;
+if (!h) return true;
+const bm = ga(h, 'data-ag-borealis-motion'), cm = ga(h, 'data-ag-cs-motion');
+return bm === 'off' || bm === 'reduced' || cm === 'off' || ga(h, 'data-ag-cs-win-blur') === '1';
+};
+function pulseIcon(svg) {
+if (dead || !svg?.classList || isMotionOff()) return;
+const prevTm = popTms.get(svg);
+if (prevTm) { root.clearTimeout?.(prevTm); popTms.delete(svg); }
+svg.classList.remove('is-sw-pop');
+try { void svg.getBoundingClientRect?.(); } catch {}
+svg.classList.add('is-sw-pop');
+if (typeof root.setTimeout === 'function') {
+const tid = root.setTimeout(() => { popTms.delete(svg); svg.classList?.remove?.('is-sw-pop'); }, 360);
+popTms.set(svg, tid);
+}
+}
+function syncTriggerIcons(popTrig) {
 if (dead || !doc?.querySelectorAll) return;
 for (const o of Array.from(hidIcons)) if (!o || o.isConnected === false) hidIcons.delete(o);
 const trigs = doc.querySelectorAll(TRIGGER_SEL);
 for (let i = 0; i < trigs.length; i += 1) {
-const trig = trigs[i], txt = String(trig.textContent || '');
+const trig = trigs[i], txt = `${ga(trig, 'data-model-label') || ''} ${ga(trig, 'aria-label') || ''} ${String(trig.textContent || '')}`;
 const kind = (mf?.classifyModelMeta ? mf.classifyModelMeta(txt, /orchestrator|编排/i.test(txt)) : { icon: 'gemini' }).icon || 'gemini';
-const origs = trig.querySelectorAll?.('[data-testid="model-selector-icon"], img, svg:not(.ag-br-mp-trig-icon):not(.ag-br-mp-trig-svg):not(.lucide-chevron-down):not(.lucide-chevron-up)');
+const origs = trig.querySelectorAll?.('[data-testid="model-selector-icon"], img, svg:not(.ag-br-mp-trig-icon):not(.ag-br-mp-trig-svg):not(.ag-br-mp-chev):not([data-ag-br-kit-svg="1"]):not(.lucide-chevron-down):not(.lucide-chevron-up)');
 if (origs) {
 for (let j = 0; j < origs.length; j += 1) {
 const o = origs[j];
@@ -100,12 +100,18 @@ if (!o.closest?.(`[${OW}="1"]`) && ga(o, 'data-ag-br-orig-trig-icon') !== '1') {
 }
 }
 sa(trig, 'data-ag-br-trig-icon', '1');
-const pol = readPol(doc), prev = trigIcons.get(trig);
-if (prev && prev.k === kind && prev.p === pol && prev.e.parentNode === trig) continue;
+const prev = trigIcons.get(trig);
+if (prev && prev.k === kind && prev.e.parentNode === trig) {
+if (popTrig === trig && prev.s) pulseIcon(prev.s);
+continue;
+}
+const switched = Boolean((prev && prev.e.isConnected !== false && prev.k !== kind) || popTrig === trig);
 if (prev?.e) rm(prev.e);
-const w = ap(mk(doc, 'span', 'ag-br-mp-trig-icon', null, { [OW]: '1', 'aria-hidden': 'true' }), mkIcon(doc, kind, 'ag-br-mp-trig-svg'));
+const ic = mkIcon(doc, kind, 'ag-br-mp-trig-svg', 14);
+const w = ap(mk(doc, 'span', 'ag-br-mp-trig-icon', null, { [OW]: '1', 'aria-hidden': 'true' }), ic);
 if (trig.firstChild) trig.insertBefore(w, trig.firstChild); else ap(trig, w);
-trigIcons.set(trig, { e: w, k: kind, p: pol });
+trigIcons.set(trig, { e: w, s: ic, k: kind });
+if (switched) pulseIcon(ic);
 }
 for (const [trig, rec] of Array.from(trigIcons.entries())) {
 if (!trig || trig.isConnected === false) { rm(rec.e); trigIcons.delete(trig); }
@@ -228,13 +234,17 @@ moveMer(dom.oM, dom.oR[selP].b, Boolean(instMer || ga(dom.oM, 'data-ready') !== 
 }
 });
 }
-const finSel = () => { closeOthers(hCtx); syncPortal(false); syncTriggerIcons(); };
+const finSel = (popRow, doPop) => {
+closeOthers(hCtx); syncPortal(false); syncTriggerIcons(doPop ? actTrig : null);
+if (doPop && popRow) pulseIcon(popRow.querySelector?.('.ag-br-mp-icon'));
+};
 function selModel(idx, fromTog) {
 if (idx < 0 || idx >= cat.length) return;
 if (isLocked(actTrig, hCtx)) { close(false); return; }
 const nm = cat[idx];
 if (nm.isOrchEntry) {
-if (selM !== idx) {
+const chg = selM !== idx;
+if (chg) {
 if (!mf?.commitStandardOption?.(hCtx, nm.orchOption || nm.defaultOption, actTrig)) return;
 selM = kbdI = idx;
 const pO = plFams[selP] || plFams[0];
@@ -242,24 +252,26 @@ selEf = pickEf(pO);
 if (pO && pO.efforts.length > 1) remEf.set(pO.id, selEf);
 subOpen = plFams.length > 0;
 } else subOpen = plFams.length > 0 ? (fromTog ? !subOpen : true) : false;
-finSel(); return;
+finSel(dom?.rows?.[idx]?.b, chg); return;
 }
+const chg = selM !== idx;
 const nEf = pickEf(nm), opt = (nm.optionsByEffort && nm.optionsByEffort[nEf]) || nm.defaultOption;
 if (!mf?.commitStandardOption?.(hCtx, opt, actTrig)) return;
 selM = kbdI = idx; selEf = nEf; subOpen = false;
 if (nm.efforts.length > 1) remEf.set(nm.id, selEf);
-finSel();
+finSel(dom?.rows?.[idx]?.b, chg);
 }
 function selPlanner(pIdx) {
 if (pIdx < 0 || pIdx >= plFams.length) return;
 if (isLocked(actTrig, hCtx)) { close(false); return; }
 const oI = cat.findIndex((m) => m.isOrchEntry), oM = oI >= 0 ? cat[oI] : cat[selM], fam = plFams[pIdx];
+const chg = selP !== pIdx || (oI >= 0 && selM !== oI);
 const nEf = pickEf(fam), opt = (fam.optionsByEffort && fam.optionsByEffort[nEf]) || fam.defaultOption;
 if (!mf?.commitOrchestratorPlanner?.(hCtx, oM, opt, actTrig)) return;
 if (oI >= 0) selM = kbdI = oI;
 selP = pIdx; selEf = nEf;
 if (fam.efforts.length > 1) remEf.set(fam.id, selEf);
-finSel();
+finSel(dom?.oR?.[pIdx]?.b, chg);
 }
 function selEffort(ef, forceO) {
 if (isLocked(actTrig, hCtx)) { close(false); return; }
@@ -498,8 +510,10 @@ root[fn]?.('resize', schedPos, add ? { passive: true } : undefined);
 root[fn]?.('ag-borealis-sidebar-toggle', schedPos);
 };
 bind(true); syncTriggerIcons();
+mods.syncModelTriggerIcons = syncTriggerIcons;
 return {
 isOpen: () => open,
+syncTriggerIcons,
 refreshPolarity() { syncTriggerIcons(); if (open) { if (isLocked(actTrig, hCtx)) close(false); else syncPortal(false); } },
 getDebugState: () => ({
 open, orchSubcardOpen: subOpen, catalogCount: cat.length, plannerCount: plFams.length,
@@ -508,6 +522,9 @@ selectedModelIdx: selM, selectedPlannerIdx: selP, selectedEffort: selEf, kbdFocu
 close,
 destroy() {
 dead = true; cancelHold(); close(false); tearNow();
+if (mods.syncModelTriggerIcons === syncTriggerIcons) delete mods.syncModelTriggerIcons;
+for (const [ic, tid] of popTms.entries()) { root.clearTimeout?.(tid); ic?.classList?.remove?.('is-sw-pop'); }
+popTms.clear();
 ra(doc?.documentElement, 'data-ag-br-mp-open');
 open = false; remEf.clear();
 for (const [t, rec] of trigIcons.entries()) { try { ra(t, 'data-ag-br-trig-icon'); rm(rec.e); } catch {} }
