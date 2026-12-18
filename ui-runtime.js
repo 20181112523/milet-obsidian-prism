@@ -769,7 +769,12 @@ if (isFn(W?.dispatchEvent)) safe(() => W.dispatchEvent(typeof CustomEvent === 'f
 };
 if (typeof queueMicrotask === 'function') queueMicrotask(flush); else Promise.resolve().then(flush);
 };
-const syncTitleBarOv = (td = false) => safe(() => wMod('__agPrismTitleBarOverlay')?.syncTitleBarOverlay?.({ win: W, doc: D, isDark: isDarkTheme(), palette: getEffPal(), lightPreset: getLightPreset(), teardown: td || isExtTheme() }));
+let tbOvTm = 0;
+const syncTitleBarOv = (td = false, defer = false) => {
+  const run = () => safe(() => wMod('__agPrismTitleBarOverlay')?.syncTitleBarOverlay?.({ win: W, doc: D, isDark: isDarkTheme(), palette: getEffPal(), lightPreset: getLightPreset(), teardown: td || isExtTheme() }));
+  if (defer && !td && isExtTheme()) { tbOvTm = (cT(tbOvTm), ST(() => { tbOvTm = 0; if (!destroyed) run(); }, 420)); return; }
+  tbOvTm = cT(tbOvTm); run();
+};
 let strictFocusCtl = null;
 const isStrictInputFocusOn = () => cfg.strictInputFocus !== 'off' && cfg.strictInputFocus !== false;
 const syncStrictInputFocus = (active = !destroyed) => safe(() => {
@@ -824,7 +829,8 @@ const rootSig = [csV, mtKey, om, lt, cfg.sidebarStudio, +igRm, +isBatterySavingA
 if (!forceAbsorbed && rootSig === lastRootSig && ga(html, 'data-ag-cs-style') === '1') { syncAbsorbedModules(false); return; }
 lastRootSig = rootSig;
 runGuardedMut(() => {
-for (let i = 0; i < CS_BASE_K.length; i++) setAttrIfChanged(html, 'data-ag-cs-' + CS_BASE_K[i], csV[i]);
+const extThNow = isExtTheme();
+for (let i = 0; i < CS_BASE_K.length; i++) if (!(extThNow && CS_BASE_K[i] === 'theme-override')) setAttrIfChanged(html, 'data-ag-cs-' + CS_BASE_K[i], csV[i]);
 if (D.body) { setAttrIfChanged(D.body, 'data-ag-cs-theme', thStr); setAttrIfChanged(D.body, 'data-ag-cs-theme-override', themeOv); }
 for (const [k, v] of [['', VERSION], ['-omni', om], ['-link-target', lt], ['-sidebar-studio', cfg.sidebarStudio]]) setAttrIfChanged(html, 'data-ag-prism' + k, v);
 if (cfg.sidebarRestyle === false) { tA(html, 'data-ag-cs-sidebar-collapsed', false); rmAll('.ag-cs-sidebar-glide-pill'); }
@@ -845,7 +851,7 @@ syncAbsorbedModules(forceAbsorbed);
 tA(html, 'data-ag-prism-thought-view', tvOn, tv);
 syncCaretListeners(scOn);
 const extTh = isExtTheme();
-if (extTh !== lastExtTheme) { lastExtTheme = extTh; safe(() => { rippleCtl.sync?.(); convAuraCtl.sync?.(); if (extTh) { motionBinding?.unbind?.(); motionBinding = null; rmAll('.ag-cs-sidebar-glide-pill'); ra(html, 'data-ag-cs-sidebar-collapsed'); raAll('data-ag-cs-row-running'); scCtl.flushAllStreamArtifacts?.(true); restoreAllHostAnimatedIcons(); unmountCrab(); syncTitleBarOv(true); } else { if (lcStarted && !motionBinding && isFn(W.addEventListener)) motionBinding = safe(() => motionEngine?.bindMicroInteractions?.(W)) || null; dirtyFlags.f = true; } invRim(); }); }
+if (extTh !== lastExtTheme) { lastExtTheme = extTh; safe(() => { rippleCtl.sync?.(); convAuraCtl.sync?.(); if (extTh) { motionBinding?.unbind?.(); motionBinding = null; rmAll('.ag-cs-sidebar-glide-pill'); ra(html, 'data-ag-cs-sidebar-collapsed'); ra(html, 'data-ag-cs-theme-override'); raAll('data-ag-cs-row-running'); scCtl.flushAllStreamArtifacts?.(true); restoreAllHostAnimatedIcons(); unmountCrab(); syncTitleBarOv(true); } else { if (lcStarted && !motionBinding && isFn(W.addEventListener)) motionBinding = safe(() => motionEngine?.bindMicroInteractions?.(W)) || null; dirtyFlags.f = true; } invRim(); }); }
 if (tel !== lastAppliedTelemetry) { const p = lastAppliedTelemetry; lastAppliedTelemetry = tel; if (p) ensurePulseBridge(tel !== 'off'); }
 const rfO = () => { rippleCtl.refreshTheme?.(); convAuraCtl.sync?.(); convAuraCtl.refreshTheme?.(); invRim(); };
 const mKey = `${mLv}|${+igRm}|${pm}`;
@@ -857,7 +863,7 @@ if (p) { dirtyFlags.c = true; syncHostAnimatedIcons(null); syncDs(); syncMP(late
 }
 if (lang !== lastAppliedLang) { const p = lastAppliedLang; lastAppliedLang = lang; if (p) refreshOpenUiForLanguage(); }
 const tKey = getThemeKey();
-if (tKey !== lastThemeKey) { lastThemeKey = tKey; rfO(); safe(() => hostEnhancerCtl.onThemeChange?.()); syncTitleBarOv(false); }
+if (tKey !== lastThemeKey) { lastThemeKey = tKey; rfO(); safe(() => hostEnhancerCtl.onThemeChange?.()); syncTitleBarOv(false, extTh); }
 else if (forceAbsorbed) syncTitleBarOv(false);
 if (mtKey !== lastMetricsKey) { const h = lastMetricsKey !== ''; lastMetricsKey = mtKey; if (h) { invRim(); smoothCaretCtl.bumpMetricsEpoch?.(); qCaret(false, true, true); } }
 });
@@ -958,7 +964,7 @@ const measureCardClr = (card, ib, isPrimary, m, pTk, skipLay) => {
 if (!ib) return null;
 const inSub = !!cl(ib, S_SUB), og = !inSub && isPrimary, ea = og && isMascotEnabled() && ga(de(), 'data-ag-prism-mode') !== 'chat';
 const mo = !!(ea && qs(ib, '[role="listbox"],[role="option"],' + _ts('slash-command-menu')));
-let _lay = skipLay ? false : undefined, low = false, visTk = false, queuedAnchor = null, queuedRoofH = 0, ttZ = [0, 0, 0], seenTt = false;
+let _lay = skipLay || isExtTheme() ? false : undefined, low = false, visTk = false, queuedAnchor = null, queuedRoofH = 0, ttZ = [0, 0, 0], seenTt = false;
 const getLay = () => (_lay ??= (card?.offsetHeight || rc(card)?.height || 0) > 0), sh = cl(card, S_IBX) || card[K_PE], ops = [];
 const pushOp = (el, a, on, g = '46px') => ops.push([el, a, on, g]);
 const pq = (el, ok) => { const on = ea && ok && !low; pushOp(el, A_Q, on); if (on) low = true; };
@@ -2449,7 +2455,7 @@ coreTornDown = destroyed = true;
 for (const e of wPd.values()) { cT(e.t); e.res?.(false); } wPd.clear();
 safe(() => { if (W[K_SR] === onWRes) { if (pWR) W[K_SR] = pWR; else delete W[K_SR]; } });
 actPane = activeConvView = lastNotifiedPaneCard = lastNotifiedConvView = null; lastNotifiedCid = ''; latestPaneModelMap.clear(); lastCrystalPrismCore = null;
-cancelScheduledSync(); scCtl.clearTransientTimers?.();
+cancelScheduledSync(); tbOvTm = cT(tbOvTm); scCtl.clearTransientTimers?.();
 blRaf = cAF(blRaf); pendBlVps.clear(); clrS(bleedEls); dirtyTableRemoved = false;
 clearWinBlur(); finishResizing(false); unmountCrab();
 safe(() => offIo?.disconnect?.()); offIo = null; offObs.clear(); raAll(OFF_A);

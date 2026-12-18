@@ -67,7 +67,14 @@ fill:var(--hr);stroke:none}
 .ag-br-home-hero{
 position:absolute;left:50%;top:clamp(184px,33.5vh,348px);transform:translate3d(calc(-50% - 46px + var(--ag-br-stage-x,0px)),-50%,0) scale(var(--ag-br-stage-scale,1));z-index:6;display:inline-flex;align-items:baseline;justify-content:center;pointer-events:none;white-space:nowrap;overflow:visible!important;transition:transform .46s var(--hss)}
 .ag-br-home-title{
-margin:0;display:inline-flex;align-items:baseline;font-family:var(--hf);font-size:clamp(72px,8.8vw,148px);font-weight:620;font-variation-settings:"wght" 620,"ROND" 20,"wdth" 99,"opsz" 144;letter-spacing:-.028em;line-height:.96;color:var(--h1)}
+position:relative;margin:0;display:inline-flex;align-items:baseline;font-family:var(--hf);font-size:clamp(72px,8.8vw,148px);font-weight:620;font-variation-settings:"wght" 620,"ROND" 20,"wdth" 99,"opsz" 144;letter-spacing:-.028em;line-height:.96;color:var(--h1);&[data-ag-br-flipping="1"]{clip-path:inset(-18% -6% -20% -6%)}
+&[data-ag-br-fade="1"]{animation:ag-br-title-fade .12s ease-out both}
+}
+.ag-br-title-out{
+position:absolute;left:0;top:0;height:100%;display:inline-flex;align-items:baseline;white-space:nowrap;pointer-events:none;user-select:none}
+.ag-br-title-out-char{
+display:inline-block;overflow:visible;will-change:transform,opacity;animation:ag-br-title-char-out .145s cubic-bezier(.4,0,.85,.35) var(--co-d,0ms) both;&.is-tail{letter-spacing:0}
+}
 .ag-br-wing-char{
 display:inline-block;overflow:visible;&.is-tail{letter-spacing:0}
 }
@@ -197,6 +204,14 @@ to{transform:rotate(360deg)}
 @keyframes ag-br-glance-pulse{
 0%,100%{transform:scale(1);opacity:1}
 50%{transform:scale(1.24);opacity:.62}
+}
+@keyframes ag-br-title-char-out{
+0%{opacity:1;transform:translate3d(0,0,0) scaleY(1);font-variation-settings:"wght" 620,"ROND" 20,"slnt" 0,"wdth" 99,"GRAD" 0,"opsz" 144}
+100%{opacity:0;transform:translate3d(0,-44%,0) scaleY(.92);font-variation-settings:"wght" 540,"ROND" 56,"slnt" -5,"wdth" 90,"GRAD" -12,"opsz" 144}
+}
+@keyframes ag-br-title-fade{
+from{opacity:0}
+to{opacity:1}
 }
 @media (max-width:820px){
 html[data-ag-theme-id="borealis"] .agy-home{--ag-br-orb-vis:clamp(68px,13vw,92px)}

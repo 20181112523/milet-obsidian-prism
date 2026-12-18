@@ -9,12 +9,13 @@ const TF_LH = 1.32, TF_PUB = ['__agTerminal', 'terminal', '__xterm', '_xterm', '
 const BR=(s)=>'data-ag-borealis-'+s,CS=(s)=>'data-ag-cs-'+s,AT_POL=BR('polarity'),AT_PRE=BR('preset'),AT_MOT=BR('motion'),AT_HM=BR('home-active'),AT_TH=CS('theme'),AT_OV=CS('theme-override'),AT_BL=CS('win-blur'),AT_CM=CS('motion'),AT_PM=CS('perf-mode'),CSS_ID='ag-prism-theme-pack-css',OWN='data-ag-prism-theme-pack-owned';
 const PR_KEY='ag_br_preset_v1',HOME_CSS_ID='ag-prism-borealis-home-style',WS_CSS_ID='ag-prism-borealis-ws-style',SET_CSS_ID='ag-prism-borealis-set-style';
 const HS_M='/*@BR_HOME_S*/',HE_M='/*@BR_HOME_E*/',WS_M='/*@BR_WS_S*/',WE_M='/*@BR_WS_E*/',SS_M='/*@BR_SET_S*/',SE_M='/*@BR_SET_E*/';
-const SET_LIVE_SEL='[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[role="dialog"],[role="alertdialog"],#ag-br-account-hero,[data-ag-cs-settings-dlg="1"]';
+const SET_LIVE_SEL='[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[role="dialog"]:not(#ag-br-qs-popover,[data-state="closed"],[aria-hidden="true"]),[role="alertdialog"]:not([data-state="closed"],[aria-hidden="true"]),#ag-br-account-hero,[data-ag-cs-settings-dlg="1"]';
 const SET_TRIG_SEL='[data-testid="settings-button"],[data-testid="open-settings-button"],[data-testid="borealis-qs-account-card"],[data-testid="borealis-open-full-settings"]';
 const HM_HOST_SEL='[data-testid="sidebar-split"]>div:first-child,[data-main-content-header="true"],[data-testid="title-menu-bar"],.ag-br-status-tooltip';
+const VT_FRZ_SEL='[data-testid="sidebar-split"]>div:first-child,[data-testid="pane-titlebar-toolbar"]';
 const Z_HOME=1,Z_SB=2,Z_CV=4,Z_CP=8,Z_OV=16,Z_ST=32,Z_PL=64,Z_ALL=127;
 let status='idle',destroyed=false,config=null,preset='terracotta',polarity='dark';
-let motionTier='ultra',motionOff=false,suspended=false,supUntil=0,animUntil=0,setKeepUntil=0,polLock=null,pendingPreset=null,pendingTimer=0;
+let motionTier='ultra',motionOff=false,suspended=false,supUntil=0,animUntil=0,setKeepUntil=0,setTimer=0,polLock=null,pendingPreset=null,pendingTimer=0;
 let rTimer=0,pMask=0,pFull=false,fPend=false,fRaf=0,fFace=null,fLoad=false,fDone=false,hadBind=false,missBind=0,wdTimer=0,tfTimer=0,tfHook=false;
 let lastCss='',hasHomeCss=false,hasWsCss=false,hasSetCss=false;
 const obs=new Set(),lsns=[],fScopes=new Set(),pScopes=new Set(),rt={fullScans:0,zonedScans:0,fastFlushes:0};
@@ -108,6 +109,7 @@ homeStage?.setReducedMotion?.(nx);ceramicAudio?.sync?.();
 for(const c of[homeStage,prismCompat,iconKit,iconsStatus,accountHero,conversationFx])c?.setSuspended?.(nx);
 syncLiving(doc);
 }
+const setVtFrz=(doc,on)=>{try{for(const el of(doc?.querySelectorAll?.(VT_FRZ_SEL)||[])){if(on)sa(el,'data-ag-br-vt-freeze','1');else el.removeAttribute?.('data-ag-br-vt-freeze');}}catch{}};
 function anchorReveal(origin,applyFn){
 const doc=root.document,h=de(doc);
 let applied=false;
@@ -129,8 +131,8 @@ else if(origin&&typeof origin.x==='number'&&typeof origin.y==='number'){x=origin
 }
 }catch{}
 const maxR=Math.ceil(Math.hypot(Math.max(x,vw-x),Math.max(y,vh-y)));
-vtInFlight=true;emitEv(doc,'ag-br:vt-pause');
-const cleanup=()=>{ct(vtSafetyTimer);vtSafetyTimer=0;if(!applied)runApply();if(vtInFlight){vtInFlight=false;emitEv(doc,'ag-br:vt-resume');}};
+vtInFlight=true;setVtFrz(doc,true);emitEv(doc,'ag-br:vt-pause');
+const cleanup=()=>{ct(vtSafetyTimer);vtSafetyTimer=0;setVtFrz(doc,false);if(!applied)runApply();if(vtInFlight){vtInFlight=false;emitEv(doc,'ag-br:vt-resume');}};
 if(isF(root.setTimeout))vtSafetyTimer=root.setTimeout(cleanup,2200);
 try{
 const vt=doc.startViewTransition(()=>new Promise((resolve)=>{
@@ -524,7 +526,7 @@ obs.add(o);
 }catch{}
 }
 if(lsns.length===0){
-const onP=()=>setPause(doc),onTog=(ev)=>{if(destroyed)return;if(clOf(ev?.target,'[data-testid="sidebar-toggle"],[data-testid="toggle-sidebar-button"],[data-testid="toggle-aux-sidebar"],[data-testid="toggle-overview-panel"]'))animUntil=now()+240;else if(clOf(ev?.target,SET_TRIG_SEL)){setKeepUntil=now()+650;syncRouteCss(doc,undefined,true);}},onSw=(ev)=>{
+const onP=()=>setPause(doc),onTog=(ev)=>{if(destroyed)return;if(clOf(ev?.target,'[data-testid="sidebar-toggle"],[data-testid="toggle-sidebar-button"],[data-testid="toggle-aux-sidebar"],[data-testid="toggle-overview-panel"]'))animUntil=now()+240;else if(clOf(ev?.target,SET_TRIG_SEL)){setKeepUntil=now()+650;syncRouteCss(doc,undefined,true);ct(setTimer);if(isF(root.setTimeout))setTimer=root.setTimeout(()=>{setTimer=0;if(!destroyed)syncRouteCss(doc);},680);}},onSw=(ev)=>{
 if(destroyed)return;
 const rt0=ev?.detail?.resolvedTheme||ev?.detail?.theme,np=rt0==='light'||rt0==='dark'?rt0:getPol(doc,config);
 polLock={pol:np,preset:'',until:now()+1400};
@@ -579,7 +581,7 @@ conversationFx:gd(conversationFx),ceramicAudio:gd(ceramicAudio),ambientStage:amb
 function destroy(){
 if(destroyed)return;
 destroyed=true;status='destroyed';dbgRun=null;lastRun=false;
-ct(rTimer);rTimer=0;ct(pendingTimer);pendingTimer=0;ct(vtSafetyTimer);vtSafetyTimer=0;vtInFlight=false;
+ct(rTimer);rTimer=0;ct(pendingTimer);pendingTimer=0;ct(vtSafetyTimer);vtSafetyTimer=0;ct(setTimer);setTimer=0;vtInFlight=false;
 ct(tfTimer);tfTimer=0;restoreTermFonts();tfHook=false;pendingPreset=null;polLock=null;setKeepUntil=0;
 if(wdTimer){root.clearInterval?.(wdTimer);wdTimer=0;}
 if(fRaf&&isF(root.cancelAnimationFrame)){try{root.cancelAnimationFrame(fRaf);}catch{}}
@@ -591,7 +593,7 @@ actionOrb=modelPicker=workspaceFx=composerAttachments=conversationFx=homeStage=i
 if(fFace&&root.document?.fonts?.delete)try{root.document.fonts.delete(fFace);}catch{}
 fFace=null;fDone=false;fLoad=false;root.__agPrismBorealisAssetBridge?.revokeAll?.();
 const doc=root.document;for(const id of[CSS_ID,HOME_CSS_ID,WS_CSS_ID,SET_CSS_ID])doc?.getElementById?.(id)?.remove?.();
-try{for(const n of(doc?.querySelectorAll?.(`[${OWN}="1"]`)||[]))n.remove?.();for(const n of(doc?.querySelectorAll?.('[data-ag-br-home],[data-ag-br-rail]')||[])){n.removeAttribute?.('data-ag-br-home');n.removeAttribute?.('data-ag-br-rail');}}catch{}
+try{for(const n of(doc?.querySelectorAll?.(`[${OWN}="1"]`)||[]))n.remove?.();for(const n of(doc?.querySelectorAll?.('[data-ag-br-home],[data-ag-br-rail],[data-ag-br-vt-freeze]')||[])){n.removeAttribute?.('data-ag-br-home');n.removeAttribute?.('data-ag-br-rail');n.removeAttribute?.('data-ag-br-vt-freeze');}}catch{}
 const h=de(doc);h?.removeAttribute?.('data-ag-theme-id');
 try{h?.classList?.remove?.('ag-th-sw');for(const p of['--vt-x','--vt-y','--vt-r'])h?.style?.removeProperty?.(p);}catch{}
 if(h?.attributes)for(const a of Array.from(h.attributes))if(a.name.startsWith('data-ag-borealis-')||a.name.startsWith('data-ag-br-'))h.removeAttribute(a.name);

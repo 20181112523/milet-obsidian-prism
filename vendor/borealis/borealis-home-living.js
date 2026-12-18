@@ -57,6 +57,7 @@ const CURSOR_RELEASE_MS = 1600;
 const isFn = (x) => typeof x === 'function';
 const ga = (e, k) => e?.getAttribute?.(k) || '';
 const sa = (e, k, v) => { try { e?.setAttribute?.(k, String(v)); } catch {} };
+const ra = (e, k) => { try { e?.removeAttribute?.(k); } catch {} };
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 const fx = (v, d = 2) => Number(v).toFixed(d);
 const pnow = () => (isFn(root.performance?.now) ? root.performance.now() : Date.now());
@@ -182,16 +183,41 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
   const cs = [], rps = [];
   let titleIdx = 0, curTxt = LIVING_TITLES[0];
   let px = null, py = null, cur = 0, sw0 = -99999, swA = 0, swD = 0.95, raf = 0, pMs = 0, dead = false, dirty = true;
-
+  let flipActive = false, flipT0 = 0, flipStag = 12, flipDur = 245, flipDelay0 = 46, flipEnterPx = 64, flipEndMs = 0;
+  let outEl = null, outTmr = 0, fadeTmr = 0;
+  const setT = (fn, ms) => (isFn(root.setTimeout) ? root.setTimeout(fn, ms) : 0);
+  const clrT = (id) => { if (id) root.clearTimeout?.(id); return 0; };
+  const clearOut = () => {
+    outTmr = clrT(outTmr);
+    if (outEl) { try { outEl.remove?.(); } catch {} outEl = null; }
+  };
+  const clearFlip = () => {
+    clearOut();
+    fadeTmr = clrT(fadeTmr);
+    flipActive = false;
+    flipEndMs = 0;
+    if (titleEl) {
+      ra(titleEl, 'data-ag-br-flipping');
+      ra(titleEl, 'data-ag-br-fade');
+    }
+  };
   const stop = () => { cAF(raf); raf = 0; pMs = 0; };
 
-  function buildChars(text) {
+  function buildChars(text, captureOut = false) {
+    let prevNodes = null;
+    if (captureOut && titleEl && cs.length) {
+      prevNodes = [];
+      for (let node = titleEl.firstChild; node; node = node.nextSibling) {
+        if (node === outEl || ga(node, 'data-ag-br-title-out') === '1') continue;
+        prevNodes.push(node);
+      }
+    }
     cs.length = 0;
     rps.length = 0;
     cur = 0;
     dirty = true;
     curTxt = String(text || LIVING_TITLES[0]);
-    if (!titleEl) return;
+    if (!titleEl) return null;
     const nodes = [];
     for (let i = 0; i < curTxt.length; i += 1) {
       if (curTxt[i] === ' ') {
@@ -209,6 +235,35 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
     }
     sa(titleEl, 'aria-label', curTxt);
     sa(titleEl, 'data-ag-br-title-idx', titleIdx);
+    return prevNodes;
+  }
+
+  function spawnOutLayer(prevNodes) {
+    clearOut();
+    if (!titleEl || !prevNodes || !prevNodes.length) return;
+    const wrap = mkNode(doc, 'span', 'ag-br-title-out', { 'aria-hidden': 'true', 'data-ag-br-title-out': '1' });
+    let ci = 0;
+    for (const node of prevNodes) {
+      const isGap = typeof node.className === 'string' && node.className.includes('ag-br-word-gap');
+      if (!isGap) {
+        node.className = typeof node.className === 'string' && node.className.includes('is-tail')
+          ? 'ag-br-title-out-char is-tail'
+          : 'ag-br-title-out-char';
+        if (node.style) {
+          node.style.transform = '';
+          node.style.opacity = '';
+          node.style.fontVariationSettings = '';
+          node.style.color = '';
+          node.style.setProperty?.('--co-d', `${Math.min(ci * 10, 90)}ms`);
+        }
+        ci += 1;
+      }
+      wrap.appendChild(node);
+    }
+    titleEl.appendChild(wrap);
+    outEl = wrap;
+    const maxStag = Math.min(Math.max(ci - 1, 0) * 10, 90);
+    outTmr = setT(clearOut, 150 + maxStag + 30);
   }
 
   function measure() {
@@ -233,11 +288,19 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
     const sig = (Number(root.innerWidth) || 1280) <= 820 ? 58 : 86, ts2 = 2 * sig * sig;
     for (let i = rps.length - 1; i >= 0; i -= 1) if ((now - rps[i].t0) / 1000 > rps[i].d) rps.splice(i, 1);
     const swE = (now - sw0) / 1000, swOn = !red && swE >= 0 && swE < swD, swF = (swE / swD) * Math.max(cs.length, 8) - 0.8;
-    if (!snap && !red && px !== null && py !== null && dirty) measure();
-    let live = rps.length > 0 || swOn;
+    if (flipActive && (snap || red || now >= flipEndMs)) {
+      flipActive = false;
+      flipEndMs = 0;
+      dirty = true;
+      if (titleEl) ra(titleEl, 'data-ag-br-flipping');
+      for (const c of cs) { c.op = 1; c.ly = 0; c.st = false; }
+    }
+    const fOn = flipActive && !snap && !red;
+    if (!snap && !red && !fOn && px !== null && py !== null && dirty) measure();
+    let live = rps.length > 0 || swOn || flipActive;
     for (const c of cs) {
       let tg = 0, sl = -1;
-      if (!snap && !red && px !== null && py !== null && c.hr) {
+      if (!snap && !red && !fOn && px !== null && py !== null && c.hr) {
         const dx = px - c.cx, dy = (py - c.cy) * 1.15, g = Math.exp(-(dx * dx + dy * dy) / ts2);
         if (g > tg) { tg = g; sl = dx >= 0 ? -1 : -0.82; }
       }
@@ -256,13 +319,38 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
       }
       c.a += (tg - c.a) * (snap ? 1 : Math.min(1, dt * (tg > c.a ? 16 : 7.5)));
       c.sl += (sl - c.sl) * (snap ? 1 : Math.min(1, dt * 10));
-      const settled = Math.abs(c.a - tg) <= 0.004 && Math.abs(c.sl - sl) <= 0.01 && c.op >= 0.999 && Math.abs(c.ly) < 0.01;
+      let fK = 0, fDye = 0;
+      if (fOn) {
+        const u = clamp((now - (flipT0 + flipDelay0 + c.i * flipStag)) / flipDur, 0, 1);
+        if (u <= 0) {
+          c.op = 0;
+          c.ly = flipEnterPx;
+          fK = 1;
+        } else if (u >= 1) {
+          c.op = 1;
+          c.ly = 0;
+          fK = 0;
+        } else {
+          const spr = 1 - Math.exp(-4.8 * u) * Math.cos(u * Math.PI * 1.62);
+          fK = 1 - spr;
+          c.ly = flipEnterPx * fK;
+          c.op = clamp(u / 0.34, 0, 1);
+          fDye = Math.sin(u * Math.PI) * 0.42;
+        }
+        c.st = false;
+      }
+      const settled = !fOn && Math.abs(c.a - tg) <= 0.004 && Math.abs(c.sl - sl) <= 0.01 && c.op >= 0.999 && Math.abs(c.ly) < 0.01;
       const rest = settled && tg === 0;
       if (!settled) live = true;
       if (rest && c.st && !snap) continue;
       c.st = rest;
-      const a = rest ? 0 : clamp(c.a, 0, 1), dye = Math.pow(a, 0.85), s = c.el.style;
-      s.fontVariationSettings = `"wght" ${fx(620 + a * 52, 1)}, "ROND" ${fx(20 + a * 76, 1)}, "slnt" ${fx(a * 6 * c.sl)}, "wdth" 99, "GRAD" ${fx(a * 128, 1)}, "opsz" 144`;
+      const a = rest ? 0 : clamp(c.a, 0, 1), baseDye = Math.pow(a, 0.85), dye = clamp(baseDye + fDye * (1 - baseDye), 0, 1), s = c.el.style;
+      const wght = clamp(620 - fK * 140 + a * 52, 460, 720);
+      const rond = clamp(20 + fK * 76 + a * 76, 8, 100);
+      const slnt = clamp(-fK * 4 + a * 6 * c.sl, -8, 2);
+      const wdth = clamp(99 - fK * 13, 84, 102);
+      const grad = clamp(-fK * 16 + a * 128, -24, 140);
+      s.fontVariationSettings = `"wght" ${fx(wght, 1)}, "ROND" ${fx(rond, 1)}, "slnt" ${fx(slnt)}, "wdth" ${fx(wdth, 1)}, "GRAD" ${fx(grad, 1)}, "opsz" 144`;
       s.transform = `translate3d(0,${fx(-a * 6 + c.ly)}px,0)`;
       s.color = `rgba(${Math.round(rr + (dr - rr) * dye)},${Math.round(rg + (dg - rg) * dye)},${Math.round(rb + (db - rb) * dye)},${fx(ra0 + (1 - ra0) * dye, 3)})`;
       if (c.op < 0.999) s.opacity = fx(c.op, 3); else if (s.opacity) s.opacity = '';
@@ -296,12 +384,35 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
     const found = LIVING_TITLES.indexOf(t);
     if (found >= 0) titleIdx = found;
     if (t === curTxt && cs.length) return curTxt;
-    stop();
-    buildChars(t);
-    step(pnow(), true);
+    const wantFlip = Boolean(opts.manual || opts.animate);
     const tier = getMotionTier(doc);
-    if (opts.sweep !== false && (tier === 'ultra' || tier === 'standard') && !hooks.isReduced?.() && !hooks.isSuspended?.()) {
-      triggerSweep(0.88, 0.72);
+    const richOk = (tier === 'ultra' || tier === 'standard') && !hooks.isReduced?.() && !hooks.isSuspended?.();
+    stop();
+    clearFlip();
+    const prevNodes = buildChars(t, wantFlip && richOk);
+    if (wantFlip && richOk) {
+      const vw = Number(root.innerWidth) || 1280;
+      const fs = vw <= 820 ? clamp(vw * 0.102, 44, 72) : clamp(vw * 0.088, 72, 148);
+      flipEnterPx = Math.round(fs * 0.56);
+      flipDelay0 = 46;
+      flipDur = 245;
+      flipStag = Math.min(16, Math.max(8, Math.round(100 / Math.max(cs.length - 1, 1))));
+      flipT0 = pnow();
+      flipEndMs = flipT0 + flipDelay0 + Math.max(cs.length - 1, 0) * flipStag + flipDur;
+      flipActive = true;
+      if (titleEl) sa(titleEl, 'data-ag-br-flipping', '1');
+      spawnOutLayer(prevNodes);
+      pMs = flipT0;
+      step(flipT0, false);
+      loop();
+    } else {
+      step(pnow(), true);
+      if (wantFlip && titleEl && !hooks.isSuspended?.()) {
+        sa(titleEl, 'data-ag-br-fade', '1');
+        fadeTmr = setT(() => { fadeTmr = 0; if (!dead && titleEl) ra(titleEl, 'data-ag-br-fade'); }, 140);
+      } else if (opts.sweep !== false && richOk) {
+        triggerSweep(0.88, 0.72);
+      }
     }
     hooks.onFlip?.(curTxt, titleIdx, Boolean(opts.manual));
     return curTxt;
@@ -317,7 +428,7 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
     ev?.preventDefault?.();
     ev?.stopPropagation?.();
     root.__agBrAudio?.play?.('tap');
-    nextTitle({ manual: true, sweep: true });
+    nextTitle({ manual: true, animate: true, sweep: false });
   };
 
   if (titleEl) {
@@ -336,6 +447,8 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
     getCount: () => cs.length,
     getTitle: () => curTxt,
     getTitleIndex: () => titleIdx,
+    isFlipping: () => flipActive,
+    isRafActive: () => Boolean(raf),
     setTitle,
     nextTitle,
     invalidateLayout() { dirty = true; },
@@ -347,6 +460,7 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
     },
     setIntroAt(ms, easeFn) {
       if (dead) return;
+      if (flipActive || outEl) clearFlip();
       const ease = isFn(easeFn) ? easeFn : (v) => 1 - Math.pow(1 - v, 3);
       for (const c of cs) {
         const e = ease(clamp((ms - (280 + c.i * 22)) / 220, 0, 1));
@@ -357,6 +471,7 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
       step(pnow(), false);
     },
     clearIntro() {
+      clearFlip();
       dirty = true;
       for (const c of cs) { c.op = 1; c.ly = 0; c.st = false; c.el.style.opacity = ''; }
       step(pnow(), true);
@@ -369,11 +484,12 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
       loop();
     },
     triggerSweep,
-    snapRest() { stop(); dirty = true; for (const c of cs) c.st = false; step(pnow(), true); },
-    stop,
+    snapRest() { stop(); clearFlip(); dirty = true; for (const c of cs) { c.op = 1; c.ly = 0; c.st = false; } step(pnow(), true); },
+    stop() { stop(); clearFlip(); },
     destroy() {
       dead = true;
       stop();
+      clearFlip();
       try { titleEl?.removeEventListener?.('dblclick', onDbl, false); } catch {}
       rps.length = 0;
       cs.length = 0;
@@ -397,6 +513,9 @@ function createHomeLivingController(doc, hooks = {}) {
   let cursorActive = false;
   let sendHovered = false;
   let sendWokeOrb = false;
+  let flipTmr = 0;
+  let flipGaze = false;
+  let flipWokeOrb = false;
 
   const canAnimate = () => !dead && isLivingActive(doc, hooks.isReduced?.(), hooks.isSuspended?.());
 
@@ -410,6 +529,36 @@ function createHomeLivingController(doc, hooks = {}) {
       cursorActive = false;
       hooks.setGaze?.('cursor', null, null);
     }
+  }
+
+  function releaseTitleFlip() {
+    flipTmr = clrT(flipTmr);
+    if (flipGaze) {
+      flipGaze = false;
+      hooks.setGaze?.('hover', null, null);
+    }
+    if (flipWokeOrb) {
+      flipWokeOrb = false;
+      if (!hooks.isFocused?.() && !sendHovered) hooks.getOrb?.()?.setAiMode?.('idle');
+    }
+  }
+
+  function onTitleFlip() {
+    if (!canAnimate()) return;
+    const orb = hooks.getOrb?.();
+    if (!orb) return;
+    releaseTitleFlip();
+    const o = hooks.getOrbC?.();
+    if (o && Number.isFinite(o.cx) && Number.isFinite(o.cy)) {
+      flipGaze = true;
+      hooks.setGaze?.('hover', o.cx - Math.max(190, (o.r || 68) * 3), o.cy - 8);
+    }
+    orb.setExpression?.('happy', false);
+    if (orb.getSnapshot?.()?.aiMode === 'idle') {
+      orb.setAiMode?.('wake');
+      flipWokeOrb = true;
+    }
+    flipTmr = setT(releaseTitleFlip, 650);
   }
 
   function releaseSendHover() {
@@ -530,6 +679,7 @@ function createHomeLivingController(doc, hooks = {}) {
       disarmWhisper();
       releaseCursorGaze();
       releaseSendHover();
+      releaseTitleFlip();
     } else if (!whisperedThisVisit && !whisperTmr) {
       armWhisper();
     }
@@ -539,6 +689,7 @@ function createHomeLivingController(doc, hooks = {}) {
     disarmWhisper();
     releaseCursorGaze();
     releaseSendHover();
+    releaseTitleFlip();
   }
 
   function getState() {
@@ -575,6 +726,7 @@ function createHomeLivingController(doc, hooks = {}) {
     getRestSubtitle,
     onHomeEnter,
     onStudioSwitch,
+    onTitleFlip,
     noteActivity,
     bindHost,
     onPointerMove,

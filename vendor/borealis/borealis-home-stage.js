@@ -284,7 +284,7 @@ const rd=()=>red,sp=()=>susp;
 ejl=ht.createHomeRailJellyController?.(doc,{getStage:()=>ui.stage,isReduced:rd,isSuspended:sp,onSettled(){schedLay(false);}})||null;
 if(ejl?.el)ui.stage.appendChild(ejl.el);
 egz=ht.createOrbGazeController?.({applyTarget:(x,y)=>eo?.setExternalLookTarget?.(x,y)})||null;
-const titleEl=mk('h1','ag-br-home-title',{'aria-label':'Make it real'}),hLv=mods.homeLiving,tOpt={getSpec:curStudio,isSuspended:sp,isReduced:rd,onFlip(){yld();schedLay();}};
+const titleEl=mk('h1','ag-br-home-title',{'aria-label':'Make it real'}),hLv=mods.homeLiving,tOpt={getSpec:curStudio,isSuspended:sp,isReduced:rd,onFlip(t,i,m){yld();schedLay();if(m)elv?.onTitleFlip?.();}};
 epi=hLv?.createLivingTitleController?.(doc,titleEl,tOpt)||hh.createWingPianoController?.(doc,titleEl,tOpt)||null;
 elv=hLv?.createHomeLivingController?.(doc,{getPreset:effPreset,getOrbC,isBusy:()=>!!(cFoc||popA()||navOut),isFocused:()=>cFoc,isSuspended:sp,isReduced:rd,setGaze,getOrb:()=>eo,setSub,getTitleCtrl:()=>epi,sendSel:ht.SEND_SEL})||null;
 ui.os=mk('span','ag-br-home-orb-slot',{'data-testid':'borealis-home-orb'});

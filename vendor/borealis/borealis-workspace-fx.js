@@ -241,7 +241,7 @@ const st = tb ? swarmStats(c) : { v: false, a: 0, t: 0 };
 if (!tb || !st.v) { if (sPill?.parentNode) sPill.remove(); return; }
 if (!sPill) {
 sLbl = mk(doc, 'span', 'ag-br-swarm-label');
-const b = ap(mk(doc, 'button', 'ag-br-swarm-pill', { type: 'button', [OW]: '1', 'data-testid': 'borealis-topbar-swarm-pill', 'aria-label': 'Swarm live status', title: 'Swarm live status' }),
+const b = ap(mk(doc, 'button', 'ag-br-swarm-pill is-boot', { type: 'button', [OW]: '1', 'data-testid': 'borealis-topbar-swarm-pill', 'aria-label': 'Swarm live status', title: 'Swarm live status' }),
 mk(doc, 'span', 'ag-br-swarm-dot', { 'aria-hidden': 'true' }), sLbl, ap(mk(doc, 'span', 'ag-br-swarm-wave-wrap', { 'aria-hidden': 'true' }), waveSvg(doc)));
 try { b.style.webkitAppRegion = 'no-drag'; b.style.appRegion = 'no-drag'; } catch {}
 b.addEventListener('click', (ev) => {
@@ -259,6 +259,8 @@ const ax = qs(doc, '[data-testid="toggle-aux-sidebar"]');
 if (ax) { ax.click(); const tid = setTimeout(() => { tms.delete(tid); foc(); }, 120); tms.add(tid); }
 });
 sPill = b;
+const bt = setTimeout(() => { tms.delete(bt); b.classList?.remove?.('is-boot'); }, 320);
+tms.add(bt);
 }
 const sb = st.a === 0, sv = sb ? 'true' : 'false';
 if (ga(sPill, 'data-standby') !== sv) sa1(sPill, 'data-standby', sv);

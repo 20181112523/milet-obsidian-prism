@@ -438,7 +438,7 @@
   const SIDE_IGN = '[data-testid="conversation-list-sidebar"],aside,[data-testid="aux-pane-split"],[data-side-panel-body],[data-testid="overview-panel"],[data-testid="autoscroll-viewport"]';
   let recRaf = 0;
   const liveOk = () => entries.size > 0 && [...entries.values()].every((e) => e.root?.isConnected !== false && e.editor?.isConnected !== false);
-  const schedRec = () => { if (!destroyed && cfgEnabled) { if (!isFn(win?.requestAnimationFrame)) reconcile(true); else if (!recRaf) recRaf = win.requestAnimationFrame(() => { recRaf = 0; reconcile(true); }); } };
+  const schedRec = () => { if (!destroyed && cfgEnabled) { if (!isFn(win?.requestAnimationFrame)) reconcile(true); else if (!recRaf) recRaf = win.requestAnimationFrame(() => { recRaf = win.requestAnimationFrame(() => { recRaf = 0; reconcile(true); }); }); } };
   const getDomBus = () => globalOf('__agPrismDomBus') || win?.__agDomBus || null;
   const isRelevantMutation = (m, bus) => !destroyed && cfgEnabled && panel.isForeignChildList(m, bus) && !(liveOk() && m?.target?.closest?.(SIDE_IGN));
   const onDomMutations = (muts) => { if (!destroyed && cfgEnabled && (!Array.isArray(muts) || !muts.length || muts.some((m) => isRelevantMutation(m, getDomBus())))) schedRec(); };

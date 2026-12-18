@@ -584,3 +584,26 @@ test('Phase 2 sidebar spinner unstick: stale data-ag-cs-row-running never locks 
   assert.match(clientSrc, /rems\?\.length/, 'Z_SB mutation router must handle removedNodes without addedNodes');
   assert.match(rtSrc, /raAll\('data-ag-cs-row-running'\)/, 'ui-runtime must clear stale data-ag-cs-row-running entering Borealis');
 });
+
+test('Phase 3 regression locks: set-style excludes hidden QS popover, swarm pill is-boot, local vt-freeze, deferred titlebar, and Home title flip', () => {
+  const clientSrc = readFileSync(new URL('../vendor/borealis/borealis-client.js', import.meta.url), 'utf8');
+  const wsCss = readFileSync(new URL('../vendor/borealis/borealis-styles-workspace.css', import.meta.url), 'utf8');
+  const sbCss = readFileSync(new URL('../vendor/borealis/borealis-styles-sidebar.css', import.meta.url), 'utf8');
+  const ttSrc = readFileSync(new URL('../src/runtime/theme-toggle.js', import.meta.url), 'utf8');
+  const rtSrc = readFileSync(new URL('../ui-runtime.js', import.meta.url), 'utf8');
+  const livingSrc = readFileSync(new URL('../vendor/borealis/borealis-home-living.js', import.meta.url), 'utf8');
+  const homeCss = readFileSync(new URL('../vendor/borealis/borealis-styles-home.css', import.meta.url), 'utf8');
+
+  assert.match(clientSrc, /:not\(#ag-br-qs-popover/, 'SET_LIVE_SEL must exclude always-mounted hidden #ag-br-qs-popover');
+  assert.match(wsCss, /\.ag-br-swarm-pill\{[^}]*&\.is-boot\{animation:ag-br-swarm-in/, 'ag-br-swarm-in must only run on .is-boot');
+  assert.match(sbCss, /data-ag-br-vt-freeze="1"/, 'sidebar.css must define local vt-freeze rule');
+  assert.equal(/html\[data-ag-br-vt-freeze/.test(sbCss), false, 'vt-freeze must never target html');
+  assert.match(ttSrc, /vtFrz\(/, 'theme-toggle must apply local vt-freeze during Borealis ViewTransition');
+  assert.match(rtSrc, /CS_BASE_K\[i\] === 'theme-override'/, 'ui-runtime must skip html theme-override write in Borealis');
+  assert.match(rtSrc, /syncTitleBarOv\(false, extTh\)/, 'ui-runtime must defer titlebar overlay read on Borealis theme switch');
+  assert.match(rtSrc, /skipLay \|\| isExtTheme\(\)/, 'measureCardClr must skip offsetHeight under Borealis');
+  assert.match(livingSrc, /ag-br-title-out/, 'home-living must manage elastic title flip exit layer');
+  assert.match(livingSrc, /onTitleFlip/, 'home-living must expose manual orb gaze nudge onTitleFlip');
+  assert.match(homeCss, /data-ag-br-flipping="1"/, 'home.css must scope title flip clip-path to active flipping state');
+  assert.equal(readFileSync(new URL('../vendor/borealis/borealis-home-stage.js', import.meta.url)).length <= 40960, true);
+});

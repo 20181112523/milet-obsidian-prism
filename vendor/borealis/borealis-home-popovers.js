@@ -98,17 +98,20 @@ onRequestClose(){close();opts.onStateChange?.(null);},
 const qDock=qs(opts.hostEl,'.hv4-island-stack.is-quotas'),oDock=qs(opts.hostEl,'.hv4-island-stack.is-overview');
 const tipEl=qs(opts.hostEl,'.hv4-island-tooltip'),tipT=qs(tipEl,'.hv4-island-tooltip-title'),tipS=qs(tipEl,'.hv4-island-tooltip-sub');
 for(const n of[qDock,oDock,tipEl])sa(n,OWNED,'1');
+let tKey='',tW=168,tH=42,tRaf=0,tAnc=null,tTop=0;
+const posTip=(x,y)=>{tipEl.style.left=`${fx(clamp(x,tW*0.5+12,vw()-tW*0.5-12),1)}px`;tipEl.style.top=`${fx(Math.max(tH+14,y-12),1)}px`;};
 function showTip(title,sub,x,y){
 if(!tipEl||dead)return;
-sT(tipT,title||'');sT(tipS,sub||'');sa(tipEl,'data-visible','true');
-const ew=Math.max(Number(tipEl.offsetWidth)||168,148),eh=Number(tipEl.offsetHeight)||42;
-tipEl.style.left=`${fx(clamp(x,ew*0.5+12,vw()-ew*0.5-12),1)}px`;tipEl.style.top=`${fx(Math.max(eh+14,y-12),1)}px`;
+const k=`${title||''}\0${sub||''}`,chg=k!==tKey;
+if(chg){tKey=k;sT(tipT,title||'');sT(tipS,sub||'');}
+sa(tipEl,'data-visible','true');posTip(x,y);
+if(chg&&isFn(root.requestAnimationFrame)){cAF(tRaf);tRaf=rAF(()=>{tRaf=0;if(dead||!tipEl||ga(tipEl,'data-visible')!=='true')return;const r=rect(tipEl);if(r&&r.width>20){const nw=Math.max(r.width,148),nh=r.height||42;if(Math.abs(nw-tW)>2||Math.abs(nh-tH)>2){tW=nw;tH=nh;posTip(x,y);}}});}
 }
-const hideTip=()=>sa(tipEl,'data-visible','false');
+const hideTip=()=>{cAF(tRaf);tRaf=0;tAnc=null;sa(tipEl,'data-visible','false');};
 function bindTip(dk){
 if(!dk)return;
 const hit=(t)=>t?.closest?.('.hv4-m3e-wavy-bar,.hv4-pixel-dot')||null,stp=(ev)=>{ev.stopImmediatePropagation?.();ev.stopPropagation?.();};
-const onS=(ev,ck)=>{const el=hit(ev?.target);if(!el)return;stp(ev);const ti=ga(el,'data-real-tip-title'),sb=ga(el,'data-real-tip-sub');if(!ti&&!sb)return hideTip();const r=rect(el),cx=ev&&typeof ev.clientX==='number'&&ev.clientX>0?ev.clientX:(r?r.left+r.width*0.5:vw()*0.5);showTip(ti,sb,cx,r?r.top:(ev?.clientY||200));if(ck&&el.classList?.contains?.('hv4-m3e-wavy-bar')){sa(el,'data-tapped','true');later(()=>ra(el,'data-tapped'),240);}};
+const onS=(ev,ck)=>{const el=hit(ev?.target);if(!el)return;stp(ev);const ti=ga(el,'data-real-tip-title'),sb=ga(el,'data-real-tip-sub');if(!ti&&!sb)return hideTip();const hasX=ev&&typeof ev.clientX==='number'&&ev.clientX>0;let r=null;if(el!==tAnc||!hasX){r=rect(el);tAnc=el;tTop=r?r.top:(ev?.clientY||200);}const cx=hasX?ev.clientX:(r?r.left+r.width*0.5:vw()*0.5);showTip(ti,sb,cx,tTop);if(ck&&el.classList?.contains?.('hv4-m3e-wavy-bar')){sa(el,'data-tapped','true');later(()=>ra(el,'data-tapped'),240);}};
 const onO=(ev)=>{if(!hit(ev?.target))return;stp(ev);hideTip();};
 for(const e of'pointerenter pointerover pointermove focus focusin'.split(' '))addL(dk,e,(ev)=>onS(ev,false),true);
 addL(dk,'click',(ev)=>onS(ev,true),true);

@@ -40,7 +40,7 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_){
 .v4-morph-svg,.v4-done-flower-svg,.v4-wavy-svg,.ag-br-comp-stamp-svg{display:block;overflow:visible}
 .ag-br-swarm-glyph-cv,.ag-br-swarm-glyph-svg{display:block}
 .ag-br-swarm-glyph-cv{pointer-events:none}
-.ag-br-swarm-pill{flex:none;gap:6px;height:26px;padding:0 10px 0 8px;margin-right:4px;outline:0;box-shadow:none;background:var(--rn)!important;color:var(--rp)!important;font:560 12px/1.38 var(--F);white-space:nowrap;-webkit-app-region:no-drag;animation:ag-br-swarm-in .26s var(--S) both;&:hover{background:var(--ro)!important}
+.ag-br-swarm-pill{flex:none;gap:6px;height:26px;padding:0 10px 0 8px;margin-right:4px;outline:0;box-shadow:none;background:var(--rn)!important;color:var(--rp)!important;font:560 12px/1.38 var(--F);white-space:nowrap;-webkit-app-region:no-drag;&.is-boot{animation:ag-br-swarm-in .26s var(--S) both}&:hover{background:var(--ro)!important}
 &[data-standby="true"]{background:var(--b)!important;color:var(--1)!important;.ag-br-swarm-dot:not([data-t1="1"]){background:var(--2);box-shadow:none}
 .ag-br-swarm-wave-wrap{width:0;opacity:0;margin-left:-4px}
 .ag-br-swarm-wave-svg{animation-play-state:paused}

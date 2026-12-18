@@ -64,7 +64,7 @@ const recallMot = () => normMot(root.__agBrLastMotion) || normMot(ok(() => root.
 const emitMot = (m, prev) => isFn(root.dispatchEvent) && ok(() => { const E = root.CustomEvent || root.Event; if (isFn(E)) root.dispatchEvent(new E('ag-br:motion-change', { detail: { motionLevel: m, prevLevel: prev } })); });
 function createQuickSettingsController(doc, opts) {
 let dead = false, isOpen = false, drag = false, ptr = null, passClk = false, pol = opts?.getPolarity?.() || 'dark';
-let scVal = readSavedScale(), telOvr = null, telUntil = 0, scrEl = null, scrT = 0, scrRaf = 0, motObs = null;
+let scVal = readSavedScale(), telOvr = null, telUntil = 0, scrEl = null, scrT = 0, scrRaf = 0, posRaf = 0, lastPh = 340, motObs = null;
 let stEl = null, popEl = null, ancEl = null, accAv = null, accImg = null, accCore = null, accName = null, accSub = null, accBd = null, slEl = null, slLvl = null, fullLbl = null, slLblT = null, palLbl = null, palName = null, audBtn = null;
 const stopBtns = new Map(), tileRefs = new Map(), swRefs = new Map(), lsns = [], navT = new Set();
 const curPreset = () => { const v = ga(de(doc), 'data-ag-borealis-preset'); return PRESET_SET.has(v) ? v : 'terracotta'; };
@@ -307,26 +307,41 @@ sa(lR.btn, 'data-flex', lOn === rOn ? 'equal' : (lOn ? 'wide' : 'narrow'));
 sa(rR.btn, 'data-flex', lOn === rOn ? 'equal' : (rOn ? 'wide' : 'narrow'));
 }
 };
-const reposition = () => {
+const clrPos = () => { if (posRaf) { ok(() => root.cancelAnimationFrame?.(posRaf)); posRaf = 0; } };
+const reposition = (preRect, refine) => {
 if (!popEl || dead) return;
-const vw = root.innerWidth || 1280, vh = root.innerHeight || 800, pw = Math.min(296, Math.max(200, vw - 20)), ph = Math.min(popEl.offsetHeight || 296, Math.max(140, vh - 20));
-const anc = ancEl && !isDead(ancEl) ? ancEl : qs(doc, TRIGGER_SEL), r = anc?.getBoundingClientRect?.();
+const vw = root.innerWidth || 1280, vh = root.innerHeight || 800, pw = Math.min(296, Math.max(200, vw - 20)), ph = Math.min(lastPh, Math.max(140, vh - 20));
+const anc = ancEl && !isDead(ancEl) ? ancEl : qs(doc, TRIGGER_SEL), r = preRect || anc?.getBoundingClientRect?.();
 const vis = !!(r && r.width > 0 && r.height > 0 && r.right > 0 && r.left < vw && r.bottom > 0 && r.top < vh);
 const left = clamp(10, vis ? Math.max(10, r.left) : 14, Math.max(10, vw - pw - 10));
 let bot = vis ? Math.max(10, vh - r.top + 10) : Math.min(54, Math.max(10, vh - ph - 10));
 if (vis && vh - bot - ph < 10) bot = Math.max(10, vh - ph - 10);
 popEl.style.left = `${Math.round(left)}px`; popEl.style.bottom = `${Math.round(bot)}px`;
+if (refine && !posRaf && isFn(root.requestAnimationFrame)) {
+posRaf = root.requestAnimationFrame(() => {
+posRaf = 0;
+if (dead || !isOpen || !popEl) return;
+const mh = popEl.getBoundingClientRect?.().height;
+if (mh > 80 && Math.abs(mh - lastPh) > 4) { lastPh = Math.round(mh); reposition(null, false); }
+});
+}
+};
+const schedReposition = () => {
+if (dead || !isOpen || !popEl) return;
+if (!isFn(root.requestAnimationFrame)) { reposition(null, false); return; }
+clrPos();
+posRaf = root.requestAnimationFrame(() => { posRaf = 0; if (!dead && isOpen && popEl) reposition(null, true); });
 };
 const syncTrig = () => { const b = ancEl && !isDead(ancEl) ? ancEl : qs(doc, TRIGGER_SEL); if (b) { if (isOpen) sa(b, SETTINGS_OPEN, '1'); else ra(b, SETTINGS_OPEN); } };
-const open = (tr) => { if (!dead) { if (tr) ancEl = tr; ensureDom(); isOpen = true; mountScrim(); renderState(); reposition(); syncTrig(); } };
-const close = (imm) => { if (!isOpen && !popEl && !scrEl) return; isOpen = false; drag = false; ptr = null; if (popEl) { sa(popEl, 'data-open', 'false'); sa(popEl, 'aria-hidden', 'true'); } unmountScrim(Boolean(imm)); syncTrig(); };
+const open = (tr) => { if (!dead) { if (tr) ancEl = tr; const preR = (ancEl && !isDead(ancEl) ? ancEl : qs(doc, TRIGGER_SEL))?.getBoundingClientRect?.(); ensureDom(); isOpen = true; mountScrim(); renderState(); reposition(preR, true); syncTrig(); } };
+const close = (imm) => { if (!isOpen && !popEl && !scrEl) return; isOpen = false; drag = false; ptr = null; clrPos(); if (popEl) { sa(popEl, 'data-open', 'false'); sa(popEl, 'aria-hidden', 'true'); } unmountScrim(Boolean(imm)); syncTrig(); };
 const toggle = (tr) => { if (isOpen) close(); else open(tr); };
 const setupListeners = () => {
 if (lsns.length || !doc?.addEventListener) return;
 addL(doc, 'click', (ev) => { if (dead || passClk) return; const btn = cl(ev.target, TRIGGER_SEL); if (!btn || ev.shiftKey || ev.ctrlKey || ev.metaKey || ev.altKey) return; ev.preventDefault?.(); ev.stopPropagation?.(); ev.stopImmediatePropagation?.(); toggle(btn); }, true);
 addL(doc, 'pointerdown', (ev) => { if (isOpen && popEl && !popEl.contains?.(ev.target) && !cl(ev.target, TRIGGER_SEL)) close(); }, true);
 addL(doc, 'keydown', (ev) => { if (!isOpen || ev.key !== 'Escape') return; ev.preventDefault?.(); ev.stopPropagation?.(); const ret = ancEl; close(); ok(() => ret?.focus?.()); }, true);
-for (const ev of ['resize', 'ag-borealis-sidebar-toggle']) addL(root, ev, () => { if (isOpen) reposition(); }, false);
+for (const ev of ['resize', 'ag-borealis-sidebar-toggle']) addL(root, ev, () => { if (isOpen) schedReposition(); }, false);
 addL(root, 'ag-br:audio-change', () => { if (popEl) renderState(); }, false);
 addL(root, 'ag-br:motion-change', (ev) => { const m = normMot(ev?.detail?.motionLevel) || readMot(); if (m !== 'off') remMot(m); if (popEl) renderState(); }, false);
 if (!motObs && de(doc) && isFn(root.MutationObserver)) {
@@ -339,7 +354,7 @@ const sync = (np) => {
 if (dead) return;
 pol = np === 'light' ? 'light' : (np === 'dark' ? 'dark' : (opts?.getPolarity?.() || pol));
 applyScale(scVal); setupListeners(); ensureStyle();
-if (isOpen && popEl) { renderState(); reposition(); }
+if (isOpen && popEl) { renderState(); schedReposition(); }
 };
 const destroy = () => {
 if (dead) return;

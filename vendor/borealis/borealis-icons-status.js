@@ -87,7 +87,7 @@ function createIconsStatusController(doc, opts){
 const isSuspFn=isFn(opts?.isSuspended)?opts.isSuspended:()=>false;
 let deadF=false,pol='dark',sus=false,col=false,rInit=false,lHome=false;
 let lDirty=true,pDirty=true,eng=null,wid=1,rSig='',pKey='',pCss='';
-let rBox=null,mPill=null,mList=null,lRow=null,mRaf=0,pRaf=0,hRaf=0,tipT=0;
+let rBox=null,mPill=null,mList=null,lRow=null,mRaf=0,pRaf=0,hRaf=0,tipT=0,tipRaf=0;
 let tipEl=null,tipTxt=null,tipAnc=null,tipM='',tipSv=null,hiEl=null;
 let obsTb=null,hObs=null,tObs=null,lRo=null,lObs=null,oList=null,bObs=null;
 let wExp=true,mColAt=0,keepA=false,foldCool=0,unsubSt=null,subSt=null,lastSbRef=null,lastSpRef=null,lastSp2Ref=null,lastSbOpen=null,lastKdEv=null;
@@ -283,7 +283,7 @@ unreg(e, tid, rec);
 if(ovMem.size && !ovOpen && !fbRun){const now = nowMs();for(const[k, v]of ovMem)if(now - v.at > 30000)ovMem.delete(k);}
 if(e.entries?.entries)for(const[tid, x]of[...e.entries])if(!slots.has(tid)|| dead(x?.slotEl))unreg(e, tid, slots.get(tid)|| null);
 };
-const hideTip =()=>{if(tipT){root.clearInterval?.(tipT);tipT = 0;}if(tipSv){sa(tipSv[0], 'title', tipSv[1]);tipSv = null;}tipAnc = null;tipM = '';if(tipEl)sa(tipEl, VIS, '0');};
+const hideTip =()=>{if(tipT){root.clearInterval?.(tipT);tipT = 0;}if(tipRaf){root.cancelAnimationFrame?.(tipRaf);tipRaf=0;}if(tipSv){sa(tipSv[0], 'title', tipSv[1]);tipSv = null;}tipAnc = null;tipM = '';if(tipEl)sa(tipEl, VIS, '0');};
 const resRailTip =(el)=>{
 if(!el)return null;
 const zh = isZh(doc), idx = zh ? 0:1;
@@ -307,13 +307,16 @@ sa(tipEl, DST, st);if(tipTxt)tipTxt.textContent = lbl;
 };
 const showTip =(anc, mode)=>{
 if(deadF || !anc?.getBoundingClientRect || !doc?.body ||(mode !== 'rail' && ga(anc, DST)=== 'idle'))return;
+const r=brOf(anc);if(!r)return;
+if(tipRaf){root.cancelAnimationFrame?.(tipRaf);tipRaf=0;}
 if(tipSv && tipSv[0]!== anc){sa(tipSv[0], 'title', tipSv[1]);tipSv = null;}
 if(mode === 'rail' && !tipSv && anc.hasAttribute?.('title')){const t = ga(anc, 'title');if(t !== null){tipSv =[anc, t];ra(anc, 'title');}}
 if(!tipEl||!tipEl.isConnected){tipTxt=mk(doc,'span');tipEl=app(mk(doc,'div','ag-br-status-tooltip',{role:'tooltip',[VIS]:'0'},1),mk(doc,'span','ag-br-status-tooltip-dot'),tipTxt);s1(tipEl,HM_A,isHome());doc.body.appendChild(tipEl);}
 tipAnc = anc;tipM = mode || 'status';updTip();if(!tipAnc)return;
-const r=brOf(anc),tw=tipEl.offsetWidth||112,th=tipEl.offsetHeight||26,w0=root.innerWidth||1280,vh=root.innerHeight||800;
-let lf=r.right+10;if(lf+tw+10>w0)lf=Math.max(8,r.left-tw-10);
-tipEl.style.left = `${Math.round(lf)}px`;tipEl.style.top = `${Math.round(Math.max(8, Math.min(vh - th - 8, r.top +(r.height - th)/ 2)))}px`;
+const th=26,w0=root.innerWidth||1280,vh=root.innerHeight||800,est=Math.min(280,Math.max(72,S(tipTxt?.textContent).length*7+30));
+const place=(tw)=>{let lf=r.right+10;if(lf+tw+10>w0)lf=Math.max(8,r.left-tw-10);tipEl.style.left=`${Math.round(lf)}px`;tipEl.style.top=`${Math.round(Math.max(8,Math.min(vh-th-8,r.top+(r.height-th)/2)))}px`;};
+place(est);
+if(r.right+280>w0&&isFn(root.requestAnimationFrame))tipRaf=raf(()=>{tipRaf=0;if(deadF||!tipEl||tipAnc!==anc)return;const rw=brOf(tipEl)?.width;if(rw>20&&Math.abs(rw-est)>6)place(rw);});
 sa(tipEl, VIS, '1');if(tipT){root.clearInterval?.(tipT);tipT = 0;}
 if(tipM === 'status'){const st = ga(anc, DST);if((st === 'thinking' || st === 'task')&& isFn(root.setInterval)&& !isRed())tipT = root.setInterval(updTip, 200);}
 };

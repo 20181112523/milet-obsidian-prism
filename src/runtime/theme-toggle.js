@@ -36,7 +36,13 @@
     const gp = (e, k) => e?.style?.getPropertyValue?.(k) || '';
 
     let sn = null, dm = '', gn = 0, pd = null, gT = 0, tT = 0, lp = 0, ld = 0, bt = null, idEl = null, idHad = false, wpSeq = 1, wg = 0;
-    const clrTr = () => { CT(gT); gT = 0; pd = null; de()?.classList?.remove?.(NT); };
+    const vtFrz = (on) => {
+      for (const s of ['[data-testid="sidebar-split"]>div:first-child', '[data-testid="pane-titlebar-toolbar"]']) {
+        const el = qs(s);
+        if (el) on ? sA(el, 'data-ag-br-vt-freeze', '1') : el.removeAttribute?.('data-ag-br-vt-freeze');
+      }
+    };
+    const clrTr = () => { CT(gT); gT = 0; pd = null; de()?.classList?.remove?.(NT); vtFrz(false); };
     const osD = () => (typeof W.matchMedia === 'function' ? W.matchMedia('(prefers-color-scheme: dark)')?.matches : undefined);
     const ov = () => gC().themeOverride || 'auto';
     const isWpOn = () => {
@@ -154,7 +160,7 @@
       const y = oy > 0 || oy === 0 ? oy : r?.height ? (r.top + r.height / 2) | 0 : 48;
       const ok = () => !isD() && g === gn;
       const ext = isExt(h);
-      pd = ed; CT(gT); if (!ext) h.classList?.add?.(NT);
+      pd = ed; CT(gT); if (!ext) h.classList?.add?.(NT); else vtFrz(true);
 
       let pDone = 0;
       const persistNow = () => { if (!pDone && ok()) { pDone = 1; try { eO(nv); } catch {} } };
