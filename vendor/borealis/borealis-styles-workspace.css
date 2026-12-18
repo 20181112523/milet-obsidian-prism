@@ -11,7 +11,7 @@ html[data-ag-theme-id="borealis"]:not([data-ag-borealis-polarity="dark"],[data-a
 @keyframes ag-br-jelly-in{0%{opacity:0;transform:translate3d(0,12px,0) scale(.955)}66%{opacity:1;transform:translate3d(0,-2px,0) scale(1.014)}to{opacity:1;transform:none}}
 @keyframes ag-br-jelly-out{0%{opacity:1;transform:none}to{opacity:0;transform:translate3d(0,8px,0) scale(.97)}}
 html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_){
-.ag-cs-prism-rim-cv,.ag-cs-conv-aura-host,.ag-cs-thinking-spark,[data-ag-br-swarm-hidden-native="1"],[data-ag-br-orig-icon-hidden="1"],[data-ag-br-status-replaced="1"],[data-testid="input-cancel-button"]::before,.agy-overlay::before,[data-ag-cs-overview-shell="1"]::before,.animate-overview-panel::before,[data-ag-cs-thought-streaming="1"]::after,[data-testid="user-input-step"]::before,[data-testid="user-input-step"]::after,[data-testid="user-message-bubble"]::before,[data-testid="user-message-bubble"]::after{display:none!important;animation:none!important}
+.ag-cs-prism-rim-cv,.ag-cs-conv-aura-host,.ag-cs-thinking-spark,.ag-cs-sidebar-glide-pill,.ag-cs-liftoff-veil,[data-ag-br-swarm-hidden-native="1"],[data-ag-br-orig-icon-hidden="1"],[data-ag-br-status-replaced="1"],[data-testid="input-cancel-button"]::before,.agy-overlay::before,[data-ag-cs-overview-shell="1"]::before,.animate-overview-panel::before,[data-ag-cs-thought-streaming="1"]::after,[data-testid="user-input-step"]::before,[data-testid="user-input-step"]::after,[data-testid="user-message-bubble"]::before,[data-testid="user-message-bubble"]::after{display:none!important;animation:none!important}
 &[data-ag-borealis-polarity]{[data-testid="title-menu-bar"],.bg-sidebar,[data-testid="sidebar-split"]>.border-t,[data-testid="overview-panel"] .border-t,.animate-overview-panel,.agy-bento-card,.agy-scroll-bottom,[data-testid="pane-titlebar"]{border:0!important;outline:0!important;background-image:none!important;backdrop-filter:none!important}
 }
 &[data-ag-borealis-polarity]:not([data-ag-borealis-home-active="1"]){.agy-inset-shell,.agy-shell,[data-testid="tiling-splitter"]>[data-splitter-band],[data-testid="title-menu-bar"],.bg-shell,.agy-sheet[data-sheet-inset],[data-testid="aux-pane-split"]>div:first-child,[data-main-content-header="true"]{background:var(--b-sh)!important;--shell-canvas:var(--b-sh)!important;--color-sidebar:var(--b-sh)!important;--sidebar:var(--b-sh)!important}
@@ -30,8 +30,7 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_){
 [data-testid="status-loading-spinner"],[data-testid="status-task-running"]{background:0 0!important;box-shadow:none!important;overflow:visible;contain:none;width:14px!important;height:14px!important;min-width:14px;border:1.5px solid var(--rq)!important;border-top-color:var(--tk)!important;border-radius:99px!important;animation:ag-br-spin 1.1s linear infinite;[data-agent-state-dot]{display:none!important;content:none!important;animation:none!important}
 }
 [data-testid="status-loading-spinner"]::before,[data-testid="status-loading-spinner"]::after,[data-testid="status-task-running"]::before,[data-testid="status-task-running"]::after{display:none!important;content:none!important;animation:none!important}
-[data-testid="subagent-node"]:not([data-ag-br-swarm-glyph="1"]){&>svg,&>[data-testid="status-loading-spinner"],&>[data-testid="status-task-running"]{opacity:0!important}
-}
+[data-testid="autoscroll-viewport"]{contain:layout style}
 }
 .ag-br-swarm-pill,[data-testid="conversation-view"]{font-variant-numeric:tabular-nums}
 .ag-br-swarm-pill,.ag-br-swarm-wave-wrap,.v4-masthead-bean,.v4-starter-pill,.ag-br-completion-badge,.ag-br-comp-diff,.ag-br-toast,.ag-cs-ctx-toast{display:inline-flex;align-items:center}
@@ -225,7 +224,7 @@ td{border-bottom:1px solid var(--f)!important;color:var(--g)!important}
 tbody tr:last-child td{border-bottom:0!important}
 tbody tr:hover td{background:var(--c)!important}
 }
-[data-testid="artifact-card"],[data-testid="bubble-artifact-card"],.artifact-card,[data-testid="changed-files-card"],[data-testid="running-items-panel"],[data-testid="side-question-panel"],[data-testid="queued-messages-card"]{border:1px solid var(--8)!important;box-shadow:var(--cs)!important;background:var(--3)!important;border-radius:14px!important;overflow-x:hidden;margin:4px 2px}
+[data-testid="artifact-card"],[data-testid="bubble-artifact-card"],.artifact-card,[data-testid="changed-files-card"],[data-testid="running-items-panel"],[data-testid="side-question-panel"],[data-testid="queued-messages-card"],[data-testid="chat-automation-card"]{border:1px solid var(--8)!important;box-shadow:var(--cs)!important;background:var(--3)!important;border-radius:14px!important;overflow-x:hidden;margin:4px 2px}
 [data-testid="queued-messages-card"]{transform-origin:50% 100%;animation:ag-br-jelly-in .28s cubic-bezier(.22,1,.36,1) both}
 [data-testid="artifact-card"],[data-testid="bubble-artifact-card"],.artifact-card{padding:12px 15px!important;transition:var(--t);&>div{background:0 0!important;border:0!important;box-shadow:none!important;border-radius:0}
 }
@@ -251,10 +250,13 @@ button:hover,button:focus-visible{background:var(--5)!important;color:var(--I)!i
 }
 .ag-cs-ctx-toast{min-height:38px;padding:6px 16px 6px 12px!important;border-radius:99px!important;border:0!important;gap:9px}
 }
-html[data-ag-theme-id="borealis"]:is([data-ag-cs-win-blur="1"],[data-ag-borealis-motion="off"],[data-ag-borealis-motion="reduced"]){
+html[data-ag-theme-id="borealis"]:is([data-ag-borealis-motion="off"],[data-ag-borealis-motion="reduced"]){
 .ag-br-swarm-wave-svg,[data-testid="status-loading-spinner"],[data-testid="status-task-running"],.ag-br-todo-glyph svg{animation:none!important}
 .ag-br-swarm-pill,.ag-br-completion-badge,.ag-br-trans-veil,.ag-br-toast,.ag-br-ghost-exit,[data-testid="queued-messages-card"]{animation-duration:.001ms!important}
 [data-testid="step-plan-item"][data-status="in_progress"]{--we:none!important}
+}
+html[data-ag-theme-id="borealis"][data-ag-cs-win-blur="1"]{
+.ag-br-swarm-wave-svg,[data-testid="status-loading-spinner"],[data-testid="status-task-running"],.ag-br-todo-glyph svg,[data-testid="step-plan-item"][data-status="in_progress"]>:first-child{animation-play-state:paused!important}
 }
 @media (prefers-reduced-motion:reduce){
 .ag-br-swarm-pill,.ag-br-ghost-exit,[data-testid="queued-messages-card"]{animation-duration:.001ms!important}

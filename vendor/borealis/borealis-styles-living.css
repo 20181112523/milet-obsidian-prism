@@ -126,14 +126,17 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-br-masthead-particle.is-st
 html[data-ag-theme-id="borealis"]:not(#_):not(#_) .ag-br-masthead-particle.is-bean{left:-3px;top:44px}
 }
 
-/* 5. motionLevel grading: subtle keeps static spine/hover & disables ambient loops; off/reduced/win-blur hard-stops all loops */
-html[data-ag-theme-id="borealis"]:is([data-ag-borealis-motion="subtle"],[data-ag-borealis-motion="off"],[data-ag-borealis-motion="reduced"],[data-ag-cs-motion="off"],[data-ag-cs-perf-mode="performance"],[data-ag-cs-win-blur="1"]):not(#_):not(#_){
+/* 5. motionLevel grading: subtle keeps static spine/hover & disables ambient loops; win-blur pauses loops without hiding canvas */
+html[data-ag-theme-id="borealis"]:is([data-ag-borealis-motion="subtle"],[data-ag-borealis-motion="off"],[data-ag-borealis-motion="reduced"],[data-ag-cs-motion="off"],[data-ag-cs-perf-mode="performance"]):not(#_):not(#_){
 .ag-br-masthead-particle{display:none!important;animation:none!important}
 .ag-br-swarm-odo[data-dir="up"]::before,.ag-br-swarm-odo[data-dir="down"]::before{display:none!important;animation:none!important}
 .ag-br-swarm-odo[data-dir="up"] .ag-br-swarm-cur,.ag-br-swarm-odo[data-dir="down"] .ag-br-swarm-cur,.ag-br-lv-empty-shake,.ag-br-lv-dial-hour,.ag-br-lv-dial-spin .v4-masthead-dial-svg{animation:none!important}
 .ag-br-orb-slot[data-orb-state="ready"][data-ag-br-long-draft="1"] .ag-br-orb-canvas{filter:none}
 }
-html[data-ag-theme-id="borealis"]:is([data-ag-borealis-motion="off"],[data-ag-borealis-motion="reduced"],[data-ag-cs-motion="off"],[data-ag-cs-perf-mode="performance"],[data-ag-cs-win-blur="1"]):not(#_):not(#_){
+html[data-ag-theme-id="borealis"][data-ag-cs-win-blur="1"]:not(#_):not(#_){
+.ag-br-masthead-particle{animation-play-state:paused!important}
+}
+html[data-ag-theme-id="borealis"]:is([data-ag-borealis-motion="off"],[data-ag-borealis-motion="reduced"],[data-ag-cs-motion="off"],[data-ag-cs-perf-mode="performance"]):not(#_):not(#_){
 .ag-br-ambient-host{display:none!important}
 .ag-br-lv-ripple-bar,.ag-br-lv-flower-bloom .v4-done-flower-svg,.ag-br-lv-comp-press,.ag-br-lv-msg-launch,.ag-br-lv-stamp-ring,.ag-br-lv-stamp-mark,.ag-br-lv-artifact-born,.ag-br-lv-glaze-beam,.ag-br-lv-confetti-bit,.ag-br-lv-copy-check,.ag-br-lv-empty-shake,.ag-br-lv-dial-hour,.ag-br-lv-dial-spin .v4-masthead-dial-svg,.ag-br-deep-note,.ag-br-sub-swap,.ag-br-title-flip,.ag-br-swarm-odo[data-dir="up"]::before,.ag-br-swarm-odo[data-dir="down"]::before,.ag-br-swarm-odo[data-dir="up"] .ag-br-swarm-cur,.ag-br-swarm-odo[data-dir="down"] .ag-br-swarm-cur{animation-duration:.001ms!important;animation-iteration-count:1!important}
 [data-testid="conversation-navigator"] [data-testid="conversation-navigator-turn"]>span,[data-testid="conversation-navigator"] [data-testid="conversation-navigator-group"]>span{transform:none!important;transition-duration:.001ms!important}

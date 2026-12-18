@@ -50,6 +50,7 @@
     const dom = (o, h) => {
       const es = [D.body, h || de()], au = o === 'auto';
       if (au && !sn && !idEl) return;
+      if (!au && sn && dm === o && es[0] && clHas(es[0], 'theme-' + o) && (!es[1] || clHas(es[1], 'theme-' + o)) && (!idEl || clHas(idEl, 'dark') === (o === 'dark'))) return;
       if (!au) { if (!sn) sn = [rdC(es[0]), rdC(es[1]), gp(es[0], CS), gp(es[1], CS), osD()]; dm = o; }
       const co = au ? osD() : void 0, osF = au && sn && typeof co === 'boolean' && typeof sn[4] === 'boolean' && co !== sn[4], exC = au && sn && dm && es[0] && !clHas(es[0], 'theme-' + dm);
       const ap = (e, u, k) => { e?.classList?.remove?.(...TC.filter((c) => k || c.includes('l') === (u === 'dark'))); e?.classList?.add?.('theme-' + u); sp(e, CS, u); };
@@ -127,7 +128,7 @@
             e?.stopPropagation?.(); CT(tT); tT = 0; try { t.remove(); } catch {}
             if (isD()) return;
             ++gn; clrTr();
-            if (wpPrevOv && ov() !== wpPrevOv) { sO(wpPrevOv); eO(wpPrevOv); }
+            if (wpPrevOv && ov() !== wpPrevOv) { dom(wpPrevOv, de()); sO(wpPrevOv); eO(wpPrevOv); }
             void wpSave(true, wpPrevOv); aR();
             try { oT(); W.dispatchEvent?.(new CustomEvent('ag-prism-theme-switch', { detail: { mode: ov(), resolvedTheme: 'dark', themeOverride: ov(), effectiveTheme: 'dark' } })); } catch {}
           };
@@ -236,7 +237,7 @@
       sO: (v) => { S.config.themeOverride = v; ok(() => W?.__agPrism?.sync?.({ themeOverride: v })); },
       gL: () => S.lang || S.config.language || 'en', isD: isDead,
       mR: () => (W?.__agPrismReducedMotion ? !!W.__agPrismReducedMotion(D, W) : (!S.config.ignoreReducedMotion && !!ok(() => W.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches))),
-      aR: () => { ctl.dom(S.config.themeOverride || 'auto', D.documentElement); ctl.syncBtn(); },
+      aR: () => { ctl.syncBtn(); },
       eO: (v) => patchConfig({ themeOverride: v }, { rerender: false }),
       oT: () => ok(() => W?.__agPrism?.syncHostEnhancer?.()),
       gM: (fn) => fn(), sA: sa, wP: callWp,

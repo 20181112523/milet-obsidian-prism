@@ -49,7 +49,7 @@ function mkLock(doc) {
 const s = sv(doc, 'svg', { viewBox: '0 0 16 16', width: 12, height: 12, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.35, 'aria-hidden': 'true' });
 return ap(s, sv(doc, 'rect', { x: 3.2, y: 7, width: 9.6, height: 6.8, rx: 2 }), sv(doc, 'path', { d: 'M5.4 7V5.2a2.6 2.6 0 0 1 5.2 0V7', 'stroke-linecap': 'round' }));
 }
-const shortP = (name) => String(name || '').replace(/^Gemini\s+4\s+/i, '').replace(/^Claude\s+/i, '').trim() || String(name || '');
+const shortP = (name) => String(name || '').replace(/^Gemini\s+(?:4\s+)?/i, '').replace(/^Claude\s+/i, '').trim() || String(name || '');
 const closeOthers = (ctx) => {
 try { delete root.__agPeriodicPendingOpen; } catch {}
 try { ctx?.setIsOpen?.(false); } catch {}
@@ -78,12 +78,14 @@ if (dead || !svg?.classList || isMotionOff()) return;
 const prevTm = popTms.get(svg);
 if (prevTm) { root.clearTimeout?.(prevTm); popTms.delete(svg); }
 svg.classList.remove('is-sw-pop');
-try { void svg.getBoundingClientRect?.(); } catch {}
+raf(() => {
+if (dead || !svg?.classList) return;
 svg.classList.add('is-sw-pop');
 if (typeof root.setTimeout === 'function') {
 const tid = root.setTimeout(() => { popTms.delete(svg); svg.classList?.remove?.('is-sw-pop'); }, 360);
 popTms.set(svg, tid);
 }
+});
 }
 function syncTriggerIcons(popTrig) {
 if (dead || !doc?.querySelectorAll) return;
@@ -184,11 +186,12 @@ sub.style.bottom = `${Math.round(bot)}px`;
 const schedPos = () => { if (open && !pRaf) pRaf = raf(() => { pRaf = 0; if (open) posPortal(); }); };
 function moveMer(mEl, btn, inst) {
 if (!mEl || !btn) return;
+const top = btn.offsetTop || 0, h = btn.offsetHeight || 32;
 if (inst) sa(mEl, 'data-instant', 'true'); else ra(mEl, 'data-instant');
-mEl.style.transform = `translate3d(0, ${btn.offsetTop || 0}px, 0)`;
-mEl.style.height = `${btn.offsetHeight || 32}px`;
+mEl.style.transform = `translate3d(0, ${top}px, 0)`;
+mEl.style.height = `${h}px`;
 sa(mEl, 'data-ready', 'true');
-if (inst) { void mEl.offsetWidth; ra(mEl, 'data-instant'); }
+if (inst) raf(() => { if (!dead && mEl) ra(mEl, 'data-instant'); });
 }
 function syncRail(stEl, hEl, segs, owner) {
 if (!stEl || !segs) return;

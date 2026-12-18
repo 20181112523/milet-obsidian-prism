@@ -89,9 +89,10 @@
  const fin = (v, fb = 0) => (Number.isFinite(Number(v)) ? Number(v) : fb), px = (n) => `${Math.round(n)}px`;
  const isHiddenStyle = (st, ignOp) => Boolean(st && (st.display === 'none' || st.visibility === 'hidden' || (!ignOp && String(st.opacity) === '0')));
  function isVisibleNode(el, win, ignOp) {
-  if (!el || el.hidden === true || el.isConnected === false) return false;
+  if (!el || el.hidden === true || el.isConnected === false || isHiddenStyle(el.style, ignOp) || up(el, '[hidden],.hidden')) return false;
+  if (isFn(el.checkVisibility)) return Boolean(safe(() => el.checkVisibility({ checkOpacity: !ignOp, checkVisibilityCSS: true })));
   const cs = win && isFn(win.getComputedStyle) ? safe(() => win.getComputedStyle(el)) : null;
-  return !isHiddenStyle(el.style, ignOp) && !isHiddenStyle(cs, ignOp) && !up(el, '[hidden],.hidden') && (!isFn(el.checkVisibility) || el.checkVisibility());
+  return !isHiddenStyle(cs, ignOp);
  }
  function findFrostBtn(anchorEl) {
   if (!anchorEl) return null;
@@ -99,7 +100,10 @@
   return qOne(anchorEl, FROST_BTN_SEL) || (parent ? qOne(parent, FROST_BTN_SEL) : null);
  }
  function findOverviewSibling(doc, win) {
-  for (const el of qAll(doc, OV_SEL)) if (isVisibleNode(el, win, false)) return el;
+  const first = qOne(doc, OV_SEL);
+  if (!first) return null;
+  if (isVisibleNode(first, win, false)) return first;
+  for (const el of qAll(doc, OV_SEL)) if (el !== first && isVisibleNode(el, win, false)) return el;
   return null;
  }
  function walkClipAncestors(anchorEl, win, withRect) {
@@ -122,7 +126,7 @@
   return out;
  }
  const findClipAncestors = (anchorEl, win) => walkClipAncestors(anchorEl, win, false);
- function positionSuite(els, anchorEl, win, doc) {
+ function positionSuite(els, anchorEl, win, doc, cachedClips) {
   const hst = els.host.style;
   if (!anchorEl) { if (hst.display !== 'none') hst.display = 'none'; return 'right'; }
   const rect = isFn(anchorEl.getBoundingClientRect) ? safe(() => anchorEl.getBoundingClientRect()) : null, rw = Number(rect?.width);
@@ -138,7 +142,10 @@
    if (ovRight > left) safeRight = Math.min(safeRight, ovLeft);
    if (ovLeft < right && ovRight <= left) safeLeft = Math.max(safeLeft, ovRight);
   }
-  for (const { ar } of walkClipAncestors(anchorEl, win, true)) {
+  const clipRects = Array.isArray(cachedClips)
+   ? cachedClips.map((el) => { const ar = isFn(el?.getBoundingClientRect) ? safe(() => el.getBoundingClientRect()) : null; return ar && fin(ar.width, 0) > 0 ? { ar } : null; }).filter(Boolean)
+   : walkClipAncestors(anchorEl, win, true);
+  for (const { ar } of clipRects) {
    const aLeft = fin(ar.left, 0), aRight = ar.right != null ? fin(ar.right) : aLeft + fin(ar.width, 0);
    if (aRight >= left) safeRight = Math.min(safeRight, aRight);
    if (aLeft <= right) safeLeft = Math.max(safeLeft, aLeft);
@@ -333,7 +340,14 @@
     }
    }
   };
-  let curTheme = detectTheme(doc), dockMode = 'right', themeObs = null, positionRaf = 0, pendingAnchor = null, claimedAnchor = null, restoreAnchorPos = null;
+  let curTheme = detectTheme(doc), dockMode = 'right', themeObs = null, positionRaf = 0, pendingAnchor = null, claimedAnchor = null, restoreAnchorPos = null, clipsAnchor = null, cachedClips = null;
+  const getClips = (anchorEl) => {
+   if (!anchorEl) return [];
+   if (anchorEl !== clipsAnchor || !cachedClips || cachedClips.some((c) => c?.isConnected === false)) {
+    clipsAnchor = anchorEl; cachedClips = findClipAncestors(anchorEl, win);
+   }
+   return cachedClips;
+  };
   const applyTheme = () => { curTheme = detectTheme(doc); setA(host, 'data-pe-theme', curTheme); };
   function syncAnchorHost(anchorEl) {
    if (anchorEl !== claimedAnchor) {
@@ -348,7 +362,7 @@
     if ('isConnected' in host && target.isConnected !== false) safe(() => { host.isConnected = true; });
    }
   }
-  const positionTo = (anchorEl) => { applyTheme(); syncAnchorHost(anchorEl); dockMode = positionSuite(els, anchorEl, win, doc); };
+  const positionTo = (anchorEl) => { applyTheme(); syncAnchorHost(anchorEl); dockMode = positionSuite(els, anchorEl, win, doc, getClips(anchorEl)); };
   const layout = () => { if (!positionRaf) return; positionRaf = 0; positionTo(pendingAnchor); };
   const bindTheme = () => {
    const MO = win?.MutationObserver || G.MutationObserver || null;
@@ -362,7 +376,7 @@
   const unmountSuite = () => {
    if (positionRaf) { safe(() => (isFn(win?.cancelAnimationFrame) ? win.cancelAnimationFrame(positionRaf) : clearTimeout(positionRaf))); positionRaf = 0; }
    safe(() => themeObs?.disconnect()); themeObs = null;
-   restoreAnchorPos?.(); restoreAnchorPos = null; claimedAnchor = null;
+   restoreAnchorPos?.(); restoreAnchorPos = null; claimedAnchor = null; clipsAnchor = null; cachedClips = null;
    safe(() => host.remove()); clearEl(mount);
   };
   const schedulePosition = (anchorEl) => {

@@ -28,63 +28,53 @@ const out = [...qsa(scope, sel)];
 if (scope.nodeType === 1 && ok(() => scope.matches?.(sel))) out.unshift(scope);
 return out;
 };
-const mkSvgEl = (doc, tag, attrs) => {
-const n = isFn(doc.createElementNS) ? doc.createElementNS(SVG_NS, tag) : doc.createElement(tag);
-for (const [k, v] of Object.entries(attrs)) if (v !== undefined) sa(n, k, v);
-return n;
-};
-function addPrimitives(doc, svg, list, isFill, isSoft, ref) {
-for (const raw of list) {
-const item = typeof raw === 'number' ? ref[raw] : (typeof raw[0] === 'number' ? [ref[raw[0]][0], ref[raw[0]][1], raw[1]] : raw);
-if (!item) continue;
-const t = item[0], sw = t === p ? item[2] : (t === c ? item[5] : 0);
-const base = isFill
-? (sw && (t === p || t === c) ? { fill: 'none', stroke: 'currentColor', 'stroke-width': sw, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }
-: (t === l ? { stroke: 'currentColor', 'stroke-width': 2.1, 'stroke-linecap': 'round' } : { fill: 'currentColor', stroke: 'none' }))
-: (t === c && item[4] ? { fill: 'currentColor', stroke: 'none' } : { class: 'micro-stroke' });
-if (isSoft) { base.opacity = '0.28'; base.class = 'micro-soft'; }
-const attrs = t === p ? { ...base, d: item[1] }
-: t === c ? { ...base, cx: item[1], cy: item[2], r: item[3] }
-: t === r ? { ...base, x: item[1], y: item[2], width: item[3], height: item[4], rx: item[5], ...(item[6] ? { transform: item[6] } : {}) }
-: { ...base, x1: item[1], y1: item[2], x2: item[3], y2: item[4] };
-svg.appendChild(mkSvgEl(doc, t === p ? 'path' : t === c ? 'circle' : t === r ? 'rect' : 'line', attrs));
+const mkSvgEl=(doc,tag,attrs)=>{const n=isFn(doc.createElementNS)?doc.createElementNS(SVG_NS,tag):doc.createElement(tag);for(const[k,v]of Object.entries(attrs))if(v!==undefined)sa(n,k,v);return n;};
+function addPrimitives(doc,svg,list,isFill,isSoft,ref){
+for(const raw of list){
+const item=typeof raw==='number'?ref[raw]:(typeof raw[0]==='number'?[ref[raw[0]][0],ref[raw[0]][1],raw[1]]:raw);
+if(!item)continue;
+const t=item[0],sw=t===p?item[2]:(t===c?item[5]:0);
+const base=isFill?(sw&&(t===p||t===c)?{fill:'none',stroke:'currentColor','stroke-width':sw,'stroke-linecap':'round','stroke-linejoin':'round'}:(t===l?{stroke:'currentColor','stroke-width':2.1,'stroke-linecap':'round'}:{fill:'currentColor',stroke:'none'})):(t===c&&item[4]?{fill:'currentColor',stroke:'none'}:{class:'micro-stroke'});
+if(isSoft){base.opacity='0.28';base.class='micro-soft';}
+const attrs=t===p?{...base,d:item[1]}:t===c?{...base,cx:item[1],cy:item[2],r:item[3]}:t===r?{...base,x:item[1],y:item[2],width:item[3],height:item[4],rx:item[5],...(item[6]?{transform:item[6]}:{})}:{...base,x1:item[1],y1:item[2],x2:item[3],y2:item[4]};
+svg.appendChild(mkSvgEl(doc,t===p?'path':t===c?'circle':t===r?'rect':'line',attrs));
 }
 }
-function addRestPlate(doc, oSvg, key, spec) {
-const list = REST_PLATE_OV[key] || spec[1];
-if (!list || !list.length) return;
-const g = mkSvgEl(doc, 'g', { class: 'v4-micro-plate', opacity: '0.22' });
-let cnt = 0;
-for (const raw of list) {
-const item = typeof raw === 'number' ? spec[0][raw] : (typeof raw[0] === 'number' ? null : raw);
-if (!item) continue;
-const t = item[0], sw = t === p ? item[2] : (t === c ? item[5] : 0);
-if (sw || t === l) continue;
-let attrs = null;
-if (t === p) attrs = { fill: 'currentColor', stroke: 'none', d: item[1] };
-else if (t === c) {
-const rad = item[3] > 5 ? +(item[3] - 1.45).toFixed(2) : (item[3] > 2.6 ? +(item[3] - 0.35).toFixed(2) : +Math.max(1.15, item[3] - 0.5).toFixed(2));
-attrs = { fill: 'currentColor', stroke: 'none', cx: item[1], cy: item[2], r: rad };
-} else if (t === r) {
-const d = Math.min(1.2, item[3] * 0.16, item[4] * 0.16);
-attrs = { fill: 'currentColor', stroke: 'none', x: +(item[1] + d).toFixed(2), y: +(item[2] + d).toFixed(2), width: +(item[3] - 2 * d).toFixed(2), height: +(item[4] - 2 * d).toFixed(2), rx: +Math.max(0.8, (item[5] || 0) - d * 0.65).toFixed(2), ...(item[6] ? { transform: item[6] } : {}) };
+function addRestPlate(doc,oSvg,key,spec){
+const list=REST_PLATE_OV[key]||spec[1];
+if(!list||!list.length)return;
+const g=mkSvgEl(doc,'g',{class:'v4-micro-plate',opacity:'0.22'});
+let cnt=0;
+for(const raw of list){
+const item=typeof raw==='number'?spec[0][raw]:(typeof raw[0]==='number'?null:raw);
+if(!item)continue;
+const t=item[0],sw=t===p?item[2]:(t===c?item[5]:0);
+if(sw||t===l)continue;
+let attrs=null;
+if(t===p)attrs={fill:'currentColor',stroke:'none',d:item[1]};
+else if(t===c){
+const rad=item[3]>5?+(item[3]-1.45).toFixed(2):(item[3]>2.6?+(item[3]-0.35).toFixed(2):+Math.max(1.15,item[3]-0.5).toFixed(2));
+attrs={fill:'currentColor',stroke:'none',cx:item[1],cy:item[2],r:rad};
+}else if(t===r){
+const d=Math.min(1.2,item[3]*0.16,item[4]*0.16);
+attrs={fill:'currentColor',stroke:'none',x:+(item[1]+d).toFixed(2),y:+(item[2]+d).toFixed(2),width:+(item[3]-2*d).toFixed(2),height:+(item[4]-2*d).toFixed(2),rx:+Math.max(0.8,(item[5]||0)-d*0.65).toFixed(2),...(item[6]?{transform:item[6]}:{})};
 }
-if (attrs) { g.appendChild(mkSvgEl(doc, t === p ? 'path' : t === c ? 'circle' : 'rect', attrs)); cnt += 1; }
+if(attrs){g.appendChild(mkSvgEl(doc,t===p?'path':t===c?'circle':'rect',attrs));cnt+=1;}
 }
-if (cnt) oSvg.appendChild(g);
+if(cnt)oSvg.appendChild(g);
 }
-function buildDualSvg(doc, key, size) {
-const spec = DUAL_GLYPHS[key]; if (!spec) return null;
-const sz = size || 15, wrap = doc.createElement('span');
-wrap.className = 'v4-micro-dual'; sa(wrap, 'data-micro-dual', key); sa(wrap, 'aria-hidden', 'true');
-if (wrap.style) { wrap.style.width = `${sz}px`; wrap.style.height = `${sz}px`; }
-const mkL = (cls, st, sw) => mkSvgEl(doc, 'svg', { width: sz, height: sz, viewBox: '0 0 24 24', fill: 'none', stroke: st, ...(sw ? { 'stroke-width': sw } : {}), 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', class: `v4-micro-layer ${cls}`, [KIT_SVG]: '1' });
-const oSvg = mkL('is-outline', 'currentColor', 1.75), fSvg = mkL('is-filled', 'none');
-addRestPlate(doc, oSvg, key, spec);
-addPrimitives(doc, oSvg, spec[0], false, false, spec[0]);
-addPrimitives(doc, fSvg, spec[1], true, true, spec[0]);
-addPrimitives(doc, fSvg, spec[2], true, false, spec[0]);
-wrap.appendChild(oSvg); wrap.appendChild(fSvg);
+function buildDualSvg(doc,key,size){
+const spec=DUAL_GLYPHS[key];if(!spec)return null;
+const sz=size||15,wrap=doc.createElement('span');
+wrap.className='v4-micro-dual';sa(wrap,'data-micro-dual',key);sa(wrap,'aria-hidden','true');
+if(wrap.style){wrap.style.width=`${sz}px`;wrap.style.height=`${sz}px`;}
+const mkL=(cls,st,sw)=>mkSvgEl(doc,'svg',{width:sz,height:sz,viewBox:'0 0 24 24',fill:'none',stroke:st,...(sw?{'stroke-width':sw}:{}),'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',class:`v4-micro-layer ${cls}`,[KIT_SVG]:'1'});
+const oSvg=mkL('is-outline','currentColor',1.75),fSvg=mkL('is-filled','none');
+addRestPlate(doc,oSvg,key,spec);
+addPrimitives(doc,oSvg,spec[0],false,false,spec[0]);
+addPrimitives(doc,fSvg,spec[1],true,true,spec[0]);
+addPrimitives(doc,fSvg,spec[2],true,false,spec[0]);
+wrap.appendChild(oSvg);wrap.appendChild(fSvg);
 return wrap;
 }
 const tagKitSvgs = (n) => { if (!n) return; if (String(n.tagName || '').toLowerCase() === 'svg') sa(n, KIT_SVG, '1'); for (const s of qsa(n, 'svg')) sa(s, KIT_SVG, '1'); };
@@ -101,8 +91,8 @@ return [new RegExp(s.slice(0, i), 'i'), tup ? [Number(k[0]), k.slice(2)] : k];
 const ACT_TAB = mkRx('copied|已复制|lucide-check\\b|0:check;copy|复制|lucide-copy|lucide-clipboard|1:copy;fork|branch|分支|派生|lucide-git-branch|lucide-git-fork|0:git-branch;split|分屏|拆分|lucide-columns|lucide-panel-left|0:split-pane;unpin|取消置顶|lucide-pin-off|0:pin-off;pin.*(?:project|workspace|folder)|置顶.*(?:项目|工作区)|0:folder-pin;\\bpin\\b|置顶|lucide-pin|0:pin;mark.*(?:unread|read)|unread|\\b已读\\b|\\b未读\\b|0:mail-unread;unarchive|取消归档|restore|还原|0:history;archive|归档|封存|lucide-archive|0:archive;\\bstop\\b|interrupt|abort|停止|终止|取消运行|lucide-square|lucide-octagon|0:stop-circle;download|export|下载|导出|lucide-download|0:download;share|分享|lucide-share|0:share;thumbs?-?up|good|upvote|\\blike\\b|好评|点赞|赞|0:thumb-up;thumbs?-?down|bad|downvote|dislike|差评|点踩|踩|0:thumb-down;retry|regenerate|重试|重新生成|lucide-refresh|lucide-rotate|0:refresh;revert|undo|回退|撤回|lucide-undo|lucide-history|1:history;rename|edit|重命名|编辑|lucide-pencil|lucide-pen|0:pencil;delete|remove|trash|删除|移除|lucide-trash|0:trash;more|menu|更多|lucide-ellipsis|lucide-more|0:more-h', 1);
 const MENU_TAB = [...ACT_TAB, ...mkRx('reveal|explorer|finder|file.?manager|文件资源管理器|资源管理器|访达|在.*中显示|打开.*文件夹|0:folder;btw|追问|旁路|0:ask-bubble;new.*(?:partition|group|section|folder)|新建分区|创建分区|0:folder-plus;move.*up|上移|0:arrow-up;move.*down|下移|0:arrow-down;move.*to|移至|移动到|0:folder;open.*(?:new|window|tab)|新窗口|新标签|0:expand;setting|pref|设置|配置|偏好|0:settings;close|关闭|0:close-x', 1)];
 const OV_TAB = mkRx('review|diff|change|审查|变更|diff;file|explorer|文件|folder;term|shell|终端|terminal;browser|web|浏览器|globe;question|ask|旁路提问|提问|ask-bubble;plugin|mcp|插件|plugins;artifact|产物|工件|layers;goal|task|目标|target');
-const NAV_TAB = mkRx('account|profile|账户|帳戶|账号|帳號|user;appearance|theme|外观|外觀|主题|palette;general|常规|常規|通用|sliders;application|\\bapp\\b|应用|應用|app-grid;shortcut|keybind|hotkey|快捷键|快捷鍵|keyboard;notif|通知|bell;model|模型|cpu;env|environment|runtime|环境|環境|env-box;browser|浏览器|瀏覽器|globe;project|workspace|项目|項目|工作区|workspace-box;conversation|chat|session|会话|會話|对话|message-square;feedback|反馈|反饋|bug|report|feedback;editor|编辑器|編輯器|code;privacy|security|perm|隐私|安全|权限|shield;plugin|mcp|ext|插件|plugins;agent|swarm|代理|sparkle;voice|audio|语音|語音|mic;billing|plan|usage|quota|配额|账单|订阅|bolt;help|about|support|帮助|关于|help-circle');
-const NAV_SCREENS = Object.freeze({ general: 'sliders', projects: 'workspace-box', agents: 'sparkle', environments: 'env-box', agentaccess: 'shield', app: 'app-grid', appearance: 'palette', shortcuts: 'keyboard', notifications: 'bell', models: 'cpu', credentials: 'shield', customizations: 'sliders', browser: 'globe', developer: 'code', running: 'bolt', 'jetski chat': 'message-square', 'provide feedback': 'feedback', conversations: 'message-square', account: 'user', permissions: 'shield', 'project general': 'sliders', 'project folders': 'folder', 'project agent': 'sparkle', plugins: 'plugins', voice: 'mic', billing: 'bolt', about: 'help-circle' });
+const NAV_TAB = mkRx('account|profile|账户|帳戶|账号|帳號|user;appearance|theme|外观|外觀|主题|palette;general|常规|常規|通用|sliders;application|\\bapp\\b|应用|應用|app-grid;shortcut|keybind|hotkey|快捷键|快捷鍵|keyboard;notif|通知|bell;model|模型|cpu;env|environment|runtime|环境|環境|env-box;browser|浏览器|瀏覽器|globe;project|workspace|项目|項目|工作区|workspace-box;conversation|chat|session|会话|會話|对话|message-square;feedback|反馈|反饋|bug|report|feedback;editor|编辑器|編輯器|code;privacy|security|perm|隐私|安全|权限|shield;plugin|mcp|ext|插件|plugins;agent|swarm|代理|sparkle;voice|audio|语音|語音|mic;billing|plan|usage|quota|配额|账单|订阅|bolt;import|导入|匯入|download;help|about|support|帮助|关于|help-circle');
+const NAV_SCREENS = Object.freeze({ general: 'sliders', projects: 'workspace-box', agents: 'sparkle', environments: 'env-box', agentaccess: 'shield', app: 'app-grid', appearance: 'palette', shortcuts: 'keyboard', notifications: 'bell', models: 'cpu', credentials: 'shield', customizations: 'sliders', browser: 'globe', developer: 'code', running: 'bolt', 'jetski chat': 'message-square', 'provide feedback': 'feedback', conversations: 'message-square', account: 'user', permissions: 'shield', 'project general': 'sliders', 'project folders': 'folder', 'project agent': 'sparkle', plugins: 'plugins', voice: 'mic', billing: 'bolt', import: 'download', about: 'help-circle' });
 function createIconKitController(doc) {
 let destroyed = false, polarity = 'dark', brandSeq = 1;
 const mBrands = new Map(), mIcons = new Map(), mNavs = new Set(), hidSvgs = new Set();
@@ -161,72 +151,69 @@ const btn = cl(host, `${T('project-header')},.ag-prism-part-proj-btn`); if (!btn
 const val = ga(btn, 'aria-expanded') === 'true' || ga(btn, 'data-state') === 'open' ? '1' : '0';
 if (ga(host, 'data-ag-br-proj-open') !== val) sa(host, 'data-ag-br-proj-open', val);
 };
-const mountOnHost = (host, isMicro, key, size, mode, lbl) => {
-mode = mode || 0;
-if (isExcludedHost(host)) { if (host && mIcons.has(host)) unmountHost(host); return; }
-if (mode === 1 && !g1(host, NAV_BTN)) { sa(host, NAV_BTN, '1'); mNavs.add(host); }
-const specKey = `${isMicro}:${key}:${size}`, cur = mIcons.get(host), cLen = chN(host);
-if (cur && cur.wrap.parentNode && cur.specKey === specKey) {
-if (key === 'folder-arrow') syncProj(host);
-if (cur.wrap.parentElement && cur.wrap.parentElement !== host && !g1(cur.wrap.parentElement, ICON_WRAP)) markWrap(host, cur.wrap);
-if (cLen >= 0 && cur.childCount === cLen && (!cur.origSvg || cur.origSvg.isConnected !== false)) { cur.lbl = lbl; cur.parent = host.parentElement; return; }
-if (mode < 2) sa(host, SWAPPED, '1');
+const mountOnHost=(host,isMicro,key,size,mode,lbl)=>{
+mode=mode||0;
+if(isExcludedHost(host)){if(host&&mIcons.has(host))unmountHost(host);return;}
+if(mode===1&&!g1(host,NAV_BTN)){sa(host,NAV_BTN,'1');mNavs.add(host);}
+const specKey=`${isMicro}:${key}:${size}`,cur=mIcons.get(host),cLen=chN(host);
+if(cur&&cur.wrap.parentNode&&cur.specKey===specKey){
+if(key==='folder-arrow')syncProj(host);
+if(cur.wrap.parentElement&&cur.wrap.parentElement!==host&&!g1(cur.wrap.parentElement,ICON_WRAP))markWrap(host,cur.wrap);
+if(cLen>=0&&cur.childCount===cLen&&(!cur.origSvg||cur.origSvg.isConnected!==false)){cur.lbl=lbl;cur.parent=host.parentElement;return;}
+if(mode<2)sa(host,SWAPPED,'1');
 keepVisible(cur.wrap);
-const hOrig = hideOrigSvgs(host, mode >= 2);
-if (hOrig) cur.origSvg = hOrig;
-markWrap(host, cur.wrap); cur.childCount = chN(host); cur.lbl = lbl; cur.parent = host.parentElement;
-return;
+const hOrig=hideOrigSvgs(host,mode>=2);
+if(hOrig)cur.origSvg=hOrig;
+markWrap(host,cur.wrap);cur.childCount=chN(host);cur.lbl=lbl;cur.parent=host.parentElement;return;
 }
-if (cur) unmountHost(host);
-if (mode < 2 && (cl(host.parentElement, `[${SWAPPED}="1"]`) || qs(host, `[${SWAPPED}="1"]`))) return;
-const first = hideOrigSvgs(host, mode >= 2);
-if (mode === 2 && !first) return;
-const icon = makeIconNode(isMicro, key, size); if (!icon) return;
+if(!cur&&mode<2&&(cl(host.parentElement,`[${SWAPPED}="1"]`)||qs(host,`[${SWAPPED}="1"]`)))return;
+const first=hideOrigSvgs(host,mode>=2)||cur?.origSvg||null;
+if(mode===2&&!first){if(cur)unmountHost(host);return;}
+const icon=makeIconNode(isMicro,key,size);
+if(!icon){if(cur)unmountHost(host);return;}
 tagKitSvgs(icon);
-sa(host, mode < 2 ? SWAPPED : LEAD_SWAPPED, '1');
-if (key === 'folder-arrow') syncProj(host);
-const wrap = mkWrap(mode === 3 ? 'ag-br-kit-icon ag-br-kit-lead' : 'ag-br-kit-icon', size, icon);
-if (first?.parentNode) first.parentNode.insertBefore(wrap, first);
-else if (host.firstChild) host.insertBefore(wrap, host.firstChild);
-else host.appendChild(wrap);
-markWrap(host, wrap);
-mIcons.set(host, { wrap, specKey, mode, childCount: chN(host), origSvg: first || null, parent: host.parentElement, isProj: key === 'folder-arrow', lbl });
+if(cur&&(cur.mode<2)!==(mode<2))ra(host,cur.mode<2?SWAPPED:LEAD_SWAPPED);
+sa(host,mode<2?SWAPPED:LEAD_SWAPPED,'1');
+if(key==='folder-arrow')syncProj(host);
+const wrap=mkWrap(mode===3?'ag-br-kit-icon ag-br-kit-lead':'ag-br-kit-icon',size,icon);
+if(cur?.wrap?.parentNode){cur.wrap.parentNode.insertBefore(wrap,cur.wrap);rm(cur.wrap);}
+else{if(cur)rm(cur.wrap);if(first?.parentNode)first.parentNode.insertBefore(wrap,first);else if(host.firstChild)host.insertBefore(wrap,host.firstChild);else host.appendChild(wrap);}
+markWrap(host,wrap);
+mIcons.set(host,{wrap,specKey,mode,childCount:chN(host),origSvg:first,parent:host.parentElement,isProj:key==='folder-arrow',lbl});
 };
-const syncModelChevron = (scope) => {
-ok(() => mods.syncModelTriggerIcons?.());
-for (const trig of queryScope(scope, T('model-selector-trigger'))) {
-if (!trig) continue;
-const cur = mIcons.get(trig), cLen = chN(trig);
-if (cur && cur.wrap.parentNode === trig) { if (cLen >= 0 && cur.childCount === cLen) continue; keepVisible(cur.wrap); cur.childCount = cLen; continue; }
-if (cur) unmountHost(trig);
-const svgs = [...qsa(trig, 'svg')].filter((s) => !g1(s, KIT_SVG) && !cl(s, `.ag-br-mp-trig-icon,.ag-br-kit-icon,[${OWNED}="1"]`) && !g1(s, 'data-ag-br-orig-trig-icon'));
-const chev = svgs.find((s) => /chevron/i.test(String(ga(s, 'class') || s.className || ''))) || svgs[svgs.length - 1];
-if (!chev?.parentNode) continue;
-const icon = buildDualSvg(doc, 'chevron-down', 13); if (!icon) continue;
-hideSvg(chev); tagKitSvgs(icon);
-const wrap = mkWrap('ag-br-kit-icon ag-br-mp-chev', 13, icon);
-chev.parentNode.insertBefore(wrap, chev);
-mIcons.set(trig, { wrap, specKey: '0:chevron-down:13', mode: 2, childCount: chN(trig) });
+const syncModelChevron=(scope)=>{
+const trigs=queryScope(scope,T('model-selector-trigger'));
+if(scope===doc||trigs.length||qs(scope,'img[data-testid="model-selector-icon"]'))ok(()=>mods.syncModelTriggerIcons?.());
+for(const trig of trigs){
+if(!trig)continue;
+const cur=mIcons.get(trig),cLen=chN(trig);
+if(cur&&cur.wrap.parentNode===trig){if(cLen>=0&&cur.childCount===cLen)continue;keepVisible(cur.wrap);cur.childCount=cLen;continue;}
+const svgs=[...qsa(trig,'svg')].filter((s)=>!g1(s,KIT_SVG)&&!cl(s,`.ag-br-mp-trig-icon,.ag-br-kit-icon,[${OWNED}="1"]`)&&!g1(s,'data-ag-br-orig-trig-icon'));
+const chev=svgs.find((s)=>/chevron/i.test(String(ga(s,'class')||s.className||'')))||svgs[svgs.length-1];
+if(!chev?.parentNode){if(cur)unmountHost(trig);continue;}
+const icon=buildDualSvg(doc,'chevron-down',13);if(!icon)continue;
+hideSvg(chev);tagKitSvgs(icon);
+const wrap=mkWrap('ag-br-kit-icon ag-br-mp-chev',13,icon);
+chev.parentNode.insertBefore(wrap,chev);if(cur)rm(cur.wrap);
+mIcons.set(trig,{wrap,specKey:'0:chevron-down:13',mode:2,childCount:chN(trig)});
 }
 };
-const syncBrandMarks = (scope) => {
-const kit = getKit(); if (!isFn(kit?.createBorealisBrandMark)) return;
-for (const [k, v] of [...mBrands]) if (dead(k) || dead(v.wrap)) { rm(v.wrap); mBrands.delete(k); }
-for (const btn of queryScope(scope, BRAND_SEL)) {
-if (!btn) continue;
-const cur = mBrands.get(btn);
-if (cur && cur.wrap.parentNode === btn && cur.polarity === polarity) { sa(btn, BRAND_SWAPPED, '1'); continue; }
-if (cur) { rm(cur.wrap); mBrands.delete(btn); }
-let orig = null;
-for (const s of qsa(btn, 'svg')) if (!g1(s, KIT_SVG) && !cl(s, '.ag-br-brand-icon')) { orig = s; break; }
-const mark = ok(() => kit.createBorealisBrandMark(polarity, 20, `br-sb-${brandSeq++}`));
-if (!mark) continue;
-tagKitSvgs(mark); if (orig) hideSvg(orig); sa(btn, BRAND_SWAPPED, '1');
-const wrap = mkWrap('ag-br-kit-icon ag-br-brand-icon', 0, mark);
-if (orig?.parentNode === btn) btn.insertBefore(wrap, orig);
-else if (btn.firstChild) btn.insertBefore(wrap, btn.firstChild);
-else btn.appendChild(wrap);
-mBrands.set(btn, { wrap, polarity });
+const syncBrandMarks=(scope)=>{
+const kit=getKit();if(!isFn(kit?.createBorealisBrandMark))return;
+for(const[k,v]of[...mBrands])if(dead(k)||dead(v.wrap)){rm(v.wrap);mBrands.delete(k);}
+for(const btn of queryScope(scope,BRAND_SEL)){
+if(!btn)continue;
+const cur=mBrands.get(btn);
+if(cur&&cur.wrap.parentNode===btn&&cur.polarity===polarity){sa(btn,BRAND_SWAPPED,'1');continue;}
+let orig=null;
+for(const s of qsa(btn,'svg'))if(!g1(s,KIT_SVG)&&!cl(s,'.ag-br-brand-icon')){orig=s;break;}
+const mark=ok(()=>kit.createBorealisBrandMark(polarity,20,`br-sb-${brandSeq++}`));
+if(!mark)continue;
+tagKitSvgs(mark);if(orig)hideSvg(orig);sa(btn,BRAND_SWAPPED,'1');
+const wrap=mkWrap('ag-br-kit-icon ag-br-brand-icon',0,mark);
+if(cur?.wrap?.parentNode===btn){btn.insertBefore(wrap,cur.wrap);rm(cur.wrap);}
+else{if(cur)rm(cur.wrap);if(orig?.parentNode===btn)btn.insertBefore(wrap,orig);else if(btn.firstChild)btn.insertBefore(wrap,btn.firstChild);else btn.appendChild(wrap);}
+mBrands.set(btn,{wrap,polarity});
 }
 };
 const isFresh = (host, lbl) => {
@@ -246,9 +233,9 @@ else if ((k.hidden || k.parentElement !== v.parent || g1(k, NSH) || g1(k, SAV)) 
 }
 for (const s of [mNavs, hidSvgs]) for (const el of [...s]) if (dead(el)) s.delete(el);
 }
-syncBrandMarks(scope);
+if (scope === doc || !cl(scope, T('conversation-view'))) syncBrandMarks(scope);
 for (const raw of queryScope(scope, STATIC_COMBINED_SEL)) {
-if (!raw) continue;
+if (!raw || g1(raw, OWNED)) continue;
 if (isFresh(raw)) { if (mIcons.get(raw).isProj) syncProj(raw); continue; }
 for (const spec of STATIC_SPECS) {
 if (!ok(() => raw.matches?.(spec[0]))) continue;
@@ -267,8 +254,8 @@ const isMax = /restore|unmax|exit|minimize|还原|退出/.test(readBtnSignal(btn
 mountOnHost(btn, isMax ? 1 : 0, isMax ? 'collapse' : 'expand', 18, 0, lbl);
 }
 for (const btn of queryScope(scope, `.agy-row-actions button,.ag-prism-part-icon-btn,${T('conversation-kebab')},${T('project-header-actions')} button,${T('conversation-row-sidebar')} button,.ag-prism-part-conv-row button,${T('cascade-system-message-toolbar')} button,[data-ag-br-msg-footer="1"] button,${T('user-message-actions')} button`)) {
-if (!btn) continue;
-const lbl = bLbl(btn, TID); if (isFresh(btn, lbl) || cl(btn, `[${OWNED}="1"]`)) continue;
+if (!btn || g1(btn, OWNED) || cl(btn, `[${OWNED}="1"]`)) continue;
+const lbl = bLbl(btn, TID); if (isFresh(btn, lbl)) continue;
 const inRow = cl(btn, `${T('conversation-row-sidebar')},.ag-prism-part-conv-row,${T('project-header-container')}`) && !cl(btn, `.agy-row-actions,.ag-prism-part-icon-btn,${T('project-header-actions')},${T('conversation-kebab')}`);
 if (inRow && (String(btn.textContent || '').trim() || /project-header-icon|collapse|expand|chevron/i.test(lbl))) continue;
 const hit = matchTab(btn, ACT_TAB);
@@ -318,7 +305,8 @@ const tid = String(ga(item, TID) || ''), inPrismNav = Boolean(cl(item, sNav));
 let key = null;
 if (tid.startsWith('settings-nav-item-')) {
 const raw = tid.slice(18).trim().toLowerCase(), grp = item.parentElement?.parentElement;
-const underH2 = Boolean(cl(item, sSide) && grp?.previousElementSibling && qs(grp.previousElementSibling, 'h2'));
+const h2 = cl(item, sSide) && grp?.previousElementSibling ? qs(grp.previousElementSibling, 'h2') : null;
+const underH2 = Boolean(h2 && /\b(?:projects?|workspaces?)\b|项目|項目|工作区|工作區/i.test(String(h2.textContent || '')));
 key = (!underH2 || raw === 'conversations') ? (NAV_SCREENS[raw] || null) : null;
 } else if (inPrismNav) key = matchTab(item, NAV_TAB);
 else if (ok(() => item.matches?.(STATIC_COMBINED_SEL))) continue;

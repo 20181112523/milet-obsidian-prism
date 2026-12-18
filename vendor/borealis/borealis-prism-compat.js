@@ -6,7 +6,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg', OWNED = 'data-ag-prism-theme-pack-o
 const P_ID = 'ag-br-pulse-ceramic-css', E_ID = 'ag-br-pe-ceramic-css', D_ID = 'ag-br-dock-ceramic-css';
 const TL = 'data-br-top-last', HB = 'data-br-has-bot', BM = 'data-br-managed';
 const PC = 'data-br-primary-chip', CL = 'data-br-ctx-level', PP = 'data-br-pe-paused', PO = 'data-ag-br-pe-orig';
-const Q_CL = /claude|anthropic|gpt|openai/i, Q_GM = /gemini|google|neon|carbon|hydrogen|argon|orchestrator|wtu/i;
+const Q_CL = /claude|anthropic|gpt|openai/i, Q_GM = /gemini|google|neon|carbon|hydrogen|argon|helium|flash|orchestrator|wtu/i;
 const run = (f) => { try { return f(); } catch {} }, fin = Number.isFinite, now = () => Date.now();
 const pos = (a, b) => { const n = Number(a ?? b); return fin(n) && n > 0 ? n : 0; };
 const sumP = (o) => pos(o?.input, o?.inputTokens) + pos(o?.output, o?.outputTokens) + pos(o?.cacheRead, o?.cacheReadTokens) + pos(o?.cacheWrite, o?.cacheWriteTokens);
@@ -241,7 +241,8 @@ return imp(p,
 }
 function mkPe(L, pr) {
 const p = pal(L, pr), Z = ':is($Eear,.$Astar,.$As1,.$As2)';
-const ps = [':host([' + PP + '="1"])', ...['$Cwin-blur="1"', 'data-ag-borealis-motion="off"', '$Cmotion="off"', '$Cperf-mode="performance"'].map((a) => ':host-context(html[' + a + '])'), '$Eroot[' + PP + '="1"]'].map((x) => `${x} ${Z},${x} $Eear::before`).join(',');
+const pOff = ['data-ag-borealis-motion="off"', '$Cmotion="off"', '$Cperf-mode="performance"'].map((a) => ':host-context(html[' + a + '])').map((x) => `${x} ${Z},${x} $Eear::before`).join(',');
+const pPau = [':host([' + PP + '="1"])', ':host-context(html[$Cwin-blur="1"])', '$Eroot[' + PP + '="1"]'].map((x) => `${x} ${Z},${x} $Eear::before`).join(',');
 const rm = ':host-context(html:not([$Cignore-rm="1"]):not([data-ag-borealis-motion="full"]):not([$Cmotion="standard"]):not([$Cmotion="ultra"]))';
 return imp(p,
 '@keyframes agBrPeBreath{0%,100%{$escale(1);$r999px}50%{$escale(1.045);$r14px}}@keyframes agBrPeMorph{0%,100%{$r17px 14px 17px 14px;$escale(1)}50%{$r12px 17px 12px 17px;$escale(1.07)}}@keyframes agBrPeRing{0%,100%{$escale(.96);$o.48}50%{$escale(1.16);$o.9}}@keyframes agBrPeSpin{0%{$erotate(0deg) scale(1)}50%{$erotate(180deg) scale(.92)}100%{$erotate(360deg) scale(1)}}@keyframes agBrPeTwinkle{0%,100%{$o.45;$escale(.84)}50%{$o1;$escale(1.22)}}' +
@@ -261,7 +262,7 @@ return imp(p,
 '$Esw{$d$b^hi}$Esw::after{$b^sf;$s0 1px 2px #00000038$!}$Emi[data-on="1"] $Esw{$b^i1}$Emi[data-on="1"] $Esw::after{$b^cv}' +
 '$Epreview,$Ebtn,$Enotice{$d$b^wl;$z$c^i1}$Eerr{$d$b^cs;$c^cr;$z}$Epri{$d$q$b^i1;$c^sf;$j600$!}' +
 '@media (max-width:1080px){:host([data-pe-dock="right"]) $Eear-wrap,$Eroot[data-pe-dock="right"] $Eear-wrap{left:auto$!;right:10px$!;top:-38px$!;bottom:auto$!}:host([data-pe-dock="right"]) $Emenu,$Eroot[data-pe-dock="right"] $Emenu{left:auto$!;right:0$!;bottom:calc(100% + 44px)$!}:host([data-pe-dock="right"]) $Eundo,$Eroot[data-pe-dock="right"] $Eundo{left:auto$!;right:calc(100% + 6px)$!;top:5px$!}}' +
-ps + '{$anone$!;$knone$!}@media (prefers-reduced-motion:reduce){' + rm + ' ' + Z + ',' + rm + ' $Eear::before{$anone$!;$knone$!}}'
+pPau + '{animation-play-state:paused$!}' + pOff + '{$anone$!;$knone$!}@media (prefers-reduced-motion:reduce){' + rm + ' ' + Z + ',' + rm + ' $Eear::before{$anone$!;$knone$!}}'
 );
 }
 const DK_V = 'sh,cv,sf,wl,hi,hv,hf,pk,sa,i1,i2,i3,ac,as,sg,ss,am,ms,rt,sc,is,e1,e2,e3'.split(',');

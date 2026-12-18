@@ -150,10 +150,15 @@ function createCelebrateFx(ctx = {}) {
     try { if (typeof ctx.getMotionLevel === 'function') return normM(ctx.getMotionLevel()); } catch {}
     return normM(ga(doc.documentElement, 'data-ag-borealis-motion'));
   };
+  const isHardReduced = () => {
+    const h = doc.documentElement;
+    const bm = ga(h, 'data-ag-borealis-motion'), cm = ga(h, 'data-ag-cs-motion');
+    return ga(h, 'data-ag-cs-perf-mode') === 'performance' || bm === 'off' || bm === 'reduced' || cm === 'off';
+  };
   const readReduced = () => {
     try { if (typeof ctx.isReduced === 'function' && ctx.isReduced()) return true; } catch {}
     const h = doc.documentElement;
-    return ga(h, 'data-ag-cs-perf-mode') === 'performance' || ga(h, 'data-ag-cs-win-blur') === '1';
+    return isHardReduced() || ga(h, 'data-ag-cs-win-blur') === '1';
   };
   const readPreset = () => {
     try { if (typeof ctx.getPreset === 'function') return String(ctx.getPreset() || 'terracotta'); } catch {}
@@ -188,9 +193,11 @@ function createCelebrateFx(ctx = {}) {
   const clearHot = () => { for (const el of hotBranch) ra(el, LVB); hotBranch.clear(); };
   const addTransientClass = (el, cls, ms) => {
     if (!el?.classList) return;
+    const had = el.classList.contains(cls);
     el.classList.remove(cls);
-    try { void el.offsetWidth; } catch {}
-    el.classList.add(cls);
+    const apply = () => { try { if (!dead && el.isConnected !== false) el.classList.add(cls); } catch {} };
+    if (had && typeof rObj.requestAnimationFrame === 'function') rObj.requestAnimationFrame(apply);
+    else apply();
     addTimer(() => { try { el.classList?.remove?.(cls); } catch {} }, ms);
   };
   const trackBurst = (node, parent, ms) => {
@@ -420,7 +427,7 @@ function createCelebrateFx(ctx = {}) {
   }
 
   function syncMastheadParticles() {
-    const allow = (motionLevel === 'ultra' || motionLevel === 'standard') && !readReduced();
+    const allow = (motionLevel === 'ultra' || motionLevel === 'standard') && !isHardReduced();
     if (!allow) {
       for (const pair of particles.values()) { rm(pair[0]); rm(pair[1]); }
       particles.clear();
@@ -446,16 +453,40 @@ function createCelebrateFx(ctx = {}) {
 
   const tagAttr = (el, k, v) => { sa(el, k, v); if (v != null) tagged.add(el); };
 
+  const seenBub = new WeakSet();
+  let lastStreamAt = 0, lastCvEl = null, lastCvCid = '', convQuietUntil = 0;
   function scanTree(cvs) {
     const list = cvs || qa(doc, CV_SEL);
     const streaming = Boolean(qs(doc, STR_SEL));
     const counts = { l0: 0, l1: 0, l2: 0, l3: 0, live: 0 };
     const now = Date.now();
+    const curCv = list[0] || null, curCid = curCv ? (ga(curCv, 'data-cascade-id') || '') : '';
+    if (curCv !== lastCvEl || (curCid && curCid !== lastCvCid)) {
+      lastCvEl = curCv; lastCvCid = curCid;
+      convQuietUntil = now + 1000;
+    }
+    if (streaming) lastStreamAt = now;
+    const allowArtSweep = !readReduced() && now - hydratedAt >= 900 && now >= convQuietUntil && (streaming || (lastStreamAt > 0 && now - lastStreamAt <= 2000));
 
     for (let c = 0; c < list.length; c += 1) {
       const cv = list[c];
       if (!cv?.querySelectorAll) continue;
-      if (now - hydratedAt < 1000) for (const a of qa(cv, ART_SEL)) artSeen.add(a);
+      const arts = qa(cv, ART_SEL);
+      for (let ai = 0; ai < arts.length; ai += 1) {
+        const a = arts[ai];
+        if (artSeen.has(a)) continue;
+        artSeen.add(a);
+        if (allowArtSweep) triggerMoment('artifact', a);
+      }
+      if (sendArmedAt && now - sendArmedAt < 1800) {
+        const bubs = qa(cv, BUB_SEL), lastB = bubs.length ? bubs[bubs.length - 1] : null;
+        if (lastB && !seenBub.has(lastB)) {
+          seenBub.add(lastB); sendArmedAt = 0;
+          if (motionLevel === 'ultra' || motionLevel === 'standard') addTransientClass(lastB, 'ag-br-lv-msg-launch', 420);
+        }
+      } else {
+        for (const b of qa(cv, BUB_SEL)) seenBub.add(b);
+      }
 
       const wHeads = qa(cv, '[data-testid="worked-for-collapsible"]');
       for (let i = 0; i < wHeads.length; i += 1) {
@@ -521,41 +552,8 @@ function createCelebrateFx(ctx = {}) {
     scanTmr = addTimer(() => { scanTmr = 0; if (!dead) { scanTree(qa(doc, CV_SEL)); syncMastheadParticles(); } }, 110);
   };
 
-  function bindObservers(cvs) {
-    if (typeof rObj.MutationObserver !== 'function') return;
-    const alive = new Set(cvs);
-    for (const [cv, ob] of Array.from(obsMap.entries())) {
-      if (!alive.has(cv) || cv.isConnected === false) { try { ob.disconnect(); } catch {} obsMap.delete(cv); }
-    }
-    for (const cv of cvs) {
-      if (!cv || obsMap.has(cv)) continue;
-      const ob = new rObj.MutationObserver((muts) => {
-        if (dead) return;
-        let dirty = false;
-        const now = Date.now();
-        for (const rec of muts) {
-          if (rec.type === 'attributes') { dirty = true; continue; }
-          if (!rec.addedNodes?.length) continue;
-          for (const nd of rec.addedNodes) {
-            if (!nd || nd.nodeType !== 1 || ga(nd, OW) === '1') continue;
-            dirty = true;
-            if (sendArmedAt && now - sendArmedAt < 1800) {
-              const bub = nd.matches?.(BUB_SEL) ? nd : qs(nd, BUB_SEL);
-              if (bub) { sendArmedAt = 0; if (motionLevel === 'ultra' || motionLevel === 'standard') addTransientClass(bub, 'ag-br-lv-msg-launch', 420); }
-            }
-            if (now - hydratedAt >= 900) {
-              const art = nd.matches?.(ART_SEL) ? nd : qs(nd, ART_SEL);
-              if (art && !artSeen.has(art)) { artSeen.add(art); triggerMoment('artifact', art); }
-            }
-          }
-        }
-        if (dirty) scheduleScan();
-      });
-      try {
-        ob.observe(cv, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-expanded', 'aria-hidden', 'data-state', 'data-ag-br-thinking-live', 'data-ag-br-step-state', 'data-streaming'] });
-        obsMap.set(cv, ob);
-      } catch {}
-    }
+  function bindObservers() {
+    // Driven by borealis-client.js Z_CV sync — no duplicate subtree MutationObserver.
   }
 
   const armSendPress = (srcEl) => {

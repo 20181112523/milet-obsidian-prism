@@ -394,7 +394,7 @@
    for (const off of e.cleanups.splice(0)) T(off);
    return true;
   };
-  const mountEntry = (rootEl, edEl) => {
+  const mountEntry = (rootEl, edEl, fromMut) => {
    const prev = entries.get(rootEl);
    if (prev) {
     if (prev.editor === edEl && prev.suite?.els?.host?.isConnected !== false) {
@@ -403,7 +403,7 @@
       if (activeReq?.root === rootEl && activeReq.cascadeId !== nextCid) cancelActiveRequest('session-changed');
       prev.menuOpen = false; prev.card = null; prev.pendingReview = null; prev.toast = '';
      }
-     renderEntry(prev); prev.suite.positionTo(rootEl);
+     renderEntry(prev); fromMut && isFn(win?.requestAnimationFrame) ? prev.suite.schedulePosition(rootEl) : prev.suite.positionTo(rootEl);
      return prev;
     }
     removeMountedEntry(rootEl);
@@ -428,16 +428,20 @@
    renderEntry(e);
    return e;
   };
-  const reconcile = () => {
+  const reconcile = (fromMut = false) => {
    if (destroyed || !cfgEnabled) return;
    const pairs = panel.discoverPairs(doc), live = new Set(pairs.map((p) => p.root));
    for (const r of [...entries.keys()]) if (!live.has(r) || r.isConnected === false) removeMountedEntry(r);
-   for (const p of pairs) mountEntry(p.root, p.editor);
+   for (const p of pairs) mountEntry(p.root, p.editor, fromMut);
    syncResizeObserver();
   };
+  const SIDE_IGN = '[data-testid="conversation-list-sidebar"],aside,[data-testid="aux-pane-split"],[data-side-panel-body],[data-testid="overview-panel"],[data-testid="autoscroll-viewport"]';
+  let recRaf = 0;
+  const liveOk = () => entries.size > 0 && [...entries.values()].every((e) => e.root?.isConnected !== false && e.editor?.isConnected !== false);
+  const schedRec = () => { if (!destroyed && cfgEnabled) { if (!isFn(win?.requestAnimationFrame)) reconcile(true); else if (!recRaf) recRaf = win.requestAnimationFrame(() => { recRaf = 0; reconcile(true); }); } };
   const getDomBus = () => globalOf('__agPrismDomBus') || win?.__agDomBus || null;
-  const isRelevantMutation = (m, bus) => !destroyed && cfgEnabled && panel.isForeignChildList(m, bus);
-  const onDomMutations = (muts) => { if (!destroyed && cfgEnabled && (!Array.isArray(muts) || !muts.length || muts.some((m) => isRelevantMutation(m, getDomBus())))) reconcile(); };
+  const isRelevantMutation = (m, bus) => !destroyed && cfgEnabled && panel.isForeignChildList(m, bus) && !(liveOk() && m?.target?.closest?.(SIDE_IGN));
+  const onDomMutations = (muts) => { if (!destroyed && cfgEnabled && (!Array.isArray(muts) || !muts.length || muts.some((m) => isRelevantMutation(m, getDomBus())))) schedRec(); };
   const subscribeDom = () => {
    if (domBusUnsub || destroyed) return;
    const domBus = getDomBus(), obsOpts = { childList: true, subtree: true };
@@ -480,18 +484,20 @@
    clearTimeout(frostTimer);
    frostTimer = armTimer(() => { frostTimer = 0; if (!destroyed) { syncResizeObserver(); scheduleAllLayouts(); } }, 80);
   };
+  const onRelScroll = (ev) => { const tg = ev?.target; if (tg && tg !== doc && tg !== win && tg !== doc.documentElement && tg !== doc.body && ![...entries.keys()].some((r) => tg.contains?.(r))) return; scheduleAllLayouts(); };
   function activate() {
    if (destroyed || active) return;
    active = true; doc.documentElement?.setAttribute?.(HTML_ATTR, 'on');
    trackListener(doc, 'keydown', onGlobalKeyDown, true); trackListener(doc, 'pointerdown', onGlobalPointerDown, true);
    trackListener(doc, 'click', onFrostClick, true);
-   trackListener(win, 'resize', scheduleAllLayouts, true); trackListener(win, 'scroll', scheduleAllLayouts, { capture: true, passive: true });
+   trackListener(win, 'resize', scheduleAllLayouts, true); trackListener(win, 'scroll', onRelScroll, { capture: true, passive: true });
    subscribeDom(); reconcile();
    if (!initialRefreshDone) defer(() => { if (!destroyed && active && !initialRefreshDone) { initialRefreshDone = true; void refresh(); } });
   }
   const deactivate = (opts = {}) => {
    active = false; cancelActiveRequest('deactivated'); ownedBridge?.clearPending?.('deactivated');
    clearTimeout(frostTimer); frostTimer = 0;
+   if (recRaf) { T(() => win?.cancelAnimationFrame?.(recRaf)); recRaf = 0; }
    if (resizeObs) { T(() => resizeObs.disconnect?.()); resizeObs = null; }
    obsEls.clear();
    for (const r of [...entries.keys()]) removeMountedEntry(r);

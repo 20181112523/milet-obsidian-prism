@@ -240,15 +240,15 @@ seen.add(n);
 if (isSubRun(n)) aSw += 1;
 }
 let hasRdx = false;
-if (!multi) {
-  try {
-    const rdx = mods.userProfile?.getSwarmLiveStats?.(doc);
-    hasRdx = Boolean(rdx && rdx.hasStore);
-    const ra0 = rdx ? (Number(rdx.activeCount) || (rdx.hasRunning ? 1 : 0)) : 0;
+try {
+  const rdx = mods.userProfile?.getSwarmLiveStats?.(doc);
+  hasRdx = Boolean(rdx && rdx.hasStore);
+  if (!multi && rdx) {
+    const ra0 = Number(rdx.activeCount) || (rdx.hasRunning ? 1 : 0);
     if (ra0 > aSw) aSw = ra0;
-  } catch {}
-}
-if (multi || !hasRdx) {
+  }
+} catch {}
+if (!hasRdx) {
   try {
     const fb = root.__agPrismHostEnhancer?.getActiveFiberSubagents?.(doc) || root.__agPrismHostEnhancer?._activeFiberSubagents;
     if (fb && typeof fb.activeCount === 'number' && fb.activeCount > aSw) aSw = fb.activeCount;
@@ -262,8 +262,8 @@ empty: !cv.querySelector?.('[data-testid="user-input-step"], [data-testid="plann
 };
 }
 function clearSpacer(el) {
-if (!el) return;
-if (el.style?.minHeight && /(?:cqh|px)/i.test(el.style.minHeight)) el.style.minHeight = '';
+if (!el || !el.style?.minHeight || !/(?:cqh|px)/i.test(el.style.minHeight)) return;
+el.style.minHeight = '';
 if (typeof el.getAnimations === 'function') {
 for (const an of el.getAnimations()) { try { if (an?.effect?.getKeyframes?.().some((k) => k && 'minHeight' in k)) an.cancel(); } catch {} }
 }
@@ -283,7 +283,7 @@ if (pm && pm.children?.length > 1) for (let j = 0; j < pm.children.length - 1; j
 }
 }
 function unView(cv) { const r = vs.get(cv); if (!r) return; rm(r.el); rm(r.sDk); vs.delete(cv); }
-function syncMh(cvsA) {
+function syncMh(cvsA, skipSp) {
 const cvs = cvsA || (doc.querySelector?.('.agy-home') ? [] : Array.from(doc.querySelectorAll?.('[data-testid="conversation-view"]') || []));
 const al = new Set(cvs);
 for (const cv of Array.from(vs.keys())) if (!al.has(cv) || cv.isConnected === false) unView(cv);
@@ -291,7 +291,7 @@ if (cvs.length === 0) { clrClk(); return; }
 const multi = cvs.length > 1, pl = [];
 for (let i = 0; i < cvs.length; i += 1) {
 const cv = cvs[i], vp = cv.querySelector?.('[data-testid="autoscroll-viewport"]');
-if (vp) pruneStaleSpacers(vp);
+if (vp && !skipSp) pruneStaleSpacers(vp);
 const inn = (vp && Array.from(vp.children || []).find((c) => c.tagName === 'DIV')) || vp;
 if (inn) pl.push([cv, inn, readMeta(cv, multi)]);
 }
@@ -358,13 +358,21 @@ if (!r || seen.has(r) || skip(r) || r.closest?.(`[${OW}="1"]`)) continue;
 const tid = String(ga(r, 'data-testid') || '').toLowerCase(), tx = cleanLbl(r);
 if (tid === 'subagent-node' || tid === 'subagent-row' || (tx.length >= 2 && tx.length <= 160 && AUX_RE.test(tx))) { seen.add(r); rawCand.push(r); }
 }
-const out = [];
-for (let i = 0; i < rawCand.length; i += 1) {
-const n = rawCand[i];
-let hasChild = false;
-if (rawCand.length > 1) for (let j = 0; j < rawCand.length; j += 1) if (i !== j && n.contains?.(rawCand[j])) { hasChild = true; break; }
-if (!hasChild) out.push(n);
+const leafOnly = (arr) => {
+if (arr.length <= 1) return arr;
+const set = new Set(arr), par = new Set();
+let hasPar = false;
+for (let i = 0; i < arr.length; i += 1) {
+let p = arr[i].parentElement || arr[i].parentNode;
+if (p) hasPar = true;
+for (let hops = 0; p && hops < 24; hops += 1) { if (set.has(p)) { par.add(p); break; } p = p.parentElement || p.parentNode; }
 }
+if (!hasPar) {
+for (let i = 0; i < arr.length; i += 1) for (let j = 0; j < arr.length; j += 1) if (i !== j && arr[i].contains?.(arr[j])) { par.add(arr[i]); break; }
+}
+return arr.filter((n) => !par.has(n));
+};
+const out = leafOnly(rawCand);
 const cv0 = cvs[0] || null;
 const hasFreshConvSub = cvs.some((cv) => Boolean(cv?.querySelector?.('[data-testid="subagent-node"]:not([data-ag-br-swarm-glyph="1"])')));
 if (glOnly && cSeed && cv0 === lCv && !hasFreshConvSub) {
@@ -387,11 +395,8 @@ if (skip(n) || n.closest?.(`[${OW}="1"], [data-testid="overview-panel"], [data-s
 if (sg ? sg.isSubagentLaunchRow(n) : ga(n, 'data-testid') === 'subagent-node') cm.push(n);
 }
 }
-for (let i = 0; i < cm.length; i += 1) {
-const n = cm[i];
-let inner = false;
-if (cm.length > 1) for (let j = 0; j < cm.length; j += 1) if (i !== j && n.contains?.(cm[j])) { inner = true; break; }
-if (!inner && !seen.has(n)) { seen.add(n); out.push(n); cGls.add(n); }
+for (const n of leafOnly(cm)) {
+if (!seen.has(n)) { seen.add(n); out.push(n); cGls.add(n); }
 }
 cSeed = true; lCv = cv0;
 return out;
@@ -527,11 +532,13 @@ doc?.addEventListener?.('visibilitychange', onVis);
 return {
 sync(nPol, nSusp, opts) {
 if (dead) return;
+const pPol = pol;
 pol = nPol === 'light' ? 'light' : 'dark';
 if (typeof nSusp === 'boolean') susp = nSusp;
 const cvs = doc.querySelector?.('.agy-home') ? [] : Array.from(doc.querySelectorAll?.('[data-testid="conversation-view"]') || []);
 const gOnly = Boolean(opts && opts.glyphsOnly);
-if (!gOnly) syncMh(cvs);
+const polOnly = pPol !== pol && vs.size > 0 && cvs.length === vs.size && cvs.every((c) => vs.has(c));
+if (!gOnly) syncMh(cvs, polOnly);
 const res = syncGls(cvs, gOnly);
 if (susp || isSuspFn()) { stopRaf(); paint(0); } else runRaf();
 return res;

@@ -430,3 +430,69 @@ test('Closed Home panels keep quota data live without measuring or rebuilding th
   assert.equal(reads, 1);
   panel.destroy();
 });
+
+test('Borealis win-blur pauses animations without animation:none or hiding ambient host', () => {
+  const readCss = (name) => readFileSync(new URL(`../vendor/borealis/borealis-styles-${name}.css`, import.meta.url), 'utf8');
+  for (const name of ['host-native', 'living', 'workspace', 'islands', 'prism-addons']) {
+    const css = readCss(name);
+    for (const block of css.match(/[^}]*win-blur="1"[^}]*\{[^}]*\}/g) || []) {
+      assert.equal(/animation(?:-name)?\s*:\s*none\b/i.test(block), false, `${name} win-blur must not set animation:none: ${block}`);
+    }
+  }
+  const livingCss = readCss('living');
+  for (const block of livingCss.match(/[^}]*win-blur="1"[^}]*\{[^}]*\}/g) || []) {
+    if (block.includes('.ag-br-ambient-host')) {
+      assert.equal(/display\s*:\s*none\b/i.test(block), false, `living win-blur must not hide .ag-br-ambient-host: ${block}`);
+    }
+  }
+});
+
+test('Borealis 2.42.0 Settings h2 icon recovery, Helium/no-4 model recognition, and Home CSS disabled toggle', () => {
+  const iconKitSrc = readFileSync(new URL('../vendor/borealis/borealis-icon-kit.js', import.meta.url), 'utf8');
+  assert.match(iconKitSrc, /projects\?\|workspaces\?/i, 'underH2 must scope exclusion to Projects/Workspaces headings');
+  assert.match(iconKitSrc, /import:\s*'download'/, 'icon-kit must map 2.42.0 Import entry to download glyph');
+
+  const pickerSrc = readFileSync(new URL('../vendor/borealis/borealis-model-picker.js', import.meta.url), 'utf8');
+  const fiberSrc = readFileSync(new URL('../vendor/borealis/borealis-model-fiber.js', import.meta.url), 'utf8');
+  const popoversSrc = readFileSync(new URL('../vendor/borealis/borealis-home-popovers.js', import.meta.url), 'utf8');
+  assert.match(pickerSrc, /Gemini\\s\+\(\?:4\\s\+\)\?/, 'model-picker must support 2.42.0 stripped-4 Gemini names');
+  assert.match(fiberSrc, /helium/i, 'model-fiber must recognize Gemini Helium');
+  assert.match(popoversSrc, /helium/i, 'home-popovers quota matcher must recognize Gemini Helium');
+
+  const styles = new Map();
+  const mkStyle = (id = '') => {
+    const s = { id, textContent: '', disabled: false, attrs: new Map(), setAttribute(k, v) { this.attrs.set(k, v); }, remove() { styles.delete(this.id); } };
+    return s;
+  };
+  const baseSt = mkStyle('ag-prism-theme-pack-css');
+  styles.set(baseSt.id, baseSt);
+  const attrs = new Map();
+  let homeEl = null;
+  const document = {
+    documentElement: {
+      setAttribute: (k, v) => attrs.set(k, v), getAttribute: (k) => attrs.get(k) ?? null,
+      removeAttribute: (k) => attrs.delete(k), appendChild(el) { if (el?.id) styles.set(el.id, el); return el; },
+    },
+    head: { appendChild(el) { if (el?.id) styles.set(el.id, el); return el; } },
+    body: {},
+    createElement: () => mkStyle(),
+    getElementById: (id) => styles.get(id) || null,
+    querySelector: (sel) => (sel === '.agy-home' ? homeEl : null),
+    querySelectorAll: () => [],
+  };
+  const win = { document, __agPrismBorealisModules: {} };
+  load('client', win);
+  const api = win.__agPrismThemePack;
+  const bundleCss = 'body{color:#111}/*@BR_HOME_S*/.agy-home{color:#222}/*@BR_HOME_E*/.ws{color:#333}';
+  api.syncConfig({ cssText: bundleCss, themeOverride: 'dark' });
+  const homeSt = styles.get('ag-prism-borealis-home-style');
+  assert.ok(homeSt, 'client must split /*@BR_HOME_S*/ slice into #ag-prism-borealis-home-style');
+  assert.equal(homeSt.textContent, '.agy-home{color:#222}');
+  assert.equal(baseSt.textContent.includes('/*@BR_HOME_S*/'), false);
+  assert.equal(homeSt.disabled, true, 'Home stylesheet must be disabled outside Home route');
+  homeEl = { isConnected: true, hidden: false, style: {}, getAttribute: () => null };
+  api.syncConfig({ cssText: bundleCss, themeOverride: 'light' });
+  assert.equal(homeSt.disabled, false, 'Home stylesheet must re-enable on Home route');
+  api.destroy();
+  assert.equal(styles.has('ag-prism-borealis-home-style'), false);
+});

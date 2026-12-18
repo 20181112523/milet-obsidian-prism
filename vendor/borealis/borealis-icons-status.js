@@ -88,7 +88,7 @@ function createIconsStatusController(doc, opts){
 const isSuspFn = isFn(opts?.isSuspended)? opts.isSuspended:()=> false;
 let deadF = false, pol = 'dark', sus = false, col = false, rInit = false, lHome = false;
 let lDirty = true, pDirty = true, eng = null, wid = 1, rSig = '', pKey = '', pCss = '';
-let rBox = null, mPill = null, mList = null, lRow = null, mRaf = 0, pRaf = 0, tipT = 0;
+let rBox = null, mPill = null, mList = null, lRow = null, mRaf = 0, pRaf = 0, hRaf = 0, tipT = 0;
 let tipEl = null, tipTxt = null, tipAnc = null, tipM = '', tipSv = null, hiEl = null;
 let obsTb = null, hObs = null, tObs = null, lRo = null, lObs = null, oList = null, bObs = null;
 let wExp=true,mColAt=0,keepA=false,foldCool=0,unsubSt=null,subSt=null,lastSbRef=null,lastSpRef=null,lastSp2Ref=null,lastSbOpen=null,lastKdEv=null;
@@ -352,32 +352,41 @@ if(dirtyL || dirtyP){if(dirtyL)lDirty = true;if(dirtyP)pDirty = true;schedSync(6
 });
 ok(()=> list.addEventListener?.('scroll', onScroll,{passive:true}));
 };
-const readPill =(list, c, h, f)=>{
+const readPill=(list,c,h,f)=>{
 if(!list?.getBoundingClientRect)return{m:0};
-const row = c || h ? null:qs(list, ACT_ROW);
-if(!row?.getBoundingClientRect)return{m:1, clr:1};
-if(!f && !pDirty && isNatMo && lRo && lObs && list === mList && row === lRow && pn(mPill)=== list && g1(mPill, VIS)&& pKey)return{m:2};
-const lr = brOf(list), rr = brOf(row);
-if(rr.width < 8 || rr.height < 8 || lr.width < 20)return{m:1, clr:0};
-return{m:3, row, px:Math.round(rr.left - lr.left +(list.scrollLeft || 0)), py:Math.round(rr.top - lr.top +(list.scrollTop || 0)), pw:Math.round(rr.width), ph:Math.round(rr.height)};
+const row=c||h?null:qs(list,ACT_ROW);
+if(!row?.getBoundingClientRect)return{m:1,clr:1,imm:!!(c||h)};
+if(!f&&!pDirty&&isNatMo&&lRo&&lObs&&list===mList&&row===lRow&&pn(mPill)===list&&g1(mPill,VIS)&&pKey)return{m:2};
+const lr=brOf(list),rr=brOf(row);
+if(rr.width<8||rr.height<8||lr.width<20)return{m:1,clr:0,imm:false};
+return{m:3,row,px:Math.round(rr.left-lr.left+(list.scrollLeft||0)),py:Math.round(rr.top-lr.top+(list.scrollTop||0)),pw:Math.round(rr.width),ph:Math.round(rr.height)};
 };
-const applyPill =(list, s, f)=>{
-if(deadF || !doc)return;
-if(!list){if(mList){ra(mList, M_RDY);mList = null;}pKey = '';return detachL();}
+const clrPill=(list,clr)=>{if(mPill)sa(mPill,VIS,'0');if(list)ra(list,M_RDY);if(clr)lRow=null;pKey='';};
+const applyPill=(list,s,f)=>{
+if(deadF||!doc)return;
+if(!list){if(hRaf){root.cancelAnimationFrame?.(hRaf);hRaf=0;}if(mList){ra(mList,M_RDY);mList=null;}pKey='';return detachL();}
 obsList(list);
-if(!list.getBoundingClientRect){if(mList){ra(mList, M_RDY);mList = null;}return;}
-if(mList !== list){if(mList)ra(mList, M_RDY);if(mPill && pn(mPill)!== list){rm(mPill);mPill = null;}mList = list;pKey = '';}
-if(!mPill || pn(mPill)!== list){mPill = mk(doc, 'div', 'ag-br-side-pill-indicator',{[AHID]:'true',[VIS]:'0'}, 1);ins0(list, mPill);}
-pDirty = false;if(!s || s.m === 2)return;
-if(s.m !== 3){sa(mPill, VIS, '0');ra(list, M_RDY);if(s.clr)lRow = null;pKey = '';return;}
-const{row, px, py, pw, ph}= s, pk = `${pw}:${ph}:${px}:${py}:${row === lRow ? 1:0}`;
-if(!f && pk === pKey && g1(mPill, VIS))return;
-pKey = pk;
-const sn = !!(f || !lRow || lRow === row || isRed());
-s1(mPill, DINST, sn);
-mPill.style.width = `${pw}px`;mPill.style.height = `${ph}px`;mPill.style.transform = `translate3d(${px}px,${py}px,0)`;
-sa(mPill, VIS, '1');sa(list, M_RDY, '1');lRow = row;
-if(sn && isFn(root.requestAnimationFrame)){if(mRaf)root.cancelAnimationFrame?.(mRaf);mRaf = raf(()=>{mRaf = 0;if(!deadF && mPill)ra(mPill, DINST);});}
+if(!list.getBoundingClientRect){if(mList){ra(mList,M_RDY);mList=null;}return;}
+if(mList!==list){if(mList)ra(mList,M_RDY);if(mPill&&pn(mPill)!==list){rm(mPill);mPill=null;}mList=list;pKey='';}
+if(!mPill||pn(mPill)!==list){mPill=mk(doc,'div','ag-br-side-pill-indicator',{[AHID]:'true',[VIS]:'0'},1);ins0(list,mPill);}
+pDirty=false;if(!s||s.m===2)return;
+if(s.m!==3){
+if(!s.imm&&g1(list,M_RDY)&&isFn(root.requestAnimationFrame)){
+if(!hRaf)hRaf=raf(()=>{hRaf=0;if(deadF)return;const cl0=gL(),rs=readPill(cl0,col,isHome(),true);if(rs.m===3)applyPill(cl0,rs,false);else{clrPill(cl0,rs.clr);if(mList&&mList!==cl0)ra(mList,M_RDY);}});
+return;
+}
+if(hRaf){root.cancelAnimationFrame?.(hRaf);hRaf=0;}
+return clrPill(list,s.clr);
+}
+if(hRaf){root.cancelAnimationFrame?.(hRaf);hRaf=0;}
+const{row,px,py,pw,ph}=s,pk=`${pw}:${ph}:${px}:${py}:${row===lRow?1:0}`;
+if(!f&&pk===pKey&&g1(mPill,VIS))return;
+pKey=pk;
+const sn=!!(f||!lRow||lRow===row||isRed());
+s1(mPill,DINST,sn);
+mPill.style.width=`${pw}px`;mPill.style.height=`${ph}px`;mPill.style.transform=`translate3d(${px}px,${py}px,0)`;
+sa(mPill,VIS,'1');sa(list,M_RDY,'1');lRow=row;
+if(sn&&isFn(root.requestAnimationFrame)){if(mRaf)root.cancelAnimationFrame?.(mRaf);mRaf=raf(()=>{mRaf=0;if(!deadF&&mPill)ra(mPill,DINST);});}
 };
 const syncPill =(f)=>{if(!deadF && doc){const l = gL();applyPill(l, readPill(l, col, isHome(), f), f);}};
 const refPartIds =()=>{
@@ -471,19 +480,17 @@ btn.addEventListener('click',()=>{hideTip();expandWs(ws.id, ws.norm);});
 app(rBox, btn);
 }
 };
-const runBatch =(full)=>{
-const list = gL(), kp = shouldKeep(), nc = isColNow(kp), hm = isHome();
-if(nc !== col || hm !== lHome || kp !== keepA)pDirty = true;
-lHome = hm;
-if(full){pruneRefs();syncSet(gSb(), 1);syncStatuses(list);}
-syncRail(list, nc, kp);syncCaretSt();
-// Measure the moving row after the host has committed its sidebar mutations.
-if(!nc && !hm && pDirty && list === mList && lRo && isNatMo && isFn(root.requestAnimationFrame)){
-if(!pRaf)pRaf = raf(()=>{pRaf = 0;syncPill(false);});
+const runBatch=(full)=>{
+const list=gL(),kp=shouldKeep(),nc=isColNow(kp),hm=isHome();
+if(nc!==col||hm!==lHome||kp!==keepA)pDirty=true;
+lHome=hm;
+if(full){pruneRefs();syncSet(gSb(),1);syncStatuses(list);}
+syncRail(list,nc,kp);syncCaretSt();
+if(!nc&&!hm&&(pDirty||list!==mList)&&isNatMo&&isFn(root.requestAnimationFrame)){
+if(!pRaf)pRaf=raf(()=>{pRaf=0;syncPill(false);});
 return;
 }
-const ps = readPill(list, nc, hm, false);
-applyPill(list, ps, false);
+applyPill(list,readPill(list,nc,hm,false),false);
 };
 const schedSync =(ms)=> setT('loc',()=> runBatch(false), ms == null ? 16:ms);
 const hasHc =()=>{for(const k of slots.keys())if(k.startsWith('hc:'))return true;return false;};
@@ -558,7 +565,6 @@ const sync=(np,ns,overviewOnly=false)=>{
 if(deadF)return;
 const norm=np==='light'?'light':'dark',chg=norm!==pol;
 pol=norm;if(isB(ns))sus=ns;if(chg)lDirty=true;
-// An isolated overview mutation does not change left-rail geometry or identity.
 if(overviewOnly&&!chg&&!lDirty&&!pDirty&&oList&&oList===gL())return syncStatuses(oList);
 setupWatchers();runBatch(true);
 if(eng){if(chg)eng.setTheme(pol);eng.refreshReducedMotion();}
@@ -567,7 +573,7 @@ const setSuspended=f=>{const n=!!f;if(n===sus)return;sus=n;if(n)hideTip();eng?.r
 const destroy=()=>{
 if(deadF)return;deadF=true;hideTip();
 for(const k in Tms)if(Tms[k]){root.clearTimeout?.(Tms[k]);Tms[k]=0;}
-for(const r of[mRaf,pRaf])if(r)root.cancelAnimationFrame?.(r);mRaf=pRaf=0;
+for(const r of[mRaf,pRaf,hRaf])if(r)root.cancelAnimationFrame?.(r);mRaf=pRaf=hRaf=0;
 if(hiEl){ra(hiEl,WS_HI);hiEl=null;}
 for(const o of[hObs,tObs,bObs])off(o);hObs=tObs=obsTb=bObs=null;detachL();
 for(const[t,ev,fn,cap]of lsns)ok(()=>t.removeEventListener?.(ev,fn,cap));

@@ -11,9 +11,9 @@ const CV_SEL = '[data-testid="conversation-view"]', BOX_SEL = '[data-testid="age
 const OVERLAY_IGN_SEL = '#ag-prism-pulse-bar,[data-ag-prism-pulse-bar],#ag-prism-pe-root,.ag-br-mp-pop,.ag-br-mp-portal,.ag-br-qs-popover,[data-ag-prism-owned="1"],[data-ag-prism-theme-pack-owned="1"],[data-testid="model-selector-trigger"],[role="menu"],[role="listbox"]';
 const EXIT_SEL = '[data-testid="queued-messages-card"],[data-testid="interaction-takeover-card"],.agy-takeover-frame,[data-testid="ask-question-card"],[data-testid="side-question-panel"],[data-testid="inline-permission-card"],[data-testid="computer-confirmation-card"],[data-testid="computer-permissions-card"]';
 const POP_SEL = '[data-base-ui-portal],[data-radix-portal],[data-radix-popper-content-wrapper]';
-const GHOST_SEL = `${EXIT_SEL},[role="menu"],[role="dialog"],[role="alertdialog"],[role="tooltip"],[data-radix-menu-content],.agy-overlay,.agy-dialog,.compact-tooltip,[data-testid="overview-panel"],[data-ag-cs-overview-shell="1"],[data-hover-card-popup],[data-testid="attached-context-pill"],[data-testid="input-attachment"],[data-ag-attachment-chip="1"]`;
+const GHOST_SEL = `${EXIT_SEL},[data-testid="attached-context-pill"],[data-testid="input-attachment"],[data-ag-attachment-chip="1"]`;
 const MAG_SEL = '.ag-br-orb-slot,.agy-scroll-bottom,[data-testid="home-send-button"],.agy-home button[type="submit"]';
-const FLEX_GRP = '.v4-masthead-beans,.v4-starter-list,[data-ag-br-msg-footer="1"],[data-slot="toggle-group"]';
+const FLEX_GRP = '.v4-masthead-beans,.v4-starter-list';
 const UPD_SEL = '[data-testid="app-update-button"],[data-testid="manual-update-button"],[data-testid*="update" i],[aria-label*="update" i],[aria-label*="restart" i],[aria-label*="\u66f4\u65b0"],[aria-label*="\u91cd\u542f"]';
 const ED_FOCUS_SEL = 'textarea,[contenteditable="true"],input[type="text"],[role="textbox"]';
 const qs = (r, s) => r?.querySelector?.(s) || null, qa = (r, s) => r?.querySelectorAll?.(s) || [];
@@ -34,7 +34,7 @@ let dead = false, lKey = qs(doc, '.agy-home') ? 'home' : '', lHome = lKey === 'h
 if (lHome) root.__agPrismBorealisLastHomeActiveAt = Date.now();
 let tCnt = 0, lMode = 'none', sPill = null, sLbl = null, exitCnt = 0;
 let dDep = 0, aVeil = null, toast = null, tHide = 0, tMorph = 0, bodyObs = null, portalObs = null;
-let aiBeat = 'idle', beatTimer = 0, typeTimer = 0, magEl = null;
+let aiBeat = 'idle', beatTimer = 0, typeTimer = 0, magEl = null, magRect = null, magRaf = 0, magX = 0, magY = 0;
 const rcMap = new WeakMap(), trackedCards = new Set(), activeGhosts = new Set(), obsPortals = new WeakSet();
 const clrT = (t) => { if (t) { clearTimeout(t); tms.delete(t); } return 0; };
 const ghostKindOf = (el) => {
@@ -99,6 +99,7 @@ const spawnExitGhost = (card) => {
 const rec = rcMap.get(card);
 forgetCard(card);
 if (!rec || dead || isSusp() || !doc?.body || typeof card.cloneNode !== 'function' || inClosedPane(card) || hasNativeExit(card)) return;
+if (typeof card.querySelectorAll === 'function' && qa(card, '*').length > 40) return;
 for (const og of Array.from(activeGhosts)) {
   if (og._kind === rec.kind && Math.abs((og._l ?? 0) - rec.l) < 40 && Math.abs((og._t ?? 0) - rec.t) < 40) {
     activeGhosts.delete(og); rm(og);
@@ -111,8 +112,8 @@ ra(g, 'id');
 for (const n of qa(g, '[id]')) ra(n, 'id');
 sa(g, { [OW]: '1', 'aria-hidden': 'true', 'data-ghost-kind': rec.kind });
 try { g.inert = true; } catch {}
-if (g.classList?.add) { g.classList.add('ag-br-ghost-exit'); g.classList.add('ag-br-exit-ghost'); }
-else g.className = `${g.className ? g.className + ' ' : ''}ag-br-ghost-exit ag-br-exit-ghost`;
+if (g.classList?.add) g.classList.add('ag-br-ghost-exit');
+else g.className = `${g.className ? g.className + ' ' : ''}ag-br-ghost-exit`;
 if (g.style) Object.assign(g.style, { position: 'fixed', margin: '0', pointerEvents: 'none', zIndex: '2147482890' }, rec.style);
 g._kind = rec.kind; g._l = rec.l; g._t = rec.t;
 ap(doc.body, g);
@@ -289,19 +290,21 @@ if (needsMove) {
 }
 }
 mods.syncTopbarSwarmPill = syncTopbarSwarmPill;
+const isHomeVis = (h) => Boolean(h && !h.hidden && ga(h, 'aria-hidden') !== 'true' && h.style?.display !== 'none');
 function activeView(hEl, cEl) {
 if (!doc?.querySelector) return { k: '', el: null, vp: null, h: false };
-const h = hEl === undefined ? qs(doc, '.agy-home') : hEl;
+const hRaw = hEl === undefined ? qs(doc, '.agy-home') : hEl;
+const h = isHomeVis(hRaw) ? hRaw : null;
 if (h) return { k: 'home', el: h, vp: null, h: true };
 const c = cEl === undefined ? qs(doc, CV_SEL) : cEl;
 if (!c) return { k: '', el: null, vp: null, h: false };
 const cid = ga(c, 'data-cascade-id') || ga(clOf(c, '[data-cascade-id]'), 'data-cascade-id')
-|| ga(qs(doc, '[data-testid="conversation-row-sidebar"][data-selected="true"]'), 'data-cascade-id') || 'active';
-return { k: `conv:${cid}`, el: clOf(c, 'div.agy-sheet[data-sheet-inset]') || c, vp: qs(c, '[data-testid="autoscroll-viewport"]') || c, h: false };
+|| ga(qs(doc, '[data-testid="conversation-row-sidebar"][data-selected="true"]'), 'data-cascade-id') || '';
+return { k: `conv:${cid || 'active'}`, cid, el: clOf(c, 'div.agy-sheet[data-sheet-inset]') || c, vp: qs(c, '[data-testid="autoscroll-viewport"]') || c, h: false };
 }
-const anim = (el, tf, opt, cnt) => {
+const anim = (el, tf, opt, cnt, op0 = 0.01) => {
 if (typeof el?.animate !== 'function') return;
-try { el.animate([{ opacity: 0.01, transform: tf }, { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }], opt); if (cnt) tCnt += 1; } catch {}
+try { el.animate([{ opacity: op0, transform: tf }, { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }], opt); if (cnt) tCnt += 1; } catch {}
 };
 const spO = (duration, delay = 0) => ({ duration, ...(delay ? { delay } : {}), easing: SPR, fill: 'backwards' });
 function syncTrans(hEl, cEl) {
@@ -320,7 +323,7 @@ if (!recentH) { lKey = v.k; lHome = v.h; return; }
 lHome = true;
 }
 if (v.k === lKey) return;
-const fromH = lHome; lKey = v.k; lHome = v.h;
+const prevKey = lKey, fromH = lHome; lKey = v.k; lHome = v.h;
 if (isSusp()) return;
 if (v.h) {
 lMode = 'return-home'; fireBloom(); veil('return-home', 260);
@@ -346,15 +349,22 @@ anim(v.el, 'translate3d(34px, 0, 0) scale(0.972)', spO(300, 30), true);
 anim(qs(v.el, '[data-testid="borealis-session-masthead"]'), 'translate3d(12px, 0, 0)', spO(260, 90));
 return;
 }
+const prevCid = prevKey.startsWith('conv:') ? prevKey.slice(5) : '';
+if (!prevCid || prevCid === 'active' || !v.cid) return;
 lMode = 'thread-swap';
-anim(v.vp || v.el, 'translate3d(0, 8px, 0)', { duration: 180, easing: FST }, true);
+anim(v.vp || v.el, 'translate3d(0, 6px, 0)', { duration: 160, easing: FST }, true, 0.92);
 }
 function triggerSendRipple(box) {
 if (dead || !box) return;
 if (clOf(box, '.agy-home')) lSend = Date.now();
 const sc = qs(box, '.surface-composer');
 if (!sc) return;
-ensureRip(); sc.classList.remove('is-br-send-ripple'); void sc.offsetWidth; sc.classList.add('is-br-send-ripple');
+ensureRip();
+const had = sc.classList?.contains?.('is-br-send-ripple');
+sc.classList.remove('is-br-send-ripple');
+const addRip = () => { if (!dead && sc.isConnected !== false) sc.classList.add('is-br-send-ripple'); };
+if (had && typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(addRip);
+else addRip();
 const tid = setTimeout(() => { tms.delete(tid); sc.classList.remove('is-br-send-ripple'); }, 460);
 tms.add(tid);
 }
@@ -393,22 +403,43 @@ const syncAiBeat = (cEl) => {
   if (aiBeat !== 'receding' && aiBeat !== 'typing') applyBeat('idle');
 };
 const clearMag = () => {
+  if (magRaf) { root.cancelAnimationFrame?.(magRaf); magRaf = 0; }
   if (magEl?.style) { magEl.style.removeProperty('--ag-br-mag-x'); magEl.style.removeProperty('--ag-br-mag-y'); }
-  magEl = null;
+  magEl = null; magRect = null;
+};
+const paintMag = () => {
+  magRaf = 0;
+  if (dead || !magEl || !magRect || isSusp()) return;
+  const dx = Math.max(-1, Math.min(1, (magX - (magRect.left + magRect.width * 0.5)) / (magRect.width * 0.5)));
+  const dy = Math.max(-1, Math.min(1, (magY - (magRect.top + magRect.height * 0.5)) / (magRect.height * 0.5)));
+  magEl.style?.setProperty?.('--ag-br-mag-x', `${(dx * 3.5).toFixed(2)}px`);
+  magEl.style?.setProperty?.('--ag-br-mag-y', `${(dy * 3.5).toFixed(2)}px`);
+};
+const onPe = (ev) => {
+  if (dead || isSusp()) return;
+  const t = typeof ev?.target?.closest === 'function' ? ev.target : ev?.target?.parentNode;
+  const btn = clOf(t, MAG_SEL);
+  if (!btn || btn === magEl || btn.matches?.(':focus-visible') || typeof btn.getBoundingClientRect !== 'function') return;
+  const r = btn.getBoundingClientRect();
+  if (!r || r.width < 12 || r.height < 12) return;
+  if (magEl && magEl !== btn) clearMag();
+  magEl = btn; magRect = r;
 };
 const onPm = (ev) => {
   if (dead || isSusp()) { clearMag(); return; }
   const t = typeof ev?.target?.closest === 'function' ? ev.target : ev?.target?.parentNode;
   const btn = clOf(t, MAG_SEL);
-  if (!btn || btn.matches?.(':focus-visible') || typeof btn.getBoundingClientRect !== 'function') { clearMag(); return; }
-  const r = btn.getBoundingClientRect();
-  if (!r || r.width < 12 || r.height < 12) { clearMag(); return; }
-  if (magEl && magEl !== btn) clearMag();
-  magEl = btn;
-  const dx = Math.max(-1, Math.min(1, (ev.clientX - (r.left + r.width * 0.5)) / (r.width * 0.5)));
-  const dy = Math.max(-1, Math.min(1, (ev.clientY - (r.top + r.height * 0.5)) / (r.height * 0.5)));
-  btn.style?.setProperty?.('--ag-br-mag-x', `${(dx * 3.5).toFixed(2)}px`);
-  btn.style?.setProperty?.('--ag-br-mag-y', `${(dy * 3.5).toFixed(2)}px`);
+  if (!btn || btn.matches?.(':focus-visible')) { if (magEl) clearMag(); return; }
+  if (btn !== magEl || !magRect) {
+    if (typeof btn.getBoundingClientRect !== 'function') { clearMag(); return; }
+    const r = btn.getBoundingClientRect();
+    if (!r || r.width < 12 || r.height < 12) { clearMag(); return; }
+    if (magEl && magEl !== btn) clearMag();
+    magEl = btn; magRect = r;
+  }
+  magX = ev.clientX; magY = ev.clientY;
+  if (typeof root.requestAnimationFrame === 'function') { if (!magRaf) magRaf = root.requestAnimationFrame(paintMag); }
+  else paintMag();
 };
 const pulseCls = (el, cls, ms) => {
   if (!el?.classList) return;
@@ -450,7 +481,18 @@ const onInp = (ev) => {
 const onFi = (ev) => {
 const b = boxOf(ev);
 if (!b) return;
-if (isComposerTextTarget(ev.target, b)) { sa1(b, 'data-ag-borealis-focused', '1'); clearMag(); }
+if (isComposerTextTarget(ev.target, b)) {
+  clearMag();
+  const tgt = ev.target;
+  const commit = () => {
+    if (dead || isDead(b)) return;
+    const ae = doc?.activeElement;
+    if (ae && ae !== tgt && !isComposerTextTarget(ae, b)) { ra(b, 'data-ag-borealis-focused'); return; }
+    sa1(b, 'data-ag-borealis-focused', '1');
+  };
+  if (typeof root.queueMicrotask === 'function' && doc?.activeElement) root.queueMicrotask(commit);
+  else commit();
+}
 else if (clOf(ev?.target, OVERLAY_IGN_SEL)) ra(b, 'data-ag-borealis-focused');
 };
 const onFo = (ev) => {
@@ -529,10 +571,10 @@ const handleGhostRems = (ns) => {
     else if (typeof n.querySelectorAll === 'function') for (const x of qa(n, GHOST_SEL)) if (rcMap.has(x)) spawnExitGhost(x);
   }
 };
-const evs = [['focusin', onFi], ['focusout', onFo], ['input', onInp], ['pointermove', onPm], ['pointerleave', clearMag], ['dragenter', onDe], ['dragover', onDo], ['dragleave', onDl], ['drop', clrDrag], ['dragend', clrDrag], ['pointerdown', onPd], ['click', onNav]];
+const evs = [['focusin', onFi], ['focusout', onFo], ['input', onInp], ['pointerenter', onPe], ['pointermove', onPm], ['pointerleave', clearMag], ['dragenter', onDe], ['dragover', onDo], ['dragleave', onDl], ['drop', clrDrag], ['dragend', clrDrag], ['pointerdown', onPd], ['click', onNav]];
 const bind = (add) => {
 const fn = add ? 'addEventListener' : 'removeEventListener';
-for (const [e, h] of evs) doc?.[fn]?.(e, h, e === 'pointermove' ? { passive: true, capture: true } : true);
+for (const [e, h] of evs) doc?.[fn]?.(e, h, (e === 'pointermove' || e === 'pointerenter') ? { passive: true, capture: true } : true);
 root[fn]?.('dragend', clrDrag, true); root[fn]?.('blur', clrDrag); root[fn]?.('blur', clearMag); root[fn]?.('ag-borealis-home-send', onHs);
 if (add && !bodyObs && doc?.body && typeof root.MutationObserver === 'function') {
 portalObs = new root.MutationObserver((muts) => {

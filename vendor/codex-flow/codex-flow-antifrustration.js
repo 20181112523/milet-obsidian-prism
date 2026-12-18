@@ -292,7 +292,9 @@
       if (dead || !doc) return null;
       const vp = doc.querySelector?.('[data-testid="autoscroll-viewport"]') || null;
       if (!vp) return { vp: null, cid: '', sh: 0, top: 0, dist: 0 };
-      return { vp, cid: resolveCascadeId(win, doc), sh: Number(vp.scrollHeight) || 0, top: Number(vp.scrollTop) || 0, dist: distFromBottom(vp) };
+      const cid = resolveCascadeId(win, doc);
+      if (curCid && cid && cid !== curCid) return { vp, cid, sh: 0, top: 0, dist: 0 };
+      return { vp, cid, sh: Number(vp.scrollHeight) || 0, top: Number(vp.scrollTop) || 0, dist: distFromBottom(vp) };
     }
 
     function syncScrollGuard(snap) {

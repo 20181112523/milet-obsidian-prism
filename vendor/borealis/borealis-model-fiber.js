@@ -24,7 +24,7 @@ const s = lc(name);
 if (isOrch || s.includes('orchestrator')) return { pool: 'gemini', icon: 'orch' };
 if (/claude|anthropic|opus|sonnet|haiku/.test(s)) return { pool: 'partner', icon: 'claude' };
 if (/gpt|codex|openai/.test(s)) return { pool: 'partner', icon: 'gpt' };
-if (/gemini|neon|hydrogen|argon|flash|carbon/.test(s)) return { pool: 'gemini', icon: 'gemini' };
+if (/gemini|neon|hydrogen|argon|helium|flash|carbon/.test(s)) return { pool: 'gemini', icon: 'gemini' };
 return { pool: 'other', icon: 'gemini' };
 }
 function normEf(raw) {

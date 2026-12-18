@@ -9,10 +9,11 @@
   var SCOPE_RE = /^[A-Za-z0-9._:@+%\/-]{1,256}$/;
 
   // @host-compat composerEditor
-  var ROOT_SEL = '[id="antigravity.agentSidePanelInputBox"],[data-testid="agent-input-box"]';
+  var dt = (s) => '[data-testid="' + s + '"]';
+  var ROOT_SEL = '[id="antigravity.agentSidePanelInputBox"],' + dt('agent-input-box');
   var ED_SEL = '[data-lexical-editor="true"],[contenteditable="true"],textarea';
-  var PANE_SEL = '[data-testid="conversation-view"],.conversation-view,.agy-conversation,[data-testid="chat-panel"],[data-tiling-pane]';
-  var NON_MAIN_EXCL = '[data-testid="side-question-panel"],[data-testid="subagent-tab-conversation"],[role="dialog"],[aria-modal="true"],[data-testid="ag-prism-dock-host"],[data-ag-owned="1"]';
+  var PANE_SEL = dt('conversation-view') + ',.conversation-view,.agy-conversation,' + dt('chat-panel') + ',[data-tiling-pane]';
+  var NON_MAIN_EXCL = dt('side-question-panel') + ',' + dt('subagent-tab-conversation') + ',[role="dialog"],[aria-modal="true"],' + dt('ag-prism-dock-host') + ',[data-ag-owned="1"]';
   var EXCL_SEL = '[data-side-panel-focus-scope="true"],' + NON_MAIN_EXCL;
   var CASCADE_SEL = '[data-cascade-id]';
   var PROJECT_ATTRS = ['data-project-id', 'data-workspace-id'];
@@ -45,12 +46,12 @@
     try { el.focus({ preventScroll: true }); } catch { try { el.focus(); } catch {} }
   }
 
-  function isVisible(el) {
+  function isVisible(el, fast) {
     if (!el || el.hidden === true || el.isConnected === false) return false;
     var st = el.style;
     if (st && (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0')) return false;
-    if (closestSafe(el, '[hidden],.hidden')) return false;
-    if (isFn(el.getBoundingClientRect)) {
+    if (closestSafe(el, fast ? '[hidden],.hidden,[aria-hidden="true"],[inert]' : '[hidden],.hidden')) return false;
+    if (!fast && isFn(el.getBoundingClientRect)) {
       var rect = el.getBoundingClientRect();
       if (rect && (rect.width <= 0 || rect.height <= 0)) return false;
     }
@@ -189,19 +190,15 @@
     return pid ? 'home:' + pid : '';
   }
 
-  function findComposers(doc) {
+  function findComposers(doc, opts) {
     var out = [], seen = new Set();
     if (!doc || !isFn(doc.querySelectorAll)) return out;
-    var roots = doc.querySelectorAll(ROOT_SEL);
-    for (var idx = 0; idx < roots.length; idx++) {
-      var rootEl = roots[idx];
-      if (!rootEl || isExcluded(rootEl)) continue;
-      var editors = rootEl.querySelectorAll(ED_SEL);
-      for (var edIdx = 0; edIdx < editors.length; edIdx++) {
-        var ed = editors[edIdx];
-        if (ed && !seen.has(ed) && !isExcluded(ed) && (isVisible(ed) || ed === doc.activeElement)) {
-          seen.add(ed);
-          out.push({ rootEl: rootEl, editor: ed });
+    var fast = Boolean(opts && opts.fast && !(isFn(doc.querySelector) && doc.querySelector('.agy-sheet[data-side-panel-maximized="true"]')));
+    for (var r of doc.querySelectorAll(ROOT_SEL)) {
+      if (!r || isExcluded(r)) continue;
+      for (var ed of r.querySelectorAll(ED_SEL)) {
+        if (ed && !seen.has(ed) && !isExcluded(ed) && (isVisible(ed, fast) || ed === doc.activeElement)) {
+          seen.add(ed); out.push({ rootEl: r, editor: ed });
         }
       }
     }

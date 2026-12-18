@@ -238,18 +238,29 @@ const s = {
 box, sl, btn, cv, c2, st: 'idle', sr: 'done', saT: 0, pAt: -9999, ph: 4.3,
 cur: { ...TARGETS.idle }, isH: Boolean(box.closest?.('.agy-home')), nb: null, hv: [],
 hov: false, prs: false, ld: false, vp: 'idle', rx: 0, ry: 0, tx: 0, ty: 0,
+rc: null, mx: 0, my: 0, mRaf: 0,
 tk: null, tAt: -9999, tCr: false, pa: null, sTm: 0, pKey: '',
 };
-const onEn = () => { s.hov = true; s.pKey = ''; sa1(sl, 'data-hovered', 'true'); eLp(); };
-const onMv = (ev) => {
-if (s.st === 'idle' || isRedNow()) { s.tx = s.ty = 0; return; }
-const r = btn.getBoundingClientRect?.();
+const onEn = () => { s.hov = true; s.pKey = ''; s.rc = btn.getBoundingClientRect?.() || null; sa1(sl, 'data-hovered', 'true'); eLp(); };
+const applyMv = () => {
+s.mRaf = 0;
+if (dead || !s.hov || s.st === 'idle' || isRedNow()) { s.tx = s.ty = 0; return; }
+const r = s.rc || (s.rc = btn.getBoundingClientRect?.() || null);
 if (!r || !r.width || !r.height) return;
-s.tx = Math.max(-1, Math.min(1, ((ev.clientX - r.left) / r.width) * 2 - 1)) * 0.16;
-s.ty = Math.max(-1, Math.min(1, ((ev.clientY - r.top) / r.height) * 2 - 1)) * 0.16;
+s.tx = Math.max(-1, Math.min(1, ((s.mx - r.left) / r.width) * 2 - 1)) * 0.16;
+s.ty = Math.max(-1, Math.min(1, ((s.my - r.top) / r.height) * 2 - 1)) * 0.16;
 eLp();
 };
-const onLv = () => { s.hov = s.prs = false; s.tx = s.ty = 0; s.pKey = ''; sa1(sl, 'data-hovered', 'false'); sa1(sl, 'data-pressed', 'false'); eLp(); };
+const onMv = (ev) => {
+if (s.st === 'idle' || isRedNow()) { s.tx = s.ty = 0; return; }
+s.mx = ev.clientX; s.my = ev.clientY;
+if (typeof root.requestAnimationFrame === 'function') { if (!s.mRaf) s.mRaf = raf(applyMv); }
+else applyMv();
+};
+const onLv = () => {
+if (s.mRaf) { root.cancelAnimationFrame?.(s.mRaf); s.mRaf = 0; }
+s.hov = s.prs = false; s.rc = null; s.tx = s.ty = 0; s.pKey = ''; sa1(sl, 'data-hovered', 'false'); sa1(sl, 'data-pressed', 'false'); eLp();
+};
 const onDn = () => { if (s.st !== 'idle') { s.prs = true; sa1(sl, 'data-pressed', 'true'); } };
 const onUp = () => { s.prs = false; sa1(sl, 'data-pressed', 'false'); };
 const onCk = (ev) => {
@@ -304,6 +315,7 @@ setSt(s, 'running');
 const evs = [['pointerenter', onEn], ['pointermove', onMv, { passive: true }], ['pointerleave', onLv], ['pointerdown', onDn], ['pointerup', onUp], ['click', onCk]];
 for (let i = 0; i < evs.length; i += 1) btn.addEventListener(evs[i][0], evs[i][1], evs[i][2]);
 s.cleanup = () => {
+if (s.mRaf) { root.cancelAnimationFrame?.(s.mRaf); s.mRaf = 0; }
 if (s.sTm) { ct(s.sTm); tms.delete(s.sTm); s.sTm = 0; }
 for (let i = 0; i < evs.length; i += 1) btn.removeEventListener(evs[i][0], evs[i][1]);
 if (s.nb) ra(s.nb, HIDE_ATTR);
@@ -407,7 +419,7 @@ const br = !red && s.st === 'running' ? 0.032 * Math.sin(now * 0.0052) : (!red &
 const eSc = Math.max(0.2, c.sc + tr.so + pls + br), eAx = Math.max(0.94, c.ax + tr.ao), eSq = Math.max(0.7, tr.sq);
 const dpr = Math.min(Number(root.devicePixelRatio) || 1, 2);
 const wv = s.st === 'steer' ? '1' : '0';
-if (ga(s.sl, 'data-orb-wide') !== wv) sa1(s.sl, 'data-orb-wide', wv);
+if (ga(s.sl, 'data-orb-wide') !== wv) { sa1(s.sl, 'data-orb-wide', wv); s.rc = null; }
 const cw = 54, ch = 38, pr = ctx.getPreset(), pol = s.isH && pr === 'deep_night' ? 'dark' : ctx.getPolarity();
 const hm = DORMANT_HOME[pol] || DORMANT_HOME.dark, dp = s.isH ? (hm[pr] || hm.terracotta) : (DORMANT_WS[pol] || DORMANT_WS.dark);
 const rA = red || dt <= 0 ? 1 : 1 - Math.exp(-dt / 110);
@@ -493,7 +505,7 @@ if (canClick(ab)) { ev.preventDefault?.(); ev.stopPropagation?.(); ra(pl, HIDE_A
 };
 const onVtP = () => { vtPaused = true; pause(); };
 const onVtR = () => { vtPaused = false; if (!dead && !isRedNow()) eLp(); };
-const dEvs = [['input', onIn], ['keyup', onIn], ['ag-borealis-draft-change', onIn], ['keydown', onVk]];
+const dEvs = [['input', onIn], ['ag-borealis-draft-change', onIn], ['keydown', onVk]];
 for (let i = 0; i < dEvs.length; i += 1) doc?.addEventListener?.(dEvs[i][0], dEvs[i][1], true);
 root.addEventListener?.('ag-br:vt-pause', onVtP);
 root.addEventListener?.('ag-br:vt-resume', onVtR);

@@ -1186,7 +1186,18 @@ function probeActiveFiberSubagents(targetDoc = doc) {
   return out;
 }
 let cachedFiberBridge = { activeCount: 0, activeRootIds: [], hasActive: false, updatedAt: 0 };
-const myFiberProbe = (targetDoc) => probeActiveFiberSubagents(targetDoc || doc);
+const getCachedFiberSubagents = (targetDoc, force = false) => {
+  const d = targetDoc || doc;
+  const now = getNow();
+  if (d === doc && !force && cachedFiberBridge.updatedAt > 0 && now - cachedFiberBridge.updatedAt < 250) return cachedFiberBridge;
+  const res = { ...probeActiveFiberSubagents(d), updatedAt: now };
+  if (d === doc) {
+    cachedFiberBridge = res;
+    if (G.__agPrismHostEnhancer) G.__agPrismHostEnhancer._activeFiberSubagents = res;
+  }
+  return res;
+};
+const myFiberProbe = (targetDoc) => getCachedFiberSubagents(targetDoc, false);
 latestFiberProbe = myFiberProbe;
 const activeOvRun = new Set();
 const isOvVis = (el) => !!(el && el.isConnected !== false && !el.hidden && ga(el, 'aria-hidden') !== 'true' && ga(el, 'data-state') !== 'closed' && !ha(el, 'data-ending-style') && el.style?.display !== 'none' && el.style?.visibility !== 'hidden' && !/(?:^|\s)(?:hidden|invisible|opacity-0|pointer-events-none)(?:\s|$)/.test(el.className || ''));
@@ -1196,10 +1207,7 @@ function syncSubagentRunningAmbient(force = false, scanScopes = null) {
   if (isDead() || !doc?.querySelectorAll) return;
   if (isBorealisTheme()) {
     ambientThrottleTimer = clrT(ambientThrottleTimer);
-    if (force || getNow() - cachedFiberBridge.updatedAt > 120) {
-      cachedFiberBridge = { ...probeActiveFiberSubagents(doc), updatedAt: getNow() };
-      if (G.__agPrismHostEnhancer) G.__agPrismHostEnhancer._activeFiberSubagents = cachedFiberBridge;
-    }
+    getCachedFiberSubagents(doc, force);
     if (activeOvRun.size || qs(doc, '[data-ag-sub-running],[data-ag-sp-running],[data-ag-sub-sec-running],[data-ag-overview-running]')) {
       mut(() => {
         for (const a of ['data-ag-sub-running', 'data-ag-sp-running', 'data-ag-sub-sec-running', 'data-ag-overview-running']) {
@@ -1648,6 +1656,7 @@ for (const k of '_agOvBypassClick,_agOvCloseTimer,_agOvOpenTimer,_agOvOpenRaf'.s
 outlinePopover = outlineSearchInput = outlineListEl = outlineTitleEl = outlineFoldBtn = sidebarMoreBtn = activeNavRail = cachedConvView = cachedThemeSample = null;
 sidebarMoreExpanded = outlineOpen = false;
 lastCascadeId = cachedAttrKey = '';
+cachedFiberBridge = { activeCount: 0, activeRootIds: [], hasActive: false, updatedAt: 0 };
 }
 return {
 sync,
@@ -1659,7 +1668,7 @@ closeNavOutline,
 toggleInlineDiffPreview: (...a) => win?.__agPrismInlineDiff?.toggleInlineDiffPreview?.(...a) ?? false,
 runFastScrollToBottom,
 syncSidebarOverflowTools,
-getActiveFiberSubagents: () => probeActiveFiberSubagents(doc),
+getActiveFiberSubagents: (force = false) => getCachedFiberSubagents(doc, force),
 getDebugState: () => ({
 ...stats,
 inlineDiffToggleCount: win?.__agPrismInlineDiff?.getDebugState?.()?.inlineDiffToggleCount ?? 0,

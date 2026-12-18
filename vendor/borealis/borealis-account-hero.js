@@ -227,7 +227,7 @@ if (!qi || !Number.isFinite(Number(qi.remainingFraction))) continue;
 const nm = String(c.label || c.modelOrAlias?.model || c.model || '');
 const frac = Math.max(0, Math.min(1, Number(qi.remainingFraction)));
 const ms = qi.resetTime ? (Date.parse(qi.resetTime) - now) : 0;
-if (/gemini/i.test(nm)) buckets.gemini.push({ pct: Math.round(frac * 100), ms });
+if (/gemini|neon|hydrogen|argon|helium|flash|carbon/i.test(nm)) buckets.gemini.push({ pct: Math.round(frac * 100), ms });
 else if (/(?:claude|sonnet|opus|haiku|gpt|oss)/i.test(nm)) buckets.partner.push({ pct: Math.round(frac * 100), ms });
 }
 const pick = (arr) => {
@@ -270,7 +270,7 @@ function createAccountHeroController(doc, opts = {}) {
 let dead = false, hEl = null, qEl = null, qTitle = null, qBadge = null, qSub = null, qBody = null;
 let avBox = null, nmEl = null, emEl = null, mtEl = null, plEl = null, plTxt = null;
 let badUrl = '', lKey = '', lQKey = '', lSp = '', lPol = 'dark', susp = false, obs = null, oRoot = null, moT = 0, dfT = 0, dfT2 = 0, paT = 0, spAv = null, spOg = null;
-let navPill = null, navHost = null, pillVis = false, lastNavKey = '', lastNavTop = 0, paEl = null;
+let navPill = null, navHost = null, pillVis = false, lastNavKey = '', lastNavTop = 0, paEl = null, paRaf = 0, npRaf = 0;
 const tSo = new Set(), tCd = new Set(), tPr = new Set(), tHd = new Set(), tHs = new Set(), tTw = new Set(), tTg = new Set(), lsns = [], gLsns = [], gTs = new Set();
 const dbg = { active: false, mounted: false, quotaMounted: false, mercuryActive: false, tileGroups: 0, lastPaneDir: '', hiddenPrivacy: false, hasAvatarImg: false, nameMasked: false, planLabel: '', signOutTagged: false, profileCardTagged: false, observerActive: false };
 const AQ = 'ag-br-aq-';
@@ -381,23 +381,30 @@ add(qBody, bx);
 }
 }
 const clrPaneAnim = () => {
+if (paRaf) { safe(() => root.cancelAnimationFrame?.(paRaf)); paRaf = 0; }
 if (paT) { safe(() => root.clearTimeout?.(paT)); paT = 0; }
 if (paEl) { ra(paEl, PA_A); paEl = null; }
 };
 function triggerPaneSlide(mn, dir) {
 const tg = boxOf(mn) || mn;
 if (!tg) return;
+const had = Boolean(ga(tg, PA_A));
 clrPaneAnim();
 if (paused()) return;
 paEl = tg; dbg.lastPaneDir = dir;
+const go = () => {
+if (dead || paEl !== tg) return;
 sa(tg, PA_A, dir);
-void tg.offsetWidth;
 if (typeof root.setTimeout === 'function') {
 paT = root.setTimeout(() => { paT = 0; if (paEl === tg) { ra(tg, PA_A); paEl = null; } }, 280);
 safe(() => paT?.unref?.());
 }
+};
+if (had && typeof root.requestAnimationFrame === 'function') paRaf = root.requestAnimationFrame(() => { paRaf = 0; go(); });
+else go();
 }
 const clrNavPill = (full) => {
+if (npRaf) { safe(() => root.cancelAnimationFrame?.(npRaf)); npRaf = 0; }
 if (navHost) ra(navHost, NM_A);
 if (navPill) {
 sa(navPill, 'data-visible', 'false');
@@ -450,7 +457,11 @@ if (useInst) sa(navPill, 'data-instant', 'true'); else ra(navPill, 'data-instant
 navPill.style.transform = `translate3d(${left}px,${top}px,0)`;
 navPill.style.width = `${w}px`; navPill.style.height = `${h}px`;
 sa(navPill, 'data-visible', 'true');
-if (useInst) { void navPill.offsetHeight; ra(navPill, 'data-instant'); }
+if (useInst) {
+if (npRaf) { safe(() => root.cancelAnimationFrame?.(npRaf)); npRaf = 0; }
+if (typeof root.requestAnimationFrame === 'function') npRaf = root.requestAnimationFrame(() => { npRaf = 0; if (!dead && navPill) ra(navPill, 'data-instant'); });
+else ra(navPill, 'data-instant');
+}
 if (changed && mn) triggerPaneSlide(mn, top >= lastNavTop ? 'down' : 'up');
 lastNavKey = key; lastNavTop = top; pillVis = true; dbg.mercuryActive = true;
 }

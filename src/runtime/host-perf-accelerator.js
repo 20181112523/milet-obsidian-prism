@@ -251,13 +251,13 @@ return turnCtx;
 const observeTrackEl = (obs, el) => { if (obs && !observedSet.has(el)) safe(() => { obs.observe(el); observedSet.add(el); }); };
 const getMoCtor = () => win?.MutationObserver || (typeof MutationObserver !== 'undefined' ? MutationObserver : null);
 const syncCounts = () => { state.observedCount = trackedNodes.size; state.offscreenCount = offscreenNodes.size; };
-function scanAnimations(turnCtxArg = null) {
+function scanAnimations(tArg = null, scoped = false) {
 if (state.status !== 'active' || !doc) return;
-const obs = ensureIo(), turnCtx = turnCtxArg || resolveTurnContainerAndTurns(doc);
-lastTurnContainer = pickTurnContainer(turnCtx); hasInitialScan = true;
-const liveSet = new Set([...qsa(doc, ANIM_SELECTOR), ...qsa(doc, '[aria-expanded="false"]')].filter(matchesTrackSelector)), exemptMemo = new WeakMap();
-for (const prev of [...trackedNodes]) if (!liveSet.has(prev) || prev.isConnected === false) untrackNode(prev, obs);
-for (const el of liveSet) { trackedNodes.add(el); reconcileOffscreenNode(el, turnCtx, exemptMemo); observeTrackEl(obs, el); }
+const obs = ensureIo(), tc = tArg || resolveTurnContainerAndTurns(doc);
+lastTurnContainer = pickTurnContainer(tc); hasInitialScan = true;
+const live = new Set([...qsa(scoped && tc.convView ? tc.convView : doc, ANIM_SELECTOR), ...qsa(tc.convView || doc, '[aria-expanded="false"]')].filter(matchesTrackSelector)), em = new WeakMap();
+for (const p of [...trackedNodes]) if (!live.has(p) || p.isConnected === false) untrackNode(p, obs);
+for (const el of live) { trackedNodes.add(el); reconcileOffscreenNode(el, tc, em); observeTrackEl(obs, el); }
 syncCounts();
 }
 function scanNow() {
@@ -295,7 +295,13 @@ const list = Array.isArray(recs) ? recs : [];
 const turnCtx = resolveTurnContainerAndTurns(doc, lastTurnContainer?.isConnected ? lastTurnContainer : null);
 const nextContainer = pickTurnContainer(turnCtx);
 if (state.streamingActive || ga(doc.documentElement, ATTR_STREAM_ACTIVE) === '1') syncStreamingState(turnCtx);
-if (nextContainer !== lastTurnContainer) { lastTurnContainer = nextContainer; scanAnimations(turnCtx); return; }
+if (nextContainer !== lastTurnContainer) {
+lastTurnContainer = nextContainer;
+const b = win?.__agPrismDomBus;
+if (isFn(b?.scheduleTask)) b.scheduleTask('hp:route-scan', () => state.status === 'active' && scanAnimations(resolveTurnContainerAndTurns(doc), true), { priority: 'background' });
+else scanAnimations(turnCtx, true);
+return;
+}
 const obs = ensureIo(), toAdd = new Set(), toRemove = new Set(), toReconcile = new Set();
 let needsStreamResync = false;
 for (const m of list) {
@@ -364,6 +370,7 @@ observeOptions: { childList: true, subtree: true, attributes: true, attributeFil
 function detachObservers() {
 io = discMo(io); observedSet = new WeakSet(); rootMo = discMo(rootMo); detachViewObserver();
 if (domBusUnsub) { safe(domBusUnsub); domBusUnsub = null; }
+safe(() => win?.__agPrismDomBus?.cancelTask?.('hp:route-scan'));
 if (blurBound) { blurBound = false; toggleBlurListeners(false); }
 }
 function destroy() {

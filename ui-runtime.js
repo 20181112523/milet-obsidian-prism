@@ -312,6 +312,15 @@ const isThoughtMutationRecord = (m) => isMutAll(m, isThoughtIsolatedNode);
 const isManagedThoughtPanel = (panel) => !!(isElementLike(panel) && (ha(panel, 'data-op-zh-ready') || ha(panel, 'data-op-zh-pending') || qs(panel, '.ag-prism-thought-overlay')));
 
 const takeMo = (b) => (b?.discardMutations ? b.discardMutations() : mainObserver?.takeRecords && mainObserver.takeRecords());
+let pendingReplayRecs = [], replayMicroQueued = false, replayBusRef = null;
+const flushCoalescedReplay = () => {
+  replayMicroQueued = false;
+  const batch = pendingReplayRecs;
+  const b = replayBusRef;
+  pendingReplayRecs = [];
+  replayBusRef = null;
+  if (!destroyed && batch.length) (b?.replayRecords ? b.replayRecords(batch) : onRootMutations(batch));
+};
 const runGuardedMut = (fn) => {
 const prev = internalDomMutating;
 let b, pre;
@@ -320,7 +329,14 @@ internalDomMutating = true;
 try { return fn(); } finally {
 if (!prev) safe(() => takeMo(b || (b = getDomBus())));
 internalDomMutating = prev;
-if (pre?.length) Promise.resolve().then(() => !destroyed && (b?.replayRecords ? b.replayRecords(pre) : onRootMutations(pre))).catch(() => {});
+if (pre?.length) {
+  for (let i = 0; i < pre.length; i++) pendingReplayRecs.push(pre[i]);
+  if (b) replayBusRef = b;
+  if (!replayMicroQueued) {
+    replayMicroQueued = true;
+    Promise.resolve().then(flushCoalescedReplay).catch(() => {});
+  }
+}
 }
 };
 
@@ -829,7 +845,7 @@ syncAbsorbedModules(forceAbsorbed);
 tA(html, 'data-ag-prism-thought-view', tvOn, tv);
 syncCaretListeners(scOn);
 const extTh = isExtTheme();
-if (extTh !== lastExtTheme) { lastExtTheme = extTh; safe(() => { rippleCtl.sync?.(); convAuraCtl.sync?.(); if (extTh) { scCtl.flushAllStreamArtifacts?.(true); restoreAllHostAnimatedIcons(); unmountCrab(); syncTitleBarOv(true); } else dirtyFlags.f = true; invRim(); }); }
+if (extTh !== lastExtTheme) { lastExtTheme = extTh; safe(() => { rippleCtl.sync?.(); convAuraCtl.sync?.(); if (extTh) { motionBinding?.unbind?.(); motionBinding = null; rmAll('.ag-cs-sidebar-glide-pill'); scCtl.flushAllStreamArtifacts?.(true); restoreAllHostAnimatedIcons(); unmountCrab(); syncTitleBarOv(true); } else { if (lcStarted && !motionBinding && isFn(W.addEventListener)) motionBinding = safe(() => motionEngine?.bindMicroInteractions?.(W)) || null; dirtyFlags.f = true; } invRim(); }); }
 if (tel !== lastAppliedTelemetry) { const p = lastAppliedTelemetry; lastAppliedTelemetry = tel; if (p) ensurePulseBridge(tel !== 'off'); }
 const rfO = () => { rippleCtl.refreshTheme?.(); convAuraCtl.sync?.(); convAuraCtl.refreshTheme?.(); invRim(); };
 const mKey = `${mLv}|${+igRm}|${pm}`;
@@ -1794,9 +1810,10 @@ if (hb) dirtyAddedRoots.add(el);
     );
     const cidSwitched = !!(formalConv && ci !== lastFormalCascadeId && (ci || lastFormalCascadeId));
     const ae = !isFullSync && !inHome && !!formalConv && (!hs.wasInFormalConv || sw);
-    const homeComposerSampled = inHome && (flags.f || flags.r || flags.c) ? (sc.sampleHomeComposerRect?.(), true) : false;
-    const convInputRect = hs.routeInitialized && hs.wasInHome && !inHome && formalConv && isMotionUltra() && !sc.isEntryMotionSuppressed?.() ? rc(qs(formalConv, S_IB) || qsD(S_IB)) : null;
-    const sidebarSnap = cfg.sidebarRestyle !== false && (flags.f || flags.s || flags.r) ? sc.measureSidebarSelectionSnapshot() : null;
+    const extTh = isExtTheme();
+    const homeComposerSampled = !extTh && inHome && (flags.f || flags.r || flags.c) ? (sc.sampleHomeComposerRect?.(), true) : false;
+    const convInputRect = !extTh && hs.routeInitialized && hs.wasInHome && !inHome && formalConv && isMotionUltra() && !sc.isEntryMotionSuppressed?.() ? rc(qs(formalConv, S_IB) || qsD(S_IB)) : null;
+    const sidebarSnap = !extTh && cfg.sidebarRestyle !== false && (flags.f || flags.s || flags.r) ? sc.measureSidebarSelectionSnapshot() : null;
     const visibleChangedHeaders = isMotionStandardOrUltra() && !ae && (flags.f || flags.cf || flags.r) ? sc.measureVisibleChangedHeaders?.() || [] : [];
     const lo = (flags.f || flags.o) && isMotionStandardOrUltra() ? sc.measureNewLensOverlays?.() || [] : [];
     if (!ae && (flags.f || flags.c) && (flags.a || flags.s || flags.r || sw)) invCaretLay();
@@ -1920,13 +1937,15 @@ const runSync = (forceFull = false) => {
         else if (mc) syncMP(latestPrimaryModelInfo);
         if (actualRouteJump && fc) notifyActivePaneModules(actPane, fc, true);
       }
-      if (frc) sc.syncHeroRouteChoreography?.(measured);
+      if (isExtTheme()) {
+        sc.heroState.routeInitialized = true; sc.heroState.wasInHome = inHome; sc.heroState.wasInFormalConv = Boolean(!inHome && fc);
+      } else if (frc) sc.syncHeroRouteChoreography?.(measured);
       else {
         if (s && sidebarSnap) sc.syncSidebarSelectionGlide?.(sidebarSnap);
         if (cf) sc.syncHeroCCaustics?.(vh);
       }
       if (!deferHeavyConvWork && (frc || l)) syncDs();
-      if (f || o) { sc.syncLensOverlayOrigins?.(lo); syncPopupOverlayMirrors(); }
+      if (f || o) { if (!isExtTheme()) sc.syncLensOverlayOrigins?.(lo); syncPopupOverlayMirrors(); }
       if (routeJumped || r || c || o) markRim(sw);
 
       if (deferHeavyConvWork) {
@@ -2438,6 +2457,7 @@ for (const t of pulseHealTimers) CT(t);
 pulseHealTimers.clear(); syncMotionOffStyle(false); safe(() => { const g = getTpGuard(); g?.cancelCompatSeedProbe?.(); g?.clearThirdPartyMutex?.(D); }); raAll('data-ag-cs-native-footer-right'); raAll('data-ag-ext-plugin'); raAll('data-ag-cs-comp-overflow'); scCtl.disconnectStreamObserver?.();
 cPoll(); cancelHostEnhancerSync(); resetEnhancerDirty();
 storeDebounce = cT(storeDebounce) || null;
+pendingReplayRecs = []; replayMicroQueued = false; replayBusRef = null;
 caretFrameRaf = cAF(caretFrameRaf); wpVarsRaf = wpVarsRaf > 1 ? cAF(wpVarsRaf) : 0; caretTypingFrame = 0; caretTypingEd = caretTypingNode = null; typingShedCtl?.dispose?.(); lastRootSig = '';
 smoothCaretCtl.teardown?.(); prismRimCtl.cancelPendingRaf?.();
 safe(() => { storeUnsub?.(); rootObsHandle?.disconnect?.(); motionBinding?.unbind?.(); }); storeUnsub = rootObsHandle = mainObserver = motionBinding = null;
@@ -2489,7 +2509,7 @@ evOp(D, true, DOC_LISTENERS);
 syncCaretListeners(isCaretOn());
 if (isFn(W.addEventListener)) {
 evOp(W, true, WIN_LISTENERS);
-motionBinding = safe(() => motionEngine?.bindMicroInteractions?.(W)) || null;
+if (!isExtTheme()) motionBinding = safe(() => motionEngine?.bindMicroInteractions?.(W)) || null;
 }
 syncMotionSpringTokens();
 restartPollTimer();
@@ -2506,6 +2526,7 @@ const prismRuntimeApi={
 brand:'Obsidian Prism',version:VERSION,codeHash:CODE_HASH,
 flattenCss:flattenMainStyleSheet,saveSettingsBatch,saveSettingsBatchWithAck,
 refreshConfig(n){
+const prevCfg={...cfg};
 if(isO(n)){
 if(n.__uiSlice)ensureLiteLocalesShim(n.__uiSlice);
 const ff=!!n.__fromFile,ae=+n.__ackEpoch||0,ce=getWriteEp();
@@ -2519,10 +2540,22 @@ cfg=loadSettings(baseCfg,ff?null:cn,ff,pL);
 if(lcStarted&&!destroyed)restartPollTimer();
 if(!destroyed){syncStrictInputFocus(true);syncBatteryPowerGuard(true);}
 if(cfg.compatSeeded!==false)getTpGuard()?.cancelCompatSeedProbe?.();
+if(lcStarted&&ga(de(),'data-ag-cs-style')==='1'){
+const ch=[];
+for(const k of new Set([...O.keys(prevCfg),...O.keys(cfg)]))if(prevCfg[k]!==cfg[k]&&SJ(prevCfg[k])!==SJ(cfg[k]))ch.push(k);
+if(!ch.length&&n?.__fromFile){applyRootAttrs(false);return true;}
+if(ch.length===1&&ch[0]==='themeOverride'){dirtyFlags.t=true;applyRootAttrs(false);scheduleSync();return true;}
+}
 markAllDirty();lastAbsorbedSyncKey='';applyRootAttrs(true);runSync(true);
 return true;
 },
-sync(n){if(destroyed)return;if(isO(n))applyLocalPatch(n);lastAbsorbedSyncKey='';runSync(true);syncDock();},
+sync(n){
+if(destroyed)return;
+const thOnly=isO(n)&&O.keys(n).length>0&&O.keys(n).every((k)=>k==='themeOverride');
+if(isO(n))applyLocalPatch(n);
+if(thOnly&&lcStarted&&ga(de(),'data-ag-cs-style')==='1'){scheduleSync();return;}
+lastAbsorbedSyncKey='';runSync(true);syncDock();
+},
 syncHomeStudio(){if(destroyed)return;resolveHomeStudioCtl();if(!lcStarted)return;markAllDirty();runSync(true);},
 detachHomeStudio:disposeActiveHomeStudio,
 syncTelemetry(){if(destroyed)return;ensurePulseBridge(true);syncAbsorbedModules(true);},
