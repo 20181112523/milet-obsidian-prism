@@ -132,7 +132,7 @@ try{
 const vt=doc.startViewTransition(()=>new Promise((resolve)=>{
 try{h.style?.setProperty?.('--vt-x',`${Math.round(x)}px`);h.style?.setProperty?.('--vt-y',`${Math.round(y)}px`);h.style?.setProperty?.('--vt-r',`${maxR}px`);}catch{}
 let done=false,mObs=null,hardT=0;
-const finish=()=>{if(done)return;done=true;ct(hardT);try{mObs?.disconnect?.();}catch{}mObs=null;if(isF(root.requestAnimationFrame))root.requestAnimationFrame(()=>resolve());else resolve();};
+const finish=()=>{if(done)return;done=true;ct(hardT);try{mObs?.disconnect?.();}catch{}mObs=null;resolve();};
 if(isF(root.setTimeout))hardT=root.setTimeout(finish,150);
 const snap=()=>`${ga(h,AT_POL)}|${ga(h,AT_PRE)}|${ga(h,AT_TH)}|${h.className||''}`,before=snap();
 if(isF(root.MutationObserver)){
