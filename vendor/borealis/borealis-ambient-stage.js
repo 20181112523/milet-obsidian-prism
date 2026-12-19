@@ -3,7 +3,9 @@
 if (!root) return;
 const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const DOT_SLEEP_MS = 1200, GLOW_HALF = 130, GLOW_THROTTLE_MS = 32, MAG_SIGMA = 42, MAG_RESET_MS = 220;
+const DOT_SLEEP_MS = 1200, GLOW_HALF = 120, DOT_PITCH = 26, GLOW_THROTTLE_MS = 32, MAG_SIGMA = 42, MAG_RESET_MS = 220;
+const WAVE_W = 1200, WAVE_H = 120, WAVE_PTS = 11, WAVE_DX = WAVE_W / (WAVE_PTS - 1);
+const WAVE_IDLE_MS = 83, WAVE_RUN_MS = 30, WAVE_TAU_UP = 0.18, WAVE_TAU_DN = 0.32;
 const MOTIONS = new Set(['off', 'subtle', 'standard', 'ultra']);
 const PRESETS = new Set(['terracotta', 'porcelain', 'lilac_mint', 'deep_night']);
 
@@ -23,8 +25,48 @@ const WAVE_PALETTE = Object.freeze({
   }),
 });
 
-const WAVE_PATH_BACK = 'M0,180 L0,92 C210,58 430,118 650,86 C870,54 1030,104 1200,92 C1410,58 1630,118 1850,86 C2070,54 2230,104 2400,92 L2400,180 Z';
-const WAVE_PATH_FRONT = 'M0,180 L0,116 C180,140 390,82 610,110 C830,138 1020,86 1200,116 C1380,140 1590,82 1810,110 C2030,138 2220,86 2400,116 L2400,180 Z';
+const TWO_PI = Math.PI * 2;
+const clampY = (y) => (y < 8 ? 8 : y > 114 ? 114 : y);
+function sampleFluidYs(buf, phase, energy, isFront) {
+  const baseH = isFront ? (34 + 34 * energy) : (38 + 40 * energy);
+  const baseY = WAVE_H - baseH;
+  const amp = isFront ? (5.4 + 12.2 * energy) : (4.6 + 11.4 * energy);
+  for (let i = 0; i < WAVE_PTS; i += 1) {
+    const u = i / (WAVE_PTS - 1);
+    let s;
+    if (isFront) {
+      s = 0.42 * Math.sin(u * TWO_PI * 1.07 - phase * 0.83 + 2.1) * Math.cos(phase * 0.41 + u * 1.7)
+        + 0.28 * Math.sin(u * TWO_PI * 1.73 + phase * 0.67 + 0.7)
+        + 0.18 * Math.sin(u * TWO_PI * 2.41 - phase * 1.27 + 4.1)
+        + 0.12 * Math.cos(u * TWO_PI * 0.63 + phase * 0.47 + 2.6);
+    } else {
+      s = 0.42 * Math.sin(u * TWO_PI * 0.91 + phase * 0.71 + 0.4) * Math.cos(phase * 0.37 - u * 1.9)
+        + 0.28 * Math.sin(u * TWO_PI * 1.53 - phase * 0.59 + 1.9)
+        + 0.18 * Math.sin(u * TWO_PI * 2.27 + phase * 1.13 + 3.2)
+        + 0.12 * Math.cos(u * TWO_PI * 0.57 - phase * 0.43 + 1.1);
+    }
+    buf[i] = clampY(baseY + amp * s);
+  }
+  return buf;
+}
+function buildFluidPath(ys) {
+  let d = `M0,${WAVE_H} L0,${ys[0].toFixed(1)}`;
+  const d3 = WAVE_DX / 3;
+  for (let i = 0; i < WAVE_PTS - 1; i += 1) {
+    const y0 = ys[i > 0 ? i - 1 : 0];
+    const y1 = ys[i];
+    const y2 = ys[i + 1];
+    const y3 = ys[i + 2 < WAVE_PTS ? i + 2 : WAVE_PTS - 1];
+    const x1 = i * WAVE_DX;
+    const x2 = x1 + WAVE_DX;
+    const c1x = x1 + d3;
+    const c1y = clampY(y1 + (y2 - y0) / 6);
+    const c2x = x2 - d3;
+    const c2y = clampY(y2 - (y3 - y1) / 6);
+    d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${x2},${y2.toFixed(1)}`;
+  }
+  return `${d} L${WAVE_W},${WAVE_H} Z`;
+}
 
 const nowMs = () => (typeof root.performance?.now === 'function' ? root.performance.now() : Date.now());
 const qs = (r, s) => r?.querySelector?.(s) || null;
@@ -52,18 +94,34 @@ function hasHole(doc, cv) {
   if (chk(de(doc)) || chk(doc?.body) || chk(cv)) return true;
   try { return Boolean(cv?.closest?.('[data-has-browser-hole="true"],[data-has-drawer-browser-hole="true"]')); } catch { return false; }
 }
-function mkSvgWave(doc, cls, d) {
+function mkSvgWave(doc, cls, gradId, d) {
   if (typeof doc.createElementNS !== 'function') return null;
   const svg = doc.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('class', cls);
-  svg.setAttribute('viewBox', '0 0 2400 180');
+  svg.setAttribute('viewBox', `0 0 ${WAVE_W} ${WAVE_H}`);
   svg.setAttribute('preserveAspectRatio', 'none');
   svg.setAttribute('aria-hidden', 'true');
+  const defs = doc.createElementNS(SVG_NS, 'defs');
+  const lg = doc.createElementNS(SVG_NS, 'linearGradient');
+  lg.setAttribute('id', gradId);
+  lg.setAttribute('x1', '0');
+  lg.setAttribute('y1', '0');
+  lg.setAttribute('x2', '0');
+  lg.setAttribute('y2', '1');
+  for (const [off, op] of [['0%', '0'], ['28%', '0.72'], ['100%', '1']]) {
+    const st = doc.createElementNS(SVG_NS, 'stop');
+    st.setAttribute('offset', off);
+    st.setAttribute('stop-color', 'currentColor');
+    st.setAttribute('stop-opacity', op);
+    lg.appendChild(st);
+  }
+  defs.appendChild(lg);
+  svg.appendChild(defs);
   const p = doc.createElementNS(SVG_NS, 'path');
   p.setAttribute('d', d);
-  p.setAttribute('fill', 'currentColor');
+  p.setAttribute('fill', `url(#${gradId})`);
   svg.appendChild(p);
-  return svg;
+  return { svg, path: p };
 }
 
 function create(ctx = {}) {
@@ -73,10 +131,12 @@ function create(ctx = {}) {
   const setT = (fn, ms) => (typeof rHost.setTimeout === 'function' ? rHost.setTimeout(fn, ms) : 0);
   const clrT = (id) => { if (id && typeof rHost.clearTimeout === 'function') rHost.clearTimeout(id); };
 
-  let dead = false, cvEl = null, vpEl = null, hostEl = null, dotsEl = null, glowEl = null, waveWrap = null, cvPtrBound = false;
+  let dead = false, cvEl = null, vpEl = null, hostEl = null, dotsEl = null, glowEl = null, glowDotsEl = null, waveWrap = null, backPathEl = null, frontPathEl = null, cvPtrBound = false;
   let motionLevel = 'ultra', preset = 'terracotta', polarity = 'light';
   let running = false, vtPaused = false, localBlur = false, browserHole = false, active = false, scrolling = false;
   let glowRaf = 0, glowDelayTmr = 0, glowSleepTmr = 0, scrollTmr = 0, lastPaintAt = -GLOW_THROTTLE_MS, glowActive = false;
+  let waveRaf = 0, wavePaceTmr = 0, waveResumeTmr = 0, waveEnergy = 0, wavePhase = 0.65, lastWaveTick = 0, lastWaveDraw = 0, inWaveStep = false;
+  const backYs = new Float64Array(WAVE_PTS), frontYs = new Float64Array(WAVE_PTS);
   let pendX = -9999, pendY = -9999, cvRectCache = null, rectCacheAt = 0;
   let navEl = null, magActive = false, magRaf = 0, magTmr = 0, magY = 0, magX = 0, magItems = [], magYs = [], magCx = 0;
   const cleanups = [];
@@ -89,7 +149,80 @@ function create(ctx = {}) {
     return 'ultra';
   };
   const blurred = () => localBlur || ga(de(doc), 'data-ag-cs-win-blur') === '1';
+  const isBusGuarded = () => Boolean(rHost?.__agPrismDomBus?.isTransitionGuarded?.() || root?.__agPrismDomBus?.isTransitionGuarded?.());
   const wSpec = () => (WAVE_PALETTE[polarity] || WAVE_PALETTE.light)[preset] || WAVE_PALETTE.light.terracotta;
+
+  function renderFluid(phase, energy, backOnly = false) {
+    if (backPathEl) backPathEl.setAttribute('d', buildFluidPath(sampleFluidYs(backYs, phase, energy, false)));
+    if (!backOnly && frontPathEl) frontPathEl.setAttribute('d', buildFluidPath(sampleFluidYs(frontYs, phase, energy, true)));
+  }
+  function stopWave() {
+    if (waveRaf) { caf(waveRaf); waveRaf = 0; }
+    clrT(wavePaceTmr); wavePaceTmr = 0;
+    clrT(waveResumeTmr); waveResumeTmr = 0;
+    lastWaveTick = 0;
+  }
+  function canRunWave() {
+    return !dead && active && Boolean(backPathEl || frontPathEl) && tierOf() === 'ultra' && !blurred() && !scrolling && !doc?.hidden && !vtPaused;
+  }
+  function stepWave(ts) {
+    if (inWaveStep) return;
+    inWaveStep = true;
+    waveRaf = 0;
+    try {
+      if (!canRunWave()) { lastWaveTick = 0; return; }
+      if (isBusGuarded()) {
+        lastWaveTick = 0;
+        if (!waveResumeTmr) waveResumeTmr = setT(() => { waveResumeTmr = 0; syncWaveLoop(); }, 180);
+        return;
+      }
+      const now = typeof ts === 'number' && ts > 0 ? ts : nowMs();
+      const dt = lastWaveTick > 0 ? Math.min(0.1, Math.max(0.001, (now - lastWaveTick) / 1000)) : 0.016;
+      lastWaveTick = now;
+      const target = running ? 1 : 0;
+      const prevE = waveEnergy;
+      const tau = target > waveEnergy ? WAVE_TAU_UP : WAVE_TAU_DN;
+      waveEnergy += (target - waveEnergy) * (1 - Math.exp(-dt / tau));
+      if (Math.abs(target - waveEnergy) < 0.015) waveEnergy = target;
+      const speed = 0.28 + (1.45 - 0.28) * waveEnergy;
+      wavePhase += dt * speed * 0.95;
+      const busy = waveEnergy > 0 || target > 0;
+      const minMs = busy ? WAVE_RUN_MS : 68;
+      if (!lastWaveDraw || (prevE > 0 && waveEnergy === 0) || now - lastWaveDraw >= minMs) {
+        lastWaveDraw = now;
+        renderFluid(wavePhase, waveEnergy, false);
+      }
+      if (busy) {
+        waveRaf = raf(stepWave);
+      } else {
+        clrT(wavePaceTmr);
+        wavePaceTmr = setT(() => { wavePaceTmr = 0; if (canRunWave() && !waveRaf) waveRaf = raf(stepWave); }, WAVE_IDLE_MS);
+      }
+    } finally {
+      inWaveStep = false;
+    }
+  }
+  function syncWaveLoop() {
+    if (tierOf() !== 'ultra') {
+      stopWave();
+      waveEnergy = 0;
+      renderFluid(0.65, 0, true);
+      return;
+    }
+    if (!canRunWave()) { stopWave(); return; }
+    if (isBusGuarded()) {
+      if (waveRaf) { caf(waveRaf); waveRaf = 0; }
+      clrT(wavePaceTmr); wavePaceTmr = 0;
+      lastWaveTick = 0;
+      if (!waveResumeTmr) waveResumeTmr = setT(() => { waveResumeTmr = 0; syncWaveLoop(); }, 180);
+      return;
+    }
+    if (running && wavePaceTmr) { clrT(wavePaceTmr); wavePaceTmr = 0; }
+    if (!waveRaf && !wavePaceTmr) {
+      lastWaveTick = 0;
+      waveRaf = raf(stepWave);
+    }
+  }
 
   function applyPalette() {
     if (!hostEl) return;
@@ -124,7 +257,7 @@ function create(ctx = {}) {
 
   function flushGlow() {
     glowRaf = 0;
-    if (dead || !active || !glowEl || tierOf() !== 'ultra' || blurred() || scrolling || doc?.hidden) return;
+    if (dead || !active || !glowEl || tierOf() !== 'ultra' || blurred() || scrolling || doc?.hidden || vtPaused) return;
     const now = nowMs();
     const wait = GLOW_THROTTLE_MS - (now - lastPaintAt);
     if (wait > 0) {
@@ -137,18 +270,23 @@ function create(ctx = {}) {
       rectCacheAt = now;
     }
     if (!cvRectCache || cvRectCache.width <= 0) return;
-    const lx = Math.round(pendX - cvRectCache.left - GLOW_HALF);
-    const ly = Math.round(pendY - cvRectCache.top - GLOW_HALF);
+    const gx = Math.round(pendX - cvRectCache.left - GLOW_HALF);
+    const gy = Math.round(pendY - cvRectCache.top - GLOW_HALF);
+    const ox = -(((gx % DOT_PITCH) + DOT_PITCH) % DOT_PITCH) || 0;
+    const oy = -(((gy % DOT_PITCH) + DOT_PITCH) % DOT_PITCH) || 0;
     if (glowEl.style) {
-      glowEl.style.transform = `translate3d(${lx}px,${ly}px,0)`;
+      glowEl.style.transform = `translate3d(${gx}px,${gy}px,0)`;
       if (glowEl.style.opacity !== '1') glowEl.style.opacity = '1';
+    }
+    if (glowDotsEl?.style) {
+      glowDotsEl.style.transform = `translate3d(${ox}px,${oy}px,0)`;
     }
     glowActive = true;
     armGlowSleep();
   }
 
   const onCvMove = (ev) => {
-    if (dead || !active || !glowEl || tierOf() !== 'ultra' || blurred() || scrolling) return;
+    if (dead || !active || !glowEl || tierOf() !== 'ultra' || blurred() || scrolling || vtPaused) return;
     pendX = ev.clientX;
     pendY = ev.clientY;
     if (!glowRaf) glowRaf = raf(flushGlow);
@@ -161,8 +299,9 @@ function create(ctx = {}) {
     if (dead || !active) return;
     scrolling = true;
     if (glowActive) stopGlow(true);
+    stopWave();
     clrT(scrollTmr);
-    scrollTmr = setT(() => { scrollTmr = 0; scrolling = false; cvRectCache = null; }, 160);
+    scrollTmr = setT(() => { scrollTmr = 0; scrolling = false; cvRectCache = null; syncWaveLoop(); }, 160);
   };
 
   const navItems = (el) => { if (!el) return []; const a = qsa(el, '[data-testid="conversation-navigator-turn"],[data-testid="conversation-navigator-group"]'); if (a.length) return Array.from(a); const b = qsa(el, 'button,a,[role="button"]'); return b.length ? Array.from(b) : Array.from(qsa(el, 'li')); };
@@ -243,6 +382,7 @@ function create(ctx = {}) {
   }
   function park() {
     stopGlow(true);
+    stopWave();
     clrT(scrollTmr); scrollTmr = 0; scrolling = false;
     unbindCv();
     if (hostEl) { if (hostEl.style) hostEl.style.display = 'none'; try { hostEl.remove(); } catch {} }
@@ -250,7 +390,7 @@ function create(ctx = {}) {
   }
   function unmount() {
     park();
-    hostEl = null; dotsEl = null; glowEl = null; waveWrap = null;
+    hostEl = null; dotsEl = null; glowEl = null; glowDotsEl = null; waveWrap = null; backPathEl = null; frontPathEl = null;
   }
   function ensureHost() {
     const cv = qs(doc, '[data-testid="conversation-view"]');
@@ -271,13 +411,19 @@ function create(ctx = {}) {
       glowEl.className = 'ag-br-ambient-glow-layer';
       sa(glowEl, 'aria-hidden', 'true');
       if (glowEl.style) glowEl.style.opacity = '0';
+      glowDotsEl = doc.createElement('div');
+      glowDotsEl.className = 'ag-br-ambient-glow-dots';
+      sa(glowDotsEl, 'aria-hidden', 'true');
+      glowEl.appendChild(glowDotsEl);
       waveWrap = doc.createElement('div');
       waveWrap.className = 'ag-br-ambient-wave-stage';
       sa(waveWrap, 'aria-hidden', 'true');
-      const back = mkSvgWave(doc, 'ag-br-ambient-wave is-back', WAVE_PATH_BACK);
-      const front = mkSvgWave(doc, 'ag-br-ambient-wave is-front', WAVE_PATH_FRONT);
-      if (back) waveWrap.appendChild(back);
-      if (front) waveWrap.appendChild(front);
+      const initBack = buildFluidPath(sampleFluidYs(backYs, wavePhase, 0, false));
+      const initFront = buildFluidPath(sampleFluidYs(frontYs, wavePhase, 0, true));
+      const back = mkSvgWave(doc, 'ag-br-ambient-wave is-back', 'ag-br-wf-g1', initBack);
+      const front = mkSvgWave(doc, 'ag-br-ambient-wave is-front', 'ag-br-wf-g2', initFront);
+      if (back) { backPathEl = back.path; waveWrap.appendChild(back.svg); }
+      if (front) { frontPathEl = front.path; waveWrap.appendChild(front.svg); }
       hostEl.appendChild(dotsEl);
       hostEl.appendChild(glowEl);
       hostEl.appendChild(waveWrap);
@@ -302,6 +448,7 @@ function create(ctx = {}) {
     }
     active = !doc.hidden && !vtPaused;
     if (!active) stopGlow(true);
+    syncWaveLoop();
   }
 
   function sync(next = {}) {
@@ -321,6 +468,7 @@ function create(ctx = {}) {
     if (nx === running) return;
     running = nx;
     applyPalette();
+    syncWaveLoop();
   }
   function getState() {
     return {
@@ -337,6 +485,8 @@ function create(ctx = {}) {
       motionLevel,
       glowActive,
       glowRafActive: Boolean(glowRaf),
+      waveRafActive: Boolean(waveRaf || wavePaceTmr),
+      waveEnergy: Number(waveEnergy.toFixed(3)),
       magActive,
       browserHole,
       vtPaused,
@@ -344,14 +494,14 @@ function create(ctx = {}) {
     };
   }
 
-  listen(doc, 'visibilitychange', () => { if (doc.hidden) stopGlow(true); reconcile(); });
-  listen(rHost, 'blur', () => { localBlur = true; stopGlow(true); });
+  listen(doc, 'visibilitychange', () => { if (doc.hidden) { stopGlow(true); stopWave(); } reconcile(); });
+  listen(rHost, 'blur', () => { localBlur = true; stopGlow(true); stopWave(); });
   listen(rHost, 'focus', () => { localBlur = false; reconcile(); });
   listen(rHost, 'resize', () => { cvRectCache = null; }, { passive: true });
-  listen(rHost, 'ag-br:vt-pause', () => { vtPaused = true; stopGlow(true); });
+  listen(rHost, 'ag-br:vt-pause', () => { vtPaused = true; stopGlow(true); stopWave(); });
   listen(rHost, 'ag-br:vt-resume', () => { vtPaused = false; reconcile(); });
-  listen(rHost, 'ag-br:drag-start', () => { scrolling = true; stopGlow(true); });
-  listen(rHost, 'ag-br:drag-end', () => { scrolling = false; cvRectCache = null; });
+  listen(rHost, 'ag-br:drag-start', () => { scrolling = true; stopGlow(true); stopWave(); });
+  listen(rHost, 'ag-br:drag-end', () => { scrolling = false; cvRectCache = null; syncWaveLoop(); });
   listen(rHost, 'ag-br:motion-change', (ev) => {
     const ml = ev?.detail?.motionLevel;
     if (typeof ml === 'string') motionLevel = normM(ml);

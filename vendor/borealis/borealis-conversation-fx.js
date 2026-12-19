@@ -530,14 +530,15 @@ if (/claude|anthropic|opus|sonnet|haiku/.test(l)) return 'claude';
 if (/gpt|codex|openai/.test(l)) return 'gpt';
 return 'gemini';
 }
-function stampSvg(v, mn) {
-if (v !== 'files') {
-const fam = modelKindOf(mn);
-const s = typeof mods.mkModelIcon === 'function'
-? mods.mkModelIcon(doc, fam, 'ag-br-comp-model-svg', 14)
-: ap(sn(doc, 'svg', { class: 'ag-br-comp-model-svg ag-br-mp-gem', width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': 'true', 'data-gem-family': fam }),
-sn(doc, 'path', { d: 'M12 1.8C13.2 7.3 16.7 10.8 22.2 12C16.7 13.2 13.2 16.7 12 22.2C10.8 16.7 7.3 13.2 1.8 12C7.3 10.8 10.8 7.3 12 1.8Z', fill: 'currentColor' }));
-tagKit(s); return s;
+function stampSvg(v,mn){
+if(v!=='files'){
+if(!mn){const f=flowerSvg(doc);tagKit(f);return f;}
+const fam=modelKindOf(mn);
+const s=typeof mods.mkModelIcon==='function'
+?mods.mkModelIcon(doc,fam,'ag-br-comp-model-svg',14)
+:ap(sn(doc,'svg',{class:'ag-br-comp-model-svg ag-br-mp-gem',width:'14',height:'14',viewBox:'0 0 24 24',fill:'none','aria-hidden':'true','data-gem-family':fam}),
+sn(doc,'path',{d:'M12 1.8C13.2 7.3 16.7 10.8 22.2 12C16.7 13.2 13.2 16.7 12 22.2C10.8 16.7 7.3 13.2 1.8 12C7.3 10.8 10.8 7.3 12 1.8Z',fill:'currentColor'}));
+tagKit(s);return s;
 }
 const s = sn(doc, 'svg', { class: 'ag-br-comp-stamp-svg', width: '15', height: '15', viewBox: '0 0 100 100', 'aria-hidden': 'true' });
 const ke = root.__agPrismBorealisKitEngine;
@@ -555,14 +556,16 @@ const rs = dc.querySelectorAll?.('[data-testid="changed-file-row"], button[data-
 const tx = String(dc.textContent || ''), am = tx.match(/\+(\d+)/), dm = tx.match(/(?:^|\s)-(\d+)/);
 return { fc: rs?.length || 1, add: am ? Number(am[1]) : 0, del: dm ? Number(dm[1]) : 0, card: dc };
 };
-function turnInfo(rp, getMn, tn0, df0) {
-const tn = tn0 || rp?.closest?.(TN_S) || rp?.parentNode;
-const sm = String(tn?.textContent || '').match(/(?:Thought|Worked)\s+for\s+([0-9]+(?:\.[0-9]+)?)\s*(s|m)|(?:\u601d\u8003|\u5de5\u4f5c)\u4e86?\s*([0-9]+(?:\.[0-9]+)?)\s*(?:\u79d2|s)/i);
-const el = sm ? `${sm[1] || sm[3]}${sm[2] === 'm' ? 'm' : 's'}` : '';
-const df = df0 !== undefined ? df0 : readDf(qs(tn, DC_S));
-if (df) return { v: 'files', el, ...df, tn, sig: `f:${el}:${df.fc}:${df.add}:${df.del}`, mn: '' };
-const mn = getMn();
-return { v: 'plain', el, mn, card: null, tn, sig: `p:${el}:${mn}` };
+const readModelMap=()=>{const mp=new Map();let ls=null;try{ls=mods.userProfile?.getCachedStore?.(doc)?.getState?.()?.userStatus?.cascadeModelConfigData?.clientModelConfigs;}catch{}if(Array.isArray(ls))for(let i=0;i<ls.length;i+=1){const c=ls[i],ch=c?.modelOrAlias?.choice;if(ch?.case==='model'&&ch.value>0&&c.label)mp.set(ch.value,{l:String(c.label).trim(),id:String(c.modelId||'')});}return mp;};
+const fiberStepsOf=(el)=>{if(!el||typeof el!=='object')return null;let f=null;for(const k of Object.keys(el))if(k.startsWith('__reactFiber$')||k.startsWith('__reactInternalInstance$')){f=el[k];break;}for(let d=0;f&&d<10;d+=1,f=f.return){const s=f.memoizedProps?.steps||f.alternate?.memoizedProps?.steps;if(Array.isArray(s)&&s.length)return s;}return null;};
+const turnGmOf=(sb,rp)=>{const ss=fiberStepsOf(sb)||fiberStepsOf(rp);if(!ss)return 0;let fb=0;for(let i=ss.length-1;i>=0;i-=1){const st=ss[i],m=st?.metadata,g=m?.generatorModel>0?+m.generatorModel:(m?.modelUsage?.model>0?+m.modelUsage.model:0);if(!g)continue;if(st?.step?.case==='plannerResponse')return g;if(!fb)fb=g;}return fb;};
+function turnInfo(rp,gm,mn,mkId,tn0,df0){
+const tn=tn0||rp?.closest?.(TN_S)||rp?.parentNode;
+const sm=String(tn?.textContent||'').match(/(?:Thought|Worked)\s+for\s+([0-9]+(?:\.[0-9]+)?)\s*(s|m)|(?:\u601d\u8003|\u5de5\u4f5c)\u4e86?\s*([0-9]+(?:\.[0-9]+)?)\s*(?:\u79d2|s)/i);
+const el=sm?`${sm[1]||sm[3]}${sm[2]==='m'?'m':'s'}`:'';
+const df=df0!==undefined?df0:readDf(qs(tn,DC_S));
+if(df)return{v:'files',el,...df,tn,sig:`f:${el}:${df.fc}:${df.add}:${df.del}`,gm:0,mn:'',mk:''};
+return{v:'plain',el,gm:gm||0,mn:mn||'',mk:mkId||'',card:null,tn,sig:`p:${el}:${gm||0}:${mn||''}`};
 }
 function findFt(rp, sbs) {
 for (let h = 0, c = rp?.nextElementSibling; h < 3 && c; h += 1, c = c.nextElementSibling) {
@@ -591,142 +594,79 @@ if (!doc?.querySelectorAll) return;
 const cvs = cvsA || qa(doc, CV_SEL), str = strA !== undefined ? strA : Boolean(qs(doc, STR_SEL));
 const rps = qCvs(cvs, RP_IN), tbs = qCvs(cvs, TB_IN);
 bgs.forEach((rec, sb) => { if (!sb || sb.isConnected === false) { rm(rec?.bg); bgs.delete(sb); } });
-let mnC = null;
-const getMn = () => (mnC === null ? (mnC = String(qs(doc, '[data-testid="model-selector-trigger"]')?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 26)) : mnC);
-const sbs = [], bp = [], fm = [], seenSb = new Set();
-for (let t = 0; t < tbs.length; t += 1) if (ga(tbs[t], MFA) !== '1' || tbK.get(tbs[t]) !== kl(tbs[t])) fm.push(tbs[t]);
-for (let i = 0; i < rps.length; i += 1) {
-const rp = rps[i];
-let sb = rfM.get(rp);
-if (!sb || sb.isConnected === false) { sb = findFt(rp, sbs); if (sb) rfM.set(rp, sb); }
-if (!sb || seenSb.has(sb)) continue;
+let mm=null;const getMm=()=>(mm||(mm=readModelMap()));
+const sbs=[],bp=[],fm=[],seenSb=new Set();
+for(let t=0;t<tbs.length;t+=1)if(ga(tbs[t],MFA)!=='1'||tbK.get(tbs[t])!==kl(tbs[t]))fm.push(tbs[t]);
+for(let i=0;i<rps.length;i+=1){
+const rp=rps[i];let sb=rfM.get(rp);
+if(!sb||sb.isConnected===false){sb=findFt(rp,sbs);if(sb)rfM.set(rp,sb);}
+if(!sb||seenSb.has(sb))continue;
 seenSb.add(sb);
-if (ga(sb, MFA) !== '1' || tbK.get(sb) !== kl(sb)) fm.push(sb);
-if (str && i === rps.length - 1) continue;
-const ex = bgs.get(sb);
-if (ex) {
-const tn = ex.tn && ex.tn.isConnected !== false ? ex.tn : (rp?.closest?.(TN_S) || rp?.parentNode);
-const dc = qs(tn, DC_S);
-if (!dc && ex.v === 'plain' && ex.bg?.parentNode === sb) continue;
-const df = readDf(dc), cSig = df ? `f:${ex.el}:${df.fc}:${df.add}:${df.del}` : `p:${ex.el}:${ex.mn}`;
-if (ex.sig === cSig && ex.card === dc && ex.bg?.parentNode === sb) continue;
-bp.push([sb, turnInfo(rp, getMn, tn, df), ex]); continue;
+if(ga(sb,MFA)!=='1'||tbK.get(sb)!==kl(sb))fm.push(sb);
+if(str&&i===rps.length-1)continue;
+const ex=bgs.get(sb);
+if(ex){
+const tn=ex.tn&&ex.tn.isConnected!==false?ex.tn:(rp?.closest?.(TN_S)||rp?.parentNode);
+const dc=qs(tn,DC_S);
+if(!dc&&ex.v==='plain'&&ex.bg?.parentNode===sb&&ex.gm>0&&ex.mn)continue;
+const df=readDf(dc),gm=df?0:turnGmOf(sb,rp),mi=gm?getMm().get(gm):null,mn=mi?mi.l.slice(0,32):'';
+const cSig=df?`f:${ex.el}:${df.fc}:${df.add}:${df.del}`:`p:${ex.el}:${gm}:${mn}`;
+if(ex.sig===cSig&&ex.card===dc&&ex.bg?.parentNode===sb)continue;
+bp.push([sb,turnInfo(rp,gm,mn,mi?.id||'',tn,df),ex]);continue;
 }
-bp.push([sb, turnInfo(rp, getMn), null]);
+const g0=turnGmOf(sb,rp),m0=g0?getMm().get(g0):null;
+bp.push([sb,turnInfo(rp,g0,m0?m0.l.slice(0,32):'',m0?.id||''),null]);
 }
-for (let i = 0; i < sbs.length; i += 1) sa(sbs[i], 'data-ag-br-subagent-bar', '1');
-for (let i = 0; i < fm.length; i += 1) { const fb = fm[i]; if (ga(fb, MFA) !== '1') { fb.setAttribute(MFA, '1'); mFt.add(fb); } tagTbKids(fb); }
-for (let i = 0; i < bp.length; i += 1) {
-const [sb, inf, ex] = bp[i], isF = inf.v === 'files';
-if (ex) rm(ex.bg);
-const bg = mk(doc, isF ? 'button' : 'div', 'ag-br-completion-badge', { [OW]: '1', 'data-testid': 'borealis-completion-badge', 'data-variant': inf.v });
-if (isF) bg.type = 'button';
-const st = mk(doc, 'span', 'ag-br-comp-stamp', { 'aria-hidden': 'true' }), mt = mk(doc, 'span', 'ag-br-comp-meta');
-ap(bg, ap(st, stampSvg(inf.v, inf.mn)), mt);
-if (isF) {
-mt.textContent = inf.el ? `${inf.el} \u00b7 ${inf.fc} \u6587\u4ef6` : `${inf.fc} \u6587\u4ef6\u53d8\u66f4`;
-if (inf.add || inf.del) ap(bg, ap(mk(doc, 'span', 'ag-br-comp-diff'), mk(doc, 'span', 'is-add', null, `+${inf.add}`), mk(doc, 'span', 'is-del', null, `-${inf.del}`)));
-ap(bg, mk(doc, 'span', 'ag-br-comp-chev', { 'aria-hidden': 'true' }, '\u203a'));
-bg.addEventListener('click', (ev) => {
-ev.preventDefault(); ev.stopPropagation();
-if (inf.card && inf.card.isConnected !== false) inf.card.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
-else qs(doc, '[data-testid="toggle-aux-sidebar"]')?.click?.();
-});
-} else {
-const ps = [inf.el, inf.mn].filter(Boolean);
-mt.textContent = ps.length ? ps.join(' \u00b7 ') : '\u5df2\u5b8c\u6210';
-}
-if (!ex && !isSuspFn()) {
-bg.classList.add('is-entering');
-const tid = root.setTimeout?.(() => { tms.delete(tid); bg.classList.remove('is-entering'); }, 260);
-if (tid) tms.add(tid);
-}
-pre(sb, bg); bgs.set(sb, { bg, sig: inf.sig, v: inf.v, tn: inf.tn, card: inf.card || null, el: inf.el, mn: inf.mn }); tbK.set(sb, kl(sb));
+for(let i=0;i<sbs.length;i+=1)sa(sbs[i],'data-ag-br-subagent-bar','1');
+for(let i=0;i<fm.length;i+=1){const fb=fm[i];if(ga(fb,MFA)!=='1'){fb.setAttribute(MFA,'1');mFt.add(fb);}tagTbKids(fb);}
+for(let i=0;i<bp.length;i+=1){
+const[sb,inf,ex]=bp[i],isF=inf.v==='files';if(ex)rm(ex.bg);
+const bg=mk(doc,isF?'button':'div','ag-br-completion-badge',{[OW]:'1','data-testid':'borealis-completion-badge','data-variant':inf.v});if(isF)bg.type='button';
+const st=mk(doc,'span','ag-br-comp-stamp',{'aria-hidden':'true'}),mt=mk(doc,'span','ag-br-comp-meta');
+ap(bg,ap(st,stampSvg(inf.v,inf.mk||inf.mn)),mt);
+if(isF){
+mt.textContent=inf.el?`${inf.el} \u00b7 ${inf.fc} \u6587\u4ef6`:`${inf.fc} \u6587\u4ef6\u53d8\u66f4`;
+if(inf.add||inf.del)ap(bg,ap(mk(doc,'span','ag-br-comp-diff'),mk(doc,'span','is-add',null,`+${inf.add}`),mk(doc,'span','is-del',null,`-${inf.del}`)));
+ap(bg,mk(doc,'span','ag-br-comp-chev',{'aria-hidden':'true'},'\u203a'));
+bg.addEventListener('click',(ev)=>{ev.preventDefault();ev.stopPropagation();if(inf.card&&inf.card.isConnected!==false)inf.card.scrollIntoView?.({behavior:'smooth',block:'center'});else qs(doc,'[data-testid="toggle-aux-sidebar"]')?.click?.();});
+}else{const ps=[inf.el,inf.mn].filter(Boolean);mt.textContent=ps.length?ps.join(' \u00b7 '):'\u5df2\u5b8c\u6210';}
+if(!ex&&!isSuspFn()){bg.classList.add('is-entering');const tid=root.setTimeout?.(()=>{tms.delete(tid);bg.classList.remove('is-entering');},260);if(tid)tms.add(tid);}
+pre(sb,bg);bgs.set(sb,{bg,sig:inf.sig,v:inf.v,tn:inf.tn,card:inf.card||null,el:inf.el,gm:inf.gm,mn:inf.mn});tbK.set(sb,kl(sb));
 }
 }
-function syncFloat(cvsA) {
-if (!doc?.querySelectorAll) return;
-const cvs = cvsA || qa(doc, CV_SEL), imgs = qCvs(cvs, IM_IN);
-for (let i = 0; i < imgs.length; i += 1) {
-const im = imgs[i];
-if (eIm.has(im)) continue;
-eIm.add(im);
-if (ga(im, 'loading') === 'lazy' || ga(im, 'decoding') === 'async') {
-try { im.loading = 'eager'; im.decoding = 'sync'; im.removeAttribute?.('loading'); im.decode?.().catch?.(() => {}); } catch {}
+function syncFloat(cvsA){
+if(!doc?.querySelectorAll)return;
+const cvs=cvsA||qa(doc,CV_SEL),imgs=qCvs(cvs,IM_IN);
+for(let i=0;i<imgs.length;i+=1){const im=imgs[i];if(eIm.has(im))continue;eIm.add(im);if(ga(im,'loading')==='lazy'||ga(im,'decoding')==='async')try{im.loading='eager';im.decoding='sync';im.removeAttribute?.('loading');im.decode?.().catch?.(()=>{});}catch{}}
+for(const el of sLs)if(!el||el.isConnected===false)sLs.delete(el);
+const slS='[data-testid="selection-toolbar"],.agy-selection-toolbar';
+if(typeof doc.querySelector==='function'&&!doc.querySelector(slS))return;
+for(const b of doc.querySelectorAll(`${slS} button`)){if(!b||b.querySelector?.('.ag-br-sel-label-wrap'))continue;const lb=String(ga(b,'aria-label')||ga(b,'title')||'').trim();if(!lb||lb.length>16||String(b.textContent||'').trim().length>0)continue;const w=mk(doc,'span','ag-br-sel-label-wrap',{[OW]:'1','aria-hidden':'true'});w.appendChild(mk(doc,'span','ag-br-sel-label',null,lb));b.appendChild(w);sLs.add(w);}
 }
+function sync(nPol,nSusp){
+if(dead)return;const nm=nPol==='light'?'light':'dark',pc=nm!==pol;pol=nm;if(typeof nSusp==='boolean')susp=nSusp;
+if(pc){const cb=tkHex(pol);for(const r of ths.values())if(r.th){try{r.th.setTheme?.(pol);}catch{}paintTh(r.pw,r.wr,cb);}try{todoEng?.setTheme?.(pol);}catch{}}
+prune();const cvs=qa(doc,CV_SEL);
+if(!cvs.length){ths.forEach((_,h)=>unTh(h));tls.forEach((_,r)=>unTl(r));tds.forEach((_,it)=>unTodo(it));bgs.forEach((rec,sb)=>{if(!sb||sb.isConnected===false){rm(rec?.bg);bgs.delete(sb);}});stopRaf();offTObs();syncFloat(cvs);return;}
+const str=Boolean(qs(doc,STR_SEL));
+syncThink(cvs,str);syncTools(cvs,str,pc);syncTodoGlyphs(cvs);syncFooters(cvs,str);syncFloat(cvs);
+if(susp||isSuspFn())stopRaf();
 }
-for (const el of sLs) if (!el || el.isConnected === false) sLs.delete(el);
-const slS = '[data-testid="selection-toolbar"],.agy-selection-toolbar';
-if (typeof doc.querySelector === 'function' && !doc.querySelector(slS)) return;
-const bs = doc.querySelectorAll(`${slS} button`);
-for (let i = 0; i < bs.length; i += 1) {
-const b = bs[i];
-if (!b || b.querySelector?.('.ag-br-sel-label-wrap')) continue;
-const lb = String(ga(b, 'aria-label') || ga(b, 'title') || '').trim();
-if (!lb || lb.length > 16 || String(b.textContent || '').trim().length > 0) continue;
-const w = mk(doc, 'span', 'ag-br-sel-label-wrap', { [OW]: '1', 'aria-hidden': 'true' });
-w.appendChild(mk(doc, 'span', 'ag-br-sel-label', null, lb)); b.appendChild(w); sLs.add(w);
+function setSuspended(flag){const nx=Boolean(flag);if(nx===susp)return;susp=nx;try{todoEng?.refreshReducedMotion?.();}catch{}if(susp)stopRaf();else{syncThink();syncTodoGlyphs();syncFooters();runRaf();}}
+function destroy(){
+if(dead)return;dead=true;stopRaf();offTObs();doc?.removeEventListener?.('click',onCvClick,true);
+for(const tid of tms)root.clearTimeout?.(tid);tms.clear();
+for(const cp of cpBtns.keys()){ra(cp,'data-copied');cp?.classList?.remove?.('ag-br-copied');}cpBtns.clear();
+for(const s of seals)rm(s);seals.clear();
+ths.forEach((_,h)=>unTh(h));tls.forEach((_,r)=>unTl(r));tds.forEach((_,it)=>unTodo(it));
+try{todoEng?.destroy?.();}catch{}todoEng=null;
+for(const rec of bgs.values())rm(rec?.bg);bgs.clear();
+for(const w of sLs)rm(w);sLs.clear();
+for(const e of mFt)ra(e,MFA);mFt.clear();
+for(const n of qa(doc,'[data-ag-br-subagent-bar="1"]'))ra(n,'data-ag-br-subagent-bar');
+for(const s of hSv){ra(s,HIA);try{s?.style?.removeProperty?.('display');s?.style?.removeProperty?.('visibility');}catch{}}hSv.clear();
 }
-}
-function sync(nPol, nSusp) {
-if (dead) return;
-const nm = nPol === 'light' ? 'light' : 'dark', pc = nm !== pol;
-pol = nm;
-if (typeof nSusp === 'boolean') susp = nSusp;
-if (pc) { const cb = tkHex(pol); for (const r of ths.values()) if (r.th) { try { r.th.setTheme?.(pol); } catch {} paintTh(r.pw, r.wr, cb); } try { todoEng?.setTheme?.(pol); } catch {} }
-prune();
-const cvs = qa(doc, CV_SEL);
-if (cvs.length === 0) {
-ths.forEach((_, h) => unTh(h));
-tls.forEach((_, r) => unTl(r));
-tds.forEach((_, it) => unTodo(it));
-bgs.forEach((rec, sb) => { if (!sb || sb.isConnected === false) { rm(rec?.bg); bgs.delete(sb); } });
-stopRaf(); offTObs(); syncFloat(cvs);
-return;
-}
-const str = Boolean(qs(doc, STR_SEL));
-syncThink(cvs, str); syncTools(cvs, str, pc); syncTodoGlyphs(cvs); syncFooters(cvs, str); syncFloat(cvs);
-if (susp || isSuspFn()) stopRaf();
-}
-function setSuspended(flag) {
-const nx = Boolean(flag);
-if (nx === susp) return;
-susp = nx;
-try { todoEng?.refreshReducedMotion?.(); } catch {}
-if (susp) stopRaf(); else { syncThink(); syncTodoGlyphs(); syncFooters(); runRaf(); }
-}
-function destroy() {
-if (dead) return;
-dead = true; stopRaf(); offTObs();
-doc?.removeEventListener?.('click', onCvClick, true);
-for (const tid of tms) root.clearTimeout?.(tid);
-tms.clear();
-for (const cp of cpBtns.keys()) { ra(cp, 'data-copied'); cp?.classList?.remove?.('ag-br-copied'); }
-cpBtns.clear();
-for (const s of seals) rm(s);
-seals.clear();
-ths.forEach((_, h) => unTh(h));
-tls.forEach((_, r) => unTl(r));
-tds.forEach((_, it) => unTodo(it));
-try { todoEng?.destroy?.(); } catch {} todoEng = null;
-for (const rec of bgs.values()) rm(rec?.bg);
-bgs.clear();
-for (const w of sLs) rm(w);
-sLs.clear();
-for (const e of mFt) ra(e, MFA);
-mFt.clear();
-for (const n of qa(doc, '[data-ag-br-subagent-bar="1"]')) ra(n, 'data-ag-br-subagent-bar');
-for (const s of hSv) { ra(s, HIA); try { s?.style?.removeProperty?.('display'); s?.style?.removeProperty?.('visibility'); } catch {} }
-hSv.clear();
-}
-return {
-sync, setSuspended, destroy,
-getDebugState: () => {
-let liveTheaterCount = 0;
-for (const r of ths.values()) if (r.th) liveTheaterCount += 1;
-return { polarity: pol, suspended: susp, thinkingTheaterCount: ths.size, liveTheaterCount, toolIconCount: tls.size, todoGlyphCount: tds.size, rafActive: Boolean(rafId) };
-},
-};
+return{sync,setSuspended,destroy,getDebugState:()=>{let liveTheaterCount=0;for(const r of ths.values())if(r.th)liveTheaterCount+=1;return{polarity:pol,suspended:susp,thinkingTheaterCount:ths.size,liveTheaterCount,toolIconCount:tls.size,todoGlyphCount:tds.size,rafActive:Boolean(rafId)};}};
 }
 mods.createConversationFxController = createConversationFxController;
 })(typeof window !== 'undefined' ? window : globalThis);
