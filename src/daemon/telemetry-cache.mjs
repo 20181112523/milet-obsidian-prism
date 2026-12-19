@@ -13,6 +13,7 @@ import { normalizeUsageScopeKey, resolveUsageScopeKey, sanitizeUsageRecord, hasR
 import { hasAnyLocalConversationFile, resolveParentRefWorkspace } from './telemetry-rollup-helpers.mjs';
 
 const require = createRequire(import.meta.url);
+const { resolveTrustedWindowsGeminiRootJunction } = require('../utils/fs-safe.cjs');
 const ACTIVE_WINDOW_TELEMETRY_GRACE_MS = 300_000;
 const LIVE_USAGE_COALESCE_MS = 3500;
 const LIVE_USAGE_PENDING_CAP = 64;
@@ -455,12 +456,17 @@ export function resolveActiveUsageCachePath(tel) {
   }
   return resolveUsageCachePath(tel._usageCachePathOpt);
 }
+const resolveSafeUsageCacheFile = (tel, file = resolveActiveUsageCachePath(tel)) => {
+  const home = tel?._localConversationHomeDir, dir = path.dirname(file);
+  const trusted = resolveTrustedWindowsGeminiRootJunction(dir, home ? { homeDir: home } : undefined);
+  return trusted ? path.join(trusted, path.basename(file)) : file;
+};
 
 export function loadUsageDiskCache(tel, beforeWrite = false) {
   const pending = tel._usageDiskCache;
   if (pending instanceof Map && (!tel._usageReadRetryAt || (!beforeWrite && Date.now() < tel._usageReadRetryAt))) return pending;
   let snapshot;
-  try { snapshot = readUsageSnapshot(resolveActiveUsageCachePath(tel)); }
+  try { snapshot = readUsageSnapshot(resolveSafeUsageCacheFile(tel)); }
   catch { /* Busy or malformed: keep pending records separate until the original can be read. */ }
   if (!snapshot) {
     tel._usageReadRetryAt = Date.now() + 1500;
@@ -703,7 +709,7 @@ export function flushUsageDiskCache(tel) {
   }
   tel._usageCacheDirty = false;
   try {
-    const cacheFile = resolveActiveUsageCachePath(tel), dir = path.dirname(cacheFile);
+    const cacheFile = resolveSafeUsageCacheFile(tel), dir = path.dirname(cacheFile);
     assertNotSymlinkSync(cacheFile, 'usage cache file');
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     assertNotSymlinkSync(dir, 'usage cache directory');
@@ -739,7 +745,7 @@ export function flushUsageDiskCacheAsync(tel, readRetries = 0) {
   tel._usageCacheDirty = false;
   const flushGen = bumpUsageFlushGen(tel);
   const isStale = () => flushGen !== tel._usageCacheFlushGen || flushGen !== tel._usageCacheFlushEpoch;
-  const cacheFile = resolveActiveUsageCachePath(tel), dir = path.dirname(cacheFile);
+  const cacheFile = resolveSafeUsageCacheFile(tel), dir = path.dirname(cacheFile);
   const task = (async () => {
     let failed = false;
     try {
