@@ -292,6 +292,97 @@ test('Replacing Home and conversation in one DOM mutation switches both effect c
   api.destroy();
 });
 
+test('Pending route scans wait through sidebar drag, navigation, and a theme reveal', () => {
+  let deliver, beginRoute, dragging = false, clock = 1000, id = 0;
+  const timers = new Map(), listeners = new Map(), attrs = new Map(), scopes = [];
+  const tick = ms => {
+    const end = clock + ms;
+    for (;;) {
+      const next = [...timers].filter(([, t]) => t.at <= end).sort(([, a], [, b]) => a.at - b.at)[0];
+      if (!next) break;
+      const [key, timer] = next;
+      clock = timer.at;
+      timers.delete(key);
+      timer.fn();
+    }
+    clock = end;
+  };
+  const addListener = (type, fn) => listeners.set(type, fn);
+  const win = {
+    document: {
+      documentElement: {
+        nodeType: 1,
+        getAttribute: key => attrs.get(key),
+        setAttribute: (key, value) => attrs.set(key, value),
+        removeAttribute: key => attrs.delete(key),
+      },
+      body: {}, getElementById: () => ({ textContent: '', remove() {} }),
+    },
+    MutationObserver: class {
+      constructor(cb) { deliver = cb; }
+      observe() {}
+      disconnect() {}
+    },
+    addEventListener: addListener,
+    removeEventListener: type => listeners.delete(type),
+    setTimeout(fn, delay) { timers.set(++id, { fn, at: clock + delay }); return id; },
+    clearTimeout: key => timers.delete(key),
+    requestAnimationFrame(fn) { return this.setTimeout(fn, 16); },
+    cancelAnimationFrame: key => timers.delete(key),
+    __agPrismBorealisModules: {
+      createBusRouter(_doc, opts) { beginRoute = opts.onRouteTransitionStart; return { isDragResizing: () => dragging }; },
+      createIconKitController: () => ({ sync: (_polarity, scope) => scopes.push(scope) }),
+    },
+  };
+  const source = readFileSync(new URL('../vendor/borealis/borealis-client.js', import.meta.url), 'utf8');
+  runInNewContext(source, { window: win, Date: class extends Date { static now() { return clock; } } });
+  const api = win.__agPrismThemePack;
+  api.init({ themeOverride: 'dark' });
+  scopes.length = 0;
+  const conversation = () => ({ nodeType: 1, closest(s) { return s.includes('conversation-view') ? this : null; } });
+  const update = target => ({ type: 'attributes', target, attributeName: 'data-state' });
+
+  const cv = conversation();
+  deliver([update(cv)]);
+  beginRoute(240);
+  tick(100);
+  assert.deepEqual(scopes, [], 'a timer queued before navigation must not scan mid-transition');
+  tick(160);
+  assert.deepEqual(scopes.splice(0), [cv]);
+
+  const rightPane = {
+    nodeType: 1, closest(s) { return s.includes('overview-panel') ? this : null; },
+  };
+  deliver([{ type: 'childList', target: rightPane, addedNodes: [{ nodeType: 1 }] }]);
+  dragging = true;
+  tick(100);
+  assert.deepEqual(scopes, [], 'the fast frame and scan queued before dragging must both wait');
+  dragging = false;
+  listeners.get('ag-br:drag-end')();
+  tick(100);
+  assert.deepEqual(scopes.splice(0), [rightPane], 'the right pane is scanned once at drag end');
+
+  const fourScopes = [cv, conversation(), conversation(), conversation()];
+  deliver(fourScopes.map(update).concat(update(cv)));
+  listeners.get('ag-br:vt-pause')();
+  listeners.get('ag-prism-theme-switch')({ detail: { resolvedTheme: 'light', deferHeavy: true } });
+  assert.equal(attrs.get('data-ag-borealis-polarity'), 'light', 'new polarity is visible to the transition immediately');
+  tick(500);
+  assert.deepEqual(scopes, [], 'a timer queued before a reveal must wait for resume');
+  listeners.get('ag-br:vt-resume')();
+  tick(100);
+  assert.equal(scopes.shift(), undefined, 'polarity refresh runs after resume');
+  assert.deepEqual(scopes.splice(0), fourScopes, 'repeated scopes do not trigger a whole-document scan');
+  assert.equal(api.getDebugState().routeTelemetry.fullScans, 1);
+
+  deliver([update(cv)]);
+  listeners.get('ag-br:vt-pause')();
+  api.destroy();
+  tick(2500);
+  assert.deepEqual(scopes, []);
+  assert.equal(timers.size, 0);
+});
+
 test('A quick Home reversal cancels only the return bloom and preserves actual sends', () => {
   for (const mode of ['return', 'send']) {
     let home = true, cleared = 0;
@@ -492,7 +583,8 @@ test('Borealis 2.42.0 Settings h2 icon recovery, Helium/no-4 model recognition, 
     querySelector: (sel) => (sel === '.agy-home' ? homeEl : null),
     querySelectorAll: () => [],
   };
-  const win = { document, __agPrismBorealisModules: {} };
+  const win = { document };
+  load('bus-router', win);
   load('client', win);
   const api = win.__agPrismThemePack;
   const bundleCss = 'body{color:#111}/*@BR_HOME_S*/.agy-home{color:#222}/*@BR_HOME_E*/.ws{color:#333}';
@@ -562,7 +654,8 @@ test('Phase 2 Blink invalidation purge & 4-sheet on-demand CSS split', () => {
     },
     querySelectorAll: () => [],
   };
-  const win = { document, __agPrismBorealisModules: {} };
+  const win = { document };
+  load('bus-router', win);
   load('client', win);
   const api = win.__agPrismThemePack;
   const bundle = 'html{color:#111}/*@BR_HOME_S*/.agy-home{color:#222}/*@BR_HOME_E*//*@BR_WS_S*/.ws{color:#333}/*@BR_WS_E*//*@BR_SET_S*/.st{color:#444}/*@BR_SET_E*/';
@@ -598,7 +691,7 @@ test('Phase 2 sidebar spinner unstick: stale data-ag-cs-row-running never locks 
 });
 
 test('Phase 3 regression locks: set-style excludes hidden QS popover, swarm pill is-boot, local vt-freeze, deferred titlebar, and Home title flip', () => {
-  const clientSrc = readFileSync(new URL('../vendor/borealis/borealis-client.js', import.meta.url), 'utf8');
+  const routerSrc = readFileSync(new URL('../vendor/borealis/borealis-bus-router.js', import.meta.url), 'utf8');
   const wsCss = readFileSync(new URL('../vendor/borealis/borealis-styles-workspace.css', import.meta.url), 'utf8');
   const sbCss = readFileSync(new URL('../vendor/borealis/borealis-styles-sidebar.css', import.meta.url), 'utf8');
   const ttSrc = readFileSync(new URL('../src/runtime/theme-toggle.js', import.meta.url), 'utf8');
@@ -606,7 +699,7 @@ test('Phase 3 regression locks: set-style excludes hidden QS popover, swarm pill
   const livingSrc = readFileSync(new URL('../vendor/borealis/borealis-home-living.js', import.meta.url), 'utf8');
   const homeCss = readFileSync(new URL('../vendor/borealis/borealis-styles-home.css', import.meta.url), 'utf8');
 
-  assert.match(clientSrc, /:not\(#ag-br-qs-popover/, 'SET_LIVE_SEL must exclude always-mounted hidden #ag-br-qs-popover');
+  assert.match(routerSrc, /:not\(#ag-br-qs-popover/, 'SET_LIVE_SEL must exclude always-mounted hidden #ag-br-qs-popover');
   assert.match(wsCss, /\.ag-br-swarm-pill\{[^}]*&\.is-boot\{animation:ag-br-swarm-in/, 'ag-br-swarm-in must only run on .is-boot');
   assert.match(sbCss, /data-ag-br-vt-freeze="1"/, 'sidebar.css must define local vt-freeze rule');
   assert.equal(/html\[data-ag-br-vt-freeze/.test(sbCss), false, 'vt-freeze must never target html');
@@ -622,7 +715,7 @@ test('Phase 3 regression locks: set-style excludes hidden QS popover, swarm pill
 
 test('Bus router reclaims pop/aux/set sheets after removal/hide, avoids GBCR, batches tagHotHost, and excludes hidden Home tooltip', () => {
   const styles = new Map();
-  const timers = [];
+  const timers = [], listeners = new Map();
   let nextTid = 1, qsaCalls = 0, gbcrCalls = 0;
   let tooltipVisible = false, auxHidden = false, popRemoved = false, setRemoved = false;
   const hiddenTip = {
@@ -664,7 +757,7 @@ test('Bus router reclaims pop/aux/set sheets after removal/hide, avoids GBCR, ba
     body: {},
     createElement: () => mkStyle(),
     getElementById: (id) => styles.get(id) || null,
-    addEventListener() {}, removeEventListener() {},
+    addEventListener: (key, fn) => listeners.set(key, fn), removeEventListener: key => listeners.delete(key),
     querySelector(sel) {
       if (sel.includes('hv4-island-tooltip')) {
         if (tooltipVisible) return hiddenTip;
@@ -720,6 +813,11 @@ test('Bus router reclaims pop/aux/set sheets after removal/hide, avoids GBCR, ba
   assert.equal(styles.get('ag-prism-borealis-aux-style').disabled, true);
   assert.equal(styles.get('ag-prism-borealis-set-style').disabled, true);
 
+  const homeStyleId = 'ag-prism-borealis-home-style';
+  styles.delete(homeStyleId);
+  router.applySheets(doc, baseSt, bundle);
+  assert.equal(styles.get(homeStyleId)?.textContent, '.h{}', 'reusing a partition still restores missing sheets');
+
   // Visible Home tooltip keeps pop-style enabled
   tooltipVisible = true;
   router.syncSheets(doc, true);
@@ -744,6 +842,11 @@ test('Bus router reclaims pop/aux/set sheets after removal/hide, avoids GBCR, ba
   addedSels.length = 0;
   router.syncOnAdded(routeNode);
   assert.equal(addedSels.length, 0, 'syncOnAdded must skip aux/pop queries when sheets are already enabled');
+  const settingButton = { closest: sel => sel.includes('open-settings-button') ? settingButton : null };
+  listeners.get('click')({ target: settingButton });
+  assert.equal(styles.get('ag-prism-borealis-set-style').disabled, false, 'keyboard settings activation warms its sheet');
+  assert.equal(styles.get('ag-prism-borealis-pop-style').disabled, false, 'keyboard settings activation warms its overlays');
+
   router.destroy();
 });
 
@@ -1211,23 +1314,34 @@ test('Ambient stage pairs OAuth-style on-demand 2D capsule field with 100% opaqu
 
   // Flush initial far-field static draw (must paint batched far dots and immediately park at 0fps)
   const ambSrc = readFileSync(new URL('../vendor/borealis/borealis-ambient-stage.js', import.meta.url), 'utf8');
-  assert.equal(/DOT_SLEEP_MS|DOT_FPS_MS/.test(ambSrc), false, 'must remove legacy 30fps throttle and 1200ms wipe sleep');
+  assert.equal(/DOT_SLEEP_MS|DOT_FPS_MS|\brLag\b|DOT_TAU_RING/.test(ambSrc), false, 'must remove legacy throttle, sleep wipe, and ring lag');
   assert.match(ambSrc, /DOT_R_FAR = 360/);
   assert.match(ambSrc, /DOT_PARALLAX = 0\.25/);
+  assert.match(ambSrc, /DOT_TAU_SCALE = 0\.032/);
+  assert.match(ambSrc, /DOT_TAU_PUSH = 0\.042/);
+  assert.match(ambSrc, /ringX = targetX; ringY = targetY;/);
   stepRaf(16);
   assert.ok(fills > 0 && arcs > 0, 'first frame must draw batched static far-field dots');
   assert.equal(stg.getState().dotsRafActive, false, 'after static far-field draw, dotRaf must return to 0fps');
 
-  // Pointer wake at 60fps draws wide-depth capsules; resting freezes cleanly at 0fps WITHOUT clearing canvas
+  // Pointer wake at 60fps locks ring 1:1 on frame 1; large jump responds on frame 1 & freezes fast (~200ms) without wiping
   const move = listeners.get('pointermove');
   const leave = listeners.get('pointerleave');
   const onScroll = listeners.get('scroll');
   move({ clientX: 520, clientY: 360 });
-  for (let i = 0; i < 6; i += 1) stepRaf(16);
-  assert.equal(dotCv.getAttribute('data-dot-active'), '1', 'pointermove must wake 60fps capsule field');
-  assert.ok(strokes > 0, 'capsule field must draw strokes when active');
-  assert.ok(Number(dotCv.getAttribute('data-dot-drawn')) > 0, 'must report drawn near/mid capsules');
-  for (let i = 0; i < 40; i += 1) stepRaf(16);
+  stepRaf(16);
+  assert.equal(dotCv.getAttribute('data-dot-active'), '1', 'pointermove must wake 60fps capsule field on frame 1');
+  assert.ok(strokes > 0, 'capsule field must draw strokes on frame 1');
+  assert.ok(Number(dotCv.getAttribute('data-dot-drawn')) > 0, 'frame 1 must draw near/mid capsules at pointer');
+  for (let i = 0; i < 5; i += 1) stepRaf(16);
+  // Large instant pointer jump responds on very next frame and converges cleanly within ~288ms
+  const strokesBeforeJump = strokes;
+  move({ clientX: 200, clientY: 200 });
+  stepRaf(16);
+  assert.ok(strokes > strokesBeforeJump && Number(dotCv.getAttribute('data-dot-drawn')) > 0, 'large jump must respond immediately on frame 1');
+  let settleFrames = 0;
+  for (; settleFrames < 40 && stg.getState().dotsRafActive; settleFrames += 1) stepRaf(16);
+  assert.ok(settleFrames <= 18, `zero-lag dot field must converge quickly (~200ms), took ${settleFrames} frames`);
   assert.equal(stg.getState().dotsRafActive, false, 'resting must converge and freeze at 0fps');
   assert.equal(dotCv.getAttribute('data-dot-active'), '0');
   assert.ok(Number(dotCv.getAttribute('data-dot-drawn')) > 0, 'freeze-on-rest must keep static depth frame without wiping');
@@ -1445,8 +1559,9 @@ test('Borealis HOT_HOST_MAP anchors use React-immune data-bh-* attributes with z
   const brClean = brSrc.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
   assert.equal(/classList(?:\s*\?\.)?\s*\.\s*add(?:\s*\?\.)?\s*\(/i.test(brClean), false, 'borealis-bus-router.js must never inject bh-* classes via classList.add');
 
-  const mkHostEl = (tid, cls) => {
-    const attrs = new Map();
+  let matchesCalls = 0, cleanupQueries = 0;
+  const mkHostEl = (tid, cls, extra = []) => {
+    const attrs = new Map(tid ? [['data-testid', tid]] : []);
     const el = {
       nodeType: 1,
       isConnected: true,
@@ -1460,10 +1575,10 @@ test('Borealis HOT_HOST_MAP anchors use React-immune data-bh-* attributes with z
         remove() { throw new Error('must not call classList.remove on React host elements'); },
       },
       matches(sel) {
-        return sel.split(',').some((p) => {
-          const s = p.trim();
-          return s === `[data-testid="${tid}"]` || (s.startsWith('[data-bh-') && attrs.has(s.slice(1, -1)));
-        });
+        matchesCalls++;
+        return sel.split(',').some((part) =>
+          part === `[data-testid="${tid}"]` || extra.includes(part) ||
+          (part.startsWith('.') && el.classList.contains(part.slice(1))));
       },
       setAttribute(k, v) { attrs.set(k, String(v)); },
       getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
@@ -1476,7 +1591,9 @@ test('Borealis HOT_HOST_MAP anchors use React-immune data-bh-* attributes with z
   const rowEl = mkHostEl('conversation-row-sidebar', 'hover:bg-sidebar-muted pl-2.5');
   const projEl = mkHostEl('project-header', 'flex items-center');
   const freshRow = mkHostEl('conversation-row-sidebar', 'hover:bg-sidebar-muted pl-2.5');
-  const hostEls = [rowEl, projEl, freshRow];
+  const alias = mkHostEl('assistant-message', 'agy-user-bubble');
+  const rail = mkHostEl(null, '', ['[data-testid="sidebar-split"]>div:first-child']);
+  const hostEls = [rowEl, projEl, alias, rail, freshRow];
   const doc = {
     documentElement: { setAttribute() {}, removeAttribute() {}, getAttribute: () => null },
     body: {},
@@ -1485,8 +1602,11 @@ test('Borealis HOT_HOST_MAP anchors use React-immune data-bh-* attributes with z
     querySelector: () => null,
     querySelectorAll(sel) {
       const bhAttrs = [...sel.matchAll(/\[(data-bh-[a-z0-9-]+)\]/gi)].map((m) => m[1]);
-      if (bhAttrs.length) return hostEls.filter((el) => bhAttrs.some((a) => el.hasAttribute(a)));
-      if (sel.includes('conversation-row-sidebar')) return [rowEl, projEl];
+      if (bhAttrs.length) {
+        cleanupQueries++;
+        return hostEls.filter((el) => bhAttrs.some((a) => el.hasAttribute(a)));
+      }
+      if (sel.includes('conversation-row-sidebar')) return [rowEl, projEl, alias, rail];
       return [];
     },
   };
@@ -1496,6 +1616,11 @@ test('Borealis HOT_HOST_MAP anchors use React-immune data-bh-* attributes with z
   router.tagHotHost(doc);
   assert.equal(rowEl.getAttribute('data-bh-row'), '1');
   assert.equal(projEl.getAttribute('data-bh-proj'), '1');
+
+  assert.equal(alias.getAttribute('data-bh-bub'), '1', 'class alias survives alongside a test ID marker');
+  assert.equal(alias.getAttribute('data-bh-turn'), '1');
+  assert.equal(rail.getAttribute('data-bh-sb'), '1', 'structural selector still applies');
+  assert.ok(matchesCalls > 0 && matchesCalls <= 36, 'exact test IDs bypass selector matching');
 
   // Simulate React full className overwrite during click / active-state re-render
   rowEl.className = 'bg-background shadow-sm ring-1';
@@ -1513,4 +1638,7 @@ test('Borealis HOT_HOST_MAP anchors use React-immune data-bh-* attributes with z
   assert.equal(rowEl.getAttribute('data-bh-row'), null);
   assert.equal(projEl.getAttribute('data-bh-proj'), null);
   assert.equal(freshRow.getAttribute('data-bh-row'), null);
+  assert.equal(alias.getAttribute('data-bh-bub'), null);
+  assert.equal(rail.getAttribute('data-bh-sb'), null);
+  assert.equal(cleanupQueries, 1);
 });

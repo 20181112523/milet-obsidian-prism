@@ -4,7 +4,7 @@ if (!root) return;
 const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const DOT_MIN_DIST = 36, DOT_MAX_PTS = 1800, DOT_PAD = 18, DOT_R_FAR = 360, DOT_PUSH_MAX = 14, DOT_FAR_R = 0.95;
-const DOT_TAU_RING = 0.045, DOT_TAU_SCALE = 0.065, DOT_TAU_PUSH = 0.075, DOT_PARALLAX = 0.25, MAG_SIGMA = 42, MAG_RESET_MS = 220;
+const DOT_TAU_SCALE = 0.032, DOT_TAU_PUSH = 0.042, DOT_PARALLAX = 0.25, MAG_SIGMA = 42, MAG_RESET_MS = 220;
 const WAVE_W = 1200, WAVE_H = 104, WAVE_PTS = 11, WAVE_DX = WAVE_W / (WAVE_PTS - 1);
 const WAVE_IDLE_MS = 83, WAVE_RUN_MS = 30, WAVE_TAU_UP = 0.18, WAVE_TAU_DN = 0.30;
 const MOTIONS = new Set(['off', 'subtle', 'standard', 'ultra']);
@@ -381,25 +381,16 @@ function create(ctx = {}) {
       const dt = lastDotTick > 0 ? Math.min(0.05, Math.max(0.004, (now - lastDotTick) / 1000)) : 0.0167;
       lastDotTick = now;
 
-      // Direct 0.25x vertical scroll parallax (synced 1:1 with host scroll inertia; 0 rubbery after-drift)
       scrollParallaxY = targetParallaxY;
-
-      // Presence & responsive ring follow (tauRing = 45ms, <50ms lag)
       const targetP = dotHovering ? 1 : 0;
-      if (dotHovering && !dotTracking) {
-        ringX = targetX; ringY = targetY; dotTracking = true;
-        if (dotPresence < 0.25) dotPresence = 0.25;
+      if (dotHovering) {
+        if (!dotTracking && dotPresence < 0.25) dotPresence = 0.25;
+        dotTracking = true;
       }
       const pDiff = targetP - dotPresence;
       if (Math.abs(pDiff) < 0.005) dotPresence = targetP;
-      else dotPresence += pDiff * (1 - Math.exp(-dt / (dotHovering ? 0.055 : 0.14)));
-
-      if (dotTracking) {
-        const rLag = 1 - Math.exp(-dt / DOT_TAU_RING);
-        const rxDiff = targetX - ringX, ryDiff = targetY - ringY;
-        ringX = Math.abs(rxDiff) < 0.35 ? targetX : ringX + rxDiff * rLag;
-        ringY = Math.abs(ryDiff) < 0.35 ? targetY : ringY + ryDiff * rLag;
-      }
+      else dotPresence += pDiff * (1 - Math.exp(-dt / (dotHovering ? 0.05 : 0.14)));
+      if (dotTracking) { ringX = targetX; ringY = targetY; }
 
       const sLerp = 1 - Math.exp(-dt / DOT_TAU_SCALE), pLerp = 1 - Math.exp(-dt / DOT_TAU_PUSH);
       const f = dotField, { n, px, py, pj, pOrg, pc, ps, pox, poy, nearIdx, nearSy } = f;
@@ -484,12 +475,9 @@ function create(ctx = {}) {
 
       dotInitDrawn = true; dotNeedsRedraw = false; dotPendingResume = false;
       lastDotsDrawn = nearN;
-      const ringSettled = !dotTracking || (Math.abs(targetX - ringX) < 0.35 && Math.abs(targetY - ringY) < 0.35);
-      const presSettled = Math.abs(targetP - dotPresence) < 0.005;
-      if (ringSettled && presSettled && maxDelta < 0.0025) {
+      if (Math.abs(targetP - dotPresence) < 0.005 && maxDelta < 0.0025) {
         if (!dotHovering && dotPresence === 0) dotTracking = false;
-        lastDotTick = 0;
-        dotActive = false;
+        lastDotTick = 0; dotActive = false;
         setDotAttrs(false, nearN, true, now);
         return;
       }
