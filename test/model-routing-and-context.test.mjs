@@ -850,12 +850,12 @@ test('3-layer zero-false-positive routing matrix: 2.42.0 label drop, authoritati
 
 test('T-11: static placeholder fallbacks map MODEL_PLACEHOLDER_M535/M427 cleanly across context.mjs and usage-core.js', () => {
   const ctxM535 = contextMetrics({ estimatedTokensUsed: 32000, maxContextTokens: 0 }, { model: 'MODEL_PLACEHOLDER_M535' });
-  assert.equal(ctxM535.model, 'Gemini 4 Neon (XHigh)');
+  assert.equal(ctxM535.model, 'Gemini Neon (XHigh)');
   assert.equal(ctxM535.maxTokens, 1048576);
   assert.equal(modelContextCapacity('model_placeholder_m535'), 1048576);
 
   const ctxM427 = contextMetrics({ estimatedTokensUsed: 16000, maxContextTokens: 0 }, { model: 'MODEL_PLACEHOLDER_M427' });
-  assert.equal(ctxM427.model, 'Gemini 4 Carbon (High)');
+  assert.equal(ctxM427.model, 'Gemini Carbon (High)');
   assert.equal(ctxM427.maxTokens, 1048576);
 
   const rec = usageCore.analyzeTrajectoryForUsage({
@@ -876,6 +876,6 @@ test('T-11: static placeholder fallbacks map MODEL_PLACEHOLDER_M535/M427 cleanly
   }, null, CID);
   const rollup = usageCore.aggregateUsageRollup([rec], 'all', null, false, new Date('2026-12-16T12:00:00.000Z'));
   const modelIds = rollup.models.map((m) => m.id);
-  assert.equal(modelIds.includes('Gemini 4 Neon (XHigh)'), true);
+  assert.equal(modelIds.includes('Gemini Neon (XHigh)'), true);
   assert.equal(modelIds.includes('MODEL_PLACEHOLDER_M535'), false);
 });
