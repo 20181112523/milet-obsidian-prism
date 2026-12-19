@@ -11,11 +11,12 @@ function render(ct,x){
   const M=K.mk,cfg=gC(x),t=(k,fb)=>tx(x,k,fb),rT=String(cfg.themeId||'classic'),g=gal(x);
   const fb=/* CH20_ELIDE_START */(()=>{const ok=(p)=>p?.kind==='theme'&&p.installed!==!1&&p.verified!==!1&&!p.corrupted&&!p.sleeping&&p.enabled!==!1,ls=[{id:'classic',value:'classic',label:t('appThemeClassic')},{id:'borealis',value:'borealis',label:t('appThemeBorealis','Borealis')}],sn=new Set(['classic','borealis','theme-borealis','lithos-demo']),dl=x.state?.dlcState||x.state?.dlc;for(const p of dl?[...(dl.installed||[]),...(dl.packs||[])]:[]){const i=p?.id?.trim?.();if(i&&!sn.has(i)&&ok(p)){sn.add(i);ls.push({id:i,value:i,label:p.name?.trim?.()||i});}}return{ls,tid:ls.some((z)=>z.id===rT)?rT:'classic'};})()/* CH20_ELIDE_END */;
   const tid=fb?fb.tid:rT;if(tid==='borealis'&&x.state)x.state.themeManifest=BM;
-  if(!g&&!C.gp&&x.callDock){C.gp=1;Promise.resolve(x.callDock('theme-gallery-open',{})).then((r)=>{C.gp=0;r?.ok&&gal(x)&&x.refresh?.();},()=>{C.gp=0;});}
+  const sub=String(x.state?.activeSubtab||'').trim().toLowerCase();
+  if(!g&&!C.gp&&x.callDock){const pendH=String(x.state?.highlightSection||'');C.gp=1;Promise.resolve(x.callDock('theme-gallery-open',{})).then((r)=>{C.gp=0;if(r?.ok&&gal(x)){if(pendH&&x.state)x.state.highlightSection=pendH;x.refresh?.();}},()=>{C.gp=0;});}
   let g1;
   if(typeof g?.renderThemeGallery==='function'){
     g1=M(x,'div',{class:'pd-theme-gallery-host','data-dock-section':'themes-pack','data-testid':'prism-dock-theme-gallery-host'});
-    g.renderThemeGallery({...x,config:cfg,patchConfig:(p)=>pt(x,p),onCleanup:x.onTabCleanup,closeDock:()=>x.close?.()},g1,{dlcState:x.state?.dlcState||x.state?.dlc||0,uiState:C.ui,onRerender:()=>x.refresh?.()});
+    g.renderThemeGallery({...x,config:cfg,patchConfig:(p)=>pt(x,p),onCleanup:x.onTabCleanup,closeDock:()=>x.close?.()},g1,{dlcState:x.state?.dlcState||x.state?.dlc||0,uiState:C.ui,detailThemeId:sub,onRerender:()=>x.refresh?.()});
   }else{
     const sEl=M(x,'div',{class:'pd-theme-ext-slot','data-theme-slot':tid,'data-testid':'prism-dock-theme-ext-slot'}),sA=gW(x)?.__agPrismThemeDockSlots?.[tid];
     const isDk=()=>{const o=cfg.themeOverride,s=x.state||{};return(/^(dark|light)$/.test(o)?o:s.resolvedTheme||s.effectiveTheme||s.hostTheme||s.activeTheme||s.theme||dEl(x)?.getAttribute?.('data-ag-cs-theme'))!=='light';};
@@ -34,8 +35,15 @@ function render(ct,x){
     ]));
   }
 }
-const SR='themeId|0|appThemeId|theme pack borealis classic;borealisHomePreset|0|appBorealisHomePreset|borealis preset terracotta porcelain lilac mint deep night;astraSynergy|1|appAstraTitle|ad astra external theme synergy host palette'.split(';');
-function getSearchItems(x){const s=[tx(x,'tabThemes'),tx(x,'appAstraTitle')],c=gC(x);return SR.map((r)=>r.split('|')).filter(([k])=>k==='themeId'||(k==='astraSynergy'?hasA(x):c.themeId==='borealis')).map(([k,i,tk,kw])=>{const l=tx(x,tk),si=+i?'themes-astra-synergy':'themes-pack';return{id:'themes:'+k,key:k,fieldId:k,tab:'themes',sectionId:si,section:si,sectionLabel:s[+i],title:l,label:l,collapsed:!1,keywords:kw.split(' ')};});}
+const SR='themeId|0||appThemeId|theme pack borealis classic gallery;borealisHomePreset|3|borealis|appBorealisHomePreset|borealis preset terracotta porcelain lilac mint deep night ceramic;palette|2|classic|appPalette|classic obsidian warm host palette;darkAuraStyle|2|classic|appDarkAuraStyle|classic glow prism neon;darkAura|2|classic|appDarkAura|classic glow aura;lightPreset|2|classic|appLightPreset|classic crystal alabaster light paper;accentTone|2|classic|appAccentTone|classic cobalt iris amber mono accent;cornerStyle|2|classic|appCornerStyle|classic radius corner sharp soft;logoInk|2|classic|appLogoInk|classic logo ink accent;astraSynergy|1||appAstraTitle|ad astra external theme synergy host palette'.split(';');
+function getSearchItems(x){
+  const s=[tx(x,'tabThemes'),tx(x,'appAstraTitle'),tx(x,'appThemeClassic','Classic Obsidian'),tx(x,'appThemeBorealis','Borealis')],c=gC(x);
+  const ov=String(c.themeOverride||''),st=x?.state||{},lt=(ov==='light'||ov==='dark'?ov:(st.resolvedTheme||st.theme||dEl(x)?.getAttribute?.('data-ag-cs-theme')))==='light';
+  return SR.map((r)=>r.split('|')).filter(([k])=>(k==='astraSynergy'?hasA(x):k==='lightPreset'?lt:(k==='darkAuraStyle'||k==='darkAura')?!lt:!0)).map(([k,i,sub,tk,kw])=>{
+    const l=tx(x,tk),si=+i===1?'themes-astra-synergy':(+i===2?'classic-colors':'themes-pack');
+    return{id:'themes:'+k,key:k,fieldId:k,tab:'themes',...(sub?{subtab:sub,subTab:sub}:null),sectionId:si,section:si,sectionLabel:s[+i],title:l,label:l,collapsed:!1,keywords:kw.split(' ')};
+  });
+}
 const mod={render,getSearchItems};(G.__agPrismDockModules=G.__agPrismDockModules||{}).themes=mod;
 if(typeof module==='object'&&module&&module.exports)module.exports=mod;
 })(typeof globalThis!=='undefined'?globalThis:typeof window!=='undefined'?window:this);

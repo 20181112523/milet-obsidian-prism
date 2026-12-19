@@ -20,7 +20,7 @@ function renderModules(ct,ctx){
   const dv=(cl,ks,at)=>E('div',at?{class:cl,...at}:cl,ks),sp=(cl,t1)=>E('span',cl,t1),sc=(id,tit,ks,at)=>E('section',{class:'dock-card',...at,'data-dock-section':id},[tit?E('h3','dock-card-title',tit):0,...ks]);
   const dk=(a,p)=>(b?.callD||/* CH20_ELIDE_START */((c,m,q)=>Promise.resolve(c?.callDock?c.callDock(m,q||{}):{ok:false}))/* CH20_ELIDE_END */)(ctx,a,p);
   const er=(e,cb)=>ctx?.showHumanError?ctx.showHumanError(e,cb?{onRetry:cb}:{}):b?.showHumanError?.(e,{ctx,onRetry:cb});
-  const bt=(l,a,fn,cl,at)=>E('button',{type:'button',class:'dock-btn dock-btn-sm'+(cl?' '+cl:''),text:l,'data-dock-action':a,...at,...(fn?{on:{click:fn}}:null)});
+  const bt=(l,a,fn,cl,at)=>E('button',{type:'button',class:(cl||'btn-subtle')+' dock-btn-sm',text:l,'data-dock-action':a,...at,...(fn?{on:{click:fn}}:null)});
   const seq=(Number(ct.__agDockSysModSeq)||0)+1;ct.__agDockSysModSeq=seq;
   const st=(ctx&&ctx.state)||{},stale=()=>ct.__agDockSysModSeq!==seq||(st.activeSubtab&&st.activeSubtab!=='modules');
   const cacheKey=(ctx&&ctx.state&&typeof ctx.state==='object')?ctx.state:ct;
@@ -56,13 +56,13 @@ function renderModules(ct,ctx){
     const en=okI&&!slp&&rawEn,leg=okI&&(p.legacy===true||p.nonCanonical===true||p.updateAvailable===true||(id===WSE&&String(p.version||'')==='1.0.0'));
     const nm=p.name||(DN[id]?t(DN[id]):id),sz=b?.formatBytes?.(p.sizeBytes)||'',ds=t('dlcInstalling');
     const[bCl,bKy]=crp?[' is-danger','dlcStateCorrupted']:slp?[' is-sleeping','dlcStateSleeping']:okI&&!en?['','dlcStateInactive']:ins?[' is-ok','dock.sys.dlcInstalled']:['','dlcStateNotInstalled'];
-    const inf=dv('dock-row-info',[sp('ctrl-label',nm+(p.version?` v${p.version}`:'')),dv('dock-mod-tags',[sp('micro-badge'+bCl,t(bKy)),sz?sp('micro-badge',sz):0]),p.description?sp('ctrl-desc',p.description):0]);
+    const inf=dv('dock-dlc-top',[dv('dock-dlc-head',[sp('ctrl-label dock-dlc-title',nm+(p.version?` v${p.version}`:'')),dv('dock-mod-tags',[sp('micro-badge'+bCl,t(bKy)),sz?sp('micro-badge',sz):0])]),p.description?sp('ctrl-desc',p.description):0]);
     const eS=dv('dock-slot'),pr=dv('dock-dlc-progress',[sp('dock-muted',ds),dv('telemetry-bar-track',[dv('telemetry-bar-fill is-indeterminate')],{role:'progressbar','aria-label':ds})],{hidden:true,'aria-busy':'true'});
     const db=(l,a,fn,cl,ex)=>bt(l,a,fn,cl,{'data-dlc-id':id,...ex});
     const repPay={packId:id,repair:true,...(id===WSE&&!p.url&&p.localBridgeSupported?{localBridge:true,forceLocalReceipt:true}:{forceRemote:true})};
     const mkInst=(lk,ex,bc)=>{
       const go=()=>callB(ib,'dlc-install',ex||(id===WSE&&!p.url&&p.localBridgeSupported?{packId:id,localBridge:true}:{packId:id}),(r)=>okReload(r,s('dlcInstalledToast')),(e)=>showE(eS,e||{code:'dlc_download_failed'},go),pr);
-      const ib=db(t(lk),'dlc-install',go,bc||'dock-btn-primary',ex?.repair?{'data-dlc-repair':'1','data-testid':`prism-dlc-repair-${id}`}:null);
+      const ib=db(t(lk),'dlc-install',go,bc||'btn-primary',ex?.repair?{'data-dlc-repair':'1','data-testid':`prism-dlc-repair-${id}`}:null);
       return ib;
     };
     const unL=t(crp?'dlcBtnForceUninst':'dock.sys.uninstall'),nx=slp||!en,btns=[];
@@ -70,16 +70,16 @@ function renderModules(ct,ctx){
     else{
       if(crp)btns.push(mkInst('dlcBtnRepair',repPay));
       else{
-        const tb=db(t(nx?(id===P3D?'dlcBtnSwitch3d':'aiSuggesterEnable'):'dlcBtnDisable'),nx?'dlc-enable':'dlc-disable',()=>{clr(eS);callB(tb,'dlc-set-enabled',{id,packId:id,enabled:nx},(r)=>okReload(r,r.autoEnabledParent?t('modAutoEnabledParent',{name:mLbl(r.autoEnabledParent)}):t('statusSaved'),r.autoEnabledParent?'info':'ok'),(e)=>showE(eS,e||{code:'unknown_error'}));},nx?'dock-btn-primary':'');
+        const tb=db(t(nx?(id===P3D?'dlcBtnSwitch3d':'aiSuggesterEnable'):'dlcBtnDisable'),nx?'dlc-enable':'dlc-disable',()=>{clr(eS);callB(tb,'dlc-set-enabled',{id,packId:id,enabled:nx},(r)=>okReload(r,r.autoEnabledParent?t('modAutoEnabledParent',{name:mLbl(r.autoEnabledParent)}):t('statusSaved'),r.autoEnabledParent?'info':'ok'),(e)=>showE(eS,e||{code:'unknown_error'}));},nx?'btn-primary':'btn-subtle');
         btns.push(tb);
         if(leg)btns.push(mkInst('dlcBtnRepair',repPay,'btn-subtle'));
       }
       btns.push(db(unL,'dlc-uninstall',()=>{
         const run=async()=>{const r=await dk('dlc-uninstall',{packId:id,id});if(r?.ok){okReload(r,s('dlcRemoved'));return true;}er(r||{code:'dlc_files_locked'});return false;};
         ctx?.openModal?ctx.openModal({title:`${t('dlcUninstallTitle')}: ${nm}`,body:t('dlcUninstallDesc'),confirmText:sz?t('dlcUninstallBtn',{size:sz}):unL,cancelText:t('confirmCancel'),danger:true,onConfirm:run}):void run();
-      },'dock-btn-danger',crp?{'data-dlc-force':'1'}:null));
+      },'btn-danger-quiet',crp?{'data-dlc-force':'1'}:null));
     }
-    return dv('dock-dlc-node'+(crp?' is-corrupted':(slp?' is-sleeping':'')),[dv('dock-mod-head',[inf,dv('dock-btn-row',btns)]),pr,eS],{'data-dlc-id':id,'data-field-id':id,'data-parent-module':pid||'','data-dlc-sleeping':slp?'1':'0','data-dlc-corrupted':crp?'1':'0'});
+    return dv('dock-dlc-node'+(crp?' is-corrupted':(slp?' is-sleeping':'')),[inf,btns.length?dv('dock-btn-row dock-dlc-actions',btns):0,pr,eS],{'data-dlc-id':id,'data-field-id':id,'data-parent-module':pid||'','data-dlc-sleeping':slp?'1':'0','data-dlc-corrupted':crp?'1':'0'});
   };
 
   const mkMod=(m,dm,tc)=>{
@@ -129,7 +129,8 @@ function renderModules(ct,ctx){
     clr(statHost);
     if(spMod?.renderSwissStatusHeader){
       const enCnt=ms.filter((m)=>m&&m.enabled).length;
-      statHost.appendChild(spMod.renderSwissStatusHeader(ctx,{text:`${enCnt}/${ms.length} ${t('swStatModRun','Modules Active')}`,meta:'v1.10',active:enCnt>0,testId:'prism-sys-status-bar'}));
+      const verRaw=String(st.prismVersion||G.__agPrismVersion||b?.version||'1.1.0').trim().replace(/^v/i,'');
+      statHost.appendChild(spMod.renderSwissStatusHeader(ctx,{text:`${enCnt}/${ms.length} ${t('swStatModRun','Modules Active')}`,meta:`v${verRaw||'1.1.0'}`,active:enCnt>0,testId:'prism-sys-status-bar'}));
     }
     if(primary.length)tree.appendChild(sc('modules-standalone',`01 / ${t('sysModGrpStandalone')}`,[E('p','ctrl-desc',t('sysModPrimaryDesc')),dv('dock-module-list',primary.map((m)=>mkMod(m,dm,tc)))]));
     if(suiteMods.length)tree.appendChild(sc('modules-suite',`02 / ${t('sysModGrpEmbedded')}`,[dv('dock-module-list',suiteMods.map((m)=>mkMod(m,dm,tc)))]));

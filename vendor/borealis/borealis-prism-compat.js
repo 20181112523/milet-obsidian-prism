@@ -364,13 +364,13 @@ return `:host,:host([data-dark-tone]){color-scheme:${L ? 'light' : 'dark'}!impor
 '$Drail{$b^sh;$d$p12px 6px 10px$!}.rail-btn{$w36px$!;$h36px$!;$r11px$!;$m0 auto$!;$c^i2}:is(.head-btn,.rail-btn,$8>$Pfold-summary):hover{$b^hv;$c^i1}.rail-btn.$T,$9 .rail-btn.$T{$b^sa;$c^i1;$s^is}' +
 '$Dmain{$b^cv;scrollbar-width:thin$!;scrollbar-color:?rt $t$!}$Dmain::-webkit-scrollbar{$w5px$!;$h5px$!}$Dmain::-webkit-scrollbar-track{$v}$Dmain::-webkit-scrollbar-thumb{$b^rt;$q}$Dmain::-webkit-scrollbar-thumb:hover{$b^i3}button:focus:not(:focus-visible),summary:focus:not(:focus-visible){outline:0$!}' +
 ':is($Dgroup,$Pgroup,$Dcard,$Pcard,$Dprofile-card,$Dprofile-item,$Dmod-card,$Dguide-card,$Dshortcut-row,$Dmodal,$Dmodal-card,$Dtoast,$Dsearch-card,$Dmodified-row,$Dbridge-migrated,$Dbridge-ready,$Dbridge-fallback,$Dtab-ai $Dsubblock,$8>$Pfold-body){$b^sf;$d$y$s^is}' +
-'$Dtab-ai $Dcard,$Dtab-system :is([data-dock-section="modules-standalone"],[data-dock-section="modules-beta"],[data-dock-section="dlc-extras"]){$v$d$n}' +
+'$Dtab-ai $Dcard,$Dtab-system :is([data-dock-section="modules-standalone"],[data-dock-section="modules-suite"],[data-dock-section="dlc-extras"]){$v$d$n}' +
 '$8,$Dgroup+$8{$dmargin-top:8px$!}$8>$Pfold-body{$m8px 16px 6px$!}$8>$Pfold-summary{$m0 16px$!;$p11px 14px$!;$r12px$!;$b^sf;$s^is;$c^i2}' +
 '$Dsubtabs{$d$p8px 16px 4px$!;gap:4px$!}$Dsubtab-btn{$q$p6px 10px$!;$c^i2}$Dsubtab-btn.$T,$9 $Dsubtab-btn.$T{$b^pk;$c^i1;$s^e1}' +
 ':is(.seg-group,$Pseg,$Dsegment,$Dzoom-bar){$b^wl;$d$q$p3px$!;$n}:is(.seg-btn,$Pseg-btn,$Dseg-btn,$Dzoom-btn){$d$q}' +
 ':is(.seg-btn.$T,$Pseg-btn.$T,$Pseg-btn[data-active="1"],$Pseg-btn$Y,$Dseg-btn.$T,$Dzoom-val,$Sflip-thumb){$b^pk;$d$q$s^e1;$c^i1}' +
 ':is($Pselect,$Pinput,$Dinput,$Dtextarea){background-color:^wl;$d$z$n$c^i1}:is(.btn-subtle,$Dbtn,$Pbtn-ghost,.micro-badge,$Dbadge,$Dbadge-subtle,$Dbadge-key){$b^wl;$d$q$n$c^i1}' +
-'$Ddlc-node{$b^wl;$d$r12px$!;$n$c^i1}.pd-theme-gallery $Ddlc-node{$b^sf;$d$r15px$!;$s^is;$c^i1}.pd-theme-gallery $Ddlc-node.$T.has-slot{$b^wl;$y$n}' +
+'$Ddlc-node{$b^wl;$d$r12px$!;$n$c^i1}$Ddlc-node .btn-subtle{$b^sf;$s^is}$Ddlc-node .btn-subtle:hover{$b^hv}$Ddlc-node .btn-danger-quiet{$d$q$n}' +
 ':is(.btn-primary,$Dbtn-primary,$Pbtn-accent){$b^i1;$c^sf;$d$q$n}:is($Pswitch,$Dswitch){$d$n$q}:is($Sspecimen,$Stype-plate,.wp-current-strip$Sviewfinder){$b^wl;$d$y$n}$Sspec-ide{$b^sf;$d$z$s^e1}' +
 '$Sspec-side,$Sspec-comp,$Sspec-user,$Sstatus-bar,$Dfooter-note,$Dfooter-quiet,$Pquiet-strip,$Dmod-dlc-tree{$d}.wp-strip-meta$Svf-hud,$9 .wp-strip-meta$Svf-hud,:host([$L][data-dark-tone="host"]) .wp-strip-meta$Svf-hud{left:8px$!;right:8px$!;bottom:8px$!;$d$z$b^sf;$f$s^e1}.rail-tooltip{$b^sf;$d$z$s^e2;$c^i1}$Dmodal-backdrop{$b^sc;$f}'
 );

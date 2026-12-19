@@ -44,6 +44,7 @@ const {
 } = require('../compiler/js-string-pool.cjs');
 const { CHANNEL_MAIN_FRAME_HOST_GUARD } = require('./host-guard.cjs');
 const { tagChannelExpressionHash } = require('./channel-spec.cjs');
+const { readVerifiedThemePackFiles } = require('./theme-pack-reader.cjs');
 
 const DEFAULT_ROOT_DIR = path.resolve(__dirname, '..', '..');
 const MASCOT_STAGE_BUNDLE_CACHE = new Map();
@@ -179,8 +180,36 @@ function buildThemeGalleryBundleExpression(opts = null) {
     readyMethod: 'renderThemeGallery',
     readyProp: 'hasThemeGallery',
     errReason: 'theme_gallery_bundle_error',
-    files: [{ rel: 'vendor/prism-dock/dock-theme-gallery.js' }],
+    files: [
+      { rel: 'vendor/prism-dock/dock-theme-covers.js', optional: true },
+      { rel: 'vendor/prism-dock/dock-theme-gallery.js' },
+    ],
   }, opts);
+}
+
+// 已安装官方主题纯 Dock 设置槽按需包（Classic 下预览 Borealis 二级页时 0 激活 Ch30 宿主样式）
+function buildThemeSlotBundleExpression(themeId, opts = null) {
+  const tid = typeof themeId === 'string' ? themeId.trim().toLowerCase() : '';
+  if (!tid || tid === 'classic' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(tid)) return '';
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const effectiveRoot = typeof o.rootDir === 'string' && o.rootDir.trim() ? path.resolve(o.rootDir.trim()) : DEFAULT_ROOT_DIR;
+  const verified = readVerifiedThemePackFiles(tid, {
+    dlcDir: o.dlcDir,
+    userDataDir: o.baseDir || o.userDataDir,
+    baseDir: o.baseDir,
+    repoRoot: o.repoRoot || effectiveRoot,
+    gitRepoDir: o.gitRepoDir || '',
+    trustedEd25519Pubkeys: o.trustedEd25519Pubkeys,
+    forceDevLocal: o.forceDevLocal === true,
+  });
+  const slotRel = `${tid}-dock-themes-slot.js`;
+  const buf = verified?.files?.get?.(slotRel) || verified?.files?.get?.('dock-themes-slot.js') || null;
+  if (!buf) return '';
+  const payload = minifySingleSource(buf.toString('utf8'), { allowMemberProps: false });
+  if (!payload) return '';
+  const tidJson = serializeJsonForEval(tid);
+  const hashJson = serializeJsonForEval(computeHash(payload));
+  return `(() => {try{const tid=${tidJson},h=${hashJson},w=typeof window!=='undefined'?window:globalThis,g=globalThis,reg=w.__agPrismThemeDockSlots||g.__agPrismThemeDockSlots;if(reg&&reg[tid]&&typeof reg[tid].mount==='function')return{ok:true,injected:false,reused:true,hasThemeSlot:true,themeId:tid,codeHash:h};;${payload};const r2=w.__agPrismThemeDockSlots||g.__agPrismThemeDockSlots,ready=Boolean(r2&&r2[tid]&&typeof r2[tid].mount==='function');return{ok:ready,injected:true,reused:false,hasThemeSlot:ready,themeId:tid,codeHash:h};}catch(e){return{ok:false,injected:false,hasThemeSlot:false,reason:'theme_slot_bundle_error',error:String(e&&e.message||e).slice(0,240)};}})()`;
 }
 
 const dockPath = (f) => `vendor/prism-dock/${f}`;
@@ -687,6 +716,8 @@ function createPrismDockChannelBuilders({ rootDir, readConfig, detectSystemUiLoc
     buildWpGalleryBundleExpression({ rootDir, ...(opts && typeof opts === 'object' ? opts : {}) });
   const buildThemeGalleryBundle = (opts = null) =>
     buildThemeGalleryBundleExpression({ rootDir, ...(opts && typeof opts === 'object' ? opts : {}) });
+  const buildThemeSlotBundle = (themeId, opts = null) =>
+    buildThemeSlotBundleExpression(themeId, { rootDir, ...(opts && typeof opts === 'object' ? opts : {}) });
 
   return {
     shouldEnablePrismDock,
@@ -696,6 +727,7 @@ function createPrismDockChannelBuilders({ rootDir, readConfig, detectSystemUiLoc
     buildWePropsBundleExpression: buildWePropsBundle,
     buildWpGalleryBundleExpression: buildWpGalleryBundle,
     buildThemeGalleryBundleExpression: buildThemeGalleryBundle,
+    buildThemeSlotBundleExpression: buildThemeSlotBundle,
   };
 }
 
@@ -708,4 +740,5 @@ module.exports = {
   buildWePropsBundleExpression,
   buildWpGalleryBundleExpression,
   buildThemeGalleryBundleExpression,
+  buildThemeSlotBundleExpression,
 };

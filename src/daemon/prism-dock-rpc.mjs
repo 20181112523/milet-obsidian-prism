@@ -14,7 +14,7 @@ export { refreshLlmCacheFromLegacy, REFRESH_DOCK_AI };
 const require = createRequire(import.meta.url);
 const { DEFAULT_CONFIG } = require('../config/schema.cjs');
 const { HOST_SETTINGS_BRIDGE_SPEC, buildLiveBridgeProbeExpression, buildOpenAppearanceSettingsExpression } = require('../compat/host-settings-bridge.cjs');
-const { buildMascotStageBundleExpression, buildWePropsBundleExpression, buildWpGalleryBundleExpression, buildThemeGalleryBundleExpression } = require('../channels/builders-prism-dock.cjs');
+const { buildMascotStageBundleExpression, buildWePropsBundleExpression, buildWpGalleryBundleExpression, buildThemeGalleryBundleExpression, buildThemeSlotBundleExpression } = require('../channels/builders-prism-dock.cjs');
 const { extractDockI18nDict } = require('../channels/builders-prism-dock-i18n.cjs');
 const REPO_ROOT_DIR = path.resolve(import.meta.dirname, '..', '..');
 const DOCK_RPC_DLC_CACHE = new WeakMap();
@@ -301,6 +301,13 @@ async function dispatchPrismDockAction(act, payload, ctx, baseDir, configDir) {
       return await openAuxDockBundle(ctx, buildWpGalleryBundleExpression({ rootDir: baseDir }), { prefix: 'wp_gallery', readyKey: 'hasWpGallery' });
     case 'theme-gallery-open':
       return await openAuxDockBundle(ctx, buildThemeGalleryBundleExpression({ rootDir: baseDir }), { prefix: 'theme_gallery', readyKey: 'hasThemeGallery' });
+    case 'theme-slot-open': {
+      const tid = typeof payload.themeId === 'string' ? payload.themeId.trim().toLowerCase() : '';
+      const dlcCtx = resolveDlcContextOptions(ctx, baseDir);
+      const expr = buildThemeSlotBundleExpression(tid, { rootDir: baseDir, baseDir: dlcCtx.baseDir, dlcDir: dlcCtx.dlcDir, ...(isPlainObject(ctx.dlcOpts) ? ctx.dlcOpts : {}) });
+      if (!expr) return { ok: false, code: 'theme_slot_unavailable', themeId: tid, error: 'Theme Dock slot unavailable' };
+      return await openAuxDockBundle(ctx, expr, { prefix: 'theme_slot', readyKey: 'hasThemeSlot' });
+    }
     case 'custom-css-open':
     case 'custom-css-create-template':
     case 'custom-css-status':

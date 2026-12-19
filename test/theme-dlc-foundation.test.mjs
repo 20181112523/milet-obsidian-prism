@@ -27,7 +27,7 @@ import { executePrismDockAction } from '../src/daemon/prism-dock-rpc.mjs';
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(import.meta.dirname, '..');
 const im = require(path.join(ROOT, 'src', 'platform', 'install-manifest.cjs'));
-const { buildThemeGalleryBundleExpression } = require(path.join(ROOT, 'src', 'channels', 'builders-prism-dock.cjs'));
+const { buildThemeGalleryBundleExpression, buildThemeSlotBundleExpression } = require(path.join(ROOT, 'src', 'channels', 'builders-prism-dock.cjs'));
 
 function writeFileTree(baseDir, entries) {
   for (const [rel, data] of Object.entries(entries)) {
@@ -295,7 +295,11 @@ test('On-demand dock-theme-gallery renders 5 states, handles slot ready auto-mou
   };
 
   gallery.renderThemeGallery(ctx, host, { skipModal: true });
-  assert.ok(host.querySelector('[data-theme-slot-id="borealis"]'), 'Active installed theme renders .pd-theme-ext-slot');
+  // Outer cover gallery renders living cover cards; clicking Borealis card pushes detail view hosting .pd-theme-ext-slot
+  const brCard = host.querySelector('[data-testid="pd-theme-card-borealis"]');
+  assert.ok(brCard, 'Outer cover gallery must render Borealis cover card');
+  brCard.dispatchEvent({ type: 'click' });
+  assert.ok(host.querySelector('[data-theme-slot-id="borealis"]'), 'Borealis detail view renders .pd-theme-ext-slot');
   assert.equal(mounted, 0);
 
   // Late async slot arrival via CustomEvent mounts in-place with 0 Dock reopen
@@ -306,15 +310,27 @@ test('On-demand dock-theme-gallery renders 5 states, handles slot ready auto-mou
   fakeWin.dispatchEvent({ type: 'ag-prism-theme-slot-ready', detail: { themeId: 'borealis' } });
   assert.equal(mounted, 1);
 
-  // Trigger uninstall -> must unmount active slot FIRST, then call dlc-uninstall
+  // Trigger uninstall from Borealis detail bar -> must unmount active slot FIRST, then call dlc-uninstall
   const unBtn = host.querySelector('[data-theme-action="uninstall"]');
   assert.ok(unBtn);
   unBtn.dispatchEvent({ type: 'click' });
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(unmounted, 1);
-  assert.equal(dockCalls[0].act, 'dlc-uninstall');
+  assert.equal(dockCalls.some((c) => c.act === 'dlc-uninstall'), true);
   assert.equal(curCfg.themeId, 'classic');
   cleanups.forEach((fn) => fn());
+
+  // Verify on-demand theme-slot-open bundle loads ONLY pure Dock UI slot (0 Ch30 host CSS/client) and fails closed when absent
+  const slotExpr = buildThemeSlotBundleExpression('borealis', { rootDir: ROOT });
+  assert.ok(slotExpr.includes('__agPrismThemeDockSlots'), 'theme-slot bundle must expose __agPrismThemeDockSlots');
+  assert.equal(slotExpr.includes('ag-prism-theme-pack-css'), false, 'theme-slot bundle must NEVER activate Ch30 host CSS');
+  assert.equal(buildThemeSlotBundleExpression('classic', { rootDir: ROOT }), '');
+  const missingSlotRes = await executePrismDockAction('theme-slot-open', { themeId: 'borealis' }, {
+    baseDir: os.tmpdir(),
+    dlcOpts: { dlcDir: path.join(os.tmpdir(), 'no-such-dlc-dir-' + Date.now()) },
+  });
+  assert.equal(missingSlotRes.ok, false);
+  assert.equal(missingSlotRes.code, 'theme_slot_unavailable');
 
   // Verify prism-dock-rpc classic fallback on dlc-theme-manifest & theme-gallery-open bundle availability
   const manRes = await executePrismDockAction('dlc-theme-manifest', { themeId: 'borealis' }, {

@@ -897,22 +897,22 @@ test('6. P0-B regressions: browser WebContentsView dual-track yield, PR#104 scop
     const req = JSON.parse(raw);
     dockCalls.push(req);
     if (req.action === 'get-state') {
-      return new Promise((r) => { resolveGetState = () => r({ ok: true, config: { cornerStyle: 'soft', uiFontSize: '14px' } }); });
+      return new Promise((r) => { resolveGetState = () => r({ ok: true, config: { ambientIntensity: '100', uiFontSize: '14px' } }); });
     }
     return prevDockCall(raw);
   };
   dock.open();
   assert.equal(typeof resolveGetState, 'function', 'open() must trigger silent get-state');
-  // Trigger in-flight setting write for cornerStyle before get-state resolves
+  // Trigger in-flight setting write for ambientIntensity before get-state resolves
   let resolvePatch = null;
   sandbox.__agPrismSetting = (raw) => {
     settingPatches.push(JSON.parse(raw));
     return new Promise((r) => { resolvePatch = r; });
   };
-  shadow.querySelector('[data-testid="prism-dock-ctrl-cornerStyle"]').querySelector('[data-value="sharp"]').click();
+  shadow.querySelector('[data-testid="prism-dock-ctrl-ambientIntensity"]').querySelector('[data-value="35"]').click();
   resolveGetState();
   await new Promise((r) => setImmediate(r));
-  assert.equal(dock.getState().config.cornerStyle, 'sharp', 'get-state must NOT overwrite in-flight kPd pending key');
+  assert.equal(dock.getState().config.ambientIntensity, '35', 'get-state must NOT overwrite in-flight kPd pending key');
   assert.equal(dock.getState().config.uiFontSize, '14px', 'get-state must apply non-pending disk keys');
   resolvePatch?.({ ok: true });
   await new Promise((r) => setImmediate(r));
