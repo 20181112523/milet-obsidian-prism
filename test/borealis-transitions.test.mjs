@@ -98,8 +98,10 @@ test('Ambient stage uses zero ResizeObserver and zero canvas dimension resets', 
   assert.equal(roObserved, 0);
   assert.equal(reads, 0);
   assert.deepEqual(writes, []);
-  assert.equal(stage.getState().ambientCanvasCount, 0);
+  assert.equal(stage.getState().ambientCanvasCount, 1);
+  assert.equal(stage.getState().dotEngine, '2d-capsule-field');
   assert.equal(stage.getState().webgl2CanvasCount, 0);
+  assert.equal(stage.getState().dotsRafActive, false);
   stage.destroy();
   assert.equal(stage.getState().mounted, false);
 });
@@ -391,7 +393,8 @@ test('Ambient stage uses zero WebGL2/2D canvases and switches cleanly to SVG/CSS
   document.hidden = false;
   stage.sync();
   assert.equal(stage.getState().fluidEngine, 'svg-css-gpu');
-  assert.equal(stage.getState().ambientCanvasCount, 0);
+  assert.equal(stage.getState().dotEngine, '2d-capsule-field');
+  assert.equal(stage.getState().ambientCanvasCount, 1);
   assert.equal(stage.getState().webgl2CanvasCount, 0);
   assert.equal(stage.getState().active, true);
   assert.equal(stage.getState().waveRafActive, true);
@@ -1110,24 +1113,26 @@ test('R3 locks: theme-toggle Borealis VT freeze/resume/aRv ownership, pop-style 
   qsDoc.createElement = origCreate;
 });
 
-test('Ambient pointer glow uses zero-fog masked aperture + modulo-locked 26px discrete dot grid & organic in-place matte bottom fluid', () => {
+test('Ambient stage pairs OAuth-style on-demand 2D capsule field with 100% opaque Pixel tonal dual-hill fluid', () => {
   const livCss = readFileSync(new URL('../vendor/borealis/borealis-styles-living.css', import.meta.url), 'utf8');
-  assert.match(livCss, /\.ag-br-ambient-dots-layer\{[^}]*background-size:26px 26px;background-position:0 0/, 'static dots must lock to (0,0) 26px grid');
-  assert.match(livCss, /\.ag-br-ambient-glow-layer\{[^}]*width:240px;height:240px;[^}]*background:none;[^}]*mask-image:radial-gradient\(circle,#000 0%,rgba\(0,0,0,\.56\) 36%,transparent 72%\)/, 'glow layer must have transparent background (no fog blob) + calibrated radial mask');
-  assert.match(livCss, /--lv-gdot-b:rgba\(255,255,255,\.94\);--lv-gdot-a:\.62/, 'dark dot highlight must match calibrated alpha');
-  assert.match(livCss, /--lv-gdot-p:64%;--lv-gdot-b:rgba\(31,30,28,\.86\);--lv-gdot-a:\.52/, 'light dot highlight must match calibrated alpha');
-  assert.match(livCss, /\.ag-br-ambient-glow-dots\{[^}]*width:292px;height:292px;[^}]*radial-gradient\(circle,[^}]*1\.35px,transparent 1\.75px\);background-size:26px 26px;background-position:0 0/, 'inner glow dots must render discrete 26px dots');
+  assert.equal(/ag-br-ambient-dots-layer|ag-br-ambient-glow-layer|ag-br-ambient-glow-dots/.test(livCss), false, 'legacy static dot/glow layers must be removed');
+  assert.match(livCss, /\.ag-br-ambient-dots-canvas\{[^}]*z-index:1;width:100%;height:100%;display:block;pointer-events:none/, 'on-demand 2D capsule canvas must sit at z-index:1 under solid hills');
   assert.equal(/ag-br-lv-wave-back|ag-br-lv-wave-front/.test(livCss), false, 'linear 200% sliding wave keyframes must be removed');
-  assert.match(livCss, /\.ag-br-ambient-wave-stage\{[^}]*height:104px;[^}]*\}/, 'wave stage must be 104px tall');
+  assert.match(livCss, /\.ag-br-ambient-wave-stage\{[^}]*z-index:2;height:104px;[^}]*\}/, 'wave stage must be 104px tall at z-index:2');
   assert.equal(/\.ag-br-ambient-wave-stage\{[^}]*mask-image/i.test(livCss), false, 'solid Pixel wave stage must have zero mask-image fade');
   assert.match(livCss, /\.ag-br-ambient-wave\.is-back\{color:color-mix\(in srgb,var\(--ag-br-wave-col\) var\(--lv-wf-bk\),var\(--b-cv,var\(--6,#171b22\)\)\);opacity:1\}/, 'back hill must be 100% opaque tonal color-mix');
   assert.match(livCss, /\.ag-br-ambient-wave\.is-front\{color:color-mix\(in srgb,var\(--ag-br-wave-col\) var\(--lv-wf-fr\),var\(--b-cv,var\(--6,#171b22\)\)\);opacity:1\}/, 'front hill must be 100% opaque tonal color-mix');
   assert.match(livCss, /\.ag-br-ambient-wave\{[^}]*width:100%;height:100%[^}]*opacity:1/, 'wave SVG must be full-width in-place and opacity:1');
 
   const listeners = new Map();
+  let strokes = 0, cleared = 0;
+  const fakeCtx = {
+    setTransform() {}, clearRect() { cleared += 1; }, beginPath() {}, moveTo() {}, lineTo() {},
+    stroke() { strokes += 1; }, lineCap: '', lineWidth: 0, strokeStyle: '',
+  };
   const mkEl = (tag) => {
     const el = {
-      tagName: tag.toUpperCase(), isConnected: true, className: '', children: [], parentNode: null,
+      tagName: tag.toUpperCase(), isConnected: true, className: '', children: [], parentNode: null, width: 0, height: 0,
       attrs: new Map(), style: { setProperty(k, v) { this[k] = v; }, removeProperty(k) { delete this[k]; } },
       setAttribute(k, v) { this.attrs.set(k, String(v)); if (k === 'class') this.className = String(v); },
       getAttribute(k) { return this.attrs.get(k) ?? null; },
@@ -1137,6 +1142,7 @@ test('Ambient pointer glow uses zero-fog masked aperture + modulo-locked 26px di
       remove() { if (this.parentNode) { const i = this.parentNode.children.indexOf(this); if (i >= 0) this.parentNode.children.splice(i, 1); this.parentNode = null; } },
       addEventListener(ev, fn) { listeners.set(ev, fn); }, removeEventListener(ev) { listeners.delete(ev); },
       querySelector: () => null, querySelectorAll: () => [],
+      getContext: (kind) => (kind === '2d' ? fakeCtx : null),
       getBoundingClientRect: () => ({ left: 100, top: 40, width: 900, height: 700 }),
     };
     Object.defineProperty(el, 'firstChild', { get() { return this.children[0] || null; } });
@@ -1153,7 +1159,7 @@ test('Ambient pointer glow uses zero-fog masked aperture + modulo-locked 26px di
   let now = 1000, rafSeq = 1, tmrSeq = 1, busGuarded = false;
   const rafQ = new Map(), tmrQ = new Map();
   const win = {
-    document: doc, performance: { now: () => now },
+    document: doc, performance: { now: () => now }, devicePixelRatio: 1,
     __agPrismDomBus: { isTransitionGuarded: () => busGuarded },
     requestAnimationFrame: (fn) => { const id = rafSeq++; rafQ.set(id, fn); return id; },
     cancelAnimationFrame: (id) => { rafQ.delete(id); },
@@ -1167,15 +1173,23 @@ test('Ambient pointer glow uses zero-fog masked aperture + modulo-locked 26px di
     rafQ.clear();
     for (const fn of fns) fn(now);
   };
+  const flushTimers = (maxMs) => {
+    for (const [id, t] of Array.from(tmrQ.entries())) {
+      if (t.ms <= maxMs) { tmrQ.delete(id); t.fn(); }
+    }
+  };
   const mod = load('ambient-stage', win);
   const stg = mod.ambientStage.create({ doc, root: win, preset: 'deep_night', polarity: 'dark', motionLevel: 'ultra' });
   stg.sync({ preset: 'deep_night', polarity: 'dark', motionLevel: 'ultra' });
   const host = cv.children.find((c) => c.className === 'ag-br-ambient-host');
-  const glow = host?.children.find((c) => c.className === 'ag-br-ambient-glow-layer');
-  const glowDots = glow?.children.find((c) => c.className === 'ag-br-ambient-glow-dots');
+  const dotCv = host?.children.find((c) => c.className === 'ag-br-ambient-dots-canvas');
   const waveStage = host?.children.find((c) => c.className === 'ag-br-ambient-wave-stage');
-  assert.ok(glow && glowDots && waveStage, 'must mount dot aperture, inner dots, and fluid wave stage');
-  assert.equal(waveStage.children.length, 2, 'must mount back and front organic fluid SVGs');
+  assert.ok(dotCv && waveStage, 'must mount 2D capsule dot canvas and fluid wave stage');
+  assert.equal(stg.getState().ambientCanvasCount, 1);
+  assert.equal(stg.getState().webgl2CanvasCount, 0);
+  assert.equal(stg.getState().dotEngine, '2d-capsule-field');
+  assert.equal(stg.getState().dotsRafActive, false, 'cold boot must keep dotRaf parked (0fps)');
+  assert.equal(waveStage.children.length, 2, 'must mount back and front Pixel hill SVGs');
   const backSvg = waveStage.children[0], frontSvg = waveStage.children[1];
   assert.equal(backSvg.getAttribute('viewBox'), '0 0 1200 104');
   assert.equal(frontSvg.getAttribute('viewBox'), '0 0 1200 104');
@@ -1194,27 +1208,25 @@ test('Ambient pointer glow uses zero-fog masked aperture + modulo-locked 26px di
   const idleY = avgY(backPath.getAttribute('d'));
   assert.ok(idleY >= 56 && idleY <= 74, `idle back Pixel hill must stay low-lying (~38px from bottom of 104), got avgY=${idleY}`);
 
-  // Pointer modulo-locked grid test (positive + negative offsets)
+  // Pointer wake draws OAuth capsules; 1200ms idle sleeps cleanly to 0fps & clears canvas
   const move = listeners.get('pointermove');
-  for (const [cx, cy] of [[417, 329], [145, 73]]) {
-    move({ clientX: cx, clientY: cy });
-    stepRaf(64);
-    const mg = glow.style.transform.match(/translate3d\((-?\d+)px,(-?\d+)px,0\)/);
-    const md = glowDots.style.transform.match(/translate3d\((-?\d+)px,(-?\d+)px,0\)/);
-    assert.ok(mg && md, `expected translate3d transforms for (${cx},${cy})`);
-    const gx = Number(mg[1]), gy = Number(mg[2]), ox = Number(md[1]), oy = Number(md[2]);
-    assert.equal(gx, Math.round(cx - 100 - 120));
-    assert.equal(gy, Math.round(cy - 40 - 120));
-    assert.ok(ox <= 0 && ox > -26 && oy <= 0 && oy > -26);
-    assert.equal(Math.abs((gx + ox) % 26), 0);
-    assert.equal(Math.abs((gy + oy) % 26), 0);
-  }
+  move({ clientX: 520, clientY: 360 });
+  for (let i = 0; i < 6; i += 1) stepRaf(36);
+  assert.equal(dotCv.getAttribute('data-dot-active'), '1', 'pointermove must activate capsule field');
+  assert.ok(strokes > 0, 'capsule field must draw strokes when active');
+  const clearedBeforeSleep = cleared;
+  flushTimers(1250);
+  for (let i = 0; i < 36; i += 1) stepRaf(36);
+  assert.equal(dotCv.getAttribute('data-dot-active'), '0', 'after 1200ms idle, capsule field must sleep to 0fps');
+  assert.equal(dotCv.getAttribute('data-dot-drawn'), '0');
+  assert.ok(cleared > clearedBeforeSleep, 'sleeping must clear canvas');
+  assert.equal(stg.getState().dotsRafActive, false);
 
-  // Ultra running rises gracefully (~550ms) and stays 0 Canvas / 0 WebGL2
+  // Ultra running rises gracefully and stays 0 WebGL2 / 1 on-demand 2D canvas
   stg.setRunning(true);
   for (let i = 0; i < 18; i += 1) stepRaf(40);
   const runSt = stg.getState();
-  assert.equal(runSt.ambientCanvasCount, 0);
+  assert.equal(runSt.ambientCanvasCount, 1);
   assert.equal(runSt.webgl2CanvasCount, 0);
   assert.ok(runSt.waveEnergy > 0.85, `running waveEnergy should rise >0.85, got ${runSt.waveEnergy}`);
   const runY = avgY(backPath.getAttribute('d'));
@@ -1230,10 +1242,12 @@ test('Ambient pointer glow uses zero-fog masked aperture + modulo-locked 26px di
   assert.ok(Array.from(tmrQ.values()).some((t) => t.ms === 83), 'idle fluid must pace via 83ms (12fps) timer');
   stg.setRunning(true);
 
-  // Bus transition guard pauses wave loop cleanly
+  // Bus transition guard pauses wave & dot loops immediately
+  move({ clientX: 500, clientY: 340 });
   busGuarded = true;
   stepRaf(40);
   assert.equal(stg.getState().waveRafActive, false, 'domBus transition guard must pause waveRaf immediately');
+  assert.equal(stg.getState().dotsRafActive, false, 'domBus transition guard must pause dotsRaf immediately');
   busGuarded = false;
 
   // Standard & performance tiers stay static with 0 rAF
@@ -1241,6 +1255,7 @@ test('Ambient pointer glow uses zero-fog masked aperture + modulo-locked 26px di
     stg.sync({ preset: 'deep_night', polarity: 'dark', motionLevel: ml });
     const st = stg.getState();
     assert.equal(st.waveRafActive, false, `${ml} tier must keep waveRafActive === false`);
+    assert.equal(st.dotsRafActive, false, `${ml} tier must keep dotsRafActive === false`);
     assert.equal(st.waveEnergy, 0, `${ml} tier must settle waveEnergy to 0`);
   }
   stg.destroy();

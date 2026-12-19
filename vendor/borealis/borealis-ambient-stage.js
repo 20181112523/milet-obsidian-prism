@@ -3,11 +3,85 @@
 if (!root) return;
 const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const DOT_SLEEP_MS = 1200, GLOW_HALF = 120, DOT_PITCH = 26, GLOW_THROTTLE_MS = 32, MAG_SIGMA = 42, MAG_RESET_MS = 220;
+const DOT_SLEEP_MS = 1200, DOT_FPS_MS = 30, DOT_MIN_DIST = 36, DOT_MAX_PTS = 1800, DOT_BUCKET_SZ = 48;
+const DOT_RING_BASE = 160, DOT_W1 = 26, DOT_W2 = 115, DOT_PUSH_MAX = 18, MAG_SIGMA = 42, MAG_RESET_MS = 220;
 const WAVE_W = 1200, WAVE_H = 104, WAVE_PTS = 11, WAVE_DX = WAVE_W / (WAVE_PTS - 1);
 const WAVE_IDLE_MS = 83, WAVE_RUN_MS = 30, WAVE_TAU_UP = 0.18, WAVE_TAU_DN = 0.30;
 const MOTIONS = new Set(['off', 'subtle', 'standard', 'ultra']);
 const PRESETS = new Set(['terracotta', 'porcelain', 'lilac_mint', 'deep_night']);
+
+// OAuth 3-stop smooth spatial noise LUTs (32 preformatted rgb strings per polarity; zero per-frame alloc)
+function mkDotLut(c0, c1, c2, h) {
+  const out = new Array(32);
+  for (let i = 0; i < 32; i += 1) {
+    const t = i / 31, a = t < h ? c0 : c1, b = t < h ? c1 : c2, f = t < h ? (t / h) : ((t - h) / (1 - h));
+    out[i] = `rgb(${Math.round(a[0] + (b[0] - a[0]) * f)},${Math.round(a[1] + (b[1] - a[1]) * f)},${Math.round(a[2] + (b[2] - a[2]) * f)})`;
+  }
+  return Object.freeze(out);
+}
+const DOT_LUT = Object.freeze({
+  light: mkDotLut([59, 116, 242], [234, 90, 90], [229, 181, 36], 0.56),
+  dark: mkDotLut([123, 146, 255], [59, 130, 250], [82, 183, 242], 0.54),
+});
+const smoothstep = (a, b, x) => { const u = (x - a) / (b - a); return u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u); };
+function hash2(ix, iy) {
+  let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) ^ 0x5bf03635;
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+function vNoise2(x, y) {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+  const a = hash2(ix, iy), b = hash2(ix + 1, iy), c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+function buildPoissonField(w, h) {
+  const pad = 18, minD = DOT_MIN_DIST, minD2 = minD * minD, x0 = -pad, y0 = -pad, sw = w + pad * 2, sh = h + pad * 2, cs = minD / Math.SQRT2;
+  const cols = Math.max(1, Math.ceil(sw / cs)), rows = Math.max(1, Math.ceil(sh / cs));
+  const grid = new Int32Array(cols * rows).fill(-1), xs = new Float32Array(DOT_MAX_PTS), ys = new Float32Array(DOT_MAX_PTS), active = new Int32Array(DOT_MAX_PTS);
+  let seed = 0x9e3779b9 ^ (Math.round(w) << 16) ^ Math.round(h), n = 0, actN = 0;
+  const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const addPt = (x, y) => {
+    const gx = Math.floor((x - x0) / cs), gy = Math.floor((y - y0) / cs);
+    if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) return false;
+    xs[n] = x; ys[n] = y; grid[gy * cols + gx] = n; active[actN++] = n; n += 1; return true;
+  };
+  addPt(w * 0.5, h * 0.5);
+  while (actN > 0 && n < DOT_MAX_PTS) {
+    const ai = (rnd() * actN) | 0, pi = active[ai], bx = xs[pi], by = ys[pi];
+    let ok = false;
+    for (let k = 0; k < 14; k += 1) {
+      const ang = rnd() * TWO_PI, rad = minD * (1 + rnd()), cx = bx + Math.cos(ang) * rad, cy = by + Math.sin(ang) * rad;
+      if (cx < x0 || cy < y0 || cx >= x0 + sw || cy >= y0 + sh) continue;
+      const gx = Math.floor((cx - x0) / cs), gy = Math.floor((cy - y0) / cs);
+      const r0 = gy > 1 ? gy - 2 : 0, r1 = gy + 2 < rows ? gy + 2 : rows - 1, c0 = gx > 1 ? gx - 2 : 0, c1 = gx + 2 < cols ? gx + 2 : cols - 1;
+      let hit = false;
+      for (let rr = r0; rr <= r1 && !hit; rr += 1) {
+        const ro = rr * cols;
+        for (let cc = c0; cc <= c1; cc += 1) {
+          const gi = grid[ro + cc];
+          if (gi >= 0) { const dx = xs[gi] - cx, dy = ys[gi] - cy; if (dx * dx + dy * dy < minD2) { hit = true; break; } }
+        }
+      }
+      if (!hit) { addPt(cx, cy); ok = true; break; }
+    }
+    if (!ok) active[ai] = active[--actN];
+  }
+  const px = xs.subarray(0, n), py = ys.subarray(0, n), pj = new Float32Array(n), pc = new Uint8Array(n);
+  const ps = new Float32Array(n), pox = new Float32Array(n), poy = new Float32Array(n), pvel = new Float32Array(n);
+  const pStamp = new Uint32Array(n), activeIdx = new Int32Array(n), nextActive = new Int32Array(n);
+  const bOff = 32, bCols = Math.max(1, Math.ceil((w + bOff * 2) / DOT_BUCKET_SZ)), bRows = Math.max(1, Math.ceil((h + bOff * 2) / DOT_BUCKET_SZ));
+  const bHead = new Int32Array(bCols * bRows).fill(-1), bNext = new Int32Array(n);
+  for (let i = 0; i < n; i += 1) {
+    pj[i] = rnd() * 2 - 1;
+    const nv = 0.72 * vNoise2(px[i] / 250, py[i] / 250) + 0.28 * vNoise2(px[i] / 115 + 17.3, py[i] / 115 + 31.7);
+    pc[i] = Math.round(smoothstep(0, 0.78, nv * nv) * 31);
+    const bc = Math.max(0, Math.min(bCols - 1, Math.floor((px[i] + bOff) / DOT_BUCKET_SZ)));
+    const br = Math.max(0, Math.min(bRows - 1, Math.floor((py[i] + bOff) / DOT_BUCKET_SZ)));
+    const bi = br * bCols + bc; bNext[i] = bHead[bi]; bHead[bi] = i;
+  }
+  return { n, px, py, pj, pc, ps, pox, poy, pvel, pStamp, activeIdx, nextActive, bOff, bCols, bRows, bHead, bNext };
+}
 
 // 4x2 Pixel Tonal seed palette: solid matte color-mix against --b-cv (dark terracotta #FF8D7E, deep_night #58C0F8).
 const WAVE_PALETTE = Object.freeze({
@@ -116,13 +190,17 @@ function create(ctx = {}) {
   const setT = (fn, ms) => (typeof rHost.setTimeout === 'function' ? rHost.setTimeout(fn, ms) : 0);
   const clrT = (id) => { if (id && typeof rHost.clearTimeout === 'function') rHost.clearTimeout(id); };
 
-  let dead = false, cvEl = null, vpEl = null, hostEl = null, dotsEl = null, glowEl = null, glowDotsEl = null, waveWrap = null, backPathEl = null, frontPathEl = null, cvPtrBound = false;
+  let dead = false, cvEl = null, vpEl = null, hostEl = null, dotsCanvas = null, dotCtx = null, waveWrap = null, backPathEl = null, frontPathEl = null, cvPtrBound = false;
   let motionLevel = 'ultra', preset = 'terracotta', polarity = 'light';
   let running = false, vtPaused = false, localBlur = false, browserHole = false, active = false, scrolling = false;
-  let glowRaf = 0, glowDelayTmr = 0, glowSleepTmr = 0, scrollTmr = 0, lastPaintAt = -GLOW_THROTTLE_MS, glowActive = false;
+  let dotRaf = 0, dotSleepTmr = 0, dotResumeTmr = 0, dotResizeTmr = 0, scrollTmr = 0;
+  let dotAwake = false, dotActive = false, dotTracking = false, dotPresence = 0, dotClock = 0, lastDotDraw = 0;
+  let targetX = 0, targetY = 0, ringX = 0, ringY = 0, pendX = -9999, pendY = -9999, pendDirty = false;
+  let dotW = 0, dotH = 0, dotDpr = 1, dotCw = 0, dotCh = 0, dotsDirty = false, dotField = null, activeCount = 0, frameGen = 0;
+  let lastDotsDrawn = 0, lastAttrDrawn = 0, lastAttrAt = 0, inDotStep = false;
   let waveRaf = 0, wavePaceTmr = 0, waveResumeTmr = 0, waveEnergy = 0, wavePhase = 0.65, lastWaveTick = 0, lastWaveDraw = 0, inWaveStep = false;
   const backYs = new Float64Array(WAVE_PTS), frontYs = new Float64Array(WAVE_PTS);
-  let pendX = -9999, pendY = -9999, cvRectCache = null, rectCacheAt = 0;
+  let cvRectCache = null, rectCacheAt = 0;
   let navEl = null, magActive = false, magRaf = 0, magTmr = 0, magY = 0, magX = 0, magItems = [], magYs = [], magCx = 0;
   const cleanups = [];
   const listen = (t, ev, fn, o) => { if (t?.addEventListener) { t.addEventListener(ev, fn, o); cleanups.push(() => { try { t.removeEventListener(ev, fn, o); } catch {} }); } };
@@ -181,7 +259,7 @@ function create(ctx = {}) {
         waveRaf = raf(stepWave);
       } else {
         clrT(wavePaceTmr);
-        wavePaceTmr = setT(() => { wavePaceTmr = 0; if (canRunWave() && !waveRaf) waveRaf = raf(stepWave); }, WAVE_IDLE_MS);
+        wavePaceTmr = setT(() => { wavePaceTmr = 0; syncWaveLoop(); }, WAVE_IDLE_MS);
       }
     } finally {
       inWaveStep = false;
@@ -222,69 +300,151 @@ function create(ctx = {}) {
     }
   }
 
-  function stopGlow(fade = true) {
-    if (glowRaf) { caf(glowRaf); glowRaf = 0; }
-    clrT(glowDelayTmr); glowDelayTmr = 0;
-    clrT(glowSleepTmr); glowSleepTmr = 0;
-    glowActive = false;
-    if (glowEl?.style && fade) glowEl.style.opacity = '0';
+  function setDotAttrs(act, drawn, force = false, now = 0) {
+    if (!dotsCanvas) return;
+    if (act !== dotActive || force) sa(dotsCanvas, 'data-dot-active', act ? '1' : '0');
+    if (force || act !== dotActive || (lastAttrDrawn === 0 && drawn > 0) || (now - lastAttrAt >= 280 && Math.abs(drawn - lastAttrDrawn) >= 4)) {
+      sa(dotsCanvas, 'data-dot-drawn', String(drawn)); lastAttrDrawn = drawn; lastAttrAt = now;
+    }
   }
-
-  function armGlowSleep() {
-    clrT(glowSleepTmr);
-    glowSleepTmr = setT(() => {
-      glowSleepTmr = 0;
-      if (!dead) stopGlow(true);
-    }, DOT_SLEEP_MS);
+  function clearDotCanvas() {
+    if (dotCtx && dotCw > 0 && dotCh > 0) { try { dotCtx.setTransform(1, 0, 0, 1, 0, 0); dotCtx.clearRect(0, 0, dotCw, dotCh); } catch {} }
   }
-
-  function flushGlow() {
-    glowRaf = 0;
-    if (dead || !active || !glowEl || tierOf() !== 'ultra' || blurred() || scrolling || doc?.hidden || vtPaused) return;
-    const now = nowMs();
-    const wait = GLOW_THROTTLE_MS - (now - lastPaintAt);
-    if (wait > 0) {
-      if (!glowDelayTmr) glowDelayTmr = setT(() => { glowDelayTmr = 0; if (!dead && !glowRaf && active) glowRaf = raf(flushGlow); }, Math.ceil(wait));
-      return;
+  function stopDots(clear = true) {
+    if (dotRaf) { caf(dotRaf); dotRaf = 0; }
+    clrT(dotSleepTmr); dotSleepTmr = 0; clrT(dotResumeTmr); dotResumeTmr = 0;
+    dotAwake = false; dotTracking = false; dotPresence = 0; lastDotDraw = 0; lastDotsDrawn = 0; pendDirty = false;
+    if (dotField && activeCount > 0) {
+      const { activeIdx, ps, pox, poy, pvel } = dotField;
+      for (let k = 0; k < activeCount; k += 1) { const i = activeIdx[k]; ps[i] = 0; pox[i] = 0; poy[i] = 0; pvel[i] = 0; }
+      activeCount = 0;
     }
-    lastPaintAt = now;
-    if (!cvRectCache || now - rectCacheAt > 1200) {
-      cvRectCache = cvEl?.getBoundingClientRect?.() || null;
-      rectCacheAt = now;
+    if (clear) clearDotCanvas();
+    const wasAct = dotActive; dotActive = false;
+    if (wasAct || clear) setDotAttrs(false, 0, true, 0);
+  }
+  function armDotSleep() {
+    clrT(dotSleepTmr);
+    dotSleepTmr = setT(() => { dotSleepTmr = 0; if (!dead) dotAwake = false; }, DOT_SLEEP_MS);
+  }
+  function ensureDotField(w, h) {
+    if (!dotsCanvas || w <= 0 || h <= 0) return false;
+    if (!dotCtx) dotCtx = dotsCanvas.getContext?.('2d') || null;
+    if (!dotCtx) return false;
+    const dpr = Math.min(Number(rHost.devicePixelRatio) || 1, 1.5);
+    const cw = Math.max(1, Math.round(w * dpr)), ch = Math.max(1, Math.round(h * dpr));
+    if (cw !== dotCw || ch !== dotCh) { dotsCanvas.width = cw; dotsCanvas.height = ch; dotCw = cw; dotCh = ch; dotDpr = dpr; }
+    if (!dotField || dotsDirty || Math.abs(w - dotW) >= 8 || Math.abs(h - dotH) >= 8) {
+      dotW = w; dotH = h; dotsDirty = false; dotField = buildPoissonField(w, h); activeCount = 0; frameGen = 0;
     }
-    if (!cvRectCache || cvRectCache.width <= 0) return;
-    const gx = Math.round(pendX - cvRectCache.left - GLOW_HALF);
-    const gy = Math.round(pendY - cvRectCache.top - GLOW_HALF);
-    const ox = -(((gx % DOT_PITCH) + DOT_PITCH) % DOT_PITCH) || 0;
-    const oy = -(((gy % DOT_PITCH) + DOT_PITCH) % DOT_PITCH) || 0;
-    if (glowEl.style) {
-      glowEl.style.transform = `translate3d(${gx}px,${gy}px,0)`;
-      if (glowEl.style.opacity !== '1') glowEl.style.opacity = '1';
-    }
-    if (glowDotsEl?.style) {
-      glowDotsEl.style.transform = `translate3d(${ox}px,${oy}px,0)`;
-    }
-    glowActive = true;
-    armGlowSleep();
+    return true;
+  }
+  const canRunDots = () => !dead && active && Boolean(dotsCanvas) && tierOf() === 'ultra' && !blurred() && !scrolling && !doc?.hidden && !vtPaused;
+  function stepDots(ts) {
+    if (inDotStep) return;
+    inDotStep = true; dotRaf = 0;
+    try {
+      if (!canRunDots()) { stopDots(true); return; }
+      if (isBusGuarded()) {
+        lastDotDraw = 0;
+        if ((dotAwake || dotActive) && !dotResumeTmr) dotResumeTmr = setT(() => { dotResumeTmr = 0; if (canRunDots() && (dotAwake || dotActive) && !dotRaf) dotRaf = raf(stepDots); }, 180);
+        return;
+      }
+      const now = typeof ts === 'number' && ts > 0 ? ts : nowMs();
+      if (!cvRectCache || dotsDirty || now - rectCacheAt > 1200) { cvRectCache = cvEl?.getBoundingClientRect?.() || null; rectCacheAt = now; }
+      if (!cvRectCache || cvRectCache.width <= 0 || cvRectCache.height <= 0) return;
+      if (pendDirty) { targetX = pendX - cvRectCache.left; targetY = pendY - cvRectCache.top; pendDirty = false; }
+      if (!ensureDotField(cvRectCache.width, cvRectCache.height)) return;
+      if (lastDotDraw > 0 && now - lastDotDraw < DOT_FPS_MS) { dotRaf = raf(stepDots); return; }
+      const dt = lastDotDraw > 0 ? Math.min(0.06, Math.max(0.008, (now - lastDotDraw) / 1000)) : 0.033;
+      lastDotDraw = now;
+      if (!dotTracking) { ringX = targetX; ringY = targetY; dotTracking = true; if (dotAwake && dotPresence < 0.35) dotPresence = 0.35; }
+      if (dotAwake) { dotPresence += (1 - dotPresence) * (1 - Math.exp(-dt / 0.12)); if (dotPresence > 0.992) dotPresence = 1; }
+      else { dotPresence += (0 - dotPresence) * (1 - Math.exp(-dt / 0.19)); if (dotPresence < 0.005) dotPresence = 0; }
+      const rLag = 1 - Math.pow(1 - 0.11, dt * 30), sLerp = 1 - Math.pow(1 - 0.22, dt * 30), oLerp = 1 - Math.pow(1 - 0.18, dt * 30);
+      const decayS = Math.pow(0.78, dt * 30), decayO = Math.pow(0.82, dt * 30);
+      ringX += (targetX - ringX) * rLag; ringY += (targetY - ringY) * rLag; dotClock += dt;
+      const ringR = DOT_RING_BASE + Math.sin(dotClock * 1.35) * 11 + Math.cos(dotClock * 2.65) * 5;
+      const f = dotField, { px, py, pj, pc, ps, pox, poy, pvel, pStamp, bOff, bCols, bRows, bHead, bNext } = f;
+      const prevAct = f.activeIdx, nextAct = f.nextActive;
+      let nextN = 0, maxAct = 0;
+      frameGen = (frameGen + 1) >>> 0;
+      if (frameGen === 0) { pStamp.fill(0); frameGen = 1; }
+      const qR = ringR + DOT_W2 + 40, qR2 = qR * qR;
+      const c0 = Math.max(0, Math.floor((ringX - qR + bOff) / DOT_BUCKET_SZ)), c1 = Math.min(bCols - 1, Math.floor((ringX + qR + bOff) / DOT_BUCKET_SZ));
+      const r0 = Math.max(0, Math.floor((ringY - qR + bOff) / DOT_BUCKET_SZ)), r1 = Math.min(bRows - 1, Math.floor((ringY + qR + bOff) / DOT_BUCKET_SZ));
+      const keepOrZero = (i, ns, nox, noy) => {
+        const ax = nox < 0 ? -nox : nox, ay = noy < 0 ? -noy : noy;
+        if (ns > 0.005 || ax > 0.08 || ay > 0.08) {
+          nextAct[nextN++] = i;
+          const m = Math.max(ns, ax * 0.04, ay * 0.04);
+          if (m > maxAct) maxAct = m;
+        } else { ps[i] = 0; pox[i] = 0; poy[i] = 0; pvel[i] = 0; }
+      };
+      for (let br = r0; br <= r1; br += 1) {
+        const ro = br * bCols;
+        for (let bc = c0; bc <= c1; bc += 1) {
+          for (let i = bHead[ro + bc]; i >= 0; i = bNext[i]) {
+            const dx = px[i] - ringX, dy = py[i] - ringY, d2 = dx * dx + dy * dy;
+            if (d2 > qR2) continue;
+            pStamp[i] = frameGen;
+            const dist = Math.sqrt(d2), dist1 = dist + Math.sin(px[i] * 0.017 + dotClock * 0.7) * Math.cos(py[i] * 0.019 - dotClock * 0.55) * 9;
+            const t1 = smoothstep(ringR - DOT_W1 * 2, ringR, dist) - smoothstep(ringR, ringR + DOT_W1, dist1);
+            const t2 = smoothstep(ringR - DOT_W2, ringR, dist) - smoothstep(ringR, ringR + DOT_W2, dist1);
+            const t3 = (1 - smoothstep(ringR - 20, ringR + 40, dist)) * smoothstep(26, 62, dist) * (0.34 + 0.36 * (0.5 + 0.5 * Math.sin(px[i] * 0.065 + py[i] * 0.053 + dotClock * 0.85)));
+            const rawT = t1 * t1 * 0.95 + t2 * t2 * t2 * 1.4 + t3 * 0.32;
+            const ns = ps[i] + ((rawT > 1.15 ? 1.15 : rawT < 0 ? 0 : rawT) * dotPresence - ps[i]) * sLerp;
+            ps[i] = ns; pvel[i] = pvel[i] * 0.5 + ns * 0.25;
+            const push = dist > 1 && t2 > 0 ? Math.pow(t2, 0.78) * DOT_PUSH_MAX * dotPresence : 0, invD = dist > 1 ? 1 / dist : 0;
+            const nox = pox[i] + (dx * invD * push - pox[i]) * oLerp, noy = poy[i] + (dy * invD * push - poy[i]) * oLerp;
+            pox[i] = nox; poy[i] = noy;
+            keepOrZero(i, ns, nox, noy);
+          }
+        }
+      }
+      for (let k = 0; k < activeCount; k += 1) {
+        const i = prevAct[k];
+        if (pStamp[i] === frameGen) continue;
+        const ns = ps[i] * decayS, nox = pox[i] * decayO, noy = poy[i] * decayO;
+        ps[i] = ns; pox[i] = nox; poy[i] = noy; pvel[i] *= 0.72;
+        keepOrZero(i, ns, nox, noy);
+      }
+      f.activeIdx = nextAct; f.nextActive = prevAct; activeCount = nextN;
+      if (!dotAwake && dotPresence <= 0.004 && maxAct <= 0.005) {
+        clearDotCanvas(); activeCount = 0; dotTracking = false; lastDotDraw = 0; lastDotsDrawn = 0;
+        setDotAttrs(false, 0, true, now); dotActive = false; return;
+      }
+      const ctx2 = dotCtx, lut = polarity === 'dark' ? DOT_LUT.dark : DOT_LUT.light, maxA = polarity === 'dark' ? 0.80 : 0.76;
+      ctx2.setTransform(dotDpr, 0, 0, dotDpr, 0, 0); ctx2.clearRect(0, 0, dotW, dotH); ctx2.lineCap = 'round';
+      let drawn = 0;
+      for (let k = 0; k < nextN; k += 1) {
+        const i = nextAct[k], sc = ps[i];
+        if (sc < 0.06) continue;
+        const sn = sc > 1.08 ? 1 : sc / 1.08, len = 1.4 + 3.9 * sn, thick = 1.2 + 0.68 * sn;
+        const half = (len > thick + 0.1 ? len - thick : 0.1) * 0.5, fx = px[i] + pox[i], fy = py[i] + poy[i];
+        const ang = Math.atan2(fy - ringY, fx - ringX) + pj[i] * 0.28, ca = Math.cos(ang) * half, sa2 = Math.sin(ang) * half;
+        const vis = sc > 0.93 ? 1 : (sc - 0.05) / 0.88, vBoost = 0.76 + 0.24 * (pvel[i] * 2.2 > 1 ? 1 : pvel[i] * 2.2);
+        const alpha = vis * vBoost * maxA;
+        if (alpha <= 0.01) continue;
+        ctx2.globalAlpha = alpha > maxA ? maxA : alpha; ctx2.strokeStyle = lut[pc[i]]; ctx2.lineWidth = thick;
+        ctx2.beginPath(); ctx2.moveTo(fx - ca, fy - sa2); ctx2.lineTo(fx + ca, fy + sa2); ctx2.stroke();
+        drawn += 1;
+      }
+      ctx2.globalAlpha = 1; lastDotsDrawn = drawn; setDotAttrs(true, drawn, false, now); dotActive = true;
+      dotRaf = raf(stepDots);
+    } finally { inDotStep = false; }
   }
 
   const onCvMove = (ev) => {
-    if (dead || !active || !glowEl || tierOf() !== 'ultra' || blurred() || scrolling || vtPaused) return;
-    pendX = ev.clientX;
-    pendY = ev.clientY;
-    if (!glowRaf) glowRaf = raf(flushGlow);
+    if (dead || !active || !dotsCanvas || tierOf() !== 'ultra' || blurred() || scrolling || vtPaused) return;
+    pendX = ev.clientX; pendY = ev.clientY; pendDirty = true; dotAwake = true; armDotSleep();
+    if (!dotRaf) dotRaf = raf(stepDots);
   };
-  const onCvLeave = () => {
-    if (glowActive) armGlowSleep();
-    else stopGlow(true);
-  };
+  const onCvLeave = () => { clrT(dotSleepTmr); dotSleepTmr = 0; dotAwake = false; };
   const onVpScroll = () => {
     if (dead || !active) return;
-    scrolling = true;
-    if (glowActive) stopGlow(true);
-    stopWave();
-    clrT(scrollTmr);
-    scrollTmr = setT(() => { scrollTmr = 0; scrolling = false; cvRectCache = null; syncWaveLoop(); }, 160);
+    scrolling = true; if (dotActive || dotRaf || dotAwake) stopDots(true); stopWave();
+    clrT(scrollTmr); scrollTmr = setT(() => { scrollTmr = 0; scrolling = false; cvRectCache = null; syncWaveLoop(); }, 160);
   };
 
   const navItems = (el) => { if (!el) return []; const a = qsa(el, '[data-testid="conversation-navigator-turn"],[data-testid="conversation-navigator-group"]'); if (a.length) return Array.from(a); const b = qsa(el, 'button,a,[role="button"]'); return b.length ? Array.from(b) : Array.from(qsa(el, 'li')); };
@@ -355,7 +515,7 @@ function create(ctx = {}) {
         cvPtrBound = false;
       }
       if (vpEl) { try { vpEl.removeEventListener('scroll', onVpScroll); } catch {} vpEl = null; }
-      stopGlow(true);
+      stopDots(true);
     }
   }
   function bindCv(cv) {
@@ -364,16 +524,18 @@ function create(ctx = {}) {
     syncCvListeners();
   }
   function park() {
-    stopGlow(true);
+    stopDots(true);
     stopWave();
     clrT(scrollTmr); scrollTmr = 0; scrolling = false;
+    clrT(dotResizeTmr); dotResizeTmr = 0;
     unbindCv();
     if (hostEl) { if (hostEl.style) hostEl.style.display = 'none'; try { hostEl.remove(); } catch {} }
     active = false;
   }
   function unmount() {
     park();
-    hostEl = null; dotsEl = null; glowEl = null; glowDotsEl = null; waveWrap = null; backPathEl = null; frontPathEl = null;
+    hostEl = null; dotsCanvas = null; dotCtx = null; dotField = null; dotW = 0; dotH = 0; dotCw = 0; dotCh = 0;
+    waveWrap = null; backPathEl = null; frontPathEl = null;
   }
   function ensureHost() {
     const cv = qs(doc, '[data-testid="conversation-view"]');
@@ -387,17 +549,11 @@ function create(ctx = {}) {
       hostEl.className = 'ag-br-ambient-host';
       sa(hostEl, 'data-ag-prism-theme-pack-owned', '1');
       sa(hostEl, 'aria-hidden', 'true');
-      dotsEl = doc.createElement('div');
-      dotsEl.className = 'ag-br-ambient-dots-layer';
-      sa(dotsEl, 'aria-hidden', 'true');
-      glowEl = doc.createElement('div');
-      glowEl.className = 'ag-br-ambient-glow-layer';
-      sa(glowEl, 'aria-hidden', 'true');
-      if (glowEl.style) glowEl.style.opacity = '0';
-      glowDotsEl = doc.createElement('div');
-      glowDotsEl.className = 'ag-br-ambient-glow-dots';
-      sa(glowDotsEl, 'aria-hidden', 'true');
-      glowEl.appendChild(glowDotsEl);
+      dotsCanvas = doc.createElement('canvas');
+      dotsCanvas.className = 'ag-br-ambient-dots-canvas';
+      sa(dotsCanvas, 'aria-hidden', 'true');
+      sa(dotsCanvas, 'data-dot-active', '0');
+      sa(dotsCanvas, 'data-dot-drawn', '0');
       waveWrap = doc.createElement('div');
       waveWrap.className = 'ag-br-ambient-wave-stage';
       sa(waveWrap, 'aria-hidden', 'true');
@@ -407,8 +563,7 @@ function create(ctx = {}) {
       const front = mkSvgWave(doc, 'ag-br-ambient-wave is-front', initFront);
       if (back) { backPathEl = back.path; waveWrap.appendChild(back.svg); }
       if (front) { frontPathEl = front.path; waveWrap.appendChild(front.svg); }
-      hostEl.appendChild(dotsEl);
-      hostEl.appendChild(glowEl);
+      hostEl.appendChild(dotsCanvas);
       hostEl.appendChild(waveWrap);
     }
     if (hostEl.style) hostEl.style.display = '';
@@ -427,10 +582,10 @@ function create(ctx = {}) {
     applyPalette();
     syncCvListeners();
     if (doc.hidden || vtPaused || blurred() || tierOf() !== 'ultra') {
-      stopGlow(true);
+      stopDots(true);
     }
     active = !doc.hidden && !vtPaused;
-    if (!active) stopGlow(true);
+    if (!active) stopDots(true);
     syncWaveLoop();
   }
 
@@ -461,13 +616,18 @@ function create(ctx = {}) {
       tier: tierOf(),
       engine: 'svg-css-gpu',
       fluidEngine: 'svg-css-gpu',
-      ambientCanvasCount: 0,
+      dotEngine: '2d-capsule-field',
+      ambientCanvasCount: dotsCanvas && dotsCanvas.isConnected !== false ? 1 : 0,
       webgl2CanvasCount: 0,
       preset,
       polarity,
       motionLevel,
-      glowActive,
-      glowRafActive: Boolean(glowRaf),
+      dotsActive: dotActive,
+      glowActive: dotActive,
+      dotsRafActive: Boolean(dotRaf),
+      glowRafActive: Boolean(dotRaf),
+      dotsDrawn: lastDotsDrawn,
+      dotsCount: dotField ? dotField.n : 0,
       waveRafActive: Boolean(waveRaf || wavePaceTmr),
       waveEnergy: Number(waveEnergy.toFixed(3)),
       magActive,
@@ -477,13 +637,17 @@ function create(ctx = {}) {
     };
   }
 
-  listen(doc, 'visibilitychange', () => { if (doc.hidden) { stopGlow(true); stopWave(); } reconcile(); });
-  listen(rHost, 'blur', () => { localBlur = true; stopGlow(true); stopWave(); });
+  listen(doc, 'visibilitychange', () => { if (doc.hidden) { stopDots(true); stopWave(); } reconcile(); });
+  listen(rHost, 'blur', () => { localBlur = true; stopDots(true); stopWave(); });
   listen(rHost, 'focus', () => { localBlur = false; reconcile(); });
-  listen(rHost, 'resize', () => { cvRectCache = null; }, { passive: true });
-  listen(rHost, 'ag-br:vt-pause', () => { vtPaused = true; stopGlow(true); stopWave(); });
+  listen(rHost, 'resize', () => {
+    cvRectCache = null;
+    clrT(dotResizeTmr);
+    dotResizeTmr = setT(() => { dotResizeTmr = 0; dotsDirty = true; }, 180);
+  }, { passive: true });
+  listen(rHost, 'ag-br:vt-pause', () => { vtPaused = true; stopDots(true); stopWave(); });
   listen(rHost, 'ag-br:vt-resume', () => { vtPaused = false; reconcile(); });
-  listen(rHost, 'ag-br:drag-start', () => { scrolling = true; stopGlow(true); stopWave(); });
+  listen(rHost, 'ag-br:drag-start', () => { scrolling = true; stopDots(true); stopWave(); });
   listen(rHost, 'ag-br:drag-end', () => { scrolling = false; cvRectCache = null; syncWaveLoop(); });
   listen(rHost, 'ag-br:motion-change', (ev) => {
     const ml = ev?.detail?.motionLevel;
