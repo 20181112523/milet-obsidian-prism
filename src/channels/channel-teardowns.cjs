@@ -6,14 +6,10 @@ const {
   CUSTOM_ASSETS_REMOVE_EXPRESSION,
 } = require('./builders-ch18-ch19.cjs');
 const {
-  PROMPT_ENHANCER_REMOVE_EXPRESSION: RAW_PROMPT_ENHANCER_REMOVE_EXPRESSION,
+  PROMPT_ENHANCER_REMOVE_EXPRESSION,
   CONTEXT_GUARD_REMOVE_EXPRESSION,
 } = require('./builders-ch23-ch24.cjs');
 const { COMPOSER_DRAFTS_REMOVE_EXPRESSION } = require('./builders-ch25.cjs');
-const PROMPT_ENHANCER_REMOVE_EXPRESSION = RAW_PROMPT_ENHANCER_REMOVE_EXPRESSION.replace(
-  "document.querySelectorAll?.('[data-testid^=\"prism-prompt-enhancer-\"],[data-ag-prism-pe-owned=\"1\"]')?.forEach?.((n) => n.remove?.());",
-  "document.querySelectorAll?.('[data-ag-prism-pe-owned=\"1\"],[data-testid^=\"prism-prompt-enhancer-\"]')?.forEach?.((n) => { if (n?.getAttribute?.('data-ag-prism-pe-owned') === '1' || String(n?.getAttribute?.('data-testid') || '').startsWith('prism-prompt-enhancer-')) n.remove?.(); });"
-);
 const { MASCOT_BOND_REMOVE_EXPRESSION } = require('./builders-mascot-bond.cjs');
 const {
   buildExternalPulseShadowCleanupSnippet,

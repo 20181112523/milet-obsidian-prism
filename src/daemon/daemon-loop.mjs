@@ -229,7 +229,10 @@ export class DaemonLoop {
     const delayMs = this._computeNextPollDelayMs();
     this.timer = setTimeout(async () => {
       if (!this.running) return;
-      try { await this._tick(); } catch {}
+      try { await this._tick(); } catch (err) {
+        this._tickErrors = (this._tickErrors || 0) + 1;
+        if (this._tickErrors === 1 || this._tickErrors % 20 === 0) this.log(`[!] tick failed (#${this._tickErrors}): ${this.redact(err?.message || err)}`);
+      }
       if (this.running) this._scheduleNextPollTimer();
     }, delayMs);
   }

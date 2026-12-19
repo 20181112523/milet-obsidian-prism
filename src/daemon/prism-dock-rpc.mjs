@@ -7,12 +7,12 @@ import { ALLOWED_DOCK_MODULES, PROTECTED_CORE_MODULES, clearStaleDlcLifecycleMem
 import { createDlcManagerService } from './dlc-manager-service.mjs';
 import { createWeBridgeService } from './wallpaper-we-bridge.mjs';
 import { executeSceneDlcInstall, executeSceneDlcUninstall, resolveDlcContextOptions } from './wallpaper-runtime-lifecycle.mjs';
-import { annotateDlcState, handleDockActions, refreshLegacyLlmState, withDockHumanError } from './prism-dock-actions.mjs';
+import { annotateDlcState, handleDockActions, withDockHumanError } from './prism-dock-actions.mjs';
 import { handleCustomCssSettingAction } from './custom-css-loader.mjs';
-import { saveNetworkProxySync } from './network-proxy-store.mjs';
+import { CHANNEL_STATIC_SPECS, MODULE_OVERHEAD_DEFINITIONS, resolveDockBaseDir, refreshLlmCacheFromLegacy, REFRESH_DOCK_AI, buildRefreshLegacyAiExpr } from './prism-dock-legacy-sync.mjs';
+export { refreshLlmCacheFromLegacy, REFRESH_DOCK_AI };
 const require = createRequire(import.meta.url);
 const { DEFAULT_CONFIG } = require('../config/schema.cjs');
-const { CHANNEL_STATIC_SPECS } = require('../channels/registry.cjs');
 const { HOST_SETTINGS_BRIDGE_SPEC, buildLiveBridgeProbeExpression, buildOpenAppearanceSettingsExpression } = require('../compat/host-settings-bridge.cjs');
 const { buildMascotStageBundleExpression, buildWePropsBundleExpression, buildWpGalleryBundleExpression, buildThemeGalleryBundleExpression } = require('../channels/builders-prism-dock.cjs');
 const { extractDockI18nDict } = require('../channels/builders-prism-dock-i18n.cjs');
@@ -20,66 +20,10 @@ const REPO_ROOT_DIR = path.resolve(import.meta.dirname, '..', '..');
 const DOCK_RPC_DLC_CACHE = new WeakMap();
 const DOCK_RPC_WE_BRIDGE_CACHE = new WeakMap();
 
-const CHANNEL_MODULE_OVERRIDES = Object.freeze({
-  homeStudio: 'appearance', periodicPicker: 'appearance', customAssets: 'appearance', visualAccents: 'appearance',
-  settings: 'system', hostI18n: 'system', swarmI18n: 'system', prismDock: 'system',
-  wallpaper: 'wallpaper',
-  mascot: 'mascot', mascotBond: 'mascot',
-  thought: 'ai', suggester: 'ai', promptEnhancer: 'ai',
-});
-const CHANNEL_IDS_BY_MODULE = Object.freeze(
-  Object.fromEntries(
-    ['appearance', 'workspace', 'system', 'wallpaper', 'mascot', 'ai'].map((modId) => [
-      modId,
-      Object.freeze(CHANNEL_STATIC_SPECS.filter((s) => (CHANNEL_MODULE_OVERRIDES[s.id] || 'workspace') === modId).map((s) => s.id)),
-    ])
-  )
-);
-const MODULE_OVERHEAD_DEFINITIONS = Object.freeze([
-  Object.freeze({ id: 'appearance', tier: 'core', removable: false, channelIds: CHANNEL_IDS_BY_MODULE.appearance, hostDependencies: Object.freeze(['document.documentElement[data-theme]', '.agy-home', '[data-testid="model-selector-trigger"]']) }),
-  Object.freeze({ id: 'workspace', tier: 'core', removable: false, channelIds: CHANNEL_IDS_BY_MODULE.workspace, hostDependencies: Object.freeze(['.agy-shell', '[data-testid="conversation-view"]', '[data-testid="agent-input-box"]']) }),
-  Object.freeze({ id: 'system', tier: 'core', removable: false, channelIds: CHANNEL_IDS_BY_MODULE.system, hostDependencies: Object.freeze(['[role="dialog"]', 'config.json', 'backups/snapshots/']) }),
-  Object.freeze({ id: 'wallpaper', tier: 'optional', removable: true, channelIds: CHANNEL_IDS_BY_MODULE.wallpaper, hostDependencies: Object.freeze(['__agPrismWallpaperCall', 'obsidian-prism-wallpaper.json', 'wallpapers/']) }),
-  Object.freeze({ id: 'mascot', tier: 'optional', removable: true, channelIds: CHANNEL_IDS_BY_MODULE.mascot, hostDependencies: Object.freeze(['[data-testid="agent-input-box"]', 'dual-mascot-rig']) }),
-  Object.freeze({ id: 'ai', tier: 'optional', removable: true, channelIds: CHANNEL_IDS_BY_MODULE.ai, hostDependencies: Object.freeze(['__agPrismThoughtCall', '__agPrismSuggestCall', 'llm-profiles.json']) }),
-]);
-
 const isPlainObject = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
-function resolveBaseDir(ctx) {
-  if (typeof ctx.baseDir === 'string' && ctx.baseDir.trim()) return path.resolve(ctx.baseDir.trim());
-  const orchRoot = ctx.rpc?.channelOrchestrator?._rootDir;
-  if (typeof orchRoot === 'string' && orchRoot.trim()) return path.resolve(orchRoot.trim());
-  const cdp = ctx.cdp || ctx.rpc?.getCdp?.();
-  if (typeof cdp?.CONFIG_PATH === 'string' && cdp.CONFIG_PATH.trim()) return path.dirname(path.resolve(cdp.CONFIG_PATH));
-  return process.cwd();
-}
+const resolveBaseDir = resolveDockBaseDir;
 function resolveConfigDir(ctx, baseDir) {
   return typeof ctx.configDir === 'string' && ctx.configDir.trim() ? path.resolve(ctx.configDir.trim()) : baseDir;
-}
-
-export function refreshLlmCacheFromLegacy(rpc, thoughtMode, proxyInput = null, thoughtConfigFile = '') {
-  if (proxyInput && (proxyInput.proxyMode !== undefined || proxyInput.customProxyUrl !== undefined)) {
-    try { saveNetworkProxySync({ ...(proxyInput.proxyMode !== undefined && { proxyMode: proxyInput.proxyMode }), ...(proxyInput.customProxyUrl !== undefined && { customProxyUrl: proxyInput.customProxyUrl }) }, { thoughtConfigFile }); } catch {}
-  }
-  if (!rpc?.channelOrchestrator?._rootDir) return;
-  const ctx = { rpc };
-  try { refreshLegacyLlmState(ctx, resolveBaseDir(ctx), thoughtMode); } catch {}
-}
-
-export const REFRESH_DOCK_AI = "if (window.__agPrismDock?.getState?.()?.activeTab === 'ai') window.__agPrismDock.sync();";
-function buildRefreshLegacyAiExpr(clearThoughtCache = false) {
-  const clearStmt = clearThoughtCache
-    ? "  try { window.__agPrismThought?.clearLocalCache?.(); } catch {}\n  try { localStorage?.removeItem?.('ag_prism_thought_zh_cache_v1'); } catch {}\n"
-    : '';
-  return `(() => {
-  try { window.__agPrismSuggesterSettingsUi?.reloadProfiles?.(); } catch {}
-  try { window.__agPrismSuggester?.sync?.(); } catch {}
-  try { window.__agPrismPromptEnhancer?.sync?.(); } catch {}
-${clearStmt}  try { window.__agPrismThought?.reloadConfig?.(); } catch {}
-  try { window.__agPrismThought?.getConfig?.()?.catch?.(() => {}); } catch {}
-  try { window.__agPrismThought?.scan?.(); } catch {}
-  try { (document.getElementById('ag-cs-settings-sec') || document.getElementById('ag-prism-settings-sec'))?.__prismThoughtUiHandle?.reloadConfig?.(); } catch {}
-})()`;
 }
 const REFRESH_LEGACY_AI = buildRefreshLegacyAiExpr(false);
 const LLM_SETTINGS_MUTATIONS = new Set(['llm-save-profile', 'llm-save-bindings', 'llm-validate-and-save',

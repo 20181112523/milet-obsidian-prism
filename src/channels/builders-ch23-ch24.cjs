@@ -50,7 +50,7 @@ const PROMPT_ENHANCER_CLEANUP_SNIPPET = `
       try { ((typeof window !== 'undefined' && window.__agPrismPromptEnhancerBridge) || globalThis.__agPrismPromptEnhancerBridge)?.dispose?.(); } catch {}
       try { document.getElementById?.('ag-prism-prompt-enhancer-css')?.remove?.(); } catch {}
       try { document.documentElement?.removeAttribute?.('data-ag-prism-prompt-enhancer'); } catch {}
-      try { document.querySelectorAll?.('[data-testid^="prism-prompt-enhancer-"],[data-ag-prism-pe-owned="1"]')?.forEach?.((n) => n.remove?.()); } catch {}
+      try { document.querySelectorAll?.('[data-ag-prism-pe-owned="1"],[data-testid^="prism-prompt-enhancer-"]')?.forEach?.((n) => { if (n?.getAttribute?.('data-ag-prism-pe-owned') === '1' || String(n?.getAttribute?.('data-testid') || '').startsWith('prism-prompt-enhancer-')) n.remove?.(); }); } catch {}
       if (clearUndo) {
         try {
           const ss = (typeof window !== 'undefined' && window.sessionStorage) || (typeof sessionStorage !== 'undefined' ? sessionStorage : null);
