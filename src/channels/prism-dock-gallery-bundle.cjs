@@ -19,8 +19,8 @@ function buildThemeGalleryBundleExpression(opts, buildAuxDockBundle) {
     readyProp: 'hasThemeGallery',
     errReason: 'theme_gallery_bundle_error',
     files: [
-      { rel: 'vendor/prism-dock/dock-theme-covers.js', optional: true },
       { rel: 'vendor/prism-dock/dock-theme-readme.js', optional: true },
+      { rel: 'vendor/prism-dock/dock-theme-covers.js', optional: true },
       { rel: 'vendor/prism-dock/dock-theme-gallery.js' },
     ],
   }, opts);
