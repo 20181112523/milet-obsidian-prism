@@ -1125,14 +1125,15 @@ test('Ambient stage pairs OAuth-style on-demand 2D capsule field with 100% opaqu
   assert.match(livCss, /\.ag-br-ambient-wave\{[^}]*width:100%;height:100%[^}]*opacity:1/, 'wave SVG must be full-width in-place and opacity:1');
 
   const listeners = new Map();
-  let strokes = 0, cleared = 0;
+  let strokes = 0, fills = 0, arcs = 0, cleared = 0;
   const fakeCtx = {
     setTransform() {}, clearRect() { cleared += 1; }, beginPath() {}, moveTo() {}, lineTo() {},
-    stroke() { strokes += 1; }, lineCap: '', lineWidth: 0, strokeStyle: '',
+    arc() { arcs += 1; }, fill() { fills += 1; }, fillRect() { fills += 1; },
+    stroke() { strokes += 1; }, lineCap: '', lineWidth: 0, strokeStyle: '', fillStyle: '',
   };
   const mkEl = (tag) => {
     const el = {
-      tagName: tag.toUpperCase(), isConnected: true, className: '', children: [], parentNode: null, width: 0, height: 0,
+      tagName: tag.toUpperCase(), isConnected: true, className: '', children: [], parentNode: null, width: 0, height: 0, scrollTop: 0,
       attrs: new Map(), style: { setProperty(k, v) { this[k] = v; }, removeProperty(k) { delete this[k]; } },
       setAttribute(k, v) { this.attrs.set(k, String(v)); if (k === 'class') this.className = String(v); },
       getAttribute(k) { return this.attrs.get(k) ?? null; },
@@ -1141,19 +1142,20 @@ test('Ambient stage pairs OAuth-style on-demand 2D capsule field with 100% opaqu
       insertBefore(c, ref) { c.parentNode = this; const i = this.children.indexOf(ref); if (i < 0) this.children.push(c); else this.children.splice(i, 0, c); return c; },
       remove() { if (this.parentNode) { const i = this.parentNode.children.indexOf(this); if (i >= 0) this.parentNode.children.splice(i, 1); this.parentNode = null; } },
       addEventListener(ev, fn) { listeners.set(ev, fn); }, removeEventListener(ev) { listeners.delete(ev); },
-      querySelector: () => null, querySelectorAll: () => [],
+      querySelector(s) { return s.includes('autoscroll-viewport') ? vp : null; }, querySelectorAll: () => [],
       getContext: (kind) => (kind === '2d' ? fakeCtx : null),
       getBoundingClientRect: () => ({ left: 100, top: 40, width: 900, height: 700 }),
     };
     Object.defineProperty(el, 'firstChild', { get() { return this.children[0] || null; } });
     return el;
   };
-  const html = mkEl('html'), body = mkEl('body'), cv = mkEl('div');
+  const html = mkEl('html'), body = mkEl('body'), cv = mkEl('div'), vp = mkEl('div');
+  cv.appendChild(vp);
   body.appendChild(cv);
   const doc = {
     documentElement: html, body, hidden: false,
     createElement: mkEl, createElementNS: (_ns, t) => mkEl(t),
-    querySelector: (s) => (s.includes('conversation-view') ? cv : null),
+    querySelector: (s) => (s.includes('autoscroll-viewport') ? vp : (s.includes('conversation-view') ? cv : null)),
     querySelectorAll: () => [], addEventListener() {}, removeEventListener() {},
   };
   let now = 1000, rafSeq = 1, tmrSeq = 1, busGuarded = false;
@@ -1188,7 +1190,6 @@ test('Ambient stage pairs OAuth-style on-demand 2D capsule field with 100% opaqu
   assert.equal(stg.getState().ambientCanvasCount, 1);
   assert.equal(stg.getState().webgl2CanvasCount, 0);
   assert.equal(stg.getState().dotEngine, '2d-capsule-field');
-  assert.equal(stg.getState().dotsRafActive, false, 'cold boot must keep dotRaf parked (0fps)');
   assert.equal(waveStage.children.length, 2, 'must mount back and front Pixel hill SVGs');
   const backSvg = waveStage.children[0], frontSvg = waveStage.children[1];
   assert.equal(backSvg.getAttribute('viewBox'), '0 0 1200 104');
@@ -1208,19 +1209,45 @@ test('Ambient stage pairs OAuth-style on-demand 2D capsule field with 100% opaqu
   const idleY = avgY(backPath.getAttribute('d'));
   assert.ok(idleY >= 56 && idleY <= 74, `idle back Pixel hill must stay low-lying (~38px from bottom of 104), got avgY=${idleY}`);
 
-  // Pointer wake draws OAuth capsules; 1200ms idle sleeps cleanly to 0fps & clears canvas
+  // Flush initial far-field static draw (must paint batched far dots and immediately park at 0fps)
+  const ambSrc = readFileSync(new URL('../vendor/borealis/borealis-ambient-stage.js', import.meta.url), 'utf8');
+  assert.equal(/DOT_SLEEP_MS|DOT_FPS_MS/.test(ambSrc), false, 'must remove legacy 30fps throttle and 1200ms wipe sleep');
+  assert.match(ambSrc, /DOT_R_FAR = 360/);
+  assert.match(ambSrc, /DOT_PARALLAX = 0\.25/);
+  stepRaf(16);
+  assert.ok(fills > 0 && arcs > 0, 'first frame must draw batched static far-field dots');
+  assert.equal(stg.getState().dotsRafActive, false, 'after static far-field draw, dotRaf must return to 0fps');
+
+  // Pointer wake at 60fps draws wide-depth capsules; resting freezes cleanly at 0fps WITHOUT clearing canvas
   const move = listeners.get('pointermove');
+  const leave = listeners.get('pointerleave');
+  const onScroll = listeners.get('scroll');
   move({ clientX: 520, clientY: 360 });
-  for (let i = 0; i < 6; i += 1) stepRaf(36);
-  assert.equal(dotCv.getAttribute('data-dot-active'), '1', 'pointermove must activate capsule field');
+  for (let i = 0; i < 6; i += 1) stepRaf(16);
+  assert.equal(dotCv.getAttribute('data-dot-active'), '1', 'pointermove must wake 60fps capsule field');
   assert.ok(strokes > 0, 'capsule field must draw strokes when active');
-  const clearedBeforeSleep = cleared;
-  flushTimers(1250);
-  for (let i = 0; i < 36; i += 1) stepRaf(36);
-  assert.equal(dotCv.getAttribute('data-dot-active'), '0', 'after 1200ms idle, capsule field must sleep to 0fps');
-  assert.equal(dotCv.getAttribute('data-dot-drawn'), '0');
-  assert.ok(cleared > clearedBeforeSleep, 'sleeping must clear canvas');
-  assert.equal(stg.getState().dotsRafActive, false);
+  assert.ok(Number(dotCv.getAttribute('data-dot-drawn')) > 0, 'must report drawn near/mid capsules');
+  for (let i = 0; i < 40; i += 1) stepRaf(16);
+  assert.equal(stg.getState().dotsRafActive, false, 'resting must converge and freeze at 0fps');
+  assert.equal(dotCv.getAttribute('data-dot-active'), '0');
+  assert.ok(Number(dotCv.getAttribute('data-dot-drawn')) > 0, 'freeze-on-rest must keep static depth frame without wiping');
+
+  // Scroll parallax updates 0.25x without clearing canvas and settles back to 0fps
+  const clearsBeforeScroll = cleared;
+  vp.scrollTop = 480;
+  onScroll?.();
+  for (let i = 0; i < 30; i += 1) stepRaf(16);
+  assert.equal(Number(dotCv.getAttribute('data-dot-parallax')), 120, 'scrollTop=480 must map to 0.25x=120px parallax');
+  assert.ok(cleared >= clearsBeforeScroll, 'scroll re-renders frame cleanly');
+  assert.equal(stg.getState().dotsRafActive, false, 'scroll stop must freeze back to 0fps');
+  flushTimers(200);
+
+  // Pointer leave smoothly relaxes back to persistent far-field dots (never blank) and parks at 0fps
+  const fillsBeforeLeave = fills;
+  leave?.();
+  for (let i = 0; i < 60; i += 1) stepRaf(16);
+  assert.equal(stg.getState().dotsRafActive, false, 'pointerleave must settle back to 0fps');
+  assert.ok(fills > fillsBeforeLeave, 'pointerleave must preserve persistent far-field dots');
 
   // Ultra running rises gracefully and stays 0 WebGL2 / 1 on-demand 2D canvas
   stg.setRunning(true);
