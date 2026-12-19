@@ -121,9 +121,10 @@ const CV_MIN_TURNS = 12, CV_TAIL_KEEP = 4;
 const CV_EXEMPT_SEL = '[data-turn-content="latest"],[data-ag-br-streaming="1"],[aria-busy="true"],[data-testid="interaction-takeover-card"],[data-testid="changed-files-card"],[data-testid="ask-question-card"],[data-testid="inline-permission-card"],[data-testid="computer-confirmation-card"]';
 const vs = new Map(), gls = new Map(), hNat = new Set(), cGls = new Set();
 const cvTracked = new Set(), cvExempt = new Set(), cvNear = new Set();
-let cvIo = null, cvActive = false, cvEscaped = false, cvHostVp = null, cvNavTmr = 0;
+let cvIo = null, cvActive = false, cvEscaped = false, cvHostVp = null, cvNavTmr = 0, cvEscTmr = 0;
 function cvClearAll() {
   if (cvNavTmr) { root.clearTimeout?.(cvNavTmr); cvNavTmr = 0; }
+  if (cvEscTmr) { root.clearTimeout?.(cvEscTmr); cvEscTmr = 0; }
   for (const el of cvTracked) {
     el?.classList?.remove?.('ag-br-turn-cv');
     try { el?.style?.removeProperty?.('--ag-br-turn-h'); } catch {}
@@ -211,11 +212,42 @@ function syncTurnCv(vp) {
     }
   }
 }
+const cvReobserve = () => {
+  if (dead || !cvActive || cvEscaped || !cvIo) return;
+  for (const el of cvTracked) {
+    if (el?.isConnected !== false && !cvExempt.has(el) && !cvNear.has(el)) { cvIo.unobserve?.(el); cvIo.observe(el); }
+  }
+};
+const isFindInput = (el) => {
+  if (!el || el.tagName !== 'INPUT') return false;
+  const tp = String(el.type || '').toLowerCase();
+  if (tp === 'search') return true;
+  const lb = `${ga(el, 'aria-label') || ''} ${ga(el, 'placeholder') || ''}`;
+  return /find|search|\u67e5\u627e|\u641c\u7d22/i.test(lb);
+};
+const armCvReset = (ms, checkFind) => {
+  if (cvEscTmr) { root.clearTimeout?.(cvEscTmr); cvEscTmr = 0; }
+  if (typeof root.setTimeout !== 'function') return;
+  cvEscTmr = root.setTimeout(() => {
+    cvEscTmr = 0;
+    if (dead || !cvActive || !cvEscaped) return;
+    if (checkFind && isFindInput(doc?.activeElement)) { armCvReset(6000, true); return; }
+    cvEscaped = false;
+    cvReobserve();
+  }, ms);
+  cvEscTmr?.unref?.();
+};
 const onCvEscapeKey = (ev) => {
   if (dead || !cvActive || !ev) return;
-  if ((ev.ctrlKey || ev.metaKey) && String(ev.key || '').toLowerCase() === 'f') {
+  const k = String(ev.key || '').toLowerCase();
+  if ((ev.ctrlKey || ev.metaKey) && k === 'f') {
     cvEscaped = true;
     for (const el of cvTracked) { el.classList?.remove?.('ag-br-turn-cv'); cvIo?.unobserve?.(el); }
+    armCvReset(12000, true);
+  } else if (cvEscaped && k === 'escape') {
+    armCvReset(60, false);
+  } else if (cvEscaped && (k === 'f3' || k === 'enter')) {
+    armCvReset(12000, true);
   }
 };
 const onCvEscapeClick = (ev) => {
@@ -224,13 +256,7 @@ const onCvEscapeClick = (ev) => {
     for (const el of cvTracked) el.classList?.remove?.('ag-br-turn-cv');
     if (cvNavTmr) { root.clearTimeout?.(cvNavTmr); cvNavTmr = 0; }
     if (typeof root.setTimeout === 'function' && cvIo) {
-      cvNavTmr = root.setTimeout(() => {
-        cvNavTmr = 0;
-        if (dead || !cvActive || cvEscaped || !cvIo) return;
-        for (const el of cvTracked) {
-          if (el?.isConnected !== false && !cvExempt.has(el) && !cvNear.has(el)) { cvIo.unobserve?.(el); cvIo.observe(el); }
-        }
-      }, 900);
+      cvNavTmr = root.setTimeout(() => { cvNavTmr = 0; cvReobserve(); }, 900);
     }
     return;
   }

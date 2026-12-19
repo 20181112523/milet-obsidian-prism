@@ -21,6 +21,8 @@
 
   var isFn = (val) => typeof val === 'function';
   var isStr = (val) => typeof val === 'string';
+  var qs = (el, sel) => (el && isFn(el.querySelector) ? el.querySelector(sel) : null);
+  var qsa = (el, sel) => (el && isFn(el.querySelectorAll) ? el.querySelectorAll(sel) : []);
   var closestSafe = (el, sel) => (el && el.closest ? el.closest(sel) : null);
   var isExcluded = (el) => Boolean(closestSafe(el, EXCL_SEL));
   var getAttr = (el, key) => String((el && el.getAttribute && el.getAttribute(key)) || '').trim();
@@ -29,14 +31,14 @@
   var pickCtor = (win, name) => (win && win[name]) || G[name] || null;
   var getLexNode = (lex, name) => {
     var entry = lex && lex._nodes && isFn(lex._nodes.get) ? lex._nodes.get(name) : null;
-    return typeof entry === 'function' ? entry : entry && entry.klass;
+    return isFn(entry) ? entry : entry && entry.klass;
   };
   var getLexRoot = (lex) => {
     var st = lex._pendingEditorState || (isFn(lex.getEditorState) ? lex.getEditorState() : null);
     var root = st && st._nodeMap && isFn(st._nodeMap.get) ? st._nodeMap.get('root') : null;
     return root && isFn(root.getWritable) ? root.getWritable() : root;
   };
-  var countQuotePills = (sc) => (isFn(sc?.querySelectorAll) ? sc.querySelectorAll('[data-testid="quote-scope-pill"]').length : 0);
+  var countQuotePills = (sc) => qsa(sc, '[data-testid="quote-scope-pill"]').length;
   var selectEdRange = (doc, ed, collapse) => {
     if (!doc || !isFn(doc.createRange) || !isFn(doc.getSelection)) return;
     var sel = doc.getSelection(), rng = sel && isFn(sel.removeAllRanges) && isFn(sel.addRange) ? doc.createRange() : null;
@@ -139,7 +141,7 @@
     if (direct) return direct;
     var pane = closestSafe(el, PANE_SEL) || closestSafe(rootEl, PANE_SEL) || null;
     if (!pane || isExcluded(pane)) return '';
-    return getAttr(pane, attr) || (isFn(pane.querySelectorAll) ? findUniqueAttr(pane.querySelectorAll(sel), attr).val : '');
+    return getAttr(pane, attr) || findUniqueAttr(qsa(pane, sel), attr).val;
   }
 
   function resolveDraftScopeKey(doc, win, rootEl, edEl, totalCount, cachedDocCid, docOut) {
@@ -161,8 +163,8 @@
     var cleanDocCid = '';
     if (cachedDocCid) {
       cleanDocCid = sanitizeScopeId(cachedDocCid);
-    } else if (cachedDocCid !== false && doc && isFn(doc.querySelectorAll)) {
-      var hit = findUniqueAttr(doc.querySelectorAll(CASCADE_SEL), 'data-cascade-id');
+    } else if (cachedDocCid !== false) {
+      var hit = findUniqueAttr(qsa(doc, CASCADE_SEL), 'data-cascade-id');
       cleanDocCid = sanitizeScopeId(hit.val);
       if (cleanDocCid && docOut) { docOut.cid = cleanDocCid; docOut.node = hit.node; }
     }
@@ -177,9 +179,9 @@
         }
       }
     }
-    if (!project && doc && isFn(doc.querySelector)) {
+    if (!project) {
       for (var attrIdx = 0; attrIdx < PROJECT_ATTRS.length; attrIdx++) {
-        var host = doc.querySelector('[' + PROJECT_ATTRS[attrIdx] + ']');
+        var host = qs(doc, '[' + PROJECT_ATTRS[attrIdx] + ']');
         if (host && !isExcluded(host)) {
           project = getAttr(host, PROJECT_ATTRS[attrIdx]);
           if (project) break;
@@ -192,11 +194,10 @@
 
   function findComposers(doc, opts) {
     var out = [], seen = new Set();
-    if (!doc || !isFn(doc.querySelectorAll)) return out;
-    var fast = Boolean(opts && opts.fast && !(isFn(doc.querySelector) && doc.querySelector('.agy-sheet[data-side-panel-maximized="true"]')));
-    for (var r of doc.querySelectorAll(ROOT_SEL)) {
+    var fast = Boolean(opts && opts.fast && !qs(doc, '.agy-sheet[data-side-panel-maximized="true"]'));
+    for (var r of qsa(doc, ROOT_SEL)) {
       if (!r || isExcluded(r)) continue;
-      for (var ed of r.querySelectorAll(ED_SEL)) {
+      for (var ed of qsa(r, ED_SEL)) {
         if (ed && !seen.has(ed) && !isExcluded(ed) && (isVisible(ed, fast) || ed === doc.activeElement)) {
           seen.add(ed); out.push({ rootEl: r, editor: ed });
         }
@@ -211,15 +212,10 @@
   var FLOATING_TRIG = '[data-testid="aux-pane-floating-composer-trigger"]';
   var isEdReady = (doc, ed) => Boolean(ed && (isVisible(ed) || ed === doc.activeElement));
 
-  function pickEditorIn(rootEl) {
-    return rootEl && isFn(rootEl.querySelector) ? rootEl.querySelector(ED_SEL) : null;
-  }
+  function pickEditorIn(rootEl) { return qs(rootEl, ED_SEL); }
 
   function findRawMainComposer(doc) {
-    if (!doc || !isFn(doc.querySelectorAll)) return null;
-    var roots = doc.querySelectorAll(ROOT_SEL);
-    for (var i = 0; i < roots.length; i++) {
-      var r = roots[i];
+    for (var r of qsa(doc, ROOT_SEL)) {
       if (!r || closestSafe(r, NON_MAIN_EXCL)) continue;
       var ed = pickEditorIn(r);
       if (ed && !closestSafe(ed, NON_MAIN_EXCL)) return { rootEl: r, editor: ed };
@@ -229,23 +225,23 @@
 
   async function findActiveComposerEditor(doc, win) {
     if (!doc || !isFn(doc.querySelector)) return null;
-    if (doc.querySelector('.agy-sheet[data-side-panel-maximized="true"]')) {
-      var fc = doc.querySelector(FLOATING_SEL), ed = fc ? pickEditorIn(fc) : null;
+    if (qs(doc, '.agy-sheet[data-side-panel-maximized="true"]')) {
+      var fc = qs(doc, FLOATING_SEL), ed = pickEditorIn(fc);
       if (!ed || getAttr(fc, 'data-mode') === 'collapsed' || !isVisible(ed)) {
-        var trig = (fc && isFn(fc.querySelector) && fc.querySelector(FLOATING_TRIG)) || doc.querySelector(FLOATING_TRIG);
+        var trig = qs(fc, FLOATING_TRIG) || qs(doc, FLOATING_TRIG);
         if (trig && isFn(trig.click)) {
           try { trig.click(); } catch {}
           var setT = (win && win.setTimeout) || setTimeout;
           for (var tick = 0; tick < 15; tick++) {
             await new Promise((res) => { setT(res, 40); });
-            fc = doc.querySelector(FLOATING_SEL);
-            ed = fc ? pickEditorIn(fc) : null;
+            fc = qs(doc, FLOATING_SEL);
+            ed = pickEditorIn(fc);
             if (ed && getAttr(fc, 'data-mode') !== 'collapsed' && isEdReady(doc, ed)) break;
           }
         }
       }
-      fc = doc.querySelector(FLOATING_SEL);
-      ed = fc ? pickEditorIn(fc) : null;
+      fc = qs(doc, FLOATING_SEL);
+      ed = pickEditorIn(fc);
       if (isEdReady(doc, ed)) return { rootEl: fc, editor: ed, target: 'floating' };
       var visMain = findComposer(doc);
       if (visMain) return { rootEl: visMain.rootEl, editor: visMain.editor, target: 'main' };
@@ -254,7 +250,7 @@
     }
     var main = findComposer(doc);
     if (main) return { rootEl: main.rootEl, editor: main.editor, target: 'main' };
-    var fbRoot = doc.querySelector('[data-testid="chat-input"],.surface-composer-card');
+    var fbRoot = qs(doc, '[data-testid="chat-input"],.surface-composer-card');
     var fbEd = fbRoot && !isExcluded(fbRoot) ? pickEditorIn(fbRoot) : null;
     return fbEd && !isExcluded(fbEd) ? { rootEl: fbRoot, editor: fbEd, target: 'main' } : null;
   }

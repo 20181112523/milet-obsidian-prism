@@ -733,10 +733,13 @@ function createPromptSuggesterRuntime(env = {}) {
   if (!settleTimer && !inflight.has(cid)) regIdleSig(cid, snap.view);
   syncCards();
  };
- const isTrG = () => {
+ const isVtB = () => {
   const h = doc?.documentElement;
-  return Boolean(h?.classList?.contains?.('ag-th-sw') || h?.getAttribute?.('data-ag-br-vt-freeze') === '1' || (win?.__agDomBus || win?.__agPrismDomBus)?.isTransitionGuarded?.());
+  return Boolean(h?.classList?.contains?.('ag-th-sw') || h?.getAttribute?.('data-ag-br-vt-freeze') === '1');
  };
+ const isTrG = () => Boolean(isVtB() || (win?.__agDomBus || win?.__agPrismDomBus)?.isTransitionGuarded?.());
+ let vtOff = null;
+ const clrVt = () => { if (vtOff) { safeRun(vtOff); vtOff = null; } };
  const schedMount = () => {
   if (destroyed || !config.enabled || mountRaf) return;
   const onMountTick = () => {
@@ -750,13 +753,15 @@ function createPromptSuggesterRuntime(env = {}) {
  };
  const schedMut = () => {
   if (destroyed || !config.enabled) return;
-  clrMut();
-  const g = isTrG();
-  mutDebounceTimer = setTimeout(() => {
-   mutDebounceTimer = 0;
-   if (isTrG()) return schedMut();
-   schedMount();
-  }, g ? 520 : 120);
+  clrMut(); clrVt();
+  const vt = isVtB(), g = vt || isTrG();
+  const fire = () => { clrVt(); mutDebounceTimer = 0; if (isTrG()) return schedMut(); schedMount(); };
+  if (vt && isFn(doc?.addEventListener)) {
+   const onR = () => { clrMut(); fire(); };
+   doc.addEventListener('ag-br:vt-resume', onR, { once: true });
+   vtOff = () => doc.removeEventListener?.('ag-br:vt-resume', onR);
+  }
+  mutDebounceTimer = setTimeout(fire, vt ? 1100 : (g ? 320 : 120));
  };
  const activateRuntime = () => {
   if (destroyed || runtimeActive) return;
@@ -842,7 +847,7 @@ function createPromptSuggesterRuntime(env = {}) {
   else { mutObserver = new win.MutationObserver(onMut); mutObserver.observe(doc.documentElement, obsOpts); }
  };
  const deactivateRuntime = () => {
-  runtimeActive = false; clrSettle(); clrTtl(); clrMut(); clrRaf();
+  runtimeActive = false; clrSettle(); clrTtl(); clrMut(); clrVt(); clrRaf();
   lastHost = null; lastSig = ''; pendingHiddenCheck = false;
   if (mutObserver) { safeRun(() => mutObserver.disconnect()); mutObserver = null; }
   while (listeners.length) safeRun(listeners.pop());
