@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { normalizeThemeId } = require('../src/config/schema.cjs');
+const { readVerifiedThemePackFiles } = require('../src/channels/theme-pack-reader.cjs');
 
 const PRESETS = new Set(['terracotta', 'porcelain', 'lilac_mint', 'deep_night']);
 const ASSET_MIME = Object.freeze({
@@ -56,7 +57,13 @@ function applyThemeQuery(searchParams, config) {
 }
 
 function cacheSourcePaths(repoRoot) {
-  return BOREALIS_SOURCE_FILES.map((rel) => path.join(repoRoot, ...rel.split('/')));
+  const verified = readVerifiedThemePackFiles('borealis', { repoRoot });
+  const base = verified?.installDir;
+  const bridge = path.join(repoRoot, 'src', 'runtime', 'theme-asset-bridge.js');
+  if (!base) return [bridge];
+  return [bridge, ...BOREALIS_SOURCE_FILES
+    .filter((rel) => rel !== 'vendor/borealis/borealis-asset-bridge.js')
+    .map((rel) => path.join(base, ...rel.replace(/^vendor\/borealis\//, '').split('/')))];
 }
 
 function appendThemePackChannel(cdp, config, expression, repoRoot) {
@@ -79,7 +86,10 @@ function resolveAsset(repoRoot, rawPath) {
   const ext = path.extname(assetPath).toLowerCase();
   const mimeType = ASSET_MIME[ext];
   if (!mimeType) return { error: 'asset_extension_not_allowed' };
-  const root = path.resolve(repoRoot, 'vendor', 'borealis', 'assets');
+  const verified = readVerifiedThemePackFiles('borealis', { repoRoot });
+  const root = verified?.installDir
+    ? path.resolve(verified.installDir, 'assets')
+    : path.resolve(repoRoot, 'vendor', 'borealis', 'assets');
   const absolute = path.resolve(root, ...assetPath.split('/'));
   const relative = path.relative(root, absolute);
   if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {

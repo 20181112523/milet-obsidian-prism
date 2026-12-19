@@ -25,9 +25,9 @@ export const TRUSTED_DLC_HOSTS = Object.freeze([
 const TRUSTED_HOST_SET = new Set(TRUSTED_DLC_HOSTS);
 const REDIRECT_ONLY_CDN_HOSTS = new Set(TRUSTED_DLC_HOSTS.slice(3));
 const HOST_PREFIX_ALLOWLIST = Object.freeze({
-  'rmvdesi.github.io': ['/obsidian-prism/', '/prism-periodic-console/'],
-  'github.com': ['/rmvdesi/obsidian-prism/', '/rmvdesi/prism-periodic-console/'],
-  'raw.githubusercontent.com': ['/rmvdesi/obsidian-prism/', '/rmvdesi/prism-periodic-console/'],
+  'rmvdesi.github.io': ['/obsidian-prism/', '/prism-periodic-console/', '/prism-borealis-console/', '/borealis/'],
+  'github.com': ['/rmvdesi/obsidian-prism/', '/rmvdesi/prism-periodic-console/', '/rmvdesi/prism-borealis-console/', '/rmvdesi/borealis/'],
+  'raw.githubusercontent.com': ['/rmvdesi/obsidian-prism/', '/rmvdesi/prism-periodic-console/', '/rmvdesi/prism-borealis-console/', '/rmvdesi/borealis/'],
 });
 
 const EXPLICIT_PORT_RE = /^https:\/\/[^/?#]*:\d+(?:[/?#]|$)/i;

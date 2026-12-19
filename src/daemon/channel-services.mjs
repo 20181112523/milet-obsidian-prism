@@ -8,6 +8,8 @@ import { PKG_VERSION, SIDEBAR_BINDING } from './constants.mjs';
 import { detectActiveThemeFromConfig } from './wallpaper-theme-rpc.mjs';
 import registry from '../channels/registry.cjs';
 import { getSharedLlmProfilesService, refreshLegacyLlmState } from './prism-dock-actions.mjs';
+import { writePrismMasterSignal, clearPrismMasterSignal } from './theme-interop.mjs';
+import { isAutomatedTestRuntime } from './pid-lock.mjs';
 
 async function disposeService(service) {
   const dispose = service?.dispose || service?.close || service?.stop;
@@ -102,6 +104,10 @@ export class ChannelServiceManager {
     if (this._rootDir) {
       try { refreshLegacyLlmState({ channelServices: this }, this._rootDir); } catch {}
     }
+    if (!isAutomatedTestRuntime()) {
+      const cfg = this._getCdp?.()?.readConfig?.() || {};
+      writePrismMasterSignal({ themeId: cfg.themeId || 'classic' });
+    }
   }
 
   markStopping() {
@@ -113,6 +119,7 @@ export class ChannelServiceManager {
     this._promptEnhancerStopped = true;
     this._composerDraftsStopped = true;
     this._codexMediaStopped = true;
+    if (!isAutomatedTestRuntime()) clearPrismMasterSignal();
   }
 
   getSidebarServerMeta() {

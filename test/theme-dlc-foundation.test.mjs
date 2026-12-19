@@ -201,22 +201,23 @@ test('install-manifest strips Borealis theme DLC sources while preserving shared
   assert.equal(im.isThemePackDlcSourcePath('vendor/borealis/engines/borealis-orb.bundle.js'), true);
   assert.equal(im.isThemePackDlcSourcePath('vendor/borealis/assets/font.woff2'), true);
   assert.equal(im.isThemePackDlcSourcePath('vendor/borealis/borealis-asset-bridge.js'), false);
+  assert.equal(im.isThemePackDlcSourcePath('src/runtime/theme-asset-bridge.js'), false);
 
   assert.equal(im.shouldExcludeSyncRelPath('vendor/borealis/borealis-client.js'), true);
   assert.equal(im.shouldExcludeSyncRelPath('vendor/borealis/borealis-client.js', { includeThemePackDlcSources: true }), false);
-  assert.equal(im.shouldExcludeSyncRelPath('vendor/borealis/borealis-asset-bridge.js'), false);
+  assert.equal(im.shouldExcludeSyncRelPath('src/runtime/theme-asset-bridge.js'), false);
   assert.equal(im.PROTECTED_USER_PATHS.includes('dlc/'), true);
 
   const manifest = im.buildInstallManifest({
     version: '1.1.0',
     entries: [
       { path: 'vendor/borealis/borealis-client.js', data: '/* stripped */' },
-      { path: 'vendor/borealis/borealis-asset-bridge.js', data: '/* kept */' },
+      { path: 'src/runtime/theme-asset-bridge.js', data: '/* kept */' },
     ],
   });
   const paths = manifest.files.map((f) => f.path);
   assert.equal(paths.includes('vendor/borealis/borealis-client.js'), false);
-  assert.equal(paths.includes('vendor/borealis/borealis-asset-bridge.js'), true);
+  assert.equal(paths.includes('src/runtime/theme-asset-bridge.js'), true);
 });
 
 test('On-demand dock-theme-gallery renders 5 states, handles slot ready auto-mount, and atomic uninstall + RPC integration', async () => {

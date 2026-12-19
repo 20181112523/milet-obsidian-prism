@@ -21,7 +21,7 @@ const INSTALL_MANIFEST_LAYOUT_VERSION = 2;
 const VALID_SCOPES = Object.freeze(['install', 'plugin', 'both']);
 const PERIODIC_3D_ONLY_PATHS = Object.freeze(PERIODIC_3D_ONLY_FILES.map((name) => `vendor/periodic-picker/${name}`));
 const THEME_PACK_DLC_PREFIXES = Object.freeze(['vendor/borealis/']);
-const THEME_PACK_BRIDGE_KEEP = new Set(['vendor/borealis/borealis-asset-bridge.js']);
+const THEME_PACK_BRIDGE_KEEP = new Set(['vendor/borealis/borealis-asset-bridge.js', 'src/runtime/theme-asset-bridge.js']);
 
 function isPeriodic3dSourcePath(relPath) {
   return PERIODIC_3D_ONLY_PATHS.includes(relPath.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').toLowerCase());

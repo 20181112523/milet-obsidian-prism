@@ -20,6 +20,8 @@ import {
 } from './channel-coordinator.mjs';
 import { ChannelServiceManager } from './channel-services.mjs';
 import { getDlcRootDir, verifyDlcPackage } from './dlc-manager-service.mjs';
+import { writePrismMasterSignal, writeSharedBorealisPreset } from './theme-interop.mjs';
+import { isAutomatedTestRuntime } from './pid-lock.mjs';
 import { ComposerDraftsStore, purgeComposerDraftsFileSync } from './composer-drafts-store.mjs';
 import { SwarmSessionManager } from './swarm-session-manager.mjs';
 import {
@@ -307,10 +309,21 @@ export class ChannelOrchestrator {
       }
       const opts = cacheOpts !== undefined ? cacheOpts : this.getChannelCacheOpts(true);
       const themeId = String(cfg?.themeId || '');
+      if (!isAutomatedTestRuntime()) {
+        writePrismMasterSignal({ themeId });
+        if (themeId === 'borealis' && cfg?.borealisHomePreset) writeSharedBorealisPreset(cfg.borealisHomePreset);
+      }
       const dlcOpts = this._deps.dlcOpts && typeof this._deps.dlcOpts === 'object' ? this._deps.dlcOpts : {};
       const dlcDir = getDlcRootDir(dlcOpts);
+      const { readVerifiedThemePackFiles } = createRequire(import.meta.url)('../channels/theme-pack-reader.cjs');
+      const signedVerified = readVerifiedThemePackFiles(themeId, {
+        ...dlcOpts,
+        dlcDir,
+        repoRoot: this._rootDir,
+        ...(this._gitRepoDir ? { gitRepoDir: this._gitRepoDir } : {}),
+      });
       let externalTheme = null;
-      if (themeId !== 'borealis') {
+      if (!signedVerified) {
         let verified;
         try {
           verified = verifyDlcPackage(themeId, { ...dlcOpts, dlcDir });
@@ -328,6 +341,7 @@ export class ChannelOrchestrator {
       }
       const buildOpts = {
         ...(opts || {}),
+        ...dlcOpts,
         rootDir: this._rootDir,
         ...(this._gitRepoDir ? { gitRepoDir: this._gitRepoDir } : {}),
         dlcDir,

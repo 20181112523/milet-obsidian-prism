@@ -1,0 +1,230 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { isTrustedDlcUrl } from '../src/dlc/dlc-zip.mjs';
+import { buildDlcIntegritySignPayload } from '../src/config/dlc-trust-roots.cjs';
+import { resolveCoverAssetPayload } from '../src/daemon/theme-asset-rpc.mjs';
+import { checkAndAutoUpdateThemes, getPendingThemeUpdates } from '../src/daemon/theme-auto-updater.mjs';
+import { writePrismMasterSignal, clearPrismMasterSignal, writeSharedBorealisPreset, readSharedBorealisConfig } from '../src/daemon/theme-interop.mjs';
+import { getDlcState } from '../src/dlc/dlc-manager.mjs';
+
+const require = createRequire(import.meta.url);
+const { buildThemePackChannel } = require('../src/channels/builders-ch30.cjs');
+const { readVerifiedThemePackFiles, discoverStandaloneThemePacks } = require('../src/channels/theme-pack-reader.cjs');
+const { buildThemeSlotBundleExpression } = require('../src/channels/prism-dock-gallery-bundle.cjs');
+const { DEFAULT_CONFIG } = require('../src/config/schema.cjs');
+
+function makeEd25519Pair() {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+  const pubB64 = publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('base64');
+  return { privateKey, pubB64 };
+}
+
+function writeSignedThemeDir(targetDir, { id = 'theme-aurora', themeId = 'aurora', version = '1.1.0', files, entry, covers, privateKey }) {
+  fs.mkdirSync(targetDir, { recursive: true });
+  const hashes = {};
+  for (const [rel, content] of Object.entries(files)) {
+    const abs = path.join(targetDir, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    const buf = Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf8');
+    fs.writeFileSync(abs, buf);
+    hashes[rel] = crypto.createHash('sha256').update(buf).digest('hex');
+  }
+  const manifest = {
+    id,
+    kind: 'theme',
+    parentModule: 'appearance',
+    themeId,
+    name: 'Aurora Test',
+    version,
+    compat: { minPrismVersion: '1.1.0-beta.5' },
+    license: 'GPL-3.0-only',
+    capabilities: { palette: false, lightPreset: false, darkAura: false, accentTone: false, cornerStyle: false, logoInk: true, supportsWallpaper: false, supportsMascot: false },
+    ...(entry ? { entry } : {}),
+    ...(covers ? { covers } : {}),
+    integrity: { algorithm: 'sha256', files: hashes },
+  };
+  const payload = buildDlcIntegritySignPayload(manifest);
+  manifest.integrity.sigAlg = 'ed25519';
+  manifest.integrity.signature = crypto.sign(null, Buffer.from(payload, 'utf8'), privateKey).toString('base64');
+  fs.writeFileSync(path.join(targetDir, 'dlc.manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
+  return manifest;
+}
+
+test('HOST_PREFIX_ALLOWLIST accepts prism-borealis-console & borealis repos and rejects lookalikes', () => {
+  assert.equal(isTrustedDlcUrl('https://github.com/RMvdesi/prism-borealis-console/releases/download/v1.1.0/theme-borealis-v1.1.0.zip'), true);
+  assert.equal(isTrustedDlcUrl('https://raw.githubusercontent.com/RMvdesi/prism-borealis-console/main/dlc/manifest.json'), true);
+  assert.equal(isTrustedDlcUrl('https://rmvdesi.github.io/prism-borealis-console/dlc/manifest.json'), true);
+  assert.equal(isTrustedDlcUrl('https://github.com/RMvdesi/borealis/releases/download/v1.1.0/borealis.zip'), true);
+  assert.equal(isTrustedDlcUrl('https://rmvdesi.github.io/borealis/dlc/manifest.json'), true);
+  assert.equal(isTrustedDlcUrl('https://github.com/RMvdesi/borealis-evil/releases/download/v1/x.zip'), false);
+  assert.equal(isTrustedDlcUrl('https://github.com/evil/prism-borealis-console/releases/download/v1/x.zip'), false);
+});
+
+test('Ch30 dynamically assembles signed official themes via self-describing manifest.entry and stamps data-ag-prism-master', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-ch30-dyn-'));
+  try {
+    const dlcDir = path.join(tmp, 'dlc');
+    const { privateKey, pubB64 } = makeEd25519Pair();
+    writeSignedThemeDir(path.join(dlcDir, 'theme-aurora'), {
+      id: 'theme-aurora',
+      themeId: 'aurora',
+      files: {
+        'base.css': ':root{--aurora-base:1;}',
+        'home.css': '.home{color:#fff;}',
+        'runtime.js': 'window.__agPrismThemePack={init(){},sync(){},syncConfig(){},destroy(){},getStatus(){return{status:"active"};}};',
+        'aurora-slot.js': 'window.__agPrismThemeDockSlots={aurora:{mount(){}}};',
+      },
+      entry: {
+        styles: { core: ['base.css'], home: ['home.css'], workspace: [] },
+        engines: [],
+        scripts: ['runtime.js'],
+        dockSlot: 'aurora-slot.js',
+      },
+      privateKey,
+    });
+    const expr = buildThemePackChannel({ ...DEFAULT_CONFIG, themeId: 'aurora' }, { dlcDir, trustedEd25519Pubkeys: [pubB64] });
+    assert.ok(expr.includes('data-ag-prism-master'), 'must stamp data-ag-prism-master="1"');
+    assert.ok(expr.includes('__agPrismThemePack'), 'must mount dynamic signed runtime.js');
+    assert.ok(expr.includes('__agPrismThemeDockSlots'), 'must include declared dockSlot');
+    const slotExpr = buildThemeSlotBundleExpression('aurora', { dlcDir, trustedEd25519Pubkeys: [pubB64] });
+    assert.ok(slotExpr.includes('aurora-slot.js') || slotExpr.includes('__agPrismThemeDockSlots'), 'slot builder must read manifest.entry.dockSlot');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('Standalone Borealis discovery marks source=standalone & removable=false with Ed25519 verification', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-standalone-'));
+  try {
+    const standaloneDir = path.join(tmp, 'plugins', 'prism-borealis-console');
+    const { privateKey, pubB64 } = makeEd25519Pair();
+    writeSignedThemeDir(standaloneDir, {
+      id: 'theme-borealis',
+      themeId: 'borealis',
+      version: '1.1.0',
+      files: {
+        'borealis-client.js': 'window.__agPrismThemePack={};',
+        'borealis-styles-tokens.css': ':root{--br-ok:1;}',
+      },
+      privateKey,
+    });
+    const verified = readVerifiedThemePackFiles('borealis', {
+      dlcDir: path.join(tmp, 'empty-dlc'),
+      standaloneDirs: [standaloneDir],
+      trustedEd25519Pubkeys: [pubB64],
+    });
+    assert.equal(verified?.source, 'standalone');
+    assert.equal(verified?.removable, false);
+
+    const list = discoverStandaloneThemePacks({ standaloneDirs: [standaloneDir], trustedEd25519Pubkeys: [pubB64] });
+    assert.equal(list.length, 1);
+    assert.equal(list[0].packId, 'theme-borealis');
+
+    const emptyRepo = path.join(tmp, 'no-repo');
+    fs.mkdirSync(emptyRepo, { recursive: true });
+    const bad = readVerifiedThemePackFiles('borealis', {
+      dlcDir: path.join(tmp, 'empty-dlc'),
+      standaloneDirs: [standaloneDir],
+      repoRoot: emptyRepo,
+      gitRepoDir: emptyRepo,
+      trustedEd25519Pubkeys: [],
+    });
+    assert.equal(bad, null, 'unsigned/wrong-key standalone pack must fail closed');
+
+    const dlcState = await getDlcState({
+      dlcDir: path.join(tmp, 'empty-dlc'),
+      standaloneDirs: [standaloneDir],
+      trustedEd25519Pubkeys: [pubB64],
+      showDownloadableContent: false,
+    });
+    const bPack = dlcState.packs.find((p) => p.id === 'theme-borealis');
+    assert.equal(bPack?.source, 'standalone');
+    assert.equal(bPack?.removable, false);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('theme-auto-updater silently updates dlc packs when themeAutoUpdate=true, notifies only when false, and skips standalone', async () => {
+  const baseDir = `tmp-upd-${Date.now()}`;
+  const installed = [];
+  const makeDlcSvc = (packs) => ({
+    async getDlcState() { return { ok: true, remoteFetched: true, packs }; },
+    async installRemotePack(id, opts) { installed.push({ id, ver: opts.packMeta?.version }); return { ok: true }; },
+  });
+
+  // 1) themeAutoUpdate=false -> records pending, 0 installs
+  const rOff = await checkAndAutoUpdateThemes({
+    dlcService: makeDlcSvc([
+      { id: 'theme-borealis', kind: 'theme', installed: true, source: 'dlc', installedVersion: '1.1.0', version: '1.2.0', url: 'https://rmvdesi.github.io/prism-borealis-console/v1.2.0.zip', sha256: 'a'.repeat(64) },
+    ]),
+    readConfig: () => ({ themeAutoUpdate: false }),
+    baseDir,
+  });
+  assert.equal(rOff.updated.length, 0);
+  assert.equal(rOff.available.length, 1);
+  assert.equal(getPendingThemeUpdates(baseDir)['theme-borealis']?.latestVersion, '1.2.0');
+
+  // 2) themeAutoUpdate=true -> updates dlc, skips standalone
+  const rOn = await checkAndAutoUpdateThemes({
+    dlcService: makeDlcSvc([
+      { id: 'theme-borealis', kind: 'theme', installed: true, source: 'dlc', installedVersion: '1.1.0', version: '1.2.0', url: 'https://rmvdesi.github.io/prism-borealis-console/v1.2.0.zip', sha256: 'a'.repeat(64) },
+      { id: 'theme-standalone', kind: 'theme', installed: true, source: 'standalone', installedVersion: '1.1.0', version: '1.3.0', url: 'https://rmvdesi.github.io/prism-borealis-console/v1.3.0.zip', sha256: 'b'.repeat(64) },
+    ]),
+    readConfig: () => ({ themeAutoUpdate: true }),
+    baseDir,
+  });
+  assert.equal(rOn.updated.length, 1);
+  assert.equal(installed.length, 1);
+  assert.equal(installed[0].id, 'theme-borealis');
+  assert.equal(getPendingThemeUpdates(baseDir)['theme-borealis'], undefined);
+});
+
+test('resolveCoverAssetPayload serves built-in & verified pack WebP covers safely and rejects invalid inputs', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-cover-'));
+  try {
+    const coverDir = path.join(tmp, 'assets', 'covers');
+    fs.mkdirSync(coverDir, { recursive: true });
+    const fakeWebp = Buffer.from('RIFF\x24\x00\x00\x00WEBPVP8 ', 'binary');
+    fs.writeFileSync(path.join(coverDir, 'classic-dark.webp'), fakeWebp);
+
+    const ok = resolveCoverAssetPayload({ themeId: 'classic', polarity: 'dark', rootDir: tmp });
+    assert.equal(ok.ok, true);
+    assert.equal(ok.mimeType, 'image/webp');
+    assert.deepEqual(Buffer.from(ok.base64, 'base64'), fakeWebp);
+
+    const badPol = resolveCoverAssetPayload({ themeId: 'classic', polarity: 'sepia', rootDir: tmp });
+    assert.equal(badPol.ok, false);
+    const badId = resolveCoverAssetPayload({ themeId: '../etc', polarity: 'dark', rootDir: tmp });
+    assert.equal(badId.ok, false);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('theme-interop master signal & shared Borealis preset mirror roundtrip cleanly', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-interop-'));
+  try {
+    const cfgDir = path.join(tmp, '.gemini', 'config');
+    fs.mkdirSync(cfgDir, { recursive: true });
+    const w = writePrismMasterSignal({ geminiConfigDir: cfgDir, themeId: 'borealis', pid: 12345, version: '1.1.0-beta.6' });
+    assert.equal(w.ok, true);
+    assert.equal(fs.existsSync(w.path), true);
+    const c = clearPrismMasterSignal({ geminiConfigDir: cfgDir });
+    assert.equal(c.ok, true);
+    assert.equal(c.removed, true);
+
+    assert.equal(writeSharedBorealisPreset('invalid', { geminiConfigDir: cfgDir }).ok, false);
+    assert.equal(writeSharedBorealisPreset('deep_night', { geminiConfigDir: cfgDir }).ok, true);
+    const shared = readSharedBorealisConfig({ geminiConfigDir: cfgDir });
+    assert.equal(shared?.homePreset, 'deep_night');
+    assert.equal(shared?.source, 'obsidian-prism');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

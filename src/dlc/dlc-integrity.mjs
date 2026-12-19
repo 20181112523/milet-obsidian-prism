@@ -149,6 +149,35 @@ export function validateDlcPackManifest(raw, { expectedPackId = null, expectedKi
   if (raw.lifecycle !== undefined && !isObj(raw.lifecycle)) return fail('invalid_lifecycle');
   const themeId = kind === 'theme' && strT(raw.themeId) && DLC_PACK_ID_RE.test(strT(raw.themeId)) ? strT(raw.themeId) : undefined;
   const preview = Array.isArray(raw.preview) ? raw.preview.filter((c) => typeof c === 'string' && /^#[0-9a-f]{3,8}$/i.test(c.trim())).slice(0, 8) : undefined;
+  const repoUrl = strT(raw.repoUrl || raw.repository).slice(0, 200);
+  const safePathList = (arr) => (Array.isArray(arr) ? arr.filter((p) => typeof p === 'string' && safeRelativeIntegrityPath(p)) : []);
+  let entry;
+  if (kind === 'theme' && isPlainDlcObject(raw.entry)) {
+    const rawStyles = raw.entry.styles;
+    const styles = Array.isArray(rawStyles)
+      ? safePathList(rawStyles)
+      : (isPlainDlcObject(rawStyles) ? {
+        core: safePathList(rawStyles.core),
+        home: safePathList(rawStyles.home),
+        workspace: safePathList(rawStyles.workspace),
+      } : undefined);
+    const engines = safePathList(raw.entry.engines);
+    const scripts = safePathList(raw.entry.scripts);
+    const dockSlot = typeof raw.entry.dockSlot === 'string' && safeRelativeIntegrityPath(raw.entry.dockSlot) ? raw.entry.dockSlot.trim() : undefined;
+    const covers = isPlainDlcObject(raw.entry.covers)
+      ? Object.fromEntries(['dark', 'light'].filter((k) => typeof raw.entry.covers[k] === 'string' && safeRelativeIntegrityPath(raw.entry.covers[k])).map((k) => [k, raw.entry.covers[k].trim()]))
+      : undefined;
+    entry = {
+      ...(styles ? { styles } : {}),
+      ...(engines.length ? { engines } : {}),
+      ...(scripts.length ? { scripts } : {}),
+      ...(dockSlot ? { dockSlot } : {}),
+      ...(covers && Object.keys(covers).length ? { covers } : {}),
+    };
+  }
+  const covers = kind === 'theme' && isPlainDlcObject(raw.covers)
+    ? Object.fromEntries(['dark', 'light'].filter((k) => typeof raw.covers[k] === 'string' && safeRelativeIntegrityPath(raw.covers[k])).map((k) => [k, raw.covers[k].trim()]))
+    : undefined;
 
   return {
     ok: true,
@@ -157,7 +186,9 @@ export function validateDlcPackManifest(raw, { expectedPackId = null, expectedKi
       ...(themeId ? { themeId } : {}), ...(preview?.length ? { preview } : {}),
       ...(hi !== undefined ? { highResource: hi } : {}), ...(plat ? { platform: plat } : {}),
       ...(lb !== undefined ? { localBridgeSupported: lb } : {}), ...(desc ? { description: desc } : {}),
-      ...(up ? { upstream: up } : {}), ...(repo ? { repository: repo } : {}), ...(cap ? { capabilities: cap } : {}),
+      ...(up ? { upstream: up } : {}), ...(repo ? { repository: repo } : {}), ...(repoUrl ? { repoUrl } : {}),
+      ...(cap ? { capabilities: cap } : {}), ...(entry && Object.keys(entry).length ? { entry } : {}),
+      ...(covers && Object.keys(covers).length ? { covers } : {}),
       ...(protocolVersion !== undefined ? { protocolVersion } : {}),
       ...(raw.compat ? { compat: { ...(minV ? { minPrismVersion: minV } : {}), ...(maxV ? { maxPrismVersion: maxV } : {}), ...(Array.isArray(platforms) ? { platforms: [...platforms] } : {}), ...(Array.isArray(archs) ? { arch: [...archs] } : {}) } } : {}),
       integrity: {

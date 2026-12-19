@@ -139,6 +139,18 @@ test('Law 4+: Declarative CHANNEL_REGISTRY multi-channel payloads stay within pe
       lines.push(`${ch.id}[classic]=${classicCh.bytes}B/${classicCh.budgetBytes}B`);
       continue;
     }
+    if (ch.id === 'themePack' && ch.bytes === 0) {
+      const cssText = ':root{--ag-sample-theme:1;}';
+      const cssDigest = require('node:crypto').createHash('sha256').update(cssText, 'utf8').digest('hex');
+      const sampleExpr = cdp.buildThemePackChannel(
+        { ...allEnabledCfg, themeId: 'sample-ext' },
+        { externalTheme: { id: 'sample-ext', cssText, manifest: { id: 'sample-ext', kind: 'theme', entry: 'theme.css', integrity: { algorithm: 'sha256', files: { 'theme.css': cssDigest } } } } }
+      );
+      const sampleBytes = Buffer.byteLength(sampleExpr, 'utf8');
+      assert.ok(sampleBytes > 0 && sampleBytes <= ch.budgetBytes, `themePack fallback payload ${sampleBytes} B out of bounds`);
+      lines.push(`${ch.id}[ext]=${sampleBytes}B/${ch.budgetBytes}B`);
+      continue;
+    }
     assert.equal(ch.enabled, true, `Channel ${ch.id} expected enabled under allEnabledCfg`);
     assert.ok(ch.bytes > 0, `Channel ${ch.id} compiled to 0 B unexpectedly`);
     assert.ok(

@@ -11,6 +11,9 @@ import { copyUpdatedRuntimeFromRepo } from '../platform/repo-sync.cjs';
 import { PKG_VERSION } from './constants.mjs';
 import { execGit, sanitizeGitRemoteUrl } from './fs-atomic.mjs';
 import { readProxySnapshotSync, resolveNetworkProxyPaths } from './network-proxy-store.mjs';
+import { createDlcManagerService } from './dlc-manager-service.mjs';
+import { checkAndAutoUpdateThemes } from './theme-auto-updater.mjs';
+import { isAutomatedTestRuntime } from './pid-lock.mjs';
 
 const require = createRequire(import.meta.url);
 const { isValidLocalGitDir } = require('../channels/theme-pack-reader.cjs');
@@ -526,6 +529,17 @@ export async function runUpdateCheck(upd, { force = false, manual = false, allow
             lastAutoApply: mergedApply,
           };
         }
+      }
+      if (!isAutomatedTestRuntime() && upd.rootDir) {
+        const dlcOpts = upd.channelOrchestrator?._deps?.dlcOpts || {};
+        void checkAndAutoUpdateThemes({
+          dlcService: createDlcManagerService({ baseDir: upd.rootDir, ...dlcOpts }),
+          readConfig: () => upd.getCdp?.()?.readConfig?.() || {},
+          baseDir: upd.rootDir,
+          dlcOpts,
+          onThemeUpdated: async () => { await upd.channelOrchestrator?.broadcastConfigRefresh?.(); },
+          log: (m) => upd.log?.(m),
+        }).catch(() => {});
       }
       return channelStillCurrent ? upd._lastUpdateState || combined : combined;
     } finally {

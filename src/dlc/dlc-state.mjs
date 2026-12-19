@@ -1,7 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { assertNoSymlink } from '../security/net-guard.mjs';
 import { DLC_PACK_ID_RE, isWithinDir } from './dlc-integrity.mjs';
+
+const require = createRequire(import.meta.url);
+const { compareSemverCore } = require('../channels/theme-pack-reader.cjs');
 
 const strT = (v) => (typeof v === 'string' ? v.trim() : '');
 
@@ -33,6 +37,8 @@ export const buildBuiltinCatalogPack = (bp, loc) => ({
   ...bp, version: loc?.version || bp.version, installed: Boolean(loc), installedVersion: loc?.version || null,
   removable: loc?.removable !== undefined ? Boolean(loc.removable) : Boolean(loc), mode: loc?.mode || (loc ? 'installed' : null), sizeBytes: loc?.sizeBytes || 0,
   ...(loc?.source ? { source: loc.source } : {}),
+  ...(bp?.repoUrl || loc?.repoUrl || bp?.repository || loc?.repository ? { repoUrl: bp?.repoUrl || loc?.repoUrl || bp?.repository || loc?.repository } : {}),
+  ...(bp?.covers || loc?.covers ? { covers: bp?.covers || loc?.covers } : {}),
   ...(loc ? { verified: loc.verified !== false, corrupted: Boolean(loc.corrupted) } : {}),
   ...(loc?.installDir ? { installDir: loc.installDir } : {}), ...(bp?.preview ? { preview: bp.preview } : {}),
 });
@@ -46,17 +52,24 @@ export function mergeCatalogState(catPacks, inst, builtinCatalog) {
     seen.add(id);
     const loc = lMap.get(id), bp = bMap.get(id), hr = it.highResource !== undefined ? Boolean(it.highResource) : (loc?.highResource ?? bp?.highResource);
     const plat = s(strT(it.platform), loc?.platform, bp?.platform), lb = it.localBridgeSupported !== undefined ? Boolean(it.localBridgeSupported) : (loc?.localBridgeSupported ?? bp?.localBridgeSupported);
+    const remVer = s(it.version, loc?.version, bp?.version);
+    const instVer = loc?.version || null;
+    const updAvail = Boolean(loc && loc.source === 'dlc' && instVer && remVer && compareSemverCore(remVer, instVer) > 0);
+    const repoUrl = s(it.repoUrl || it.repository, bp?.repoUrl || bp?.repository, loc?.repoUrl || loc?.repository);
     mrg.push({
       id, kind: s(it.kind, loc?.kind, bp?.kind || 'pack'), name: s(it.name, loc?.name, bp?.name || id),
-      version: s(it.version, loc?.version, bp?.version), minPrismVersion: s(it.minPrismVersion, loc?.minPrismVersion, bp?.minPrismVersion),
+      version: remVer, minPrismVersion: s(it.minPrismVersion, loc?.minPrismVersion, bp?.minPrismVersion),
       license: s(it.license, loc?.license, bp?.license), description: s(it.description, loc?.description, bp?.description),
       url: typeof it.url === 'string' ? it.url : '', sha256: typeof it.sha256 === 'string' ? it.sha256.toLowerCase() : '',
+      ...(repoUrl ? { repoUrl, repository: repoUrl } : {}),
+      ...(bp?.covers || loc?.covers || it.covers ? { covers: bp?.covers || it.covers || loc?.covers } : {}),
       ...(bp?.themeId || loc?.themeId || it.themeId ? { themeId: bp?.themeId || loc?.themeId || it.themeId } : {}),
       ...(bp?.preview || it.preview ? { preview: bp?.preview || it.preview } : {}),
       ...(bp?.localZipSupported || bp?.estimatedBytes ? { ...(bp?.localZipSupported ? { localZipSupported: true } : {}), estimatedBytes: bp.estimatedBytes, parentModule: bp.parentModule } : {}),
       ...(hr !== undefined ? { highResource: hr } : {}), ...(plat ? { platform: plat } : {}), ...(lb !== undefined ? { localBridgeSupported: lb } : {}),
       ...(loc?.mode ? { mode: loc.mode } : {}), ...(loc?.source ? { source: loc.source } : {}), ...(loc ? { verified: loc.verified !== false, corrupted: Boolean(loc.corrupted) } : {}),
-      installed: Boolean(loc), installedVersion: loc?.version || null, removable: loc?.removable !== undefined ? Boolean(loc.removable) : Boolean(loc), sizeBytes: loc?.sizeBytes || Number(it.sizeBytes) || 0,
+      ...(updAvail ? { updateAvailable: true, latestVersion: remVer } : {}),
+      installed: Boolean(loc), installedVersion: instVer, removable: loc?.removable !== undefined ? Boolean(loc.removable) : Boolean(loc), sizeBytes: loc?.sizeBytes || Number(it.sizeBytes) || 0,
     });
   }
   for (const bp of builtinCatalog) if (!seen.has(bp.id)) { seen.add(bp.id); mrg.push(buildBuiltinCatalogPack(bp, lMap.get(bp.id))); }

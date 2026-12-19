@@ -81,11 +81,12 @@ function resolveThemeAssetPayloadUnsafe({ themeId, assetPath, rootDir, gitRepoDi
       repoRoot: rootDir || DEFAULT_ROOT_DIR,
       gitRepoDir: gitRepoDir || dOpts.gitRepoDir || '',
       trustedEd25519Pubkeys: dOpts.trustedEd25519Pubkeys,
+      standaloneDirs: dOpts.standaloneDirs,
       forceDevLocal: dOpts.forceDevLocal === true,
     });
     if (!verified || !verified.files) return { ok: false, error: 'asset_unavailable' };
     const subPath = `assets/${relative}`;
-    const vBuf = verified.files.get(subPath);
+    const vBuf = verified.files.get(subPath) || verified.files.get(relative);
     if (!vBuf) return { ok: false, error: 'asset_unavailable' };
     bytes = vBuf;
   } else {
@@ -137,6 +138,74 @@ export function resolveThemeAssetPayload(input = {}) {
     return resolveThemeAssetPayloadUnsafe(input);
   } catch {
     return { ok: false, error: 'asset_unavailable' };
+  }
+}
+
+const MAX_COVER_BYTES = 2 * 1024 * 1024;
+export function resolveCoverAssetPayload({ themeId, polarity = 'dark', rootDir, gitRepoDir, dlcOpts } = {}) {
+  try {
+    const tid = typeof themeId === 'string' ? themeId.trim().toLowerCase() : '';
+    const pol = polarity === 'light' ? 'light' : (polarity === 'dark' ? 'dark' : '');
+    if (!THEME_ID_RE.test(tid) || !pol) return { ok: false, error: 'invalid_cover_request' };
+
+    let bytes = null;
+    let source = 'builtin';
+    if (tid !== 'classic') {
+      const dOpts = dlcOpts && typeof dlcOpts === 'object' ? dlcOpts : {};
+      const verified = readVerifiedThemePackFiles(tid, {
+        dlcDir: dOpts.dlcDir,
+        userDataDir: dOpts.baseDir,
+        baseDir: dOpts.baseDir,
+        repoRoot: rootDir || DEFAULT_ROOT_DIR,
+        gitRepoDir: gitRepoDir || dOpts.gitRepoDir || '',
+        trustedEd25519Pubkeys: dOpts.trustedEd25519Pubkeys,
+        standaloneDirs: dOpts.standaloneDirs,
+        forceDevLocal: dOpts.forceDevLocal === true,
+      });
+      if (verified?.files) {
+        const declared = verified.manifest?.entry?.covers?.[pol] || verified.manifest?.covers?.[pol] || '';
+        const cands = [declared, `cover-${pol}.webp`, `covers/${pol}.webp`, `covers/${tid}-${pol}.webp`].filter(Boolean);
+        for (const rel of cands) {
+          if (rel.includes('..') || rel.includes('\\') || rel.startsWith('/')) continue;
+          const buf = verified.files.get(rel);
+          if (buf && buf.byteLength > 0 && buf.byteLength <= MAX_COVER_BYTES) {
+            bytes = buf;
+            source = verified.source || 'dlc';
+            break;
+          }
+        }
+      }
+    }
+
+    if (!bytes) {
+      const roots = [rootDir, DEFAULT_ROOT_DIR].filter((r) => typeof r === 'string' && r.trim());
+      for (const r of roots) {
+        const coversDir = path.join(path.resolve(r), 'assets', 'covers');
+        if (!fs.existsSync(coversDir)) continue;
+        try {
+          bytes = readRegularFile(coversDir, `${tid}-${pol}.webp`);
+          if (bytes.byteLength <= MAX_COVER_BYTES) {
+            source = 'builtin';
+            break;
+          }
+          bytes = null;
+        } catch {}
+      }
+    }
+    if (!bytes || !bytes.byteLength || bytes.byteLength > MAX_COVER_BYTES) {
+      return { ok: false, error: 'cover_unavailable' };
+    }
+    return {
+      ok: true,
+      themeId: tid,
+      polarity: pol,
+      source,
+      mimeType: 'image/webp',
+      bytes: bytes.byteLength,
+      base64: bytes.toString('base64'),
+    };
+  } catch {
+    return { ok: false, error: 'cover_unavailable' };
   }
 }
 

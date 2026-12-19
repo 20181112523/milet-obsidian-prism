@@ -13,49 +13,50 @@ const { tagChannelExpressionHash } = require('./channel-spec.cjs');
 const { readVerifiedThemePackFiles } = require('./theme-pack-reader.cjs');
 
 const DEFAULT_ROOT_DIR = path.resolve(__dirname, '..', '..');
-const BOREALIS_FILES = Object.freeze([
-  'vendor/borealis/borealis-styles-tokens.css',
-  'vendor/borealis/borealis-styles-host-native.css',
-  'vendor/borealis/borealis-styles-workspace.css',
-  'vendor/borealis/borealis-styles-composer.css',
-  'vendor/borealis/borealis-styles-sidebar.css',
-  'vendor/borealis/borealis-styles-home.css',
-  'vendor/borealis/borealis-styles-islands.css',
-  'vendor/borealis/borealis-styles-prism-addons.css',
-  'vendor/borealis/borealis-styles-motion.css',
-  'vendor/borealis/borealis-styles-living.css',
-  'vendor/borealis/borealis-asset-bridge.js',
-  'vendor/borealis/engines/borealis-orb-v7.bundle.js',
-  'vendor/borealis/engines/borealis-props-3d.bundle.js',
-  'vendor/borealis/engines/borealis-kit-status.bundle.js',
-  'vendor/borealis/engines/borealis-fluid-stage.bundle.js',
-  'vendor/borealis/borealis-prism-compat.js',
-  'vendor/borealis/borealis-bus-router.js',
-  'vendor/borealis/borealis-ceramic-audio.js',
-  'vendor/borealis/borealis-user-profile.js',
-  'vendor/borealis/borealis-icon-kit.js',
-  'vendor/borealis/borealis-icons-status.js',
-  'vendor/borealis/borealis-action-orb.js',
-  'vendor/borealis/borealis-model-fiber.js',
-  'vendor/borealis/borealis-model-picker.js',
-  'vendor/borealis/borealis-workspace-fx.js',
-  'vendor/borealis/borealis-composer-attachments.js',
-  'vendor/borealis/borealis-conversation-fx.js',
-  'vendor/borealis/borealis-home-popovers.js',
-  'vendor/borealis/borealis-home-theater.js',
-  'vendor/borealis/borealis-home-living.js',
-  'vendor/borealis/borealis-home-stage.js',
-  'vendor/borealis/borealis-quick-settings.js',
-  'vendor/borealis/borealis-swarm-glyphs.js',
-  'vendor/borealis/borealis-session-masthead.js',
-  'vendor/borealis/borealis-account-hero.js',
-  'vendor/borealis/borealis-dock-themes-slot.js',
-  'vendor/borealis/borealis-ambient-stage.js',
-  'vendor/borealis/borealis-celebrate-fx.js',
-  'vendor/borealis/borealis-client.js',
+const GENERIC_ASSET_BRIDGE_REL = 'src/runtime/theme-asset-bridge.js';
+const BOREALIS_LEGACY_ORDER = Object.freeze([
+  'borealis-styles-tokens.css',
+  'borealis-styles-host-native.css',
+  'borealis-styles-workspace.css',
+  'borealis-styles-composer.css',
+  'borealis-styles-sidebar.css',
+  'borealis-styles-home.css',
+  'borealis-styles-islands.css',
+  'borealis-styles-prism-addons.css',
+  'borealis-styles-motion.css',
+  'borealis-styles-living.css',
+  'engines/borealis-orb-v7.bundle.js',
+  'engines/borealis-props-3d.bundle.js',
+  'engines/borealis-kit-status.bundle.js',
+  'engines/borealis-fluid-stage.bundle.js',
+  'borealis-prism-compat.js',
+  'borealis-bus-router.js',
+  'borealis-ceramic-audio.js',
+  'borealis-user-profile.js',
+  'borealis-icon-kit.js',
+  'borealis-icons-status.js',
+  'borealis-action-orb.js',
+  'borealis-model-fiber.js',
+  'borealis-model-picker.js',
+  'borealis-workspace-fx.js',
+  'borealis-composer-attachments.js',
+  'borealis-conversation-fx.js',
+  'borealis-home-popovers.js',
+  'borealis-home-theater.js',
+  'borealis-home-living.js',
+  'borealis-home-stage.js',
+  'borealis-quick-settings.js',
+  'borealis-swarm-glyphs.js',
+  'borealis-session-masthead.js',
+  'borealis-account-hero.js',
+  'borealis-dock-themes-slot.js',
+  'borealis-ambient-stage.js',
+  'borealis-celebrate-fx.js',
+  'borealis-client.js',
 ]);
-const isPrebuiltEngineFile = (rel) =>
-  typeof rel === 'string' && rel.startsWith('vendor/borealis/engines/') && rel.endsWith('.bundle.js');
+const BOREALIS_FILES = Object.freeze([GENERIC_ASSET_BRIDGE_REL, ...BOREALIS_LEGACY_ORDER]);
+const isPrebuiltEngineFile = (rel, engineSet = null) =>
+  typeof rel === 'string' && ((engineSet && engineSet.has(rel)) || (rel.startsWith('engines/') && rel.endsWith('.bundle.js')));
 const THEME_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const ALLOWED_ASSET_EXTENSIONS = new Set(['.webp', '.png', '.woff2', '.glsl']);
 const THEME_FILE_EXTENSIONS = new Set(['.css', '.json', '.png', '.webp', '.woff2', '.glsl', '.md', '.txt']);
@@ -67,6 +68,7 @@ const MAX_MEM_CACHE_ENTRIES = 8;
 const THEME_PACK_REMOVE_EXPRESSION = `(() => {
   try { window.__agPrismBorealis?.destroy?.(); } catch {}
   try { window.__agPrismThemePack?.destroy?.(); } catch {}
+  try { window.__agPrismThemeAssetBridge?.revokeAll?.(); } catch {}
   try { window.__agPrismBorealisAssetBridge?.revokeAll?.(); } catch {}
   try { window.__agPrismThemePackPending?.(); } catch {}
   try { document.getElementById?.('ag-prism-theme-pack-css')?.remove?.(); } catch {}
@@ -177,6 +179,7 @@ const THEME_PACK_REMOVE_EXPRESSION = `(() => {
     '__agPrismBorealis',
     '__agPrismBorealisModules',
     '__agPrismBorealisAssetBridge',
+    '__agPrismThemeAssetBridge',
     '__agPrismBorealisOrbEngine',
     '__agPrismBorealisProps3DEngine',
     '__agPrismBorealisKitEngine',
@@ -371,18 +374,19 @@ function resolveDefaultDlcDir(opts) {
   return path.join(os.homedir(), '.gemini', 'antigravity', 'sidecar_data', 'obsidian-prism', 'dlc');
 }
 
-function compileRuntime({ themeId, cssText, assets = [], sourceBodies }) {
-  const isBorealis = themeId === 'borealis';
-  const runtimeBody = isBorealis
+function compileRuntime({ themeId, cssText, assets = [], sourceBodies, hasSignedScripts = false }) {
+  const isScripted = themeId === 'borealis' || hasSignedScripts;
+  const runtimeBody = isScripted
     ? `${sourceBodies.bridge}\n__AG_BOREALIS_ENGINES__();\n${sourceBodies.rest || ''}\nconst api=window.__agPrismThemePack;if(!api||typeof api.sync!=='function')return{ok:false,status:'mount-failed'};const style=document.createElement('style');style.id='ag-prism-theme-pack-css';style.setAttribute('data-ag-prism-theme-pack-owned','1');style.textContent=css;(document.head||document.documentElement).appendChild(style);api.init?.(bootCfg);api.sync(Object.assign({},bootCfg,{cssText:css}));`
-    : `${sourceBodies.bridge}\nconst prior=window.__agPrismThemePack;if(prior&&typeof prior.destroy==='function')prior.destroy();const style=document.createElement('style');style.id='ag-prism-theme-pack-css';style.setAttribute('data-ag-prism-theme-pack-owned','1');style.textContent=css;(document.head||document.documentElement).appendChild(style);const root=document.documentElement;root.setAttribute('data-ag-theme-id',themeId);let dead=false;const api={status:'loading',destroy:function(){if(dead)return;dead=true;this.status='destroyed';style.remove();root.removeAttribute('data-ag-theme-id');window.__agPrismBorealisAssetBridge?.revokeAll?.();window.__agPrismThemePack=null;},sync:function(){if(!dead)root.setAttribute('data-ag-theme-id',themeId);},getStatus:function(){return{status:this.status};},getDebugState:function(){return{destroyed:dead,themeId:themeId};}};window.__agPrismThemePack=api;Promise.all(assets.map((asset)=>window.__agPrismBorealisAssetBridge.loadAssetObjectUrl(asset.path,themeId))).then((urls)=>{if(dead)return;let rendered=css;for(let i=0;i<urls.length;i+=1)rendered=rendered.split(assets[i].marker).join(urls[i]+assets[i].fragment);style.textContent=rendered;api.status='active';}).catch(()=>api.destroy());`;
+    : `${sourceBodies.bridge}\nconst prior=window.__agPrismThemePack;if(prior&&typeof prior.destroy==='function')prior.destroy();const style=document.createElement('style');style.id='ag-prism-theme-pack-css';style.setAttribute('data-ag-prism-theme-pack-owned','1');style.textContent=css;(document.head||document.documentElement).appendChild(style);const root=document.documentElement;root.setAttribute('data-ag-theme-id',themeId);let dead=false;const api={status:'loading',destroy:function(){if(dead)return;dead=true;this.status='destroyed';style.remove();root.removeAttribute('data-ag-theme-id');(window.__agPrismThemeAssetBridge||window.__agPrismBorealisAssetBridge)?.revokeAll?.();window.__agPrismThemePack=null;},sync:function(){if(!dead)root.setAttribute('data-ag-theme-id',themeId);},getStatus:function(){return{status:this.status};},getDebugState:function(){return{destroyed:dead,themeId:themeId};}};window.__agPrismThemePack=api;Promise.all(assets.map((asset)=>(window.__agPrismThemeAssetBridge||window.__agPrismBorealisAssetBridge).loadAssetObjectUrl(asset.path,themeId))).then((urls)=>{if(dead)return;let rendered=css;for(let i=0;i<urls.length;i+=1)rendered=rendered.split(assets[i].marker).join(urls[i]+assets[i].fragment);style.textContent=rendered;api.status='active';}).catch(()=>api.destroy());`;
   const raw = `(() => {try {
 ${CHANNEL_MAIN_FRAME_HOST_GUARD}
 const bootCfg=__BC__,targetHash=__TH__,themeId=${JSON.stringify(themeId)},css=__CSS__,assets=__ASSETS__;
 const rootWin=typeof window!=='undefined'?window:globalThis;
 if(!document.documentElement)return{ok:false,status:'no-document'};
+document.documentElement.setAttribute('data-ag-prism-master','1');
 const previous=rootWin.__agPrismThemePack;
-if(${isBorealis ? 'true' : 'false'}&&previous&&previous.__prismCodeHash===targetHash&&typeof previous.syncConfig==='function'&&previous.getStatus?.()?.status!=='destroyed'){
+if(${isScripted ? 'true' : 'false'}&&previous&&previous.__prismCodeHash===targetHash&&typeof previous.syncConfig==='function'&&previous.getStatus?.()?.status!=='destroyed'){
   previous.syncConfig(Object.assign({},bootCfg,{cssText:css}));
   return{ok:true,status:'mounted',syncedInPlace:true,themeId:themeId,codeHash:targetHash};
 }
@@ -393,14 +397,14 @@ document.getElementById?.('ag-prism-borealis-ws-style')?.remove();
 document.getElementById?.('ag-prism-borealis-set-style')?.remove();
 document.getElementById?.('ag-prism-borealis-aux-style')?.remove();
 document.getElementById?.('ag-prism-borealis-pop-style')?.remove();
-${isBorealis ? 'rootWin.__agPrismBorealisCss=css;' : ''}
+${isScripted ? 'rootWin.__agPrismBorealisCss=css;' : ''}
 ${runtimeBody}
 const mounted=rootWin.__agPrismThemePack;if(mounted&&typeof mounted==='object')mounted.__prismCodeHash=targetHash;
 return{ok:true,status:'mounted',themeId:themeId,codeHash:targetHash};
 }catch(error){return __ERR_BND__(error);}})()`;
   const compiledShell = minifySingleSource(raw, { allowMemberProps: false })
     .replace(/__ERR_BND__\(([^)]+)\)/, (_, v) => `{ ok: false, status: 'error', channel: 'themePack', error: String(${v} && ${v}.message || ${v}).slice(0, 300), stack: String(${v} && ${v}.stack || '').slice(0, 600) }`);
-  if (!isBorealis) return compiledShell;
+  if (!isScripted) return compiledShell;
   const enginesBlock = sourceBodies.engines ? `\n;${sourceBodies.engines}\n` : '';
   return compiledShell.replace(/__AG_BOREALIS_ENGINES__\(\);?/, () => enginesBlock);
 }
@@ -411,40 +415,73 @@ function setMemCache(key, value) {
   if (MEM_CACHE.size > MAX_MEM_CACHE_ENTRIES) MEM_CACHE.delete(MEM_CACHE.keys().next().value);
 }
 
-function resolveBorealisVerifiedEntries(options, fallbackRootDir) {
+function resolveGenericBridgePath(effectiveRoot) {
+  const generic = path.join(effectiveRoot, ...GENERIC_ASSET_BRIDGE_REL.split('/'));
+  if (fs.existsSync(generic) && !fs.lstatSync(generic).isSymbolicLink()) return generic;
+  const legacy = path.join(DEFAULT_ROOT_DIR, ...GENERIC_ASSET_BRIDGE_REL.split('/'));
+  if (fs.existsSync(legacy) && !fs.lstatSync(legacy).isSymbolicLink()) return legacy;
+  return '';
+}
+
+function resolveSignedThemeEntries(themeId, options, fallbackRootDir) {
   const effectiveRoot = options.rootDir || fallbackRootDir;
+  const bridgePath = resolveGenericBridgePath(effectiveRoot);
+  if (!bridgePath) return null;
   const dlcDir = resolveDefaultDlcDir(options);
-  const verified = readVerifiedThemePackFiles('borealis', {
+  const verified = readVerifiedThemePackFiles(themeId, {
     dlcDir,
     userDataDir: options.baseDir,
     baseDir: options.baseDir,
     repoRoot: options.repoRoot || effectiveRoot,
     gitRepoDir: options.gitRepoDir || '',
     trustedEd25519Pubkeys: options.trustedEd25519Pubkeys,
+    standaloneDirs: options.standaloneDirs,
     forceDevLocal: options.forceDevLocal === true,
   });
   if (!verified || !verified.files || !verified.files.size) return null;
-  const entries = [];
-  for (const rel of BOREALIS_FILES) {
-    const subRel = rel.replace(/^vendor\/borealis\//, '');
-    const verifiedBuf = verified.files.get(subRel);
-    if (verifiedBuf) {
-      entries.push({
-        rel,
-        fullPath: path.join(verified.installDir, ...subRel.split('/')),
-        buf: verifiedBuf,
-      });
-      continue;
+
+  const entry = verified.manifest?.entry && typeof verified.manifest.entry === 'object' ? verified.manifest.entry : null;
+  const homeStyleSet = new Set();
+  const wsStyleSet = new Set();
+  const engineSet = new Set();
+  const ordered = [];
+  const seen = new Set();
+  const pushIfValid = (rel) => {
+    if (typeof rel !== 'string' || !isSafeRelativePath(rel) || seen.has(rel)) return false;
+    const buf = verified.files.get(rel);
+    if (!buf) return false;
+    seen.add(rel);
+    ordered.push({ rel, fullPath: path.join(verified.installDir, ...rel.split('/')), buf });
+    return true;
+  };
+
+  if (entry) {
+    if (Array.isArray(entry.styles)) {
+      for (const rel of entry.styles) pushIfValid(rel);
+    } else if (entry.styles && typeof entry.styles === 'object') {
+      for (const rel of entry.styles.core || []) pushIfValid(rel);
+      for (const rel of entry.styles.home || []) if (pushIfValid(rel)) homeStyleSet.add(rel);
+      for (const rel of entry.styles.workspace || []) if (pushIfValid(rel)) wsStyleSet.add(rel);
     }
-    if (rel === 'vendor/borealis/borealis-asset-bridge.js') {
-      const bridgePath = path.join(effectiveRoot, 'vendor', 'borealis', 'borealis-asset-bridge.js');
-      if (!fs.existsSync(bridgePath) || fs.lstatSync(bridgePath).isSymbolicLink()) return null;
-      entries.push({ rel, fullPath: bridgePath, buf: null });
-      continue;
+    for (const rel of entry.engines || []) if (pushIfValid(rel)) engineSet.add(rel);
+    for (const rel of entry.scripts || []) pushIfValid(rel);
+    if (typeof entry.dockSlot === 'string') pushIfValid(entry.dockSlot);
+  } else if (themeId === 'borealis') {
+    for (const rel of BOREALIS_LEGACY_ORDER) {
+      if (!pushIfValid(rel)) return null;
+      if (rel === 'borealis-styles-home.css') homeStyleSet.add(rel);
+      if (rel === 'borealis-styles-workspace.css' || rel === 'borealis-styles-living.css') wsStyleSet.add(rel);
+      if (isPrebuiltEngineFile(rel)) engineSet.add(rel);
     }
-    return null;
+  } else {
+    const allKeys = [...verified.files.keys()].sort();
+    for (const rel of allKeys) if (rel.endsWith('.css')) pushIfValid(rel);
+    for (const rel of allKeys) if (rel.endsWith('.js')) pushIfValid(rel);
   }
-  return entries;
+
+  if (!ordered.length) return null;
+  const entries = [{ rel: GENERIC_ASSET_BRIDGE_REL, fullPath: bridgePath, buf: null }, ...ordered];
+  return { entries, homeStyleSet, wsStyleSet, engineSet, verified };
 }
 
 function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null, bundleCache = null } = {}) {
@@ -463,22 +500,25 @@ function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
       let fileEntries = [];
       let extraTag = '';
       let external = null;
-      if (themeId === 'borealis') {
-        const files = resolveBorealisVerifiedEntries(options, rootDir);
-        if (!files) return '';
-        fileEntries = files;
+      let signedMeta = null;
+      if (!options.externalTheme) {
+        signedMeta = resolveSignedThemeEntries(themeId, options, rootDir);
+      }
+      if (signedMeta) {
+        fileEntries = signedMeta.entries;
+        extraTag = `${themeId}\0${signedMeta.verified.source}\0${signedMeta.verified.version || ''}`;
       } else {
         external = options.externalTheme
           ? validateExternalTheme(themeId, options.externalTheme, options)
           : verifyExternalThemeFromDisk(themeId, resolveDefaultDlcDir(options));
-        const bridgePath = path.join(options.rootDir || rootDir, 'vendor', 'borealis', 'borealis-asset-bridge.js');
-        if (!fs.existsSync(bridgePath) || fs.lstatSync(bridgePath).isSymbolicLink()) return '';
-        fileEntries = [{ rel: 'vendor/borealis/borealis-asset-bridge.js', fullPath: bridgePath }];
+        const bridgePath = resolveGenericBridgePath(options.rootDir || rootDir);
+        if (!bridgePath) return '';
+        fileEntries = [{ rel: GENERIC_ASSET_BRIDGE_REL, fullPath: bridgePath }];
         extraTag = `${themeId}\0${JSON.stringify(external.manifest)}\0${external.cssText}`;
       }
       const compileThemeAssets = () => {
         let theme;
-        if (themeId === 'borealis') {
+        if (signedMeta) {
           const cssParts = [];
           const bridgeParts = [];
           const engineParts = [];
@@ -511,10 +551,10 @@ function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
           for (const file of fileEntries) {
             const src = Buffer.isBuffer(file.buf) ? file.buf.toString('utf8') : fs.readFileSync(file.fullPath, 'utf8');
             if (file.rel.endsWith('.css')) {
-              if (file.rel === 'vendor/borealis/borealis-styles-home.css') {
+              if (signedMeta.homeStyleSet.has(file.rel) || file.rel === 'borealis-styles-home.css') {
                 const minCss = minifyCss(src);
                 if (minCss) homeParts.unshift(minCss);
-              } else if (file.rel === 'vendor/borealis/borealis-styles-workspace.css' || file.rel === 'vendor/borealis/borealis-styles-living.css') {
+              } else if (signedMeta.wsStyleSet.has(file.rel) || file.rel === 'borealis-styles-workspace.css' || file.rel === 'borealis-styles-living.css') {
                 const minCss = minifyCss(src);
                 if (minCss) wsParts.push(minCss);
               } else {
@@ -522,8 +562,8 @@ function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
                 if (coreCss) cssParts.push(coreCss);
               }
             }
-            else if (isPrebuiltEngineFile(file.rel)) engineParts.push(src.trim().replace(/;?\s*$/, ';'));
-            else if (file.rel === 'vendor/borealis/borealis-asset-bridge.js') bridgeParts.push(src);
+            else if (isPrebuiltEngineFile(file.rel, signedMeta.engineSet)) engineParts.push(src.trim().replace(/;?\s*$/, ';'));
+            else if (file.rel === GENERIC_ASSET_BRIDGE_REL || file.rel === 'borealis-asset-bridge.js') bridgeParts.push(src);
             else restParts.push(src);
           }
           if (homeParts.length) cssParts.push(`/*@BR_HOME_S*/${homeParts.join('\n')}/*@BR_HOME_E*/`);
@@ -545,7 +585,13 @@ function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
             },
           };
         }
-        const template = compileRuntime({ themeId, cssText: theme.cssText, assets: theme.assets || [], sourceBodies: theme.sourceBodies });
+        const template = compileRuntime({
+          themeId,
+          cssText: theme.cssText,
+          assets: theme.assets || [],
+          sourceBodies: theme.sourceBodies,
+          hasSignedScripts: Boolean(signedMeta),
+        });
         const minRuntime = template
           .replace('__CSS__', () => packLzssJsExpr(theme.cssText) || serializeJsonForEval(theme.cssText))
           .replace('__ASSETS__', () => serializeJsonForEval(theme.assets || []));

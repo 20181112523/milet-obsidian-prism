@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { PERIODIC_3D_ONLY_FILES } from '../channels/builders-studio.cjs';
 import { assertNoSymlink } from '../security/net-guard.mjs';
 import { prepareThemeUninstall, purgeThemePackBundleCache } from './dlc-config.mjs';
-import { OFFICIAL_THEME_PACK_META, readVerifiedThemePackFiles, resolvePackIdFromThemeId, resolveThemeIdFromPackId } from '../channels/theme-pack-reader.cjs';
+import { OFFICIAL_THEME_PACK_META, discoverStandaloneThemePacks, readVerifiedThemePackFiles, resolvePackIdFromThemeId, resolveThemeIdFromPackId } from '../channels/theme-pack-reader.cjs';
 import { humanError } from './dlc-errors.mjs';
 import {
   DLC_PARADIGM_REGISTRY, LOCAL_BRIDGE_RECEIPT, OFFICIAL_PACK_KINDS,
@@ -187,6 +187,10 @@ export function getThemeManifest(themeId = 'classic', opts = {}) {
     let verified = pId ? verifyDlcPackage(pId, opts) : null;
     if (!verified?.ok && pId !== id) verified = verifyDlcPackage(id, opts);
     if (verified?.ok && verified.manifest.capabilities) return { ...verified.manifest, builtin: false };
+    const standalone = readVerifiedThemePackFiles(id, { ...opts, dlcDir: opts.dlcDir || getDlcRootDir(opts), forceDevLocal: false });
+    if (standalone?.source === 'standalone' && standalone.manifest?.capabilities) {
+      return { ...standalone.manifest, builtin: false, source: 'standalone', removable: false };
+    }
     if (opts.gitRepoDir || opts.repoRoot || process.env.PRISM_LOCAL_DLC_DEV === '1') {
       const devPack = readVerifiedThemePackFiles(id, {
         forceDevLocal: true,
@@ -295,6 +299,23 @@ async function fetchRemoteCatalog(manifestUrl, opts = {}) {
   return parsed;
 }
 
+function appendStandaloneThemePacks(inst, opts = {}) {
+  const standalones = discoverStandaloneThemePacks(opts);
+  if (!standalones.length) return inst;
+  const next = [...inst];
+  for (const sa of standalones) {
+    if (next.some((p) => p?.id === sa.packId)) continue;
+    const bp = OFFICIAL_THEME_PACK_META[sa.packId] || {};
+    next.push({
+      ...bp, ...sa.manifest, id: sa.packId, kind: 'theme', themeId: sa.themeId,
+      version: sa.version || bp.version, installed: true, removable: false,
+      verified: true, corrupted: false, source: 'standalone', mode: 'standalone',
+      installDir: sa.installDir, sizeBytes: calcDirSizeSafe(sa.installDir, sa.installDir),
+    });
+  }
+  return next;
+}
+
 function appendDevLocalThemePacks(inst, opts = {}) {
   if (!opts || (!opts.gitRepoDir && !opts.repoRoot && process.env.PRISM_LOCAL_DLC_DEV !== '1')) return inst;
   if (inst.some((p) => p?.id === THEME_BOREALIS_PACK.id)) return inst;
@@ -322,7 +343,8 @@ function appendDevLocalThemePacks(inst, opts = {}) {
 
 export async function getDlcState(opts = {}) {
   if (opts.legacyDlcDir || opts.pluginDir) migrateLegacyDlcPacks(opts);
-  const show = opts.showDownloadableContent !== false, dlcDir = getDlcRootDir(opts), inst = appendDevLocalThemePacks(discoverDlcPacks(opts).packs, opts);
+  const show = opts.showDownloadableContent !== false, dlcDir = getDlcRootDir(opts);
+  const inst = appendDevLocalThemePacks(appendStandaloneThemePacks(discoverDlcPacks(opts).packs, opts), opts);
   if (!show) return { ok: true, offline: false, showDownloadableContent: false, remoteFetched: false, dlcDir, packs: inst, installed: inst };
   try {
     const cat = await fetchRemoteCatalog(opts.manifestUrl || DLC_MANIFEST_URL, opts);

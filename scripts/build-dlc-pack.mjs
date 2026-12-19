@@ -367,15 +367,29 @@ export function buildThemePackZip({
   const resolvedSrc = path.resolve(srcDir || path.join(resolvedRoot, 'vendor', resolvedThemeId));
   if (!fs.existsSync(resolvedSrc)) throw new Error(`missing_theme_pack_source:${resolvedSrc}`);
   const files = collectThemePackSourceFiles(resolvedSrc, { includeBridge: Boolean(srcDir) });
-  const packVersion = String(version || meta.version || '1.1.0').trim();
-  const resolvedMinV = String(minPrismVersion || meta.minPrismVersion || '1.1.0-beta.5').trim();
-  const resolvedPreview = Array.isArray(preview) && preview.length ? preview : (meta.preview ? [...meta.preview] : undefined);
-  const caps = meta.capabilities ? { ...meta.capabilities } : { palette: true, lightPreset: true, darkAura: true, accentTone: true, cornerStyle: true, logoInk: true };
+  let existingManifest = null;
+  for (const mName of ['dlc.manifest.json', 'manifest.json']) {
+    const mp = path.join(resolvedSrc, mName);
+    if (fs.existsSync(mp)) {
+      try { existingManifest = JSON.parse(fs.readFileSync(mp, 'utf8').replace(/^\uFEFF/, '')); } catch {}
+      break;
+    }
+  }
+  const packVersion = String(version || existingManifest?.version || meta.version || '1.1.0').trim();
+  const resolvedMinV = String(minPrismVersion || existingManifest?.compat?.minPrismVersion || meta.minPrismVersion || '1.1.0-beta.5').trim();
+  const resolvedPreview = Array.isArray(preview) && preview.length ? preview : (Array.isArray(existingManifest?.preview) && existingManifest.preview.length ? existingManifest.preview : (meta.preview ? [...meta.preview] : undefined));
+  const caps = existingManifest?.capabilities && typeof existingManifest.capabilities === 'object' ? { ...existingManifest.capabilities } : (meta.capabilities ? { ...meta.capabilities } : { palette: true, lightPreset: true, darkAura: true, accentTone: true, cornerStyle: true, logoInk: true });
+  const repoUrl = String(existingManifest?.repoUrl || existingManifest?.repository || meta.repoUrl || meta.repository || '').trim();
+  const entry = existingManifest?.entry && typeof existingManifest.entry === 'object' ? existingManifest.entry : undefined;
+  const covers = existingManifest?.covers && typeof existingManifest.covers === 'object' ? existingManifest.covers : (meta.covers ? { ...meta.covers } : undefined);
   const manifest = {
     id: resolvedPackId, kind: 'theme', parentModule: 'appearance', themeId: resolvedThemeId,
-    name: String(name || meta.name || resolvedThemeId).trim(), version: packVersion, compat: { minPrismVersion: resolvedMinV },
+    name: String(name || existingManifest?.name || meta.name || resolvedThemeId).trim(), version: packVersion, compat: { minPrismVersion: resolvedMinV },
     license: 'GPL-3.0-only', highResource: true, capabilities: caps, ...(resolvedPreview ? { preview: resolvedPreview } : {}),
-    description: String(description || meta.description || `${resolvedThemeId} theme DLC pack.`).trim(),
+    ...(repoUrl ? { repository: repoUrl, repoUrl } : {}),
+    ...(entry ? { entry } : {}),
+    ...(covers ? { covers } : {}),
+    description: String(description || existingManifest?.description || meta.description || `${resolvedThemeId} theme DLC pack.`).trim(),
     integrity: { algorithm: 'sha256', files: Object.fromEntries([...files].sort((a, b) => a[0].localeCompare(b[0])).map(([rel, data]) => [rel, sha256Hex(data)])) },
   };
   maybeSignDlcManifest(manifest, ed25519PrivateKey);
@@ -393,7 +407,10 @@ export function buildThemePackZip({
   fs.writeFileSync(zipPath, zip);
   const summary = {
     id: resolvedPackId, kind: manifest.kind, parentModule: manifest.parentModule, themeId: manifest.themeId, name: manifest.name,
-    version: packVersion, capabilities: caps, ...(resolvedPreview ? { preview: resolvedPreview } : {}), license: manifest.license,
+    version: packVersion, capabilities: caps, ...(resolvedPreview ? { preview: resolvedPreview } : {}),
+    ...(repoUrl ? { repository: repoUrl, repoUrl } : {}),
+    ...(covers ? { covers } : {}),
+    license: manifest.license,
     minPrismVersion: resolvedMinV, highResource: true, description: manifest.description,
     url: String(url || '').trim() || `https://rmvdesi.github.io/obsidian-prism/dlc/${zipName}`,
     sha256: prepared.actualSha, sizeBytes: zip.length, bytes: zip.length, files: [...files.keys()].sort(), entries: buildZipEntriesSummary(entries),

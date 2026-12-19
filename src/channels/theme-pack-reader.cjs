@@ -29,6 +29,9 @@ const OFFICIAL_THEME_PACK_META = Object.freeze({
     version: '1.1.0',
     minPrismVersion: '1.1.0-beta.5',
     license: 'GPL-3.0-only',
+    repoUrl: 'https://github.com/RMvdesi/prism-borealis-console',
+    repository: 'https://github.com/RMvdesi/prism-borealis-console',
+    covers: Object.freeze({ dark: 'cover-dark.webp', light: 'cover-light.webp' }),
     highResource: true,
     estimatedBytes: 6_300_000,
     preview: Object.freeze(['#D46B43', '#23344D', '#D9CCE8', '#0D131D']),
@@ -38,6 +41,20 @@ const OFFICIAL_THEME_PACK_META = Object.freeze({
     description: 'Material You ceramic theme pack with 4x2 seasonal studios, WebGL2 Living Orb and acoustic feedback.',
   }),
 });
+
+function parseSemverTuple(raw) {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(String(raw || '').trim());
+  if (!m) return null;
+  const nums = [Number(m[1]), Number(m[2]), Number(m[3])];
+  return nums.every(Number.isSafeInteger) ? nums : null;
+}
+
+function compareSemverCore(a, b) {
+  const pa = parseSemverTuple(a);
+  const pb = parseSemverTuple(b);
+  if (!pa || !pb) return 0;
+  return (pa[0] - pb[0]) || (pa[1] - pb[1]) || (pa[2] - pb[2]);
+}
 
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex').toLowerCase();
 
@@ -149,18 +166,20 @@ function collectVerifiedDiskFiles(dirPath, realBaseDir) {
   return diskFiles;
 }
 
-function tryReadVerifiedThemeDlc({ packId, themeId, dlcRoot, lifecycleBaseDir, trustedEd25519Pubkeys }) {
+function tryReadVerifiedThemeDir({ packId, themeId, dir, expectedParent = null, source = 'dlc', lifecycleBaseDir = '', trustedEd25519Pubkeys = null }) {
   try {
-    const dir = path.resolve(dlcRoot, packId);
-    const rootStat = fs.lstatSync(dlcRoot);
-    if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) return null;
     const dirStat = fs.lstatSync(dir);
     if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) return null;
-    const realRoot = fs.realpathSync(dlcRoot);
     const realDir = fs.realpathSync(dir);
-    if (path.relative(path.join(realRoot, packId), realDir)) return null;
+    if (expectedParent) {
+      const rootStat = fs.lstatSync(expectedParent);
+      if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) return null;
+      const realRoot = fs.realpathSync(expectedParent);
+      const rel = path.relative(realRoot, realDir);
+      if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
+    }
 
-    if (lifecycleBaseDir) {
+    if (source === 'dlc' && lifecycleBaseDir) {
       const lifecyclePath = path.join(lifecycleBaseDir, 'backups', 'snapshots', 'module-memory.json');
       try {
         const lifecycle = JSON.parse(readSafeFileOnce(lifecyclePath, MAX_THEME_PACK_METADATA_BYTES).toString('utf8'));
@@ -216,17 +235,75 @@ function tryReadVerifiedThemeDlc({ packId, themeId, dlcRoot, lifecycleBaseDir, t
       files.set(rel, buf);
     }
     return {
-      source: 'dlc',
+      source,
       packId,
       themeId: resolveThemeIdFromPackId(packId, manifest) || themeId,
       version: String(manifest.version || ''),
       manifest,
       installDir: realDir,
+      removable: source === 'dlc',
       files,
     };
   } catch {
     return null;
   }
+}
+
+function tryReadVerifiedThemeDlc({ packId, themeId, dlcRoot, lifecycleBaseDir, trustedEd25519Pubkeys }) {
+  try {
+    const rootStat = fs.lstatSync(dlcRoot);
+    if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) return null;
+    const dir = path.resolve(dlcRoot, packId);
+    const realRoot = fs.realpathSync(dlcRoot);
+    if (path.relative(path.join(realRoot, packId), path.resolve(dir))) return null;
+    return tryReadVerifiedThemeDir({
+      packId, themeId, dir, expectedParent: dlcRoot, source: 'dlc', lifecycleBaseDir, trustedEd25519Pubkeys,
+    });
+  } catch {
+    return null;
+  }
+}
+
+function resolveStandaloneCandidateDirs(themeId, opts = {}) {
+  if (Array.isArray(opts.standaloneDirs)) {
+    return opts.standaloneDirs.filter((d) => typeof d === 'string' && d.trim()).map((d) => path.resolve(d.trim()));
+  }
+  const homeDir = opts.homeDir || os.homedir();
+  const cfgDir = opts.geminiConfigDir || path.join(path.resolve(homeDir), '.gemini', 'config');
+  const pluginsDir = path.join(cfgDir, 'plugins');
+  const names = themeId === 'borealis' ? ['borealis', 'prism-borealis-console'] : [themeId, `prism-${themeId}-console`];
+  const out = [];
+  for (const name of names) {
+    out.push(path.join(pluginsDir, name));
+    out.push(path.join(pluginsDir, name, 'prism-dlc'));
+  }
+  return out;
+}
+
+function tryReadStandaloneThemePack({ packId, themeId, opts = {} }) {
+  const candidates = resolveStandaloneCandidateDirs(themeId, opts);
+  for (const dir of candidates) {
+    const parent = path.dirname(dir);
+    const verified = tryReadVerifiedThemeDir({
+      packId,
+      themeId,
+      dir,
+      expectedParent: fs.existsSync(parent) ? parent : null,
+      source: 'standalone',
+      trustedEd25519Pubkeys: opts.trustedEd25519Pubkeys,
+    });
+    if (verified) return verified;
+  }
+  return null;
+}
+
+function discoverStandaloneThemePacks(opts = {}) {
+  const out = [];
+  for (const [packId, meta] of Object.entries(OFFICIAL_THEME_PACK_META)) {
+    const hit = tryReadStandaloneThemePack({ packId, themeId: meta.themeId, opts });
+    if (hit) out.push(hit);
+  }
+  return out;
 }
 
 function isValidLocalGitDir(dirPath) {
@@ -258,17 +335,41 @@ function tryReadLocalDevThemeFiles({ packId, themeId, repoRoot, gitRepoDir, devV
     const sub = typeof devVendorSubdir === 'string' && devVendorSubdir.trim() ? devVendorSubdir.trim() : themeId;
     if (!sub || sub.includes('..') || /[\\/]/.test(sub)) return null;
     const vendorDir = path.join(repo, 'vendor', sub);
-    const repoStat = fs.lstatSync(repo);
-    const vParentStat = fs.lstatSync(path.join(repo, 'vendor'));
-    const dirStat = fs.lstatSync(vendorDir);
-    if (repoStat.isSymbolicLink() || vParentStat.isSymbolicLink() || dirStat.isSymbolicLink() || !dirStat.isDirectory()) return null;
-    const realRepo = fs.realpathSync(repo);
-    const realDir = fs.realpathSync(vendorDir);
-    const rel = path.relative(realRepo, realDir);
-    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
-    const files = collectVerifiedDiskFiles(vendorDir, realDir);
-    if (!files.size) return null;
-    return { source: 'dev-local', packId, themeId, version: 'dev-local', installDir: realDir, files };
+    if (fs.existsSync(vendorDir)) {
+      const repoStat = fs.lstatSync(repo);
+      const vParentStat = fs.lstatSync(path.join(repo, 'vendor'));
+      const dirStat = fs.lstatSync(vendorDir);
+      if (!repoStat.isSymbolicLink() && !vParentStat.isSymbolicLink() && !dirStat.isSymbolicLink() && dirStat.isDirectory()) {
+        const realRepo = fs.realpathSync(repo);
+        const realDir = fs.realpathSync(vendorDir);
+        const rel = path.relative(realRepo, realDir);
+        if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) {
+          const files = collectVerifiedDiskFiles(vendorDir, realDir);
+          if (files.size) return { source: 'dev-local', packId, themeId, version: 'dev-local', installDir: realDir, files };
+        }
+      }
+    }
+    if (sub === 'borealis') {
+      const envDir = process.env.PRISM_BOREALIS_SRC_DIR ? path.resolve(process.env.PRISM_BOREALIS_SRC_DIR) : '';
+      const sibCandidates = [envDir, path.join(path.dirname(repo), 'prism-borealis-console', 'prism-dlc'), path.join(path.dirname(path.dirname(repo)), 'prism-borealis-console', 'prism-dlc')].filter(Boolean);
+      for (const sibDir of sibCandidates) {
+        try {
+          if (!fs.existsSync(sibDir)) continue;
+          const st = fs.lstatSync(sibDir);
+          if (st.isSymbolicLink() || !st.isDirectory()) continue;
+          const realDir = fs.realpathSync(sibDir);
+          const files = collectVerifiedDiskFiles(sibDir, realDir);
+          if (!files.size) continue;
+          let manifest = null;
+          try {
+            const mp = path.join(sibDir, 'dlc.manifest.json');
+            if (fs.existsSync(mp)) manifest = JSON.parse(readSafeFileOnce(mp, MAX_THEME_PACK_METADATA_BYTES).toString('utf8'));
+          } catch {}
+          return { source: 'dev-local', packId, themeId, version: 'dev-local', installDir: realDir, manifest, files };
+        } catch {}
+      }
+    }
+    return null;
   } catch {
     return null;
   }
@@ -293,6 +394,8 @@ function readVerifiedThemePackFiles(themeIdOrPackId, opts = {}) {
       trustedEd25519Pubkeys: opts.trustedEd25519Pubkeys,
     });
     if (dlc) return dlc;
+    const standalone = tryReadStandaloneThemePack({ packId, themeId, opts });
+    if (standalone) return standalone;
   }
   return tryReadLocalDevThemeFiles({
     packId,
@@ -307,9 +410,11 @@ module.exports = {
   MAX_THEME_PACK_FILE_BYTES,
   MAX_THEME_PACK_METADATA_BYTES,
   OFFICIAL_THEME_PACK_META,
+  compareSemverCore,
   isValidLocalGitDir,
   verifyManifestEd25519SignatureSync,
   resolveThemeIdFromPackId,
   resolvePackIdFromThemeId,
+  discoverStandaloneThemePacks,
   readVerifiedThemePackFiles,
 };
