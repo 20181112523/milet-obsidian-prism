@@ -146,6 +146,9 @@ const THEME_PACK_REMOVE_EXPRESSION = `(() => {
       'data-ag-br-chip-armed', 'data-ag-br-ai-beat', 'data-flex', 'data-push', 'data-br-managed', 'data-br-top-last', 'data-br-has-bot',
       'data-br-primary-chip', 'data-br-ctx-level', 'data-br-pe-paused',
       'data-ag-br-tree-lvl', 'data-ag-br-tree-live',
+      'data-bh-sb', 'data-bh-cl', 'data-bh-row', 'data-bh-proj', 'data-bh-hdr', 'data-bh-body', 'data-bh-cv', 'data-bh-vp',
+      'data-bh-turn', 'data-bh-bub', 'data-bh-tool', 'data-bh-cp', 'data-bh-tb', 'data-bh-ft', 'data-bh-ov', 'data-bh-ovh',
+      'data-bh-aux', 'data-bh-spb', 'data-bh-term', 'data-bh-dlg',
     ].forEach((attr) => {
       document.querySelectorAll?.('[' + attr + ']')?.forEach?.((el) => el.removeAttribute?.(attr));
     });

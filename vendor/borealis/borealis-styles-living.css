@@ -45,7 +45,7 @@ html[data-ag-theme-id="borealis"]:not([data-ag-borealis-polarity="dark"],[data-a
 
 html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_){
 /* 1. Ambient stage z-index stack: on-demand 2D radial capsule field (z:1) below opaque Pixel Tonal SVG hills (z:2, 0 WebGL2) */
-.bh-cv{position:relative;isolation:isolate}
+[data-bh-cv]{position:relative;isolation:isolate}
 .ag-br-ambient-host{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;contain:layout style paint;--ag-br-wave-col:#58C0F8}
 .ag-br-ambient-dots-canvas{position:absolute;inset:0;z-index:1;width:100%;height:100%;display:block;pointer-events:none}
 .ag-br-ambient-wave-stage{position:absolute;left:0;right:0;bottom:0;z-index:2;height:104px;pointer-events:none;overflow:hidden}
@@ -54,7 +54,7 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_){
 .ag-br-ambient-wave.is-front{color:color-mix(in srgb,var(--ag-br-wave-col) var(--lv-wf-fr),var(--b-cv,var(--6,#171b22)));opacity:1}
 .ag-br-ambient-host[data-tier="standard"] .ag-br-ambient-wave.is-front,.ag-br-ambient-host[data-tier="standard"] .ag-br-ambient-dots-canvas{display:none!important}
 .ag-br-ambient-host[data-tier="performance"] .ag-br-ambient-wave.is-front,.ag-br-ambient-host[data-tier="performance"] .ag-br-ambient-dots-canvas{display:none!important}
-.bh-cv>.bh-vp{position:relative;z-index:1}
+[data-bh-cv]>[data-bh-vp]{position:relative;z-index:1}
 [data-testid="conversation-navigator"]{z-index:10!important}
 [data-testid="conversation-view"] [data-testid="agent-input-box"]{position:relative;z-index:20}
 [data-testid="conversation-view"] .surface-composer{position:relative;z-index:25}

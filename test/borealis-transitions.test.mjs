@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
 function load(name, window) {
@@ -1413,13 +1413,104 @@ test('Completion badges read real per-turn generatorModel from Fiber steps, neve
   ctrl.destroy();
 });
 
-test('Home .agy-home and sidebar .bh-cl forbid contain:layout/paint/strict/content to prevent fixed-overlay drift', () => {
+test('Home .agy-home and sidebar [data-bh-cl] forbid contain:layout/paint/strict/content to prevent fixed-overlay drift', () => {
   const homeCss = readFileSync(new URL('../vendor/borealis/borealis-styles-home.css', import.meta.url), 'utf8');
   const sbCss = readFileSync(new URL('../vendor/borealis/borealis-styles-sidebar.css', import.meta.url), 'utf8');
   const homeRules = [...homeCss.matchAll(/&\s*\.agy-home\{[^}]*\}/g)].map((m) => m[0]);
-  const sbRules = [...sbCss.matchAll(/\.bh-cl\{[^}]*\}/g)].map((m) => m[0]);
+  const sbRules = [...sbCss.matchAll(/\[data-bh-cl\]\{[^}]*\}/g)].map((m) => m[0]);
   assert.ok(homeRules.some((r) => r.includes('contain:style')), '.agy-home must use contain:style');
   assert.equal(homeRules.some((r) => /contain:\s*[^;}]*(?:layout|paint|strict|content)/i.test(r)), false, '.agy-home must never create a fixed containing block');
-  assert.ok(sbRules.some((r) => r.includes('contain:style')), '.bh-cl must use contain:style');
-  assert.equal(sbRules.some((r) => /contain:\s*[^;}]*(?:layout|paint|strict|content)/i.test(r)), false, '.bh-cl must never create a fixed containing block');
+  assert.ok(sbRules.some((r) => r.includes('contain:style')), '[data-bh-cl] must use contain:style');
+  assert.equal(sbRules.some((r) => /contain:\s*[^;}]*(?:layout|paint|strict|content)/i.test(r)), false, '[data-bh-cl] must never create a fixed containing block');
+});
+
+test('Borealis HOT_HOST_MAP anchors use React-immune data-bh-* attributes with zero .bh-* leftovers', () => {
+  const dirUrl = new URL('../vendor/borealis/', import.meta.url);
+  const entries = readdirSync(dirUrl);
+  const cssFiles = entries.filter((f) => f.endsWith('.css'));
+  const jsFiles = entries.filter((f) => f.endsWith('.js'));
+  assert.ok(cssFiles.length >= 6, 'expected Borealis CSS files');
+  for (const file of cssFiles) {
+    const css = readFileSync(new URL(file, dirUrl), 'utf8');
+    const cleanCss = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.equal(/\.bh-[a-z0-9-]+/i.test(cleanCss), false, `${file} must not retain legacy .bh-* class selectors`);
+  }
+  for (const file of jsFiles) {
+    const js = readFileSync(new URL(file, dirUrl), 'utf8');
+    const cleanJs = js.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
+    assert.equal(/\.bh-[a-z0-9-]+/i.test(cleanJs), false, `${file} must not reference legacy .bh-* class selectors`);
+    assert.equal(/classList(?:\s*\?\.)?\s*\.\s*(?:add|remove|toggle|contains)(?:\s*\?\.)?\s*\(\s*['"]bh-/i.test(cleanJs), false, `${file} must not mutate/read legacy bh-* classes`);
+  }
+  const brSrc = readFileSync(new URL('../vendor/borealis/borealis-bus-router.js', import.meta.url), 'utf8');
+  const brClean = brSrc.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
+  assert.equal(/classList(?:\s*\?\.)?\s*\.\s*add(?:\s*\?\.)?\s*\(/i.test(brClean), false, 'borealis-bus-router.js must never inject bh-* classes via classList.add');
+
+  const mkHostEl = (tid, cls) => {
+    const attrs = new Map();
+    const el = {
+      nodeType: 1,
+      isConnected: true,
+      firstElementChild: null,
+      _cls: cls,
+      get className() { return el._cls; },
+      set className(v) { el._cls = String(v); },
+      classList: {
+        contains: (c) => el._cls.split(/\s+/).includes(c),
+        add() { throw new Error('must not call classList.add on React host elements'); },
+        remove() { throw new Error('must not call classList.remove on React host elements'); },
+      },
+      matches(sel) {
+        return sel.split(',').some((p) => {
+          const s = p.trim();
+          return s === `[data-testid="${tid}"]` || (s.startsWith('[data-bh-') && attrs.has(s.slice(1, -1)));
+        });
+      },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      hasAttribute(k) { return attrs.has(k); },
+      removeAttribute(k) { attrs.delete(k); },
+      querySelectorAll() { return []; },
+    };
+    return el;
+  };
+  const rowEl = mkHostEl('conversation-row-sidebar', 'hover:bg-sidebar-muted pl-2.5');
+  const projEl = mkHostEl('project-header', 'flex items-center');
+  const freshRow = mkHostEl('conversation-row-sidebar', 'hover:bg-sidebar-muted pl-2.5');
+  const hostEls = [rowEl, projEl, freshRow];
+  const doc = {
+    documentElement: { setAttribute() {}, removeAttribute() {}, getAttribute: () => null },
+    body: {},
+    getElementById: () => null,
+    addEventListener() {}, removeEventListener() {},
+    querySelector: () => null,
+    querySelectorAll(sel) {
+      const bhAttrs = [...sel.matchAll(/\[(data-bh-[a-z0-9-]+)\]/gi)].map((m) => m[1]);
+      if (bhAttrs.length) return hostEls.filter((el) => bhAttrs.some((a) => el.hasAttribute(a)));
+      if (sel.includes('conversation-row-sidebar')) return [rowEl, projEl];
+      return [];
+    },
+  };
+  const win = { document: doc, performance: { now: () => 1000 } };
+  const { createBusRouter } = load('bus-router', win);
+  const router = createBusRouter(doc, {});
+  router.tagHotHost(doc);
+  assert.equal(rowEl.getAttribute('data-bh-row'), '1');
+  assert.equal(projEl.getAttribute('data-bh-proj'), '1');
+
+  // Simulate React full className overwrite during click / active-state re-render
+  rowEl.className = 'bg-background shadow-sm ring-1';
+  projEl.className = 'flex items-center opacity-90';
+  assert.equal(rowEl.getAttribute('data-bh-row'), '1');
+  assert.equal(projEl.getAttribute('data-bh-proj'), '1');
+
+  // Guarded route transition still stamps newly mounted conversation rows immediately (0ms flicker)
+  router.beginRouteTransition(240);
+  router.syncOnAdded(freshRow);
+  assert.equal(freshRow.getAttribute('data-bh-row'), '1');
+
+  // clearHotHost / destroy strips all data-bh-* attributes cleanly
+  router.destroy();
+  assert.equal(rowEl.getAttribute('data-bh-row'), null);
+  assert.equal(projEl.getAttribute('data-bh-proj'), null);
+  assert.equal(freshRow.getAttribute('data-bh-row'), null);
 });
