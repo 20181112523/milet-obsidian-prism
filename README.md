@@ -74,10 +74,6 @@ Classic (4 palettes) & Borealis (4×2 ceramic DLC) · Multi-Theme Cover Gallery 
 
 Open **Prism Dock → Theme Gallery** to preview the theme's introduction and highlights directly inside the gallery (in-gallery README preview), **download & enable with one click**, recognize standalone installed themes automatically, and keep packs fresh via independent per-theme auto-update (`themeAutoUpdate`, default on).
 
-<p align="center">
-  <img src="assets/screenshots/borealis-showcase.webp" width="100%" alt="Borealis 4×2 Ceramic Theme Pack (Official DLC)" />
-</p>
-
 ### 3. Optical Details: Context Vial · Effort Slider · Cut Crystal
 
 Click the vial to open the usage popover with context slices, 5-hour & weekly quota headroom. The effort slider lights up its starfield as you climb tiers, and Orchestrator appears as a cut-crystal bar.

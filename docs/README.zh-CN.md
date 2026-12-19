@@ -74,10 +74,6 @@
 
 用户可直接在右侧 **Prism Dock → 主题画廊（Theme Gallery）** 内预览主题简介与亮点（内嵌 README 预览），**一键下载并启用**，自动识别独立安装的主题包，并可通过按主题独立的自动更新开关（`themeAutoUpdate`，默认开启）持续保持最新。
 
-<p align="center">
-  <img src="../assets/screenshots/borealis-showcase.webp" width="100%" alt="Borealis 4×2 陶瓷主题包（官方 DLC）" />
-</p>
-
 ### 3. 光学细节：上下文试管 · 推理滑块 · 切工水晶
 
 点击底部试管可展开用量浮窗，查看上下文切片、5 小时与周度配额余量；模型菜单里的推理等级滑块随档位点亮星辰，Orchestrator 则显示为切工水晶条。
