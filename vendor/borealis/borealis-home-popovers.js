@@ -321,7 +321,7 @@ snapRest(){stop();dirty=true;for(const c of cs)c.st=false;step(pnow(),true);},st
 function createHomeSurgeController(getDoc){
 const docRef=()=>(isFn(getDoc)?getDoc():root.document);
 let veil=null,raf=0,anim=null,lastPreset='terracotta',lastOrigin=null,triggers=0,lastSurgeAt=0,lastClip=null,navSlideCount=0;
-const getTier=(d)=>{const h=d?.documentElement;if(!h||ga(h,'data-ag-cs-perf-mode')==='performance'||isMOff(d))return'performance';const m=(ga(h,'data-ag-cs-motion')||ga(h,'data-ag-borealis-motion')).trim().toLowerCase();return m==='off'||m==='reduced'||m==='subtle'?'performance':(m==='standard'?'standard':'ultra');};
+const getTier=(d)=>{const h=d?.documentElement;if(!h||ga(h,'data-ag-cs-perf-mode')==='performance'||isMOff(d))return'performance';const m=(ga(h,'data-ag-cs-motion')||ga(h,'data-ag-borealis-motion')).trim().toLowerCase();return m==='off'||m==='reduced'?'performance':(m==='standard'||m==='subtle'?'standard':'ultra');};
 const blocked=(d)=>!d?.body||d.hidden||isMOff(d)||hasMainHole(d);
 function stageClip(d,vw,vh){
 let lx=0,ty=46;

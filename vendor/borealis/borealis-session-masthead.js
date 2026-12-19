@@ -121,8 +121,9 @@ const CV_MIN_TURNS = 12, CV_TAIL_KEEP = 4;
 const CV_EXEMPT_SEL = '[data-turn-content="latest"],[data-ag-br-streaming="1"],[aria-busy="true"],[data-testid="interaction-takeover-card"],[data-testid="changed-files-card"],[data-testid="ask-question-card"],[data-testid="inline-permission-card"],[data-testid="computer-confirmation-card"]';
 const vs = new Map(), gls = new Map(), hNat = new Set(), cGls = new Set();
 const cvTracked = new Set(), cvExempt = new Set(), cvNear = new Set();
-let cvIo = null, cvActive = false, cvEscaped = false, cvHostVp = null;
+let cvIo = null, cvActive = false, cvEscaped = false, cvHostVp = null, cvNavTmr = 0;
 function cvClearAll() {
+  if (cvNavTmr) { root.clearTimeout?.(cvNavTmr); cvNavTmr = 0; }
   for (const el of cvTracked) {
     el?.classList?.remove?.('ag-br-turn-cv');
     try { el?.style?.removeProperty?.('--ag-br-turn-h'); } catch {}
@@ -192,12 +193,17 @@ function syncTurnCv(vp) {
   const keepFrom = Math.max(0, raw.length - CV_TAIL_KEEP);
   for (let i = 0; i < raw.length; i += 1) {
     const el = raw[i];
+    const wasEx = cvExempt.has(el);
     const ex = i >= keepFrom || isTurnExempt(el);
     if (ex) {
       cvExempt.add(el);
       el.classList?.remove?.('ag-br-turn-cv');
     } else {
       cvExempt.delete(el);
+      if (wasEx && cvTracked.has(el) && !cvNear.has(el)) {
+        io.unobserve?.(el);
+        io.observe(el);
+      }
     }
     if (!cvTracked.has(el)) {
       cvTracked.add(el);
@@ -214,6 +220,20 @@ const onCvEscapeKey = (ev) => {
 };
 const onCvEscapeClick = (ev) => {
   if (dead || !cvActive || !ev?.target?.closest) return;
+  if (ev.target.closest('[data-testid="conversation-navigator-turn"],[data-testid="conversation-navigator-group"]')) {
+    for (const el of cvTracked) el.classList?.remove?.('ag-br-turn-cv');
+    if (cvNavTmr) { root.clearTimeout?.(cvNavTmr); cvNavTmr = 0; }
+    if (typeof root.setTimeout === 'function' && cvIo) {
+      cvNavTmr = root.setTimeout(() => {
+        cvNavTmr = 0;
+        if (dead || !cvActive || cvEscaped || !cvIo) return;
+        for (const el of cvTracked) {
+          if (el?.isConnected !== false && !cvExempt.has(el) && !cvNear.has(el)) { cvIo.unobserve?.(el); cvIo.observe(el); }
+        }
+      }, 900);
+    }
+    return;
+  }
   const tg = ev.target.closest('button[aria-expanded],summary,[data-testid*="collapsible"]');
   if (!tg) return;
   const turn = tg.closest?.('.ag-br-turn-cv');

@@ -539,6 +539,8 @@
     function applyVirtualizerScrollMargin(listEl, rootEl) {
       if (disposed) return 0;
       if (!listEl || !rootEl || rootEl.isConnected === false) { restoreVirtualizerMargin(); return 0; }
+      const bus = win?.__agPrismDomBus || G.__agPrismDomBus;
+      if (bus?.isTransitionGuarded?.()) return activeScrollMargin;
       const nextMargin = measurePartitionMarginOffset(listEl, rootEl), virt = findSidebarVirtualizer(listEl);
       if (!virt) { if (patchedVirt) restoreVirtualizerMargin(); return nextMargin; }
       if (patchedVirt && patchedVirt !== virt) restoreVirtualizerMargin();
@@ -573,7 +575,12 @@
       if (!listEl || !rootEl || rootEl.isConnected === false) { restoreVirtualizerMargin(); return 0; }
       const RO = win?.ResizeObserver || G.ResizeObserver;
       if (isFn(RO)) {
-        if (!marginResizeObs) marginResizeObs = new RO(() => { if (!disposed) applyVirtualizerScrollMargin(observedMarginList, observedMarginRoot); });
+        if (!marginResizeObs) marginResizeObs = new RO(() => {
+          if (disposed) return;
+          const bus = win?.__agPrismDomBus || G.__agPrismDomBus;
+          if (bus?.isTransitionGuarded?.()) return;
+          applyVirtualizerScrollMargin(observedMarginList, observedMarginRoot);
+        });
         if (observedMarginRoot !== rootEl) {
           if (observedMarginRoot) safe(() => marginResizeObs.unobserve(observedMarginRoot));
           observedMarginRoot = rootEl;

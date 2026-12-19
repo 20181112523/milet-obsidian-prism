@@ -21,7 +21,7 @@ const SHEET_META = Object.freeze({
 const SHEET_KEYS = ['home', 'ws', 'set', 'aux', 'pop'];
 
 const AUX_LIVE_SEL = '[data-side-panel-body],[data-testid="overview-panel"],[data-ag-cs-overview-shell="1"],.animate-overview-panel,[data-testid="bottom-terminal-panel"]:not([data-state="closed"],[data-ending-style]),[data-testid="terminal-panel"]:not([data-state="closed"],[data-ending-style]),[data-testid="diff-view"],[data-testid="artifact-view"],[data-testid="artifact-content"],[data-testid="empty-file-view"],[data-testid="customizations-view"],[data-testid="customizations-detail"],[data-testid="sidecars-view"],[data-testid="tab-file-tree-sidebar"],[data-testid="subagent-tab-content"],[data-testid="subagent-conversation"],[data-ag-vtabs-strip="1"],.ag-omni-aux-overlay,[data-testid="omni-viewer-shell"],.aux-drawer-popup:not([data-state="closed"],[data-ending-style])';
-const POP_LIVE_SEL = '#ag-br-qs-popover[data-open="true"],#ag-br-qs-popover[data-open="1"],.ag-br-mp-portal[data-open="1"],.ag-br-orch-subcard[data-open="1"],[role="menu"]:not([data-state="closed"],[data-ending-style]),[role="tooltip"]:not([data-state="closed"],[data-ending-style]),[data-radix-menu-content]:not([data-state="closed"]),[data-base-ui-popup]:not([data-state="closed"],[data-ending-style]),[data-testid="context-menu-popup"]:not([data-state="closed"]),[data-testid="context-menu-submenu-popup"]:not([data-state="closed"]),[data-testid="slash-command-menu"]:not([data-state="closed"]),[data-testid="mention-menu"]:not([data-state="closed"]),[data-testid="attach-menu"]:not([data-state="closed"]),[data-testid="attachment-menu"]:not([data-state="closed"]),[data-testid="permissions-menu"]:not([data-state="closed"]),[data-testid="fastpick"],.agy-fastpick,.quick-input-widget,[data-hover-card-popup],[data-peek-surface],.floating-comment-card,.scrollbar-markers-popover,.ag-cs-ctx-menu,.ag-cs-ctx-submenu,.ag-cs-nav-outline-popover:not([hidden]),.ag-prism-part-popup,.ag-prism-part-submenu,.ag-prism-part-dialog,.ag-prism-modal,.ag-prism-share-dialog,.ag-btw-card,[data-testid="prism-btw-card"],[data-testid="ask-question-card"],[data-testid="interaction-takeover-card"],[data-testid="inline-permission-card"],[data-testid="computer-confirmation-card"],[data-testid="computer-permissions-card"],[data-testid="input-box-notification-card"],[data-testid="side-question-panel"],.agy-dialog:not([data-state="closed"],[data-ending-style]),[role="dialog"]:not(#ag-br-qs-popover,[data-state="closed"],[aria-hidden="true"]),[role="alertdialog"]:not([data-state="closed"],[aria-hidden="true"]),[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[data-ag-cs-settings-dlg="1"],.agy-toast,.toast-root,.ag-br-toast,.ag-br-toast-split';
+const POP_LIVE_SEL = '#ag-br-qs-popover[data-open="true"],#ag-br-qs-popover[data-open="1"],.ag-br-mp-portal[data-open="1"],.ag-br-orch-subcard[data-open="1"],[role="menu"]:not([data-state="closed"],[data-ending-style]),[role="tooltip"]:not(.hv4-island-tooltip,[data-state="closed"],[data-ending-style]),.hv4-island-tooltip[data-visible="true"],[data-radix-menu-content]:not([data-state="closed"]),[data-base-ui-popup]:not([data-state="closed"],[data-ending-style]),[data-testid="context-menu-popup"]:not([data-state="closed"]),[data-testid="context-menu-submenu-popup"]:not([data-state="closed"]),[data-testid="slash-command-menu"]:not([data-state="closed"]),[data-testid="mention-menu"]:not([data-state="closed"]),[data-testid="attach-menu"]:not([data-state="closed"]),[data-testid="attachment-menu"]:not([data-state="closed"]),[data-testid="permissions-menu"]:not([data-state="closed"]),[data-testid="fastpick"],.agy-fastpick,.quick-input-widget,[data-hover-card-popup],[data-peek-surface],.floating-comment-card,.scrollbar-markers-popover,.ag-cs-ctx-menu,.ag-cs-ctx-submenu,.ag-cs-nav-outline-popover:not([hidden]),.ag-prism-part-popup,.ag-prism-part-submenu,.ag-prism-part-dialog,.ag-prism-modal,.ag-prism-share-dialog,.ag-btw-card,[data-testid="prism-btw-card"],[data-testid="ask-question-card"],[data-testid="interaction-takeover-card"],[data-testid="inline-permission-card"],[data-testid="computer-confirmation-card"],[data-testid="computer-permissions-card"],[data-testid="input-box-notification-card"],[data-testid="side-question-panel"],.agy-dialog:not([data-state="closed"],[data-ending-style]),[role="dialog"]:not(#ag-br-qs-popover,[data-state="closed"],[aria-hidden="true"]),[role="alertdialog"]:not([data-state="closed"],[aria-hidden="true"]),[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[data-ag-cs-settings-dlg="1"],.agy-toast,.toast-root,.ag-br-toast,.ag-br-toast-split';
 const POP_ADD_SEL = POP_LIVE_SEL;
 const AUX_ADD_SEL = AUX_LIVE_SEL;
 
@@ -94,16 +94,10 @@ function isAuxPaneHidden(el) {
   let cur = el;
   for (let d = 0; cur && d < 8; d += 1, cur = cur.parentElement) {
     const st = cur.style;
-    if (cur.hidden || st?.visibility === 'hidden' || st?.display === 'none') return true;
+    if (cur.hidden || st?.visibility === 'hidden' || st?.display === 'none' || st?.width === '0px') return true;
     const raw = cur.getAttribute?.('style') || '';
-    if (/visibility\s*:\s*hidden|display\s*:\s*none/i.test(raw)) return true;
+    if (/visibility\s*:\s*hidden|display\s*:\s*none|(?:^|;)\s*width\s*:\s*0(?:px)?\s*(?:;|$)/i.test(raw)) return true;
     if (d > 0 && cur.getAttribute?.('data-testid') === 'aux-pane-split') break;
-  }
-  if (typeof el?.getBoundingClientRect === 'function') {
-    try {
-      const r = el.getBoundingClientRect();
-      if (r && r.width <= 1 && r.height <= 1) return true;
-    } catch {}
   }
   return false;
 }
@@ -146,6 +140,8 @@ function createBusRouter(doc, opts = {}) {
   const keepUntil = { set: 0, aux: 0, pop: 0 };
   const reclaimTimers = { set: 0, aux: 0, pop: 0 };
   const taggedSet = new WeakSet();
+  const pendingTags = new Set();
+  let tagFlushTimer = 0;
 
   const de = () => doc?.documentElement || null;
   const emit = (name, detail) => {
@@ -179,7 +175,7 @@ function createBusRouter(doc, opts = {}) {
     if (k === 'set') return Boolean(isF(opts.isSetLive) ? opts.isSetLive(doc) : qsOf(doc, '[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[role="dialog"]:not(#ag-br-qs-popover,[data-state="closed"],[aria-hidden="true"]),[role="alertdialog"]:not([data-state="closed"],[aria-hidden="true"]),#ag-br-account-hero,[data-ag-cs-settings-dlg="1"]'));
     return false;
   };
-  function scheduleReclaim(k, delayMs = 540) {
+  function scheduleReclaim(k, delayMs = 540, retries = 0) {
     if (dead || !SHEET_META[k] || k === 'home' || k === 'ws') return;
     clearReclaim(k);
     if (!isF(root.setTimeout)) return;
@@ -189,10 +185,12 @@ function createBusRouter(doc, opts = {}) {
       if (dead) return;
       if (Date.now() < keepUntil[k]) {
         const rem = Math.max(40, Math.min(560, keepUntil[k] - Date.now() + 20));
-        scheduleReclaim(k, rem);
+        scheduleReclaim(k, rem, retries);
         return;
       }
-      setSheetEnabled(k, isSheetLive(k));
+      const live = isSheetLive(k);
+      setSheetEnabled(k, live);
+      if (live && retries > 0) scheduleReclaim(k, 420, retries - 1);
     }, wait);
   }
   function warmSheet(k, ms = 520) {
@@ -243,40 +241,86 @@ function createBusRouter(doc, opts = {}) {
       }
     }
   }
+  function flushPendingTags() {
+    tagFlushTimer = 0;
+    if (dead || !pendingTags.size) { pendingTags.clear(); return; }
+    if (isGuarded()) {
+      if (isF(root.setTimeout)) tagFlushTimer = root.setTimeout(flushPendingTags, 160);
+      return;
+    }
+    const batch = Array.from(pendingTags);
+    pendingTags.clear();
+    for (let i = 0; i < batch.length; i++) {
+      const n = batch[i];
+      if (n && n.isConnected !== false) tagHotHost(n);
+    }
+  }
+  function queueTagHost(node) {
+    if (dead || !node || pendingTags.size >= 64) return;
+    pendingTags.add(node);
+    if (tagFlushTimer || !isF(root.setTimeout)) return;
+    tagFlushTimer = root.setTimeout(flushPendingTags, isGuarded() ? 220 : 80);
+  }
   function syncOnAdded(node) {
     if (dead || !node || node.nodeType !== 1) return;
     const hasKids = Boolean(node.firstElementChild);
-    const hitA = (mtOf(node, AUX_ADD_SEL) && !isAuxPaneHidden(node)) || (hasKids && hasLiveAux(node));
-    const hitP = mtOf(node, POP_ADD_SEL) || (hasKids && qsOf(node, POP_ADD_SEL));
+    const auxEl = hasSheet.aux ? doc?.getElementById?.(SHEET_META.aux.id) : null;
+    const popEl = hasSheet.pop ? doc?.getElementById?.(SHEET_META.pop.id) : null;
+    const hitA = Boolean(auxEl && auxEl.disabled && ((mtOf(node, AUX_ADD_SEL) && !isAuxPaneHidden(node)) || (hasKids && hasLiveAux(node))));
+    const hitP = Boolean(popEl && popEl.disabled && (mtOf(node, POP_ADD_SEL) || (hasKids && qsOf(node, POP_ADD_SEL))));
     if (hitA) setSheetEnabled('aux', true);
     if (hitP) setSheetEnabled('pop', true);
     if (isStreamBurst() && !hitA && !hitP) return;
+    if (isGuarded()) {
+      if (hasKids || mtOf(node, HOT_QUICK_SEL)) queueTagHost(node);
+      return;
+    }
     if (hasKids || mtOf(node, HOT_QUICK_SEL)) tagHotHost(node);
+  }
+  function maybeReclaimForNode(node) {
+    if (dead || !node || node.nodeType !== 1) return;
+    const role = node.getAttribute?.('role') || '';
+    const tid = node.getAttribute?.('data-testid') || '';
+    const id = node.id || '';
+    const hasKids = Boolean(node.firstElementChild);
+    const popEl = doc?.getElementById?.(SHEET_META.pop.id);
+    const auxEl = doc?.getElementById?.(SHEET_META.aux.id);
+    const setEl = doc?.getElementById?.(SHEET_META.set.id);
+    const checkPop = popEl && !popEl.disabled;
+    const checkAux = auxEl && !auxEl.disabled;
+    const checkSet = setEl && !setEl.disabled;
+    if (!checkPop && !checkAux && !checkSet) return;
+    if (checkPop && (role === 'tooltip' || role === 'menu' || role === 'dialog' || role === 'listbox' || id === 'ag-br-qs-popover' || tid.includes('menu') || tid.includes('tooltip') || node.hasAttribute?.('data-base-ui-portal') || hasKids)) {
+      if (!reclaimTimers.pop) scheduleReclaim('pop', 180, 1);
+    }
+    if (checkAux && (tid.includes('overview') || tid.includes('diff') || tid.includes('artifact') || tid.includes('terminal') || tid.includes('customizations') || node.hasAttribute?.('data-side-panel-body') || hasKids)) {
+      if (!reclaimTimers.aux) scheduleReclaim('aux', 220, 2);
+    }
+    if (checkSet && (role === 'dialog' || role === 'alertdialog' || tid.includes('settings') || id === 'ag-br-account-hero' || hasKids)) {
+      if (!reclaimTimers.set) scheduleReclaim('set', 180, 1);
+    }
+  }
+  function tagOneHotEl(el) {
+    if (!el || el.nodeType !== 1) return;
+    for (let i = 0; i < HOT_HOST_MAP.length; i++) {
+      const [cls, sel] = HOT_HOST_MAP[i];
+      if (!mtOf(el, sel)) continue;
+      try {
+        if (!el.classList?.contains?.(cls)) el.classList?.add?.(cls);
+        taggedSet.add(el);
+      } catch {}
+    }
   }
   function tagHotHost(scope) {
     if (dead || !scope) return;
     const isDoc = scope === doc;
     const isEl = scope.nodeType === 1;
     if (!isDoc && !isEl) return;
-    for (let i = 0; i < HOT_HOST_MAP.length; i++) {
-      const [cls, sel] = HOT_HOST_MAP[i];
-      if (isEl && mtOf(scope, sel)) {
-        try {
-          if (!scope.classList?.contains?.(cls)) scope.classList?.add?.(cls);
-        } catch {}
-      }
-      let list;
-      try { list = scope.querySelectorAll?.(sel); } catch { continue; }
-      if (!list?.length) continue;
-      for (let j = 0; j < list.length; j++) {
-        const el = list[j];
-        if (!el || el.nodeType !== 1) continue;
-        try {
-          if (!el.classList?.contains?.(cls)) el.classList?.add?.(cls);
-          taggedSet.add(el);
-        } catch {}
-      }
-    }
+    if (isEl && mtOf(scope, HOT_QUICK_SEL)) tagOneHotEl(scope);
+    let list;
+    try { list = scope.querySelectorAll?.(HOT_QUICK_SEL); } catch { return; }
+    if (!list?.length) return;
+    for (let j = 0; j < list.length; j++) tagOneHotEl(list[j]);
   }
   function clearHotHost() {
     if (!doc?.querySelectorAll) return;
@@ -397,9 +441,9 @@ function createBusRouter(doc, opts = {}) {
     if (dead) return;
     const t = ev?.target;
     if (t && clOf(t, ROUTE_TRIG_SEL)) beginRouteTransition(240);
-    if (t && clOf(t, AUX_TRIG_SEL)) scheduleReclaim('aux', 560);
-    scheduleReclaim('pop', 560);
-    scheduleReclaim('set', 560);
+    if (t && clOf(t, AUX_TRIG_SEL)) scheduleReclaim('aux', 560, 2);
+    scheduleReclaim('pop', 560, 1);
+    scheduleReclaim('set', 560, 1);
   };
 
   addL(doc, 'pointerenter', onPtrEnter, true);
@@ -424,6 +468,7 @@ function createBusRouter(doc, opts = {}) {
     warmSheet,
     scheduleReclaim,
     syncOnAdded,
+    syncOnRemoved: maybeReclaimForNode,
     tagHotHost,
     clearHotHost,
     getSheetStates: () => {
@@ -447,6 +492,8 @@ function createBusRouter(doc, opts = {}) {
       dead = true;
       if (dragTimer) { root.clearTimeout?.(dragTimer); dragTimer = 0; }
       if (streamTimer) { root.clearTimeout?.(streamTimer); streamTimer = 0; }
+      if (tagFlushTimer) { root.clearTimeout?.(tagFlushTimer); tagFlushTimer = 0; }
+      pendingTags.clear();
       for (const k of ['set', 'aux', 'pop']) clearReclaim(k);
       if (dragEndRaf && isF(root.cancelAnimationFrame)) { try { root.cancelAnimationFrame(dragEndRaf); } catch {} dragEndRaf = 0; }
       if (dragging) {

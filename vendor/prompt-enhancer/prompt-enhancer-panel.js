@@ -363,7 +363,12 @@
    }
   }
   const positionTo = (anchorEl) => { applyTheme(); syncAnchorHost(anchorEl); dockMode = positionSuite(els, anchorEl, win, doc, getClips(anchorEl)); };
-  const layout = () => { if (!positionRaf) return; positionRaf = 0; positionTo(pendingAnchor); };
+  const isG = () => Boolean((win?.__agPrismDomBus || G.__agPrismDomBus)?.isTransitionGuarded?.());
+  const layout = () => {
+   if (!positionRaf) return; positionRaf = 0;
+   if (isG()) { positionRaf = setTimeout(layout, 240); positionRaf?.unref?.(); return; }
+   positionTo(pendingAnchor);
+  };
   const bindTheme = () => {
    const MO = win?.MutationObserver || G.MutationObserver || null;
    if (!isFn(MO) || themeObs) return;
@@ -372,7 +377,7 @@
    themeObs = new MO(applyTheme);
    for (const tg of targets) safe(() => themeObs.observe(tg, { attributes: true, attributeFilter: ['class', 'data-ag-cs-theme', 'data-theme'] }));
   };
-  const mountSuite = (anchorEl) => { applyTheme(); positionTo(anchorEl); bindTheme(); };
+  const mountSuite = (anchorEl) => { applyTheme(); if (isG()) schedulePosition(anchorEl); else positionTo(anchorEl); bindTheme(); };
   const unmountSuite = () => {
    if (positionRaf) { safe(() => (isFn(win?.cancelAnimationFrame) ? win.cancelAnimationFrame(positionRaf) : clearTimeout(positionRaf))); positionRaf = 0; }
    safe(() => themeObs?.disconnect()); themeObs = null;

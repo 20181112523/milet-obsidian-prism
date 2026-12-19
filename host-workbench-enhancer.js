@@ -466,7 +466,8 @@
     }
 
     function pushIfVis(f, force, rectHint = null) {
-      if (isDead() || isIframeHidden(f, rectHint)) return;
+      const h = doc?.documentElement;
+      if (isDead() || h?.classList?.contains?.('ag-th-sw') || h?.getAttribute?.('data-ag-br-vt-freeze') === '1' || isIframeHidden(f, rectHint)) return;
       const s = sampleRootTheme(false);
       if (s) pushThemeToIframe(f, s, force);
     }
@@ -512,9 +513,9 @@
     };
 
     function syncSidecarThemeBridge(forceSample = false) {
-      if (isDead() || !doc || doc.documentElement?.classList?.contains?.('ag-th-sw') || doc.documentElement?.classList?.contains?.('no-transitions')) return;
+      if (isDead() || !doc || doc.documentElement?.classList?.contains?.('ag-th-sw') || doc.documentElement?.classList?.contains?.('no-transitions') || doc.documentElement?.getAttribute?.('data-ag-br-vt-freeze') === '1') return;
       const iframes = querySidecarIframes();
-      if (!iframes.length) { if (forceSample) sampleRootTheme(true); return; }
+      if (!iframes.length) { if (forceSample) cachedAttrKey = ''; return; }
       pruneUnsubs(iframeUnsubscribers, false, boundIframes);
       const bus = getDomBus();
       if (!bus?.observeSize) ensureSharedRo();
@@ -534,7 +535,7 @@
         }
         if (!isIframeHidden(frame)) vis.push(frame);
       }
-      if (!vis.length) { if (forceSample) sampleRootTheme(true); return; }
+      if (!vis.length) { if (forceSample) cachedAttrKey = ''; return; }
       const need = forceSample || !cachedThemeSample || cachedAttrKey !== readRootAttrKey() || vis.some((f) => iframePushedSig.get(f) !== cachedThemeSample.sig);
       const sample = need ? sampleRootTheme(forceSample) : cachedThemeSample;
       if (sample) for (const f of vis) pushThemeToIframe(f, sample, false);

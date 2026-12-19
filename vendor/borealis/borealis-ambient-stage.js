@@ -73,10 +73,10 @@ function create(ctx = {}) {
   const setT = (fn, ms) => (typeof rHost.setTimeout === 'function' ? rHost.setTimeout(fn, ms) : 0);
   const clrT = (id) => { if (id && typeof rHost.clearTimeout === 'function') rHost.clearTimeout(id); };
 
-  let dead = false, cvEl = null, vpEl = null, hostEl = null, dotsEl = null, glowEl = null, waveWrap = null;
+  let dead = false, cvEl = null, vpEl = null, hostEl = null, dotsEl = null, glowEl = null, waveWrap = null, cvPtrBound = false;
   let motionLevel = 'ultra', preset = 'terracotta', polarity = 'light';
   let running = false, vtPaused = false, localBlur = false, browserHole = false, active = false, scrolling = false;
-  let glowRaf = 0, glowSleepTmr = 0, scrollTmr = 0, lastPaintAt = -GLOW_THROTTLE_MS, glowActive = false;
+  let glowRaf = 0, glowDelayTmr = 0, glowSleepTmr = 0, scrollTmr = 0, lastPaintAt = -GLOW_THROTTLE_MS, glowActive = false;
   let pendX = -9999, pendY = -9999, cvRectCache = null, rectCacheAt = 0;
   let navEl = null, magActive = false, magRaf = 0, magTmr = 0, magY = 0, magX = 0, magItems = [], magYs = [], magCx = 0;
   const cleanups = [];
@@ -108,6 +108,7 @@ function create(ctx = {}) {
 
   function stopGlow(fade = true) {
     if (glowRaf) { caf(glowRaf); glowRaf = 0; }
+    clrT(glowDelayTmr); glowDelayTmr = 0;
     clrT(glowSleepTmr); glowSleepTmr = 0;
     glowActive = false;
     if (glowEl?.style && fade) glowEl.style.opacity = '0';
@@ -125,8 +126,9 @@ function create(ctx = {}) {
     glowRaf = 0;
     if (dead || !active || !glowEl || tierOf() !== 'ultra' || blurred() || scrolling || doc?.hidden) return;
     const now = nowMs();
-    if (now - lastPaintAt < GLOW_THROTTLE_MS) {
-      if (!glowRaf) glowRaf = raf(flushGlow);
+    const wait = GLOW_THROTTLE_MS - (now - lastPaintAt);
+    if (wait > 0) {
+      if (!glowDelayTmr) glowDelayTmr = setT(() => { glowDelayTmr = 0; if (!dead && !glowRaf && active) glowRaf = raf(flushGlow); }, Math.ceil(wait));
       return;
     }
     lastPaintAt = now;
@@ -208,19 +210,36 @@ function create(ctx = {}) {
   }
 
   function unbindCv() {
-    if (cvEl) { try { cvEl.removeEventListener('pointermove', onCvMove); cvEl.removeEventListener('pointerleave', onCvLeave); } catch {} cvEl = null; }
+    if (cvEl && cvPtrBound) { try { cvEl.removeEventListener('pointermove', onCvMove); cvEl.removeEventListener('pointerleave', onCvLeave); } catch {} }
+    cvPtrBound = false;
+    cvEl = null;
     if (vpEl) { try { vpEl.removeEventListener('scroll', onVpScroll); } catch {} vpEl = null; }
     cvRectCache = null;
+  }
+  function syncCvListeners() {
+    if (!cvEl) return;
+    const want = tierOf() === 'ultra';
+    if (want) {
+      if (!cvPtrBound) {
+        try { cvEl.addEventListener('pointermove', onCvMove, { passive: true }); cvEl.addEventListener('pointerleave', onCvLeave, { passive: true }); cvPtrBound = true; } catch {}
+      }
+      if (!vpEl) {
+        const vp = qs(cvEl, '[data-testid="autoscroll-viewport"]');
+        if (vp) { vpEl = vp; try { vp.addEventListener('scroll', onVpScroll, { passive: true }); } catch {} }
+      }
+    } else if (cvPtrBound || vpEl) {
+      if (cvPtrBound) {
+        try { cvEl.removeEventListener('pointermove', onCvMove); cvEl.removeEventListener('pointerleave', onCvLeave); } catch {}
+        cvPtrBound = false;
+      }
+      if (vpEl) { try { vpEl.removeEventListener('scroll', onVpScroll); } catch {} vpEl = null; }
+      stopGlow(true);
+    }
   }
   function bindCv(cv) {
     unbindCv();
     cvEl = cv;
-    const t = tierOf();
-    if (t === 'ultra') {
-      try { cv.addEventListener('pointermove', onCvMove, { passive: true }); cv.addEventListener('pointerleave', onCvLeave, { passive: true }); } catch {}
-      const vp = qs(cv, '[data-testid="autoscroll-viewport"]');
-      if (vp) { vpEl = vp; try { vp.addEventListener('scroll', onVpScroll, { passive: true }); } catch {} }
-    }
+    syncCvListeners();
   }
   function park() {
     stopGlow(true);
@@ -277,18 +296,12 @@ function create(ctx = {}) {
     if (!ensureHost()) { unbindNav(); return; }
     bindNav();
     applyPalette();
+    syncCvListeners();
     if (doc.hidden || vtPaused || blurred() || tierOf() !== 'ultra') {
       stopGlow(true);
     }
     active = !doc.hidden && !vtPaused;
     if (!active) stopGlow(true);
-    else if (tierOf() === 'ultra' && cvEl) {
-      // Re-bind pointermove only when needed without duplicating
-      if (!vpEl) {
-        const vp = qs(cvEl, '[data-testid="autoscroll-viewport"]');
-        if (vp) { vpEl = vp; try { vp.addEventListener('scroll', onVpScroll, { passive: true }); } catch {} }
-      }
-    }
   }
 
   function sync(next = {}) {

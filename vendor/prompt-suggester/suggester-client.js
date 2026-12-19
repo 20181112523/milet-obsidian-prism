@@ -733,11 +733,16 @@ function createPromptSuggesterRuntime(env = {}) {
   if (!settleTimer && !inflight.has(cid)) regIdleSig(cid, snap.view);
   syncCards();
  };
+ const isTrG = () => {
+  const h = doc?.documentElement;
+  return Boolean(h?.classList?.contains?.('ag-th-sw') || h?.getAttribute?.('data-ag-br-vt-freeze') === '1' || (win?.__agDomBus || win?.__agPrismDomBus)?.isTransitionGuarded?.());
+ };
  const schedMount = () => {
   if (destroyed || !config.enabled || mountRaf) return;
   const onMountTick = () => {
    mountRaf = 0;
    mountRafUsesTimeout = false;
+   if (isTrG()) { schedMut(); return; }
    checkState();
   };
   mountRafUsesTimeout = typeof win?.requestAnimationFrame !== 'function';
@@ -746,10 +751,12 @@ function createPromptSuggesterRuntime(env = {}) {
  const schedMut = () => {
   if (destroyed || !config.enabled) return;
   clrMut();
+  const g = isTrG();
   mutDebounceTimer = setTimeout(() => {
    mutDebounceTimer = 0;
+   if (isTrG()) return schedMut();
    schedMount();
-  }, 120);
+  }, g ? 520 : 120);
  };
  const activateRuntime = () => {
   if (destroyed || runtimeActive) return;
@@ -824,7 +831,11 @@ function createPromptSuggesterRuntime(env = {}) {
     if (m.type === 'attributes' && m.target === doc.documentElement) { sawRootAttr = true; continue; }
     if ((m.type === 'childList' || m.type === 'attributes') && !isSuggesterNoise(m, budget)) { schedMut(); return; }
    }
-   if (sawRootAttr) syncCards();
+   if (sawRootAttr) {
+    const h = doc?.documentElement;
+    if (h?.classList?.contains?.('ag-th-sw') || h?.getAttribute?.('data-ag-br-vt-freeze') === '1' || domBus?.isTransitionGuarded?.()) schedMut();
+    else syncCards();
+   }
   };
   const obsOpts = { childList: true, subtree: true, attributes: true, attributeFilter: 'data-cascade-id|data-ag-cs-row-running|data-ag-cs-lang|data-ag-prism-lang|data-ag-pp-open|data-ag-cs-model-menu|hidden|class|data-op-thought-state'.split('|') };
   if (domBus?.subscribe) mutObserver = { disconnect: domBus.subscribe('suggester-dom', onMut, { doc, win, priority: 'low', observeOptions: obsOpts }) };

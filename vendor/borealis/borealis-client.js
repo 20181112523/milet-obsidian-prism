@@ -89,7 +89,7 @@ const m=(p,id)=>{const ok=p.hit&&mountSubCss(doc,id,p.slice);if(!ok){if(p.hit)co
 hasHomeCss=m(hP,HOME_CSS_ID);hasWsCss=m(wP,WS_CSS_ID);hasSetCss=m(sP,SET_CSS_ID);hasAuxCss=m(aP,AUX_CSS_ID);hasPopCss=m(pP,POP_CSS_ID);
 if(st.textContent!==core)st.textContent=core;
 };
-const LIVE_RUN_SEL = '[data-ag-br-thinking-live="1"],[data-ag-cs-thought-streaming="1"],[data-op-thought-state="streaming"],[data-ag-cs-spark-streaming="1"],[data-testid="input-cancel-button"],[data-streaming="true"],[data-ag-br-status="running"]';
+const LIVE_RUN_SEL='[data-ag-br-thinking-live="1"],[data-ag-cs-thought-streaming="1"],[data-op-thought-state="streaming"],[data-ag-cs-spark-streaming="1"],[data-testid="input-cancel-button"],[data-streaming="true"],[data-ag-br-status="running"]';
 const isLiveRun=(doc)=>Boolean(actionOrb?.hasActive?.()||qsOf(doc,LIVE_RUN_SEL)||root.__agPrismBorealisModules?.userProfile?.getSwarmLiveStats?.(doc)?.hasRunning);
 const effRun=(doc)=>(dbgRun!==null?dbgRun:isLiveRun(doc));
 const syncLivingRun=(doc,force)=>{if(destroyed||!doc)return false;const r=effRun(doc);if(force||r!==lastRun){lastRun=r;try{ambientStage?.setRunning?.(r);}catch{}}return r;};
@@ -211,21 +211,7 @@ const S_CP = `[data-testid="agent-input-box"],.surface-composer,[data-testid="mo
 const S_CV = '[data-testid="conversation-view"],[data-testid="autoscroll-viewport"],[data-testid="subagent-tab-conversation"]';
 const IGN_SEL = '[data-ag-prism-theme-pack-owned="1"],[data-testid*="overlay-scrollbar"]';
 const SC_SEL = `${S_OV},${S_SB},${S_CV},${S_CP},${S_ST}`;
-function zoneOf(el, doc) {
-if (!el || el.nodeType !== 1) return 0;
-if (el === de(doc)) return Z_PL | Z_HOME | Z_ST;
-if (el === doc?.body) return 0;
-const cl = isF(el.closest) ? el.closest.bind(el) : null;
-if (!cl) return Z_ALL;
-if (cl(S_ST)) return Z_ST;
-if (cl(S_CP)) return Z_CP;
-if (cl('.agy-home')) return Z_HOME | Z_CP;
-if (cl(S_CV)) return Z_CV;
-if (cl(S_OV)) return Z_OV;
-if (cl(S_SB)) return Z_SB;
-if (cl('[data-testid="aux-pane-split"]')) return Z_OV;
-return cl('[data-testid="sidebar-split"]') ? Z_SB : 0;
-}
+function zoneOf(el,doc){if(!el||el.nodeType!==1)return 0;if(el===de(doc))return Z_PL|Z_HOME|Z_ST;if(el===doc?.body)return 0;const cl=isF(el.closest)?el.closest.bind(el):null;if(!cl)return Z_ALL;if(cl(S_ST))return Z_ST;if(cl(S_CP))return Z_CP;if(cl('.agy-home'))return Z_HOME|Z_CP;if(cl(S_CV))return Z_CV;if(cl(S_OV))return Z_OV;if(cl(S_SB))return Z_SB;if(cl('[data-testid="aux-pane-split"]'))return Z_OV;return cl('[data-testid="sidebar-split"]')?Z_SB:0;}
 function schedScan(doc, mask = Z_ALL, sc = null) {
 if (destroyed) return;
 pMask |= (mask || Z_ALL);
@@ -376,6 +362,7 @@ let real=false;
 for(const lst of[adds,rems])if(!real&&lst?.length)for(let j=0;j<lst.length&&j<8;j++)if(!isIgn(lst[j])){real=true;break;}
 if(!real)continue;
 if(adds?.length)for(let j=0;j<adds.length&&j<6;j++){const an=adds[j];if(an?.nodeType===1&&!isIgn(an))busRouter?.syncOnAdded?.(an);}
+if(rems?.length)for(let j=0;j<rems.length&&j<6;j++){const rn=rems[j];if(rn?.nodeType===1&&!isIgn(rn))busRouter?.syncOnRemoved?.(rn);}
 }
 if(adds?.length&&useTermFont(config))for(let j=0;j<adds.length&&j<6;j++){const an=adds[j];if(an?.nodeType===1&&!isIgn(an)&&(mtOf(an,'.xterm')||qsOf(an,'.xterm'))){schedTf(doc);break;}}
 if(clOf(t,S_MENU)&&!clOf(t,S_ST)){if(mt.type==='childList'&&adds?.length)schedFast(doc,t);continue;}
@@ -394,7 +381,7 @@ if(adds?.length&&(z&(Z_OV|Z_SB)))schedFast(doc,t);
 addSc(t);mk|=z;
 }
 if(mk){
-if((mk&Z_PL)&&getPol(doc,config)!==polarity){ct(rTimer);rTimer=0;pMask=0;pFull=false;pScopes.clear();scan(doc);return;}
+if(!vtInFlight&&(mk&Z_PL)&&getPol(doc,config)!==polarity){ct(rTimer);rTimer=0;pMask=0;pFull=false;pScopes.clear();scan(doc);return;}
 schedScan(doc,mk,scNull?null:(scs.size===1?[...scs][0]:(scs.size?[...scs]:null)));
 }
 });

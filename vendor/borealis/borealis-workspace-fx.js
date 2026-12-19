@@ -353,15 +353,21 @@ const ls = Math.max(lSend, Number(root.__agPrismBorealisLastHomeSendAt) || 0);
 const surge = mods.homeSurge?.getDebugState?.();
 if (fromH && surge?.mode === 'return') mods.homeSurge.clear?.();
 const surgeLive = surge?.active && surge.mode === 'send';
+const mRaw = String(ga(ht, 'data-ag-cs-motion') || ga(ht, 'data-ag-borealis-motion') || '').trim().toLowerCase();
+const isStd = mRaw === 'standard' || mRaw === 'subtle';
 if (fromH && (surgeLive || Date.now() - ls < 2200)) {
 lMode = 'breakthrough';
 if (!surgeLive) {
-  try { mods.homeSurge?.triggerSendBreakthrough?.(undefined, undefined, preset, { durationMs: 340 }); } catch {}
+  try { mods.homeSurge?.triggerSendBreakthrough?.(undefined, undefined, preset, { durationMs: isStd ? 220 : 340 }); } catch {}
 }
-dblRaf(() => {
-  anim(v.el, 'translate3d(0, 12px, 0) scale(0.975)', spO(340), true, 0.92);
-  anim(qs(v.el, '[data-testid="borealis-session-masthead"]'), 'translate3d(0, 8px, 0)', spO(220, 40), false, 0.92);
-});
+if (isStd) {
+  dblRaf(() => anim(v.el, 'translate3d(0, 10px, 0)', spO(220), true, 0.92));
+} else {
+  dblRaf(() => {
+    anim(v.el, 'translate3d(0, 12px, 0) scale(0.975)', spO(340), true, 0.92);
+    anim(qs(v.el, '[data-testid="borealis-session-masthead"]'), 'translate3d(0, 8px, 0)', spO(220, 40), false, 0.92);
+  });
+}
 return;
 }
 if (fromH) {

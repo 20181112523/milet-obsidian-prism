@@ -609,3 +609,280 @@ test('Phase 3 regression locks: set-style excludes hidden QS popover, swarm pill
   assert.match(homeCss, /data-ag-br-flipping="1"/, 'home.css must scope title flip clip-path to active flipping state');
   assert.equal(readFileSync(new URL('../vendor/borealis/borealis-home-stage.js', import.meta.url)).length <= 40960, true);
 });
+
+test('Bus router reclaims pop/aux/set sheets after removal/hide, avoids GBCR, batches tagHotHost, and excludes hidden Home tooltip', () => {
+  const styles = new Map();
+  const timers = [];
+  let nextTid = 1, qsaCalls = 0, gbcrCalls = 0;
+  let tooltipVisible = false, auxHidden = false, popRemoved = false, setRemoved = false;
+  const hiddenTip = {
+    nodeType: 1, id: '', isConnected: true, hidden: false,
+    classList: { contains: (c) => c === 'hv4-island-tooltip' },
+    getAttribute: (k) => k === 'role' ? 'tooltip' : (k === 'data-visible' ? String(tooltipVisible) : null),
+    hasAttribute: () => false,
+    style: {},
+    parentElement: null,
+  };
+  const auxNode = {
+    nodeType: 1, id: '', isConnected: true, hidden: false,
+    get style() { return { visibility: auxHidden ? 'hidden' : 'visible', display: '', width: '' }; },
+    getAttribute: (k) => k === 'data-side-panel-body' ? '' : (k === 'style' ? (auxHidden ? 'visibility: hidden;' : '') : null),
+    hasAttribute: (k) => k === 'data-side-panel-body',
+    getBoundingClientRect() { gbcrCalls++; return { width: 1000, height: 800 }; },
+    parentElement: null,
+  };
+  const popMenu = {
+    nodeType: 1, id: '', isConnected: true, hidden: false, style: {},
+    getAttribute: (k) => k === 'role' ? 'menu' : null,
+    hasAttribute: () => false,
+    parentElement: null,
+  };
+  const setDlg = {
+    nodeType: 1, id: '', isConnected: true, hidden: false, style: {},
+    getAttribute: (k) => k === 'data-testid' ? 'settings-main-scroller' : null,
+    hasAttribute: () => false,
+    parentElement: null,
+  };
+  const mkStyle = (id = '') => ({
+    id, textContent: '', disabled: false, attrs: new Map(),
+    setAttribute(k, v) { this.attrs.set(k, v); },
+    remove() { styles.delete(this.id); },
+  });
+  const doc = {
+    documentElement: { setAttribute() {}, removeAttribute() {}, getAttribute: () => null, appendChild(el) { if (el?.id) styles.set(el.id, el); return el; } },
+    head: { appendChild(el) { if (el?.id) styles.set(el.id, el); return el; } },
+    body: {},
+    createElement: () => mkStyle(),
+    getElementById: (id) => styles.get(id) || null,
+    addEventListener() {}, removeEventListener() {},
+    querySelector(sel) {
+      if (sel.includes('hv4-island-tooltip')) {
+        if (tooltipVisible) return hiddenTip;
+        if (!popRemoved) return popMenu;
+        return null;
+      }
+      if (sel.includes('settings-main-scroller')) return setRemoved ? null : setDlg;
+      return null;
+    },
+    querySelectorAll(sel) {
+      qsaCalls++;
+      if (sel.includes('data-side-panel-body')) return [auxNode];
+      return [];
+    },
+  };
+  const win = {
+    document: doc,
+    performance: { now: () => 1000 },
+    setTimeout(fn, ms) { const id = nextTid++; timers.push({ id, fn, ms, cleared: false }); return id; },
+    clearTimeout(id) { const t = timers.find((x) => x.id === id); if (t) t.cleared = true; },
+  };
+  const { createBusRouter, POP_LIVE_SEL } = load('bus-router', win);
+  assert.match(POP_LIVE_SEL, /\[role="tooltip"\]:not\(\.hv4-island-tooltip/);
+  assert.match(POP_LIVE_SEL, /\.hv4-island-tooltip\[data-visible="true"\]/);
+
+  const baseSt = mkStyle('ag-prism-theme-pack-css');
+  styles.set(baseSt.id, baseSt);
+  const router = createBusRouter(doc, {});
+  const bundle = 'body{}/*@BR_HOME_S*/.h{}/*@BR_HOME_E*//*@BR_WS_S*/.w{}/*@BR_WS_E*//*@BR_SET_S*/.s{}/*@BR_SET_E*//*@BR_AUX_S*/.a{}/*@BR_AUX_E*//*@BR_POP_S*/.p{}/*@BR_POP_E*/';
+  router.applySheets(doc, baseSt, bundle);
+  router.syncSheets(doc, false);
+  assert.equal(gbcrCalls, 0, 'isAuxPaneHidden must never invoke synchronous getBoundingClientRect');
+
+  // tagHotHost must run 1 querySelectorAll instead of 20
+  qsaCalls = 0;
+  router.tagHotHost(doc);
+  assert.equal(qsaCalls, 1);
+
+  // Hidden Home tooltip does not keep pop enabled once real menu is removed
+  tooltipVisible = false; popRemoved = true; setRemoved = true; auxHidden = true;
+  styles.get('ag-prism-borealis-pop-style').disabled = false;
+  styles.get('ag-prism-borealis-aux-style').disabled = false;
+  styles.get('ag-prism-borealis-set-style').disabled = false;
+  router.syncOnRemoved(popMenu);
+  router.syncOnRemoved(auxNode);
+  router.syncOnRemoved(setDlg);
+  while (timers.some((t) => !t.cleared)) {
+    const t = timers.find((x) => !x.cleared);
+    t.cleared = true;
+    t.fn();
+  }
+  assert.equal(styles.get('ag-prism-borealis-pop-style').disabled, true);
+  assert.equal(styles.get('ag-prism-borealis-aux-style').disabled, true);
+  assert.equal(styles.get('ag-prism-borealis-set-style').disabled, true);
+
+  // Visible Home tooltip keeps pop-style enabled
+  tooltipVisible = true;
+  router.syncSheets(doc, true);
+  assert.equal(styles.get('ag-prism-borealis-pop-style').disabled, false);
+  tooltipVisible = false;
+  router.syncSheets(doc, true);
+  assert.equal(styles.get('ag-prism-borealis-pop-style').disabled, true);
+
+  // syncOnAdded defers tagHotHost while route transition is active (aux/pop check still runs for 0-FOUC when disabled)
+  const addedSels = [];
+  const routeNode = {
+    nodeType: 1, firstElementChild: {}, isConnected: true,
+    matches: () => false, hasAttribute: () => false, getAttribute: () => '',
+    querySelectorAll(sel) { addedSels.push(sel); return []; },
+  };
+  router.beginRouteTransition(240);
+  router.syncOnAdded(routeNode);
+  assert.equal(addedSels.some((s) => s.includes('conversation-row-sidebar')), false, 'syncOnAdded must defer tagHotHost during route transition');
+  // When aux and pop are already enabled, syncOnAdded skips AUX_ADD_SEL/POP_ADD_SEL queries too
+  styles.get('ag-prism-borealis-aux-style').disabled = false;
+  styles.get('ag-prism-borealis-pop-style').disabled = false;
+  addedSels.length = 0;
+  router.syncOnAdded(routeNode);
+  assert.equal(addedSels.length, 0, 'syncOnAdded must skip aux/pop queries when sheets are already enabled');
+  router.destroy();
+});
+
+test('Ambient stage dynamically unbinds/rebinds listeners across tiers and attaches late autoscroll-viewport', () => {
+  const cvListeners = new Map(), vpListeners = new Map();
+  let cvAdd = 0, cvRem = 0, vpAdd = 0, vpRem = 0, vpReady = false;
+  const vp = {
+    addEventListener(k, fn) { vpAdd++; vpListeners.set(k, fn); },
+    removeEventListener(k) { vpRem++; vpListeners.delete(k); },
+  };
+  const view = {
+    isConnected: true,
+    addEventListener(k, fn) { cvAdd++; cvListeners.set(k, fn); },
+    removeEventListener(k) { cvRem++; cvListeners.delete(k); },
+    querySelector: (s) => s === '[data-testid="autoscroll-viewport"]' && vpReady ? vp : null,
+    insertBefore(el) { this.firstChild = el; el.parentNode = this; el.isConnected = true; },
+  };
+  const mkNode = () => ({ style: { setProperty() {} }, appendChild() {}, setAttribute() {}, removeAttribute() {}, remove() { this.isConnected = false; } });
+  const doc = {
+    hidden: false, documentElement: { getAttribute: () => null }, body: {},
+    querySelector: (s) => s === '[data-testid="conversation-view"]' ? view : null,
+    createElement: mkNode, createElementNS: mkNode,
+  };
+  const win = { document: doc };
+  const stage = load('ambient-stage', win).ambientStage.create({ doc, root: win, getMotionLevel: () => 'ultra' });
+  stage.sync({ motionLevel: 'ultra' });
+  assert.equal(cvListeners.has('pointermove'), true);
+  assert.equal(vpListeners.has('scroll'), false);
+  // Late-mounted viewport attaches on subsequent reconcile
+  vpReady = true;
+  stage.sync({ motionLevel: 'ultra' });
+  assert.equal(vpListeners.has('scroll'), true);
+  // Switching to performance/standard unbinds listeners
+  stage.sync({ motionLevel: 'standard' });
+  assert.equal(cvListeners.has('pointermove'), false);
+  assert.equal(vpListeners.has('scroll'), false);
+  assert.ok(cvRem >= 1 && vpRem >= 1);
+  // Switching back to ultra rebinds both
+  stage.sync({ motionLevel: 'ultra' });
+  assert.equal(cvListeners.has('pointermove'), true);
+  assert.equal(vpListeners.has('scroll'), true);
+  assert.ok(cvAdd >= 4 && vpAdd >= 2);
+  stage.destroy();
+});
+
+test('Motion tier subtle aligns to standard across home-popovers and workspace-fx, and session-masthead re-observes un-exempted turns', () => {
+  const popSrc = readFileSync(new URL('../vendor/borealis/borealis-home-popovers.js', import.meta.url), 'utf8');
+  const fxSrc = readFileSync(new URL('../vendor/borealis/borealis-workspace-fx.js', import.meta.url), 'utf8');
+  const clientSrc = readFileSync(new URL('../vendor/borealis/borealis-client.js', import.meta.url), 'utf8');
+  const hweSrc = readFileSync(new URL('../host-workbench-enhancer.js', import.meta.url), 'utf8');
+  const sugSrc = readFileSync(new URL('../vendor/prompt-suggester/suggester-client.js', import.meta.url), 'utf8');
+  const peSrc = readFileSync(new URL('../vendor/prompt-enhancer/prompt-enhancer-panel.js', import.meta.url), 'utf8');
+  const pcSrc = readFileSync(new URL('../vendor/project-partitions/partitions-client.js', import.meta.url), 'utf8');
+  const phSrc = readFileSync(new URL('../vendor/project-partitions/partitions-host.js', import.meta.url), 'utf8');
+
+  assert.match(popSrc, /m==='standard'\|\|m==='subtle'\?'standard':'ultra'/);
+  assert.match(fxSrc, /isStd = mRaw === 'standard' \|\| mRaw === 'subtle'/);
+  assert.match(fxSrc, /isStd \? 220 : 340/);
+  assert.match(clientSrc, /!vtInFlight&&\(mk&Z_PL\)/);
+  assert.match(clientSrc, /busRouter\?\.syncOnRemoved\?\.\(rn\)/);
+  assert.match(hweSrc, /if \(!iframes\.length\) \{ if \(forceSample\) cachedAttrKey = ''; return; \}/);
+  assert.match(hweSrc, /if \(!vis\.length\) \{ if \(forceSample\) cachedAttrKey = ''; return; \}/);
+  assert.match(hweSrc, /data-ag-br-vt-freeze/);
+  assert.match(sugSrc, /isTransitionGuarded\?\.\(\)/);
+  assert.match(peSrc, /isTransitionGuarded\?\.\(\)/);
+  assert.match(pcSrc, /renderRafIsTimer/);
+  assert.match(phSrc, /isTransitionGuarded\?\.\(\)/);
+
+  // Runtime check for session-masthead CV re-observe + conversation-navigator escape valve
+  const observed = [], unobserved = [];
+  const docListeners = new Map();
+  const timers = [];
+  let tid = 1;
+  const turns = Array.from({ length: 14 }, (_, i) => {
+    let busy = i === 0;
+    const cls = new Set(['flex', 'items-start']);
+    return {
+      tagName: 'DIV',
+      isConnected: true,
+      dataset: { i },
+      classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c) },
+      matches: (s) => busy && s.includes('aria-busy="true"'),
+      querySelector: () => null,
+      getAttribute: (k) => (k === 'aria-busy' && busy ? 'true' : null),
+      style: { setProperty() {}, removeProperty() {} },
+      setBusy: (v) => { busy = v; },
+    };
+  });
+  const vp = {
+    isConnected: true,
+    children: [],
+    style: { setProperty() {}, removeProperty() {} },
+    classList: { add() {}, remove() {}, contains: () => false },
+    appendChild(c) { return c; }, insertBefore(c) { return c; },
+    querySelector: (s) => s === '.gap-y-3' ? { children: turns } : null,
+    querySelectorAll: () => [],
+  };
+  const cv = {
+    isConnected: true,
+    hidden: false,
+    style: {},
+    getAttribute: () => null,
+    querySelector: (s) => s.includes('autoscroll-viewport') ? vp : null,
+    querySelectorAll: () => [],
+  };
+  const mkEl = () => ({
+    style: { setProperty() {}, removeProperty() {} },
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    setAttribute() {}, removeAttribute() {}, getAttribute: () => null,
+    appendChild(c) { return c; }, insertBefore(c) { return c; },
+    addEventListener() {}, removeEventListener() {},
+    querySelector: () => null, querySelectorAll: () => [],
+    remove() {},
+  });
+  const doc = {
+    hidden: false, documentElement: { getAttribute: () => null }, body: {},
+    createElement: mkEl, createElementNS: mkEl,
+    querySelector: (s) => s.includes('autoscroll-viewport') ? vp : null,
+    querySelectorAll: (s) => s.includes('conversation-view') ? [cv] : [],
+    addEventListener: (k, fn) => docListeners.set(k, fn),
+    removeEventListener: (k) => docListeners.delete(k),
+  };
+  const win = {
+    document: doc,
+    IntersectionObserver: class {
+      observe(el) { observed.push(el); }
+      unobserve(el) { unobserved.push(el); }
+      disconnect() {}
+    },
+    setTimeout(fn, ms) { const id = tid++; timers.push({ id, fn, ms, cleared: false }); return id; },
+    clearTimeout(id) { const t = timers.find((x) => x.id === id); if (t) t.cleared = true; },
+  };
+  const mh = load('session-masthead', win).createSessionMastheadController(doc, { getPolarity: () => 'dark' });
+  mh.sync('dark', false);
+  // Turn 0 was initially exempted (busy=true); clear busy and re-sync -> must unobserve+observe to re-virtualize
+  turns[0].setBusy(false);
+  observed.length = 0; unobserved.length = 0;
+  mh.sync('dark', false);
+  assert.ok(unobserved.includes(turns[0]) && observed.includes(turns[0]), 'un-exempted offscreen turn must re-observe');
+
+  // Clicking conversation-navigator-turn clears ag-br-turn-cv and schedules re-observe after 900ms
+  turns[1].classList.add('ag-br-turn-cv');
+  observed.length = 0;
+  docListeners.get('click')({ target: { closest: (s) => s.includes('conversation-navigator-turn') ? {} : null } });
+  assert.equal(turns[1].classList.contains('ag-br-turn-cv'), false);
+  const navTimer = timers.find((t) => !t.cleared && t.ms === 900);
+  assert.ok(navTimer, 'navigator click must schedule 900ms re-observe');
+  navTimer.cleared = true;
+  navTimer.fn();
+  assert.ok(observed.includes(turns[1]));
+  mh.destroy();
+});

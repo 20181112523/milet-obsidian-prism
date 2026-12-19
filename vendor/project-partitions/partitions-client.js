@@ -534,20 +534,31 @@
       lastSig = renderSig; host.syncScrollMargin(listEl, rootEl); syncHideStyleSheet();
     }
 
+    let renderRafIsTimer = false;
     function cancelPendingRaf() {
       if (!renderRaf) return;
-      const id = renderRaf; renderRaf = 0;
-      safe(() => (isFn(win?.cancelAnimationFrame) ? win.cancelAnimationFrame(id) : cancelAnimationFrame(id)));
+      const id = renderRaf, isT = renderRafIsTimer; renderRaf = 0; renderRafIsTimer = false;
+      if (isT) safe(() => clearTimeout(id));
+      else safe(() => (isFn(win?.cancelAnimationFrame) ? win.cancelAnimationFrame(id) : cancelAnimationFrame(id)));
     }
 
     function scheduleRender(immediate = false) {
       if (destroyed) return;
       if (immediate) { cancelPendingRaf(); safe(renderPartitions); return; }
+      const bus = win?.__agPrismDomBus || G.__agPrismDomBus;
+      if (bus?.isTransitionGuarded?.()) {
+        if (renderRaf) return;
+        renderRafIsTimer = true;
+        renderRaf = setTimeout(() => { renderRaf = 0; renderRafIsTimer = false; if (!destroyed) scheduleRender(false); }, 200);
+        renderRaf?.unref?.();
+        return;
+      }
       if (renderRaf) return;
       let ran = 0;
       const raf = win?.requestAnimationFrame || ((fn) => setTimeout(fn, 16));
-      renderRaf = raf(() => { ran = 1; renderRaf = 0; if (!destroyed) safe(renderPartitions); });
-      if (ran) renderRaf = 0;
+      renderRafIsTimer = !win?.requestAnimationFrame;
+      renderRaf = raf(() => { ran = 1; renderRaf = 0; renderRafIsTimer = false; if (!destroyed) safe(renderPartitions); });
+      if (ran) { renderRaf = 0; renderRafIsTimer = false; }
     }
 
     function recordProjectTriggerFromEvent(target) {
