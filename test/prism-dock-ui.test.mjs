@@ -6156,6 +6156,15 @@ test('Dock Gallery Brief: two-tier .dock-dlc-node + v1.1.0, breathing cover card
   assert.equal(thSt.config.borealisHomePreset, 'porcelain');
 
   // 4) Global search routing: searching palette & borealis maps to themes tab with subtab classic / borealis
+  // Also lock System Modules / AI / Classic Detail alignment invariants in dock-swiss.css, dock-theme-covers.js & borealis-prism-compat.js
+  const swissCss = fs.readFileSync(path.join(ROOT, 'vendor', 'prism-dock', 'dock-swiss.css'), 'utf8');
+  assert.ok(swissCss.includes('[data-dock-section="modules-suite"]'), 'dock-swiss.css must include modules-suite in transparent structural wrapper selector');
+  assert.ok(sandbox.__agPrismThemeCovers.GAL_CSS.includes('.pd-classic-detail .dock-group{margin:0!important}'), 'Classic detail CSS must zero inner .dock-group margin to avoid double 16px inset');
+  const compatSrc = fs.readFileSync(path.join(ROOT, 'vendor', 'borealis', 'borealis-prism-compat.js'), 'utf8');
+  assert.ok(compatSrc.includes('$Dmod-dlc-tree{$dmargin-left:0$!;padding-left:0$!}'), 'Borealis Dock compat must zero .dock-mod-dlc-tree left indent after removing border-left');
+  assert.ok(!compatSrc.includes('$Dbridge-fallback,$Dtab-ai $Dsubblock,$8>$Pfold-body)'), 'Borealis :is() card rule must not include (0,3,0) $8>$Pfold-body selector that overrides transparent wrapper sections');
+  assert.ok(compatSrc.includes('$Ddlc-node .micro-badge'), 'Borealis Dock compat must style nested .dock-dlc-node .micro-badge distinctly from ^wl well');
+
   const dock = sandbox.__agPrismDock;
   try {
     const searchItems = sandbox.__agPrismDockModules.themes.getSearchItems({ doc, win: sandbox, state: thSt, bridges });

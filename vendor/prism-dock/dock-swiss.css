@@ -162,7 +162,7 @@
 .dock-group.prism-card-featured[data-dock-section="appearance-astra-synergy"] { margin:12px 16px 0; padding:12px 14px; border:1px solid var(--sw-surf-bd); border-radius:8px; background:var(--swiss-notice); gap:10px; }
 
 /* Structural wrapper sections stay transparent so inner entity cards hold the sole surface */
-.dock-tab-ai .dock-card, .dock-tab-system :is([data-dock-section="modules-standalone"],[data-dock-section="modules-beta"],[data-dock-section="dlc-extras"]) { margin:0; padding:14px 16px 15px; border:0; border-bottom:1px solid var(--swiss-seam); border-radius:0; background:transparent; box-shadow:none; gap:11px; }
+.dock-tab-ai .dock-card, .dock-tab-system :is([data-dock-section="modules-standalone"],[data-dock-section="modules-suite"],[data-dock-section="modules-beta"],[data-dock-section="dlc-extras"]) { margin:0; padding:14px 16px 15px; border:0; border-bottom:1px solid var(--swiss-seam); border-radius:0; background:transparent; box-shadow:none; gap:11px; }
 .dock-tab-ai .dock-card[data-dock-section="ai-bindings-section"] { border-bottom:0; padding-bottom:6px; }
 .dock-tab-ai .dock-card-body { gap:10px; }
 

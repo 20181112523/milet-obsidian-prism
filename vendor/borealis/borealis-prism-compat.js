@@ -157,82 +157,83 @@ if (ses > 0 || tot > 0) { uCache = { sessions: ses, totalTokens: tot, cachePct: 
 const readRealUsageBreakdown = () => uCache;
 let qPend = null, qManAt = 0, qCool = 0, qCtx = '';
 const isPassQ = () => {
-  try {
-    const c1 = (root.__agPrism || root.__agClaudeStyle)?.getState?.()?.cfg;
-    if (typeof c1?.telemetryPassiveQuotaOnly === 'boolean') return c1.telemetryPassiveQuotaOnly;
-    return Boolean(root.__agPrismDockStore?.getState?.()?.config?.telemetryPassiveQuotaOnly);
-  } catch { return false; }
+try {
+const c1 = (root.__agPrism || root.__agClaudeStyle)?.getState?.()?.cfg;
+if (typeof c1?.telemetryPassiveQuotaOnly === 'boolean') return c1.telemetryPassiveQuotaOnly;
+return Boolean(root.__agPrismDockStore?.getState?.()?.config?.telemetryPassiveQuotaOnly);
+} catch { return false; }
 };
-const qCoolMs = (now = Date.now()) => Math.max(0, qCool - now, qManAt ? Math.max(0, 5000 - (now - qManAt)) : 0);
-const getQuotaRefreshState = (now = Date.now()) => ({ pending: Boolean(qPend), passive: isPassQ(), cooldownMs: qCoolMs(now) });
+const qCoolMs = (t = now()) => Math.max(0, qCool - t, qManAt ? Math.max(0, 5e3 - (t - qManAt)) : 0);
+const getQuotaRefreshState = (t = now()) => ({ pending: Boolean(qPend), passive: isPassQ(), cooldownMs: qCoolMs(t) });
 function forceRefreshQuotas(opts = {}) {
-  const now = Date.now();
-  if (opts?.passiveOnly === true || isPassQ()) return Promise.resolve({ ok: false, reason: 'passive', cooldownMs: 0 });
-  if (qPend) return qPend;
-  const cd = qCoolMs(now);
-  if (cd > 0) return Promise.resolve({ ok: false, reason: 'cooldown', cooldownMs: cd });
-  const h = root.agPulseHost, br = root.__agPrismMetricsBridge;
-  const fn = typeof h?.getMetrics === 'function' ? (r) => h.getMetrics(r) : (typeof br?.getMetrics === 'function' ? (r) => br.getMetrics(r) : null);
-  if (!fn) return Promise.resolve({ ok: false, reason: 'offline', cooldownMs: 0 });
-  qManAt = now;
-  const req = { conversationId: null, force: true, quotaRefresh: true, manualQuotaForceRefresh: true, selectLatest: false };
-  qPend = Promise.resolve().then(() => fn(req)).then((sn) => {
-    const t = Date.now(), nk = String(sn?.quotaContextKey || '');
-    if (qCtx && nk && nk !== qCtx) qCool = 0;
-    if (nk) qCtx = nk;
-    const hasQ = Boolean(sn?.groups?.length || sn?.models?.length), deg = Boolean(sn?.quotaDegraded || sn?.degraded);
-    if (Number(sn?.quotaCooldownMs) > 0) qCool = t + Number(sn.quotaCooldownMs);
-    else if (hasQ && !deg) qCool = t + 60000;
-    else if (deg) qManAt = 0;
-    if (sn && root.__agPrismTelemetry?.updateSnapshot) run(() => root.__agPrismTelemetry.updateSnapshot(sn));
-    return { ok: Boolean(sn && (hasQ || sn.isUsingLocalGeminiApiKey === true)), snap: sn || null, reason: sn ? (deg ? 'degraded' : 'ok') : 'empty', cooldownMs: qCoolMs() };
-  }).catch(() => ({ ok: false, reason: 'error', cooldownMs: 0 })).finally(() => { qPend = null; });
-  return qPend;
+const t0 = now();
+if (opts?.passiveOnly === true || isPassQ()) return Promise.resolve({ ok: false, reason: 'passive', cooldownMs: 0 });
+if (qPend) return qPend;
+const cd = qCoolMs(t0);
+if (cd > 0) return Promise.resolve({ ok: false, reason: 'cooldown', cooldownMs: cd });
+const h = root.agPulseHost, br = root.__agPrismMetricsBridge;
+const fn = typeof h?.getMetrics === 'function' ? (r) => h.getMetrics(r) : (typeof br?.getMetrics === 'function' ? (r) => br.getMetrics(r) : null);
+if (!fn) return Promise.resolve({ ok: false, reason: 'offline', cooldownMs: 0 });
+qManAt = t0;
+const req = { conversationId: null, force: true, quotaRefresh: true, manualQuotaForceRefresh: true, selectLatest: false };
+qPend = Promise.resolve().then(() => fn(req)).then((sn) => {
+const t = now(), nk = String(sn?.quotaContextKey || '');
+if (qCtx && nk && nk !== qCtx) qCool = 0;
+if (nk) qCtx = nk;
+const hasQ = Boolean(sn?.groups?.length || sn?.models?.length), deg = Boolean(sn?.quotaDegraded || sn?.degraded);
+if (Number(sn?.quotaCooldownMs) > 0) qCool = t + Number(sn.quotaCooldownMs);
+else if (hasQ && !deg) qCool = t + 6e4;
+else if (deg) qManAt = 0;
+if (sn && root.__agPrismTelemetry?.updateSnapshot) run(() => root.__agPrismTelemetry.updateSnapshot(sn));
+return { ok: Boolean(sn && (hasQ || sn.isUsingLocalGeminiApiKey === true)), snap: sn || null, reason: sn ? (deg ? 'degraded' : 'ok') : 'empty', cooldownMs: qCoolMs() };
+}).catch(() => ({ ok: false, reason: 'error', cooldownMs: 0 })).finally(() => { qPend = null; });
+return qPend;
 }
 function mountQuotaRefreshBtn(doc, qDock, o = {}) {
-  const qHd = qDock?.querySelector?.('.hv4-island-head'), clB = qHd?.querySelector?.('.hv4-island-close'), nop = { sync() {}, destroy() {} };
-  if (!doc || !qHd || !clB || typeof doc.createElement !== 'function') return nop;
-  let btn = qHd.querySelector?.('.hv4-island-refresh'), note = '', iv = 0, tm = 0, off = false;
-  const clrT = () => { if (tm) { run(() => root.clearTimeout?.(tm)); tm = 0; } }, clrI = () => { if (iv) { run(() => root.clearInterval?.(iv)); iv = 0; } };
-  const flash = (msg, ms) => { note = msg; sync(); clrT(); tm = root.setTimeout?.(() => { tm = 0; note = ''; if (!off && o.isVisible?.()) o.onHydrate?.(); }, ms) || 0; };
-  const sync = () => {
-    if (off || !btn) return;
-    const st = getQuotaRefreshState(), sec = Math.ceil(st.cooldownMs / 1e3);
-    btn.disabled = Boolean(st.pending || st.passive || sec > 0);
-    btn.setAttribute?.('data-loading', st.pending ? '1' : '0');
-    btn.setAttribute?.('title', st.passive ? '被动模式 · 仅跟随宿主同步' : st.pending ? '正在刷新实时配额…' : sec > 0 ? `冷却中 · ${sec}s 后可强刷` : '刷新实时配额');
-    const lm = o.isVisible?.() && qDock.querySelector?.('.hv4-island-live-meta span:last-child');
-    if (lm && (st.pending || note || sec > 0)) lm.textContent = st.pending ? '正在同步实时配额…' : note || `5h / 周双窗 · 冷却 ${sec}s`;
-    if (sec > 0 && !iv && typeof root.setInterval === 'function') iv = root.setInterval(() => { if (off || !o.isVisible?.() || qCoolMs() <= 0) { clrI(); note = ''; if (!off && o.isVisible?.()) o.onHydrate?.(); } else sync(); }, 1e3);
-  };
-  const onClk = (ev) => {
-    ev?.stopPropagation?.();
-    if (ev?.isTrusted === false || off) return;
-    o.onAudio?.();
-    const st = getQuotaRefreshState();
-    if (st.passive) return flash('被动模式 · 仅跟随宿主同步', 2400);
-    if (st.cooldownMs > 0) return sync();
-    note = ''; sync();
-    void Promise.resolve(forceRefreshQuotas()).then((r) => {
-      if (off) return;
-      o.onHydrate?.(); sync();
-      if (r?.reason === 'passive') flash('被动模式 · 仅跟随宿主同步', 2400);
-      else if (!r?.ok && r?.reason !== 'cooldown') flash('暂未获取新快照 · 稍后再试', 2600);
-    });
-    sync();
-  };
-  if (!btn) {
-    btn = doc.createElement('button'); btn.type = 'button'; btn.className = 'hv4-island-refresh';
-    for (const [k, v] of [['data-ag-prism-theme-pack-owned', '1'], ['data-testid', 'borealis-quota-refresh-btn'], ['aria-label', '刷新实时配额'], ['title', '刷新实时配额']]) btn.setAttribute(k, v);
-    if (typeof doc.createElementNS === 'function') {
-      const sv = doc.createElementNS('http://www.w3.org/2000/svg', 'svg'), pt = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
-      for (const [k, v] of [['viewBox', '0 0 24 24'], ['width', '14'], ['height', '14'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '2'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round']]) sv.setAttribute(k, v);
-      pt.setAttribute('d', 'M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5'); sv.appendChild(pt); btn.appendChild(sv);
-    }
-    const acts = doc.createElement('div'), p = clB.parentNode; acts.className = 'hv4-island-head-right'; acts.setAttribute('data-ag-prism-theme-pack-owned', '1');
-    if (p?.insertBefore) p.insertBefore(acts, clB); else p?.appendChild?.(acts); acts.appendChild(btn); acts.appendChild(clB); btn.addEventListener?.('click', onClk);
-  }
-  return { sync, destroy() { off = true; clrI(); clrT(); try { btn?.removeEventListener?.('click', onClk); } catch {} } };
+const qHd = qDock?.querySelector?.('.hv4-island-head'), clB = qHd?.querySelector?.('.hv4-island-close'), nop = { sync() {}, destroy() {} };
+if (!doc || !qHd || !clB || typeof doc.createElement !== 'function') return nop;
+let btn = qHd.querySelector?.('.hv4-island-refresh'), note = '', iv = 0, tm = 0, off = false;
+const clrT = () => { if (tm) { run(() => root.clearTimeout?.(tm)); tm = 0; } }, clrI = () => { if (iv) { run(() => root.clearInterval?.(iv)); iv = 0; } };
+const flash = (msg, ms) => { note = msg; sync(); clrT(); tm = root.setTimeout?.(() => { tm = 0; note = ''; if (!off && o.isVisible?.()) o.onHydrate?.(); }, ms) || 0; };
+const P_M = '被动模式 · 仅跟随宿主同步', R_L = '刷新实时配额';
+const sync = () => {
+if (off || !btn) return;
+const st = getQuotaRefreshState(), sec = Math.ceil(st.cooldownMs / 1e3);
+btn.disabled = Boolean(st.pending || st.passive || sec > 0);
+btn.setAttribute?.('data-loading', st.pending ? '1' : '0');
+btn.setAttribute?.('title', st.passive ? P_M : st.pending ? '正在刷新实时配额…' : sec > 0 ? `冷却中 · ${sec}s 后可强刷` : R_L);
+const lm = o.isVisible?.() && qDock.querySelector?.('.hv4-island-live-meta span:last-child');
+if (lm && (st.pending || note || sec > 0)) lm.textContent = st.pending ? '正在同步实时配额…' : note || `5h / 周双窗 · 冷却 ${sec}s`;
+if (sec > 0 && !iv && typeof root.setInterval === 'function') iv = root.setInterval(() => { if (off || !o.isVisible?.() || qCoolMs() <= 0) { clrI(); note = ''; if (!off && o.isVisible?.()) o.onHydrate?.(); } else sync(); }, 1e3);
+};
+const onClk = (ev) => {
+ev?.stopPropagation?.();
+if (ev?.isTrusted === false || off) return;
+o.onAudio?.();
+const st = getQuotaRefreshState();
+if (st.passive) return flash(P_M, 2400);
+if (st.cooldownMs > 0) return sync();
+note = ''; sync();
+void Promise.resolve(forceRefreshQuotas()).then((r) => {
+if (off) return;
+o.onHydrate?.(); sync();
+if (r?.reason === 'passive') flash(P_M, 2400);
+else if (!r?.ok && r?.reason !== 'cooldown') flash('暂未获取新快照 · 稍后再试', 2600);
+});
+sync();
+};
+if (!btn) {
+btn = doc.createElement('button'); btn.type = 'button'; btn.className = 'hv4-island-refresh';
+for (const [k, v] of [[OWNED, '1'], ['data-testid', 'borealis-quota-refresh-btn'], ['aria-label', R_L], ['title', R_L]]) btn.setAttribute(k, v);
+if (typeof doc.createElementNS === 'function') {
+const sv = doc.createElementNS(SVG_NS, 'svg'), pt = doc.createElementNS(SVG_NS, 'path');
+for (const [k, v] of [['viewBox', '0 0 24 24'], ['width', '14'], ['height', '14'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '2'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round']]) sv.setAttribute(k, v);
+pt.setAttribute('d', 'M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5'); sv.appendChild(pt); btn.appendChild(sv);
+}
+const acts = doc.createElement('div'), p = clB.parentNode; acts.className = 'hv4-island-head-right'; acts.setAttribute(OWNED, '1');
+if (p?.insertBefore) p.insertBefore(acts, clB); else p?.appendChild?.(acts); acts.appendChild(btn); acts.appendChild(clB); btn.addEventListener?.('click', onClk);
+}
+return { sync, destroy() { off = true; clrI(); clrT(); run(() => btn?.removeEventListener?.('click', onClk)); } };
 }
 function readHomeTelemetry() {
 const q = readLiveQuotas(null), segs = [];
@@ -353,6 +354,7 @@ const vs = '--font-sans:"Google Sans Flex","Google Sans","Inter","Noto Sans SC",
 + vars(v, 'shell:sh|canvas:cv|stage:wl|stage-inner:sf|stage-bar:sh|notice:sf|seam:$t|baseline:#80869638|tick:#80869647|tick-major:#80869685|cursor:i1|qpill:hv|qpill-hover:hf|signal-off:i3', '--swiss-')
 + vars(v, 'surf:sf|surf-bd:$t|surf-in:wl|sep:#8086961c|trk:wl|trk-bd:$t|thmb:pk|thmb-bd:$t|thmb-sh:e1|seg-ink:i2', '--sw-')
 + vars(v, 'rail-bg:sh|dock-bg:cv|dock-solid:cv|group-bg:sf|group-hover:hv|recessed:wl|recessed-focus:hi|mod-card-bg:sf|ink-primary:i1|ink-secondary:i2|ink-muted:i3|seg-active-bg:pk|seg-active-ink:i1|seg-active-shadow:e1|switch-track:hi|switch-track-on:i1|switch-thumb:sf|switch-thumb-on:cv|btn-primary-bg:i1|btn-primary-bg-hover:i2|btn-primary-border:$t|btn-primary-ink:sf|rail-active-bg:sa|rail-blade:i1|accent:ac|accent-soft:as|accent-edge:$t|ok:sg|ok-soft:ss|warn:am|warn-soft:ms|hairline:$t|hairline-strong:$t|sheen-opacity:0|prism-top-sheen:none|dock-blur:none|dock-shadow:e3|radius-group:16px|radius-control:10px');
+const DS = (s) => `[data-dock-section="${s}"]`, B0 = '.is-ok,.is-warn,.is-danger', MB = `:where(:not(${B0}))`, EX = `${DS('dlc-extras')}>$Ddlc-node`;
 return `:host,:host([data-dark-tone]){color-scheme:${L ? 'light' : 'dark'}!important;${defBr(L ? pL : pD)}${imp(v, vs)}}`
 + `:host([data-theme="dark"]),:host([data-theme="dark"][data-dark-tone]){color-scheme:dark!important;${defBr(pD)}}`
 + `:host([data-theme="light"]),:host([data-theme="light"][data-dark-tone]){color-scheme:light!important;${defBr(pL)}}`
@@ -363,16 +365,16 @@ return `:host,:host([data-dark-tone]){color-scheme:${L ? 'light' : 'dark'}!impor
 '$Dhead{$b^sh;$d$p12px 16px 10px$!}.head-btn{$r9px$!;$c^i2}$Dsearch-wrap{$h30px$!;$p0 10px$!;$d$z$b^sf;$s^is}' +
 '$Drail{$b^sh;$d$p12px 6px 10px$!}.rail-btn{$w36px$!;$h36px$!;$r11px$!;$m0 auto$!;$c^i2}:is(.head-btn,.rail-btn,$8>$Pfold-summary):hover{$b^hv;$c^i1}.rail-btn.$T,$9 .rail-btn.$T{$b^sa;$c^i1;$s^is}' +
 '$Dmain{$b^cv;scrollbar-width:thin$!;scrollbar-color:?rt $t$!}$Dmain::-webkit-scrollbar{$w5px$!;$h5px$!}$Dmain::-webkit-scrollbar-track{$v}$Dmain::-webkit-scrollbar-thumb{$b^rt;$q}$Dmain::-webkit-scrollbar-thumb:hover{$b^i3}button:focus:not(:focus-visible),summary:focus:not(:focus-visible){outline:0$!}' +
-':is($Dgroup,$Pgroup,$Dcard,$Pcard,$Dprofile-card,$Dprofile-item,$Dmod-card,$Dguide-card,$Dshortcut-row,$Dmodal,$Dmodal-card,$Dtoast,$Dsearch-card,$Dmodified-row,$Dbridge-migrated,$Dbridge-ready,$Dbridge-fallback,$Dtab-ai $Dsubblock,$8>$Pfold-body){$b^sf;$d$y$s^is}' +
-'$Dtab-ai $Dcard,$Dtab-system :is([data-dock-section="modules-standalone"],[data-dock-section="modules-suite"],[data-dock-section="dlc-extras"]){$v$d$n}' +
-'$8,$Dgroup+$8{$dmargin-top:8px$!}$8>$Pfold-body{$m8px 16px 6px$!}$8>$Pfold-summary{$m0 16px$!;$p11px 14px$!;$r12px$!;$b^sf;$s^is;$c^i2}' +
+':is($Dgroup,$Pgroup,$Dcard,$Pcard,$Dprofile-card,$Dprofile-item,$Dmod-card,$Dguide-card,$Dshortcut-row,$Dmodal,$Dmodal-card,$Dtoast,$Dsearch-card,$Dmodified-row,$Dbridge-migrated,$Dbridge-ready,$Dbridge-fallback),$Dtab-ai $Dsubblock{$b^sf;$d$y$s^is}' +
+'$Dtab-ai $Dcard,$Dtab-system :is(' + 'modules-standalone,modules-suite,modules-beta,dlc-extras'.split(',').map(DS).join(',') + '){$v$d$n$r0$!}' +
+'$8,$Dgroup+$8{$dmargin-top:8px$!}$8>$Pfold-body{$m8px 16px 6px$!;$b^sf;$d$y$s^is}$8>$Pfold-summary{$m0 16px$!;$p11px 14px$!;$r12px$!;$b^sf;$s^is;$c^i2}' +
 '$Dsubtabs{$d$p8px 16px 4px$!;gap:4px$!}$Dsubtab-btn{$q$p6px 10px$!;$c^i2}$Dsubtab-btn.$T,$9 $Dsubtab-btn.$T{$b^pk;$c^i1;$s^e1}' +
 ':is(.seg-group,$Pseg,$Dsegment,$Dzoom-bar){$b^wl;$d$q$p3px$!;$n}:is(.seg-btn,$Pseg-btn,$Dseg-btn,$Dzoom-btn){$d$q}' +
 ':is(.seg-btn.$T,$Pseg-btn.$T,$Pseg-btn[data-active="1"],$Pseg-btn$Y,$Dseg-btn.$T,$Dzoom-val,$Sflip-thumb){$b^pk;$d$q$s^e1;$c^i1}' +
-':is($Pselect,$Pinput,$Dinput,$Dtextarea){background-color:^wl;$d$z$n$c^i1}:is(.btn-subtle,$Dbtn,$Pbtn-ghost,.micro-badge,$Dbadge,$Dbadge-subtle,$Dbadge-key){$b^wl;$d$q$n$c^i1}' +
-'$Ddlc-node{$b^wl;$d$r12px$!;$n$c^i1}$Ddlc-node .btn-subtle{$b^sf;$s^is}$Ddlc-node .btn-subtle:hover{$b^hv}$Ddlc-node .btn-danger-quiet{$d$q$n}' +
+':is($Pselect,$Pinput,$Dinput,$Dtextarea){background-color:^wl;$d$z$n$c^i1}:is(.btn-subtle,$Dbtn,$Pbtn-ghost,$Dbadge-subtle,$Dbadge-key),$Dbadge' + MB + ',.micro-badge:where(:not(' + B0 + ',$Dtag-medium,$Dtag-light)){$b^wl;$d$q$n$c^i1}:is(.micro-badge,$Dbadge):is(' + B0 + ',$Dtag-medium,$Dtag-light){$d$q$n}' +
+'$Ddlc-node{$b^wl;$d$r12px$!;$n$c^i1}$Ddlc-node .btn-subtle{$b^sf;$s^is}$Ddlc-node .btn-subtle:hover{$b^hv}$Ddlc-node .btn-danger-quiet{$d$q$n}$Ddlc-node .micro-badge' + MB + '{$b^sf;$c^i2}' + EX + '{$b^sf;$y$s^is}' + EX + ' :is(.btn-subtle,.micro-badge' + MB + '){$b^wl;$n}' + EX + ' .btn-subtle:hover{$b^hv}' +
 ':is(.btn-primary,$Dbtn-primary,$Pbtn-accent){$b^i1;$c^sf;$d$q$n}:is($Pswitch,$Dswitch){$d$n$q}:is($Sspecimen,$Stype-plate,.wp-current-strip$Sviewfinder){$b^wl;$d$y$n}$Sspec-ide{$b^sf;$d$z$s^e1}' +
-'$Sspec-side,$Sspec-comp,$Sspec-user,$Sstatus-bar,$Dfooter-note,$Dfooter-quiet,$Pquiet-strip,$Dmod-dlc-tree{$d}.wp-strip-meta$Svf-hud,$9 .wp-strip-meta$Svf-hud,:host([$L][data-dark-tone="host"]) .wp-strip-meta$Svf-hud{left:8px$!;right:8px$!;bottom:8px$!;$d$z$b^sf;$f$s^e1}.rail-tooltip{$b^sf;$d$z$s^e2;$c^i1}$Dmodal-backdrop{$b^sc;$f}'
+'$Sspec-side,$Sspec-comp,$Sspec-user,$Sstatus-bar,$Dfooter-note,$Dfooter-quiet,$Pquiet-strip{$d}$Dmod-dlc-tree{$dmargin-left:0$!;padding-left:0$!}.wp-strip-meta$Svf-hud,$9 .wp-strip-meta$Svf-hud,:host([$L][data-dark-tone="host"]) .wp-strip-meta$Svf-hud{left:8px$!;right:8px$!;bottom:8px$!;$d$z$b^sf;$f$s^e1}.rail-tooltip{$b^sf;$d$z$s^e2;$c^i1}$Dmodal-backdrop{$b^sc;$f}'
 );
 }
 const cCache = {};

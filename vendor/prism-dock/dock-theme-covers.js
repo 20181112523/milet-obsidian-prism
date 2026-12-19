@@ -382,6 +382,8 @@
     + '.pd-detail-actions>button{height:28px;padding:0 12px;border-radius:999px;font-size:11.5px;white-space:nowrap}'
     + '.pd-detail-body{display:flex;flex-direction:column;gap:12px;min-width:0}'
     + '.pd-classic-detail{display:flex;flex-direction:column;gap:12px;min-width:0}'
+    + '.pd-classic-detail .swiss-hero-band{padding:0!important;margin:0!important;border:0!important}'
+    + '.pd-classic-detail .dock-group{margin:0!important}'
     + '.pd-theme-ext-slot{display:flex;flex-direction:column;min-width:0}'
     + '.pd-theme-ext-slot.is-detail{margin:0;padding:0;border:0}'
     + '.pd-detail-loading{padding:18px 14px;border-radius:14px;background:var(--group-bg);color:var(--ink-muted);font-size:12px;text-align:center}'
