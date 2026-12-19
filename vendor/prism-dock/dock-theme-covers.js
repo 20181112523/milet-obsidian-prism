@@ -49,13 +49,20 @@
     const glowStyle = S(opts.darkAuraStyle || 'prism');
     const acc = ACCENT_HEX[S(opts.accentTone || 'follow')] || ACCENT_HEX.follow;
     const warmDark = !isL && pal === 'warm';
-    const bg0 = isL ? (opts.lightPreset === 'alabaster' ? '#1c1a17' : '#151923') : (warmDark ? '#181412' : '#0e1118');
-    const bg1 = isL ? (opts.lightPreset === 'alabaster' ? '#26231f' : '#1f2636') : (warmDark ? '#221c19' : '#151a26');
-    const side = warmDark ? '#14100e' : '#0b0e14';
-    const card = warmDark ? '#241e1b' : '#19202e';
-    const rimA = glowStyle === 'neon' ? '#38bdf8' : (warmDark ? '#e08a58' : '#60a5fa');
-    const rimB = glowStyle === 'neon' ? '#a855f7' : (warmDark ? '#eab34d' : '#a78bfa');
-    const rimC = glowStyle === 'neon' ? '#f472b6' : (warmDark ? '#d97757' : '#38bdf8');
+    const alab = isL && opts.lightPreset === 'alabaster';
+    const bg0 = isL ? (alab ? '#f4f0e8' : '#f1f5fb') : (warmDark ? '#181412' : '#0e1118');
+    const bg1 = isL ? (alab ? '#ece6dc' : '#e7eef8') : (warmDark ? '#221c19' : '#151a26');
+    const side = isL ? (alab ? '#e9e3d9' : '#e5ebf4') : (warmDark ? '#14100e' : '#0b0e14');
+    const card = isL ? (alab ? '#fcfaf6' : '#ffffff') : (warmDark ? '#241e1b' : '#19202e');
+    const compBg = isL ? (alab ? '#f4efe7' : '#f3f6fb') : '#0e121b';
+    const codeBg = isL ? (alab ? '#eee8de' : '#eef2f8') : '#0b0e14';
+    const strk = isL ? '#0f172a' : '#ffffff';
+    const strkOp = isL ? '0.09' : '0.08';
+    const ink1 = isL ? (alab ? '#29231d' : '#1e293b') : '#f1f5f9';
+    const ink2 = isL ? (alab ? '#6e6459' : '#64748b') : '#94a3b8';
+    const rimA = glowStyle === 'neon' ? '#38bdf8' : (warmDark ? '#e08a58' : '#4f8ef7');
+    const rimB = glowStyle === 'neon' ? '#a855f7' : (warmDark ? '#eab34d' : '#8b5cf6');
+    const rimC = glowStyle === 'neon' ? '#f472b6' : (warmDark ? '#d97757' : '#0ea5e9');
     const idBg = uid('pd-cl-bg'), idAmb = uid('pd-cl-amb'), idRim = uid('pd-cl-rim');
 
     const defs = mks(doc, 'defs', null, [
@@ -63,7 +70,7 @@
         stop(doc, '0%', bg0, 1), stop(doc, '100%', bg1, 1),
       ]),
       mks(doc, 'radialGradient', { id: idAmb, cx: '62%', cy: '14%', r: '62%' }, [
-        stop(doc, '0%', rimB, 0.30), stop(doc, '48%', rimA, 0.12), stop(doc, '100%', rimA, 0),
+        stop(doc, '0%', rimB, isL ? 0.14 : 0.30), stop(doc, '48%', rimA, isL ? 0.06 : 0.12), stop(doc, '100%', rimA, 0),
       ]),
       mks(doc, 'linearGradient', { id: idRim, x1: '0%', y1: '0%', x2: '100%', y2: '0%' }, [
         stop(doc, '0%', rimA, 0), stop(doc, '22%', rimA, 0.92), stop(doc, '52%', rimB, 1), stop(doc, '80%', rimC, 0.92), stop(doc, '100%', rimC, 0),
@@ -74,42 +81,42 @@
       defs,
       mks(doc, 'rect', { x: 0, y: 0, width: 332, height: 124, fill: `url(#${idBg})` }),
       mks(doc, 'rect', { class: 'pd-cov-breath-wash', x: 0, y: 0, width: 332, height: 124, fill: `url(#${idAmb})` }),
-      // Left obsidian sidebar
-      mks(doc, 'rect', { x: 10, y: 10, width: 68, height: 104, rx: 8, fill: side, stroke: '#ffffff', 'stroke-opacity': '0.07', 'stroke-width': '0.8' }),
-      mks(doc, 'circle', { cx: 20, cy: 20, r: 2.1, fill: '#94a3b8', opacity: '0.42' }),
-      mks(doc, 'circle', { cx: 27, cy: 20, r: 2.1, fill: '#94a3b8', opacity: '0.32' }),
-      mks(doc, 'circle', { cx: 34, cy: 20, r: 2.1, fill: '#94a3b8', opacity: '0.24' }),
-      mks(doc, 'rect', { x: 16, y: 31, width: 56, height: 14, rx: 5, fill: '#ffffff', opacity: '0.08' }),
+      // Left obsidian/paper sidebar
+      mks(doc, 'rect', { x: 10, y: 10, width: 68, height: 104, rx: 8, fill: side, stroke: strk, 'stroke-opacity': strkOp, 'stroke-width': '0.8' }),
+      mks(doc, 'circle', { cx: 20, cy: 20, r: 2.1, fill: ink2, opacity: '0.45' }),
+      mks(doc, 'circle', { cx: 27, cy: 20, r: 2.1, fill: ink2, opacity: '0.35' }),
+      mks(doc, 'circle', { cx: 34, cy: 20, r: 2.1, fill: ink2, opacity: '0.26' }),
+      mks(doc, 'rect', { x: 16, y: 31, width: 56, height: 14, rx: 5, fill: isL ? card : '#ffffff', opacity: isL ? '0.92' : '0.08' }),
       mks(doc, 'rect', { x: 16, y: 34, width: 2.2, height: 8, rx: 1.1, fill: acc, opacity: '0.92' }),
-      mks(doc, 'rect', { x: 23, y: 36.5, width: 34, height: 3, rx: 1.5, fill: '#f1f5f9', opacity: '0.82' }),
-      mks(doc, 'rect', { x: 20, y: 52, width: 42, height: 3, rx: 1.5, fill: '#94a3b8', opacity: '0.30' }),
-      mks(doc, 'rect', { x: 20, y: 63, width: 36, height: 3, rx: 1.5, fill: '#94a3b8', opacity: '0.24' }),
-      mks(doc, 'rect', { x: 20, y: 74, width: 44, height: 3, rx: 1.5, fill: '#94a3b8', opacity: '0.20' }),
-      mks(doc, 'circle', { cx: 22, cy: 102, r: 4.5, fill: '#334155', opacity: '0.7' }),
-      mks(doc, 'rect', { x: 31, y: 100.5, width: 28, height: 3, rx: 1.5, fill: '#94a3b8', opacity: '0.32' }),
-      // Main obsidian workspace pane
-      mks(doc, 'rect', { x: 86, y: 10, width: 236, height: 104, rx: 9, fill: card, 'fill-opacity': '0.68', stroke: '#ffffff', 'stroke-opacity': '0.08', 'stroke-width': '0.8' }),
-      mks(doc, 'rect', { x: 98, y: 18, width: 64, height: 3.5, rx: 1.75, fill: '#cbd5e1', opacity: '0.38' }),
-      mks(doc, 'rect', { x: 280, y: 16, width: 30, height: 7.5, rx: 3.75, fill: acc, opacity: '0.20' }),
+      mks(doc, 'rect', { x: 23, y: 36.5, width: 34, height: 3, rx: 1.5, fill: ink1, opacity: '0.82' }),
+      mks(doc, 'rect', { x: 20, y: 52, width: 42, height: 3, rx: 1.5, fill: ink2, opacity: '0.36' }),
+      mks(doc, 'rect', { x: 20, y: 63, width: 36, height: 3, rx: 1.5, fill: ink2, opacity: '0.28' }),
+      mks(doc, 'rect', { x: 20, y: 74, width: 44, height: 3, rx: 1.5, fill: ink2, opacity: '0.22' }),
+      mks(doc, 'circle', { cx: 22, cy: 102, r: 4.5, fill: isL ? '#94a3b8' : '#334155', opacity: '0.72' }),
+      mks(doc, 'rect', { x: 31, y: 100.5, width: 28, height: 3, rx: 1.5, fill: ink2, opacity: '0.36' }),
+      // Main obsidian/paper workspace pane
+      mks(doc, 'rect', { x: 86, y: 10, width: 236, height: 104, rx: 9, fill: card, 'fill-opacity': isL ? '0.94' : '0.68', stroke: strk, 'stroke-opacity': strkOp, 'stroke-width': '0.8' }),
+      mks(doc, 'rect', { x: 98, y: 18, width: 64, height: 3.5, rx: 1.75, fill: ink2, opacity: '0.42' }),
+      mks(doc, 'rect', { x: 280, y: 16, width: 30, height: 7.5, rx: 3.75, fill: acc, opacity: isL ? '0.16' : '0.20' }),
       // User bubble
-      mks(doc, 'rect', { x: 206, y: 31, width: 104, height: 16, rx: 7, fill: acc, opacity: '0.22' }),
-      mks(doc, 'rect', { x: 215, y: 36.5, width: 72, height: 3, rx: 1.5, fill: '#f8fafc', opacity: '0.78' }),
-      mks(doc, 'rect', { x: 215, y: 41.5, width: 44, height: 2.5, rx: 1.25, fill: '#cbd5e1', opacity: '0.45' }),
+      mks(doc, 'rect', { x: 206, y: 31, width: 104, height: 16, rx: 7, fill: acc, opacity: isL ? '0.16' : '0.22' }),
+      mks(doc, 'rect', { x: 215, y: 36.5, width: 72, height: 3, rx: 1.5, fill: ink1, opacity: '0.78' }),
+      mks(doc, 'rect', { x: 215, y: 41.5, width: 44, height: 2.5, rx: 1.25, fill: ink2, opacity: '0.50' }),
       // Assistant stream + code snippet card
-      mks(doc, 'circle', { cx: 103, cy: 58, r: 3.8, fill: rimB, opacity: '0.82' }),
-      mks(doc, 'rect', { x: 113, y: 55, width: 112, height: 3.2, rx: 1.6, fill: '#f1f5f9', opacity: '0.68' }),
-      mks(doc, 'rect', { x: 113, y: 61.5, width: 84, height: 2.8, rx: 1.4, fill: '#94a3b8', opacity: '0.38' }),
-      mks(doc, 'rect', { x: 113, y: 68, width: 140, height: 11, rx: 4, fill: '#0b0e14', opacity: '0.58', stroke: '#ffffff', 'stroke-opacity': '0.06', 'stroke-width': '0.7' }),
-      mks(doc, 'rect', { x: 119, y: 72, width: 36, height: 2.6, rx: 1.3, fill: rimA, opacity: '0.76' }),
-      mks(doc, 'rect', { x: 160, y: 72, width: 52, height: 2.6, rx: 1.3, fill: '#cbd5e1', opacity: '0.34' }),
+      mks(doc, 'circle', { cx: 103, cy: 58, r: 3.8, fill: rimB, opacity: '0.84' }),
+      mks(doc, 'rect', { x: 113, y: 55, width: 112, height: 3.2, rx: 1.6, fill: ink1, opacity: '0.68' }),
+      mks(doc, 'rect', { x: 113, y: 61.5, width: 84, height: 2.8, rx: 1.4, fill: ink2, opacity: '0.42' }),
+      mks(doc, 'rect', { x: 113, y: 68, width: 140, height: 11, rx: 4, fill: codeBg, opacity: isL ? '0.95' : '0.58', stroke: strk, 'stroke-opacity': strkOp, 'stroke-width': '0.7' }),
+      mks(doc, 'rect', { x: 119, y: 72, width: 36, height: 2.6, rx: 1.3, fill: rimA, opacity: '0.82' }),
+      mks(doc, 'rect', { x: 160, y: 72, width: 52, height: 2.6, rx: 1.3, fill: ink2, opacity: '0.42' }),
       // Composer pill + breathing prism bottom rim
-      mks(doc, 'rect', { x: 98, y: 86, width: 212, height: 20, rx: 10, fill: '#0e121b', stroke: '#ffffff', 'stroke-opacity': '0.11', 'stroke-width': '0.8' }),
-      mks(doc, 'rect', { x: 107, y: 92, width: 32, height: 8, rx: 4, fill: '#ffffff', opacity: '0.09' }),
-      mks(doc, 'rect', { x: 145, y: 94.5, width: 64, height: 3, rx: 1.5, fill: '#94a3b8', opacity: '0.34' }),
-      mks(doc, 'circle', { cx: 299, cy: 96, r: 5.5, fill: acc, opacity: '0.9' }),
+      mks(doc, 'rect', { x: 98, y: 86, width: 212, height: 20, rx: 10, fill: compBg, stroke: strk, 'stroke-opacity': isL ? '0.12' : '0.11', 'stroke-width': '0.8' }),
+      mks(doc, 'rect', { x: 107, y: 92, width: 32, height: 8, rx: 4, fill: isL ? card : '#ffffff', opacity: isL ? '0.95' : '0.09' }),
+      mks(doc, 'rect', { x: 145, y: 94.5, width: 64, height: 3, rx: 1.5, fill: ink2, opacity: '0.38' }),
+      mks(doc, 'circle', { cx: 299, cy: 96, r: 5.5, fill: acc, opacity: '0.92' }),
       // Breathing optical prism sheen band along composer bottom edge
       mks(doc, 'rect', { class: 'pd-cov-breath-rim', x: 112, y: 104.2, width: 184, height: 2.4, rx: 1.2, fill: `url(#${idRim})` }),
-      mks(doc, 'ellipse', { class: 'pd-cov-breath-rim', cx: 204, cy: 106, rx: 86, ry: 4.5, fill: `url(#${idRim})`, opacity: '0.28' }),
+      mks(doc, 'ellipse', { class: 'pd-cov-breath-rim', cx: 204, cy: 106, rx: 86, ry: 4.5, fill: `url(#${idRim})`, opacity: isL ? '0.22' : '0.28' }),
     ]);
   }
 

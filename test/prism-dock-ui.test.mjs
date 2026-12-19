@@ -6114,9 +6114,14 @@ test('Dock Gallery Brief: two-tier .dock-dlc-node + v1.1.0, breathing cover card
     sandbox.__agPrismThemeGallery.renderThemeGallery(ctx, thHost, { dlcState: thSt.dlcState, uiState, onRerender: renderThemes });
   };
   renderThemes();
-  assert.ok(thHost.querySelector('[data-testid="pd-theme-cover-classic"]'), 'Gallery list must render Classic living cover');
-  assert.ok(thHost.querySelector('[data-testid="pd-theme-cover-borealis"]'), 'Gallery list must render Borealis living cover');
+  const classicCov = thHost.querySelector('[data-testid="pd-theme-cover-classic"]');
+  const borealisCov = thHost.querySelector('[data-testid="pd-theme-cover-borealis"]');
+  assert.ok(classicCov && classicCov.querySelector('svg'), 'Gallery list must mount real <svg> inside Classic cover (never stringified by createEl)');
+  assert.ok(borealisCov && borealisCov.querySelector('svg'), 'Gallery list must mount real <svg> inside Borealis cover (never stringified by createEl)');
+  assert.equal(thHost.textContent.includes('[object'), false, 'Cover boxes must never render [object SVGSVGElement] text');
   assert.equal(thHost.textContent.includes('Material You ceramic theme pack'), false, 'Gallery card must not dump 3-line English technical description');
+  const lightClassicSvg = sandbox.__agPrismThemeCovers.renderThemeCover(doc, { themeId: 'classic', isDark: false, lightPreset: 'crystal' });
+  assert.ok(lightClassicSvg.querySelector('stop[stop-color="#f1f5fb"]'), 'Light-mode Classic cover must render bright crystal paper canvas');
 
   // Click unactive Classic cover -> slides into Classic detail WITHOUT changing active Borealis theme
   thHost.querySelector('[data-testid="pd-theme-card-classic"]').click();

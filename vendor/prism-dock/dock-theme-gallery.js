@@ -345,11 +345,11 @@
 
     const stopEv = (ev) => { ev?.stopPropagation?.(); };
     const mkCoverBox = (tid, coverOpts, pills) => {
+      const box = el('div', { class: 'pd-theme-cover', 'data-testid': `pd-theme-cover-${tid}` });
       const svg = covers?.renderThemeCover?.(doc, { themeId: tid, isDark, ...coverOpts }) || null;
-      return el('div', { class: 'pd-theme-cover', 'data-testid': `pd-theme-cover-${tid}` },
-        svg,
-        pills.length ? el('div', { class: 'pd-cover-badges' }, ...pills) : null
-      );
+      if (svg) box.appendChild(svg);
+      if (pills.length) box.appendChild(el('div', { class: 'pd-cover-badges' }, ...pills));
+      return box;
     };
     const bindCardNav = (card, tid) => {
       card.setAttribute('role', 'button');
@@ -366,7 +366,7 @@
 
       // 1) Classic Obsidian cover frame card
       const cActive = curTheme === 'classic';
-      const cPills = [el('span', { class: cActive ? 'pd-cover-pill is-ok' : 'pd-cover-pill', text: lt(ctx, cActive ? 'activeBadge' : 'builtinBadge') })];
+      const cPills = [el('span', { class: 'pd-cover-pill', text: lt(ctx, 'builtinBadge') })];
       const cRight = cActive
         ? el('span', { class: 'pd-theme-active-chip', 'data-testid': 'pd-theme-active-classic' }, lt(ctx, 'activeBadge'), el('span', { class: 'pd-theme-active-chev', text: '\u203a', 'aria-hidden': 'true' }))
         : el('button', { type: 'button', class: 'btn-primary', text: lt(ctx, 'enableBtn'), 'data-theme-action': 'enable-classic', onClick: (ev) => { stopEv(ev); void switchTheme('classic'); } });
@@ -395,10 +395,9 @@
 
         const pills = [];
         if (isDevLocal) pills.push(el('span', { class: 'pd-cover-pill', 'data-testid': 'pd-theme-dev-local-badge', text: lt(ctx, 'devLocalBadge') }));
-        if (active) pills.push(el('span', { class: 'pd-cover-pill is-ok', text: lt(ctx, 'activeBadge') }));
-        else if (corrupted) pills.push(el('span', { class: 'pd-cover-pill is-danger', text: lt(ctx, 'corruptedBadge') }));
+        if (corrupted) pills.push(el('span', { class: 'pd-cover-pill is-danger', text: lt(ctx, 'corruptedBadge') }));
         else if (!installed && szBytes > 0) pills.push(el('span', { class: 'pd-cover-pill', text: szText }));
-        else if (installed && !isDevLocal) pills.push(el('span', { class: 'pd-cover-pill', text: szBytes > 0 ? `${lt(ctx, 'installedBadge')} · ${szText}` : lt(ctx, 'installedBadge') }));
+        else if (installed && !active && !isDevLocal) pills.push(el('span', { class: 'pd-cover-pill', text: szBytes > 0 ? `${lt(ctx, 'installedBadge')} · ${szText}` : lt(ctx, 'installedBadge') }));
 
         const tagText = tid === 'borealis' ? lt(ctx, 'borealisTag') : (pack.tagline || lt(ctx, 'extTag'));
         const actNodes = [];
