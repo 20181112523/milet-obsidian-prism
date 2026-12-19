@@ -6160,7 +6160,11 @@ test('Dock Gallery Brief: two-tier .dock-dlc-node + v1.1.0, breathing cover card
   const swissCss = fs.readFileSync(path.join(ROOT, 'vendor', 'prism-dock', 'dock-swiss.css'), 'utf8');
   assert.ok(swissCss.includes('[data-dock-section="modules-suite"]'), 'dock-swiss.css must include modules-suite in transparent structural wrapper selector');
   assert.ok(sandbox.__agPrismThemeCovers.GAL_CSS.includes('.pd-classic-detail .dock-group{margin:0!important}'), 'Classic detail CSS must zero inner .dock-group margin to avoid double 16px inset');
-  const compatSrc = fs.readFileSync(path.join(ROOT, 'vendor', 'borealis', 'borealis-prism-compat.js'), 'utf8');
+  const borealisCompatPath = path.join(process.env.PRISM_BOREALIS_SRC_DIR || path.resolve(ROOT, '../../prism-borealis-console/prism-dlc'), 'borealis-prism-compat.js');
+  const compatSrc = fs.existsSync(borealisCompatPath)
+    ? fs.readFileSync(borealisCompatPath, 'utf8')
+    : (require('../src/channels/theme-pack-reader.cjs').readVerifiedThemePackFiles('borealis', { repoRoot: ROOT })?.files?.get('borealis-prism-compat.js')?.toString('utf8') || '');
+  assert.ok(compatSrc.length > 0, 'Borealis compat source must be readable from prism-borealis-console or verified DLC');
   assert.ok(compatSrc.includes('$Dmod-dlc-tree{$dmargin-left:0$!;padding-left:0$!}'), 'Borealis Dock compat must zero .dock-mod-dlc-tree left indent after removing border-left');
   assert.ok(!compatSrc.includes('$Dbridge-fallback,$Dtab-ai $Dsubblock,$8>$Pfold-body)'), 'Borealis :is() card rule must not include (0,3,0) $8>$Pfold-body selector that overrides transparent wrapper sections');
   assert.ok(compatSrc.includes('$Ddlc-node .micro-badge'), 'Borealis Dock compat must style nested .dock-dlc-node .micro-badge distinctly from ^wl well');

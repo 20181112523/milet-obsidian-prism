@@ -272,9 +272,9 @@ test('theme asset RPC resolves Borealis and verified DLC blobs and rejects unsaf
     assert.equal(Buffer.from(external.base64, 'base64').toString(), externalBytes.toString());
 
     fs.writeFileSync(path.join(rootDir, 'vendor', 'borealis', 'assets', 'large.webp'), Buffer.alloc(8 * 1024 * 1024 + 1));
-    assert.equal(resolveThemeAssetPayload({ themeId: 'borealis', assetPath: 'large.webp', rootDir }).error, 'asset_unavailable');
+    assert.equal(resolveThemeAssetPayload({ themeId: 'borealis', assetPath: 'large.webp', rootDir, dlcOpts: { dlcDir, standaloneDirs: [] } }).error, 'asset_unavailable');
     fs.mkdirSync(path.join(rootDir, '.git'));
-    assert.equal(resolveThemeAssetPayload({ themeId: 'borealis', assetPath: 'large.webp', rootDir }).error, 'asset_too_large');
+    assert.equal(resolveThemeAssetPayload({ themeId: 'borealis', assetPath: 'large.webp', rootDir, dlcOpts: { dlcDir, standaloneDirs: [] } }).error, 'asset_too_large');
 
     const calls = [];
     const context = { isDefault: true, type: 'default', frameId: 'main' };
