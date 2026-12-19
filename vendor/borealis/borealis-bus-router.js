@@ -49,6 +49,18 @@ const HOT_HOST_MAP = Object.freeze([
   ['bh-dlg', '[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"]'],
 ]);
 const HA=HOT_HOST_MAP.map((x)=>'data-'+x[0]),HOT_ROW_SEL=HOT_HOST_MAP[2][1],HOT_QUICK_SEL=HOT_HOST_MAP.map((x)=>x[1]).join(',');
+const taggedHostSelector = HA.map(attr => '[' + attr + ']').join(',');
+const hotTestIds = new Map();
+const hotFallbacks = [];
+for (const [i, [, selectors]] of HOT_HOST_MAP.entries()) {
+  const fallback = [];
+  for (const selector of selectors.split(',')) {
+    const id = /^\[data-testid="([^"]+)"\]$/.exec(selector)?.[1];
+    if (id) hotTestIds.set(id, HA[i]);
+    else fallback.push(selector);
+  }
+  if (fallback.length) hotFallbacks.push([HA[i], fallback.join(',')]);
+}
 
 const isF = (v) => typeof v === 'function';
 const clOf = (e, s) => { try { return e?.closest?.(s) || null; } catch { return null; } };
@@ -142,6 +154,7 @@ function createBusRouter(doc, opts = {}) {
   let tfT = 0;
   let lastAuxAt = 0;
   let lastAuxVal = false;
+  let sheetSource, sheetParts, coreCss;
 
   const de = () => doc?.documentElement || null;
   const emit = (name, detail) => {
@@ -178,7 +191,7 @@ function createBusRouter(doc, opts = {}) {
       return lastAuxVal;
     }
     if (k === 'pop') return Boolean(qsOf(doc, POP_LIVE_SEL) || hasLiveListbox(doc));
-    if (k === 'set') return Boolean(isF(opts.isSetLive) ? opts.isSetLive(doc) : qsOf(doc, '[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[role="dialog"]:not(#ag-br-qs-popover,.animate-overview-panel,[data-state="closed"],[aria-hidden="true"]),[role="alertdialog"]:not([data-state="closed"],[aria-hidden="true"]),#ag-br-account-hero,[data-ag-cs-settings-dlg="1"]'));
+    if (k === 'set') return Boolean(qsOf(doc, '[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[role="dialog"]:not(#ag-br-qs-popover,.animate-overview-panel,[data-state="closed"],[aria-hidden="true"]),[role="alertdialog"]:not([data-state="closed"],[aria-hidden="true"]),#ag-br-account-hero,[data-ag-cs-settings-dlg="1"]'));
     return false;
   };
   function scheduleReclaim(k, delayMs = 540, retries = 0) {
@@ -199,33 +212,36 @@ function createBusRouter(doc, opts = {}) {
       if (live && retries > 0) scheduleReclaim(k, 420, retries - 1);
     }, wait);
   }
-  function warmSheet(k, ms = 520) {
+  function warmSheet(k, ms = 520, retries = 0) {
     if (dead || !hasSheet[k] || k === 'home' || k === 'ws') return;
     const dur = Math.max(120, Math.min(580, Number(ms) || 520));
     const until = Date.now() + dur;
     if (until > keepUntil[k]) keepUntil[k] = until;
     setSheetEnabled(k, true);
-    scheduleReclaim(k, dur + 20);
+    scheduleReclaim(k, dur + 20, retries);
   }
   function applySheets(d, baseStyleEl, css) {
     if (!d || typeof css !== 'string') return null;
-    let rest = css;
-    let core = '';
-    const extracted = {};
-    for (const k of SHEET_KEYS) {
-      const m = SHEET_META[k];
-      const p = pullSlice(rest, m.s, m.e);
-      extracted[k] = p;
-      rest = p.rest;
+    if (css !== sheetSource) {
+      let rest = css;
+      sheetParts = {};
+      for (const k of SHEET_KEYS) {
+        const m = SHEET_META[k];
+        const part = pullSlice(rest, m.s, m.e);
+        sheetParts[k] = part.hit ? part.slice : null;
+        rest = part.rest;
+      }
+      sheetSource = css;
+      coreCss = rest;
     }
-    core = rest;
+    let core = coreCss;
     for (const k of SHEET_KEYS) {
-      const p = extracted[k];
+      const text = sheetParts[k];
       const id = SHEET_META[k].id;
-      if (p.hit && mountSubCss(d, id, p.slice)) hasSheet[k] = true;
+      if (text !== null && mountSubCss(d, id, text)) hasSheet[k] = true;
       else {
         hasSheet[k] = false;
-        if (p.hit) core += (core ? '\n' : '') + p.slice;
+        if (text !== null) core += (core ? '\n' : '') + text;
         d.getElementById?.(id)?.remove?.();
       }
     }
@@ -242,7 +258,7 @@ function createBusRouter(doc, opts = {}) {
       const hint = hints && hints[k] === true;
       const on = hint || t < keepUntil[k] || isSheetLive(k);
       setSheetEnabled(k, on);
-      if (on && !isSheetLive(k) && !rcT[k] && t < keepUntil[k]) {
+      if (on && !rcT[k] && t < keepUntil[k] && !isSheetLive(k)) {
         scheduleReclaim(k, Math.max(60, Math.min(560, keepUntil[k] - t + 20)));
       }
     }
@@ -254,12 +270,14 @@ function createBusRouter(doc, opts = {}) {
       if (isF(root.setTimeout)) tfT = root.setTimeout(flushPendingTags, 160);
       return;
     }
-    const batch = Array.from(pT);
-    pT.clear();
-    for (let i = 0; i < batch.length; i++) {
-      const n = batch[i];
-      if (n && n.isConnected !== false) tagHotHost(n);
+    const batch = [...pT];
+    for (const node of batch) {
+      if (node.isConnected === false) continue;
+      let parent = node.parentElement;
+      while (parent && !pT.has(parent)) parent = parent.parentElement;
+      if (!parent) tagHotHost(node);
     }
+    pT.clear();
   }
   function queueTagHost(node) {
     if (dead || !node || pT.size >= 64) return;
@@ -312,9 +330,27 @@ function createBusRouter(doc, opts = {}) {
       if (!rcT.set) scheduleReclaim('set', 180, 1);
     }
   }
-  function tagOneHotEl(el){if(!el||el.nodeType!==1)return;for(let i=0;i<HOT_HOST_MAP.length;i++){if(!mtOf(el,HOT_HOST_MAP[i][1]))continue;const a=HA[i];try{if(el.getAttribute?.(a)!=='1')el.setAttribute?.(a,'1');}catch{}}}
-  function tagHotHost(sc){if(dead||!sc)return;if(sc!==doc&&sc.nodeType!==1)return;if(sc.nodeType===1&&mtOf(sc,HOT_QUICK_SEL))tagOneHotEl(sc);let l;try{l=sc.querySelectorAll?.(HOT_QUICK_SEL);}catch{return;}if(!l?.length)return;for(let j=0;j<l.length;j++)tagOneHotEl(l[j]);}
-  function clearHotHost(){if(!doc?.querySelectorAll)return;try{for(let i=0;i<HA.length;i++){const a=HA[i],els=doc.querySelectorAll('['+a+']');for(let j=0;j<els.length;j++)els[j]?.removeAttribute?.(a);}}catch{}}
+  function stampHost(el, attr) {
+    if (el.getAttribute?.(attr) !== '1') el.setAttribute?.(attr, '1');
+  }
+  function tagOneHotEl(el) {
+    const testIdAttr = hotTestIds.get(el.getAttribute?.('data-testid'));
+    if (testIdAttr) stampHost(el, testIdAttr);
+    // A host element may also match an alias or a structural anchor.
+    for (const [attr, selector] of hotFallbacks) {
+      if (attr !== testIdAttr && mtOf(el, selector)) stampHost(el, attr);
+    }
+  }
+  function tagHotHost(scope) {
+    if (dead || !scope || (scope !== doc && scope.nodeType !== 1)) return;
+    if (scope !== doc) tagOneHotEl(scope);
+    for (const el of scope.querySelectorAll?.(HOT_QUICK_SEL) || []) tagOneHotEl(el);
+  }
+  function clearHotHost() {
+    for (const el of doc?.querySelectorAll?.(taggedHostSelector) || []) {
+      for (const attr of HA) if (el.hasAttribute?.(attr)) el.removeAttribute(attr);
+    }
+  }
 
   function beginRouteTransition(ms = 240) {
     const dur = Math.max(60, Math.min(800, Number(ms) || 240));
@@ -440,8 +476,9 @@ function createBusRouter(doc, opts = {}) {
   const onClick = (ev) => {
     if (dead) return;
     const t = ev?.target;
+    if (clOf(t, SET_TRIG_SEL)) { warmSheet('set', 560); warmSheet('pop', 560); }
     if (t && clOf(t, ROUTE_TRIG_SEL)) { lastAuxAt = 0; beginRouteTransition(240); }
-    if (t && clOf(t, AUX_TRIG_SEL)) { lastAuxAt = 0; scheduleReclaim('aux', 560, 2); }
+    if (t && clOf(t, AUX_TRIG_SEL)) { lastAuxAt = 0; warmSheet('aux', 540, 2); }
     scheduleReclaim('pop', 560, 1);
     scheduleReclaim('set', 560, 1);
   };
@@ -495,6 +532,7 @@ function createBusRouter(doc, opts = {}) {
       if (streamTimer) { root.clearTimeout?.(streamTimer); streamTimer = 0; }
       if (tfT) { root.clearTimeout?.(tfT); tfT = 0; }
       pT.clear();
+      sheetSource = sheetParts = coreCss = undefined;
       for (const k of ['set', 'aux', 'pop']) clearReclaim(k);
       if (dragEndRaf && isF(root.cancelAnimationFrame)) { try { root.cancelAnimationFrame(dragEndRaf); } catch {} dragEndRaf = 0; }
       if (dragging) {

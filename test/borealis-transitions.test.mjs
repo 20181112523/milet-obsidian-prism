@@ -846,6 +846,9 @@ test('Bus router reclaims pop/aux/set sheets after removal/hide, avoids GBCR, ba
   listeners.get('click')({ target: settingButton });
   assert.equal(styles.get('ag-prism-borealis-set-style').disabled, false, 'keyboard settings activation warms its sheet');
   assert.equal(styles.get('ag-prism-borealis-pop-style').disabled, false, 'keyboard settings activation warms its overlays');
+  const auxButton = { closest: sel => sel.includes('toggle-aux-sidebar') ? auxButton : null };
+  listeners.get('click')({ target: auxButton });
+  assert.equal(styles.get('ag-prism-borealis-aux-style').disabled, false, 'keyboard sidebar activation warms its sheet');
 
   router.destroy();
 });
