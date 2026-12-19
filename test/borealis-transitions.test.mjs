@@ -1830,3 +1830,214 @@ test('Borealis HOT_HOST_MAP anchors use React-immune data-bh-* attributes with z
   assert.equal(rail.getAttribute('data-bh-sb'), null);
   assert.equal(cleanupQueries, 1);
 });
+
+test('Urgent Z_HOME scan preempts a queued long Z_CV transition timer', () => {
+  const attrs = new Map(), timers = new Map(), cleared = [];
+  let now = 1000, tid = 0, deliver, beginRoute, cvSyncs = 0, homeSyncs = 0;
+  const cv = {
+    nodeType: 1, isConnected: true, firstElementChild: null,
+    matches: (s) => s.includes('conversation-view'),
+    closest: (s) => (s.includes('conversation-view') ? cv : null),
+    querySelector: () => null, querySelectorAll: () => [],
+    getAttribute: () => null,
+  };
+  const home = {
+    nodeType: 1, isConnected: true, hidden: true, firstElementChild: null,
+    matches: (s) => s.includes('.agy-home'),
+    closest: (s) => (s.includes('.agy-home') ? home : null),
+    querySelector: () => null, querySelectorAll: () => [],
+    getAttribute: () => null,
+  };
+  const document = {
+    documentElement: {
+      nodeType: 1,
+      getAttribute: (k) => attrs.get(k) ?? null,
+      setAttribute: (k, v) => attrs.set(k, String(v)),
+      removeAttribute: (k) => attrs.delete(k),
+    },
+    body: { nodeType: 1, matches: () => false, closest: () => null, querySelector: () => null, querySelectorAll: () => [] },
+    getElementById: () => ({ textContent: '', remove() {} }),
+    querySelector: (s) => (s === '.agy-home' ? home : (s.includes('conversation-view') ? cv : null)),
+    querySelectorAll: () => [],
+  };
+  const win = {
+    document,
+    performance: { now: () => now },
+    MutationObserver: class {
+      constructor(fn) { this.fn = fn; }
+      observe(_t, o) { if (o.attributes && o.subtree) deliver = this.fn; }
+      disconnect() {}
+    },
+    setTimeout(fn, ms) { const id = ++tid; timers.set(id, { fn, ms, at: now + ms }); return id; },
+    clearTimeout(id) { if (timers.delete(id)) cleared.push(id); },
+  };
+  const mods = {
+    createBusRouter: (_doc, opts) => {
+      beginRoute = opts.onRouteTransitionStart;
+      return { isDragResizing: () => false, isStreamBurst: () => false, syncSheets() {}, syncRouteSheets() {}, destroy() {} };
+    },
+    createConversationFxController: () => ({ sync() { cvSyncs++; } }),
+    homeStage: { createHomeStageController: () => ({ setPolarity() {}, syncVisibility() { homeSyncs++; }, isHomeVisible: () => !home.hidden }) },
+    homeTheater: { isHomeVis: (el) => Boolean(el && !el.hidden) },
+  };
+  win.__agPrismBorealisModules = mods;
+  load('client', win);
+  const api = win.__agPrismThemePack;
+  api.init({ themeOverride: 'dark' });
+  const cvBase = cvSyncs, homeBase = homeSyncs;
+
+  // Enter route animation window and queue a non-urgent Z_CV scan (~256ms)
+  beginRoute(240);
+  deliver([{ type: 'childList', target: cv, addedNodes: [{ nodeType: 1, matches: () => false, querySelector: () => null }], removedNodes: [] }]);
+  const firstEntry = [...timers.entries()][0];
+  assert.ok(firstEntry, 'Z_CV mutation must schedule a deferred timer');
+  assert.ok(firstEntry[1].ms >= 200, `expected long transition timer >=200ms, got ${firstEntry[1].ms}ms`);
+  assert.equal(cvSyncs, cvBase, 'deferred Z_CV scan must not run immediately');
+
+  // 10ms later, urgent Z_HOME arrives and must cancel the long timer & reschedule promptly (<=16ms)
+  now += 10;
+  home.hidden = false;
+  deliver([{ type: 'attributes', target: home, attributeName: 'hidden' }]);
+  assert.ok(cleared.includes(firstEntry[0]), 'urgent Z_HOME must clear the stale long Z_CV timer');
+  const urgentEntry = [...timers.values()].sort((a, b) => a.at - b.at)[0];
+  assert.ok(urgentEntry, 'urgent Z_HOME must schedule a replacement timer');
+  assert.ok(urgentEntry.ms <= 16, `urgent Z_HOME must preempt long timer to <=16ms, got ${urgentEntry.ms}ms`);
+  now = urgentEntry.at;
+  for (const [id, t] of [...timers.entries()]) {
+    if (t.at <= now) { timers.delete(id); t.fn(); }
+  }
+  assert.ok(homeSyncs > homeBase, 'urgent Z_HOME scan must execute immediately after preemption');
+  api.destroy();
+});
+
+test('Stale data-ag-br-view="workspace" self-heals to home once vtInFlight guard ends', () => {
+  const attrs = new Map(), listeners = new Map(), timers = new Map(), routeSheets = [];
+  let now = 1000, tid = 0, deliver;
+  const home = {
+    nodeType: 1, isConnected: true, hidden: true, style: {}, firstElementChild: null,
+    matches: (s) => s.includes('.agy-home'),
+    closest: (s) => (s.includes('.agy-home') ? home : null),
+    getAttribute: () => null, querySelector: () => null, querySelectorAll: () => [],
+    animate: () => ({ cancel() {} }),
+  };
+  const cv = {
+    nodeType: 1, isConnected: true, cid: 'conv-1', style: {}, firstElementChild: null,
+    matches: (s) => s.includes('conversation-view'),
+    closest: (s) => (s.includes('conversation-view') ? cv : null),
+    getAttribute: (k) => (k === 'data-cascade-id' ? cv.cid : null),
+    querySelector: () => null, querySelectorAll: () => [],
+    animate: () => ({ cancel() {} }),
+  };
+  const document = {
+    documentElement: {
+      nodeType: 1,
+      getAttribute: (k) => attrs.get(k) ?? null,
+      setAttribute: (k, v) => attrs.set(k, String(v)),
+      removeAttribute: (k) => attrs.delete(k),
+    },
+    body: { nodeType: 1, matches: () => false, closest: () => null, querySelector: () => null, querySelectorAll: () => [] },
+    getElementById: () => ({ textContent: '', remove() {} }),
+    querySelector: (s) => (s === '.agy-home' ? home : (s.includes('conversation-view') ? cv : null)),
+    querySelectorAll: () => [],
+    addEventListener(k, fn) { listeners.set(`doc:${k}`, fn); },
+    removeEventListener() {},
+  };
+  const win = {
+    document,
+    performance: { now: () => now },
+    MutationObserver: class {
+      constructor(fn) { this.fn = fn; }
+      observe(_t, o) { if (o.attributes && o.subtree) deliver = this.fn; }
+      disconnect() {}
+    },
+    requestAnimationFrame(fn) { fn(now); return 1; },
+    cancelAnimationFrame() {},
+    setTimeout(fn, ms) { const id = ++tid; timers.set(id, { fn, ms, at: now + ms }); return id; },
+    clearTimeout(id) { timers.delete(id); },
+    addEventListener(k, fn) { listeners.set(`win:${k}`, fn); },
+    removeEventListener() {},
+  };
+  const mods = load('workspace-fx', win);
+  mods.createBusRouter = () => ({
+    isDragResizing: () => false, isStreamBurst: () => false,
+    syncSheets(_d, inHome) { routeSheets.push(Boolean(inHome)); },
+    syncRouteSheets(inHome) { routeSheets.push(Boolean(inHome)); },
+    destroy() {},
+  });
+  mods.homeTheater = { isHomeVis: (el) => Boolean(el && !el.hidden) };
+  mods.homeStage = { createHomeStageController: () => ({ setPolarity() {}, syncVisibility() {}, isHomeVisible: () => !home.hidden }) };
+  load('client', win);
+  const api = win.__agPrismThemePack;
+  api.init({ themeOverride: 'dark' });
+  assert.equal(attrs.get('data-ag-br-view'), 'workspace');
+
+  // Keep-alive .agy-home reveals during vtInFlight, then guard clears
+  listeners.get('win:ag-br:vt-pause')?.();
+  home.hidden = false;
+  deliver([{ type: 'attributes', target: home, attributeName: 'hidden' }]);
+  listeners.get('win:ag-br:vt-resume')?.();
+  for (const [id, t] of [...timers.entries()]) {
+    timers.delete(id); t.fn();
+  }
+  assert.equal(attrs.get('data-ag-br-view'), 'home', 'stale workspace view attr must heal to home once guard ends');
+  assert.equal(routeSheets.at(-1), true, 'route sheets must reflect visible Home after guard ends');
+  api.destroy();
+});
+
+test('aria-hidden flips on tooltip/menu overlays short-circuit without page-route scans', () => {
+  const attrs = new Map(), timers = new Map();
+  let deliver, routeCalls = 0, overlayQsCalls = 0;
+  const mkOverlay = (role) => {
+    const el = {
+      nodeType: 1, isConnected: true, firstElementChild: { nodeType: 1 },
+      matches: (s) => s.includes(`[role="${role}"]`) || (role === 'tooltip' && s.includes('tooltip')) || (role === 'menu' && s.includes('role="menu"')),
+      closest: (s) => (s.includes(`[role="${role}"]`) || s.includes('data-radix-popper-content-wrapper') ? el : null),
+      getAttribute: (k) => (k === 'role' ? role : (k === 'aria-hidden' ? 'false' : null)),
+      querySelector: () => { overlayQsCalls++; return null; },
+      querySelectorAll: () => [],
+    };
+    return el;
+  };
+  const tip = mkOverlay('tooltip'), menu = mkOverlay('menu');
+  const document = {
+    documentElement: {
+      nodeType: 1,
+      getAttribute: (k) => attrs.get(k) ?? null,
+      setAttribute: (k, v) => attrs.set(k, String(v)),
+      removeAttribute: (k) => attrs.delete(k),
+    },
+    body: { nodeType: 1, matches: () => false, closest: () => null, querySelector: () => null, querySelectorAll: () => [] },
+    getElementById: () => ({ textContent: '', remove() {} }),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+  const win = {
+    document,
+    performance: { now: () => 1000 },
+    MutationObserver: class {
+      constructor(fn) { this.fn = fn; }
+      observe(_t, o) { if (o.attributes && o.subtree) deliver = this.fn; }
+      disconnect() {}
+    },
+    setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
+    clearTimeout(id) { timers.delete(id); },
+  };
+  win.__agPrismBorealisModules = {
+    createBusRouter: () => ({ isDragResizing: () => false, isStreamBurst: () => false, syncSheets() {}, syncRouteSheets() {}, destroy() {} }),
+    createWorkspaceFxController: () => ({ sync() {}, syncRoute() { routeCalls++; return null; } }),
+  };
+  load('client', win);
+  const api = win.__agPrismThemePack;
+  api.init({ themeOverride: 'dark' });
+  const before = api.getDebugState().router;
+
+  deliver([
+    { type: 'attributes', target: tip, attributeName: 'aria-hidden' },
+    { type: 'attributes', target: menu, attributeName: 'aria-hidden' },
+  ]);
+  assert.equal(overlayQsCalls, 0, 'aria-hidden on tooltip/menu overlays must skip PAGE_SEL querySelector in O(1)');
+  assert.equal(routeCalls, 0, 'aria-hidden on overlays must never trigger syncRoute');
+  assert.equal(timers.size, 0, 'aria-hidden on overlays must not schedule a scan timer');
+  assert.deepEqual(api.getDebugState().router, before);
+  api.destroy();
+});

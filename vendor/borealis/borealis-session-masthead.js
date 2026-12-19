@@ -412,7 +412,7 @@ const clear = (el) => {
 for (let i = 0; i < turns.length; i += 1) {
   const t = turns[i], pm = pending.get(t);
   if (pm || (i < turns.length - 1 && !latest.has(t))) clear(t);
-  if (pm) for (let j = 0; j < pm.children.length - 1; j += 1) clear(pm.children[j]);
+  if (pm?.children) for (let j = 0; j < pm.children.length - 1; j += 1) clear(pm.children[j]);
 }
 // Clearing sizes and cancelling animations can both dirty style.
 let animations;
