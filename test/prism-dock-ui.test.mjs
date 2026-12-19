@@ -4225,7 +4225,7 @@ test('34. Track 6C regressions: 14/14 System Modules x 9 Locales, slow proxy-get
     const catalogPayload = DOCK_CATALOG_MODULES.map((id) => ({
       id,
       enabled: true,
-      beta: id === 'codexSuite',
+      beta: false,
       group: ['wallpaper', 'mascot', 'ai'].includes(id) ? 'standalone' : 'embedded',
       category: ['wallpaper', 'mascot', 'ai'].includes(id) ? 'visual' : 'tools',
       impactLevel: 'light',
@@ -4260,18 +4260,19 @@ test('34. Track 6C regressions: 14/14 System Modules x 9 Locales, slow proxy-get
         mascotPrimaryCard?.querySelectorAll('.micro-badge').some((b) => b.textContent === 'Beta' && b.classList.contains('is-warn')),
         `${loc} mascot primary card must carry Beta micro-badge.is-warn`
       );
-      const betaSec = host.querySelector('[data-dock-section="modules-beta"]');
-      const betaCards = betaSec ? betaSec.querySelectorAll('.dock-mod-card') : [];
-      assert.equal(betaCards.length, 1, `Locale ${loc} must render the Codex Experience Suite Beta card`);
-      assert.equal(betaCards[0].getAttribute('data-module-id'), 'codexSuite');
-      assert.ok(betaCards[0].querySelectorAll('.micro-badge').some((b) => b.textContent === 'Beta'), `${loc} codexSuite must show Beta badge`);
-      const tipBtn = betaCards[0].querySelector('.dock-help-tip');
+      const suiteSec = host.querySelector('[data-dock-section="modules-suite"]');
+      const suiteCards = suiteSec ? suiteSec.querySelectorAll('.dock-mod-card') : [];
+      assert.equal(suiteCards.length, 1, `Locale ${loc} must render graduated codexSuite card under modules-suite`);
+      assert.equal(suiteCards[0].getAttribute('data-module-id'), 'codexSuite');
+      assert.equal(suiteCards[0].querySelectorAll('.micro-badge').some((b) => b.textContent === 'Beta'), false, `${loc} codexSuite must no longer show Beta badge`);
+      assert.equal(host.querySelector('[data-dock-section="modules-beta"]'), null, `${loc} must not render empty modules-beta section once codexSuite graduated`);
+      const tipBtn = suiteCards[0].querySelector('.dock-help-tip');
       assert.ok(tipBtn && String(tipBtn.getAttribute('data-tip') || '').length > 10, `${loc} codexSuite must carry ? tooltip copy`);
       assert.ok(
         host.querySelector('[data-dock-section="dlc-extras"]')?.querySelector('[data-dlc-id="periodic-keyboard-3d"]'),
         `Locale ${loc} must surface standalone 3D DLC pack`
       );
-      for (const card of [...primaryCards, ...betaCards]) {
+      for (const card of [...primaryCards, ...suiteCards]) {
         const modId = card.getAttribute('data-module-id');
         const nameText = String(card.querySelector('.module-name')?.textContent || '').trim();
         const descText = String(card.querySelector('.ctrl-desc')?.textContent || '').trim();
@@ -4468,9 +4469,10 @@ test('35. Primary-rail System Modules IA slimming, Appearance customAssets/visua
 
   const standaloneCards = mainEl.querySelector('[data-dock-section="modules-standalone"]').querySelectorAll('.dock-mod-card');
   assert.deepEqual(standaloneCards.map((c) => c.getAttribute('data-module-id')), ['wallpaper', 'mascot', 'ai']);
-  const betaCard = mainEl.querySelector('[data-dock-section="modules-beta"]')?.querySelector('.dock-mod-card[data-module-id="codexSuite"]');
-  assert.ok(betaCard, 'System Modules must render codexSuite card under modules-beta');
-  assert.ok(betaCard.querySelector('.dock-help-tip')?.getAttribute('data-tip'), 'codexSuite card must expose ? tooltip');
+  const suiteCard = mainEl.querySelector('[data-dock-section="modules-suite"]')?.querySelector('.dock-mod-card[data-module-id="codexSuite"]');
+  assert.ok(suiteCard, 'System Modules must render graduated codexSuite card under modules-suite');
+  assert.equal(suiteCard.querySelectorAll('.micro-badge').some((b) => b.textContent === 'Beta'), false, 'codexSuite card must no longer display Beta badge');
+  assert.ok(suiteCard.querySelector('.dock-help-tip')?.getAttribute('data-tip'), 'codexSuite card must expose ? tooltip');
   assert.equal(mainEl.querySelector('.dock-mod-card[data-module-id="nativeSkin"]'), null, 'M6 nativeSkin must remain excluded');
   assert.ok(mainEl.textContent.includes('停用后将从右侧功能轨隐藏并停止加载'));
   assert.ok(mainEl.querySelector('[data-parent-dlc-tree="wallpaper"]')?.querySelector('[data-dlc-id="wallpaper-scene-engine"]'), 'wallpaper-scene-engine stays attached to wallpaper');
@@ -5242,7 +5244,7 @@ test('Ch20 PrismDock: data-agi18n-ignore stamping, 9-locale tpSwitchHint toggle 
   assert.ok(banner.textContent.includes('agy-claude-style') && banner.textContent.includes('chuanban'));
 });
 
-test('Beta badges: mascot keeps primary System card + mascot tab header & first group Beta badges, and Workspace context-guard displays Beta badge', async () => {
+test('Beta badges: mascot keeps primary System card + mascot tab header & first group Beta badges, while codexSuite and Workspace context-guard are graduated (no Beta badge)', async () => {
   const { DOCK_CATALOG_MODULES } = await import('../src/daemon/module-lifecycle-service.mjs');
   const { doc, sandbox: win } = loadDockScripts([
     'dock-i18n-cjk.js', 'dock-i18n-latin.js', 'dock-i18n-v2-cjk.js', 'dock-i18n-v2-latin.js',
@@ -5264,7 +5266,7 @@ test('Beta badges: mascot keeps primary System card + mascot tab header & first 
           modules: DOCK_CATALOG_MODULES.map((id) => ({
             id,
             enabled: true,
-            beta: id === 'codexSuite',
+            beta: false,
             group: ['wallpaper', 'mascot', 'ai'].includes(id) ? 'standalone' : 'embedded',
             category: ['wallpaper', 'mascot', 'ai'].includes(id) ? 'visual' : 'tools',
             impactLevel: 'light',
@@ -5287,7 +5289,7 @@ test('Beta badges: mascot keeps primary System card + mascot tab header & first 
     const rootEl = hostEl.shadowRoot || hostEl;
     const mainEl = rootEl.querySelector('.dock-main');
 
-    // 1) System -> Modules: mascot remains in primary card zone with Beta badge; codexSuite sits in Beta zone
+    // 1) System -> Modules: mascot remains in primary card zone with Beta badge; codexSuite sits in modules-suite without Beta
     dock.open({ tab: 'system', subtab: 'modules', skipHydrate: true });
     await new Promise((r) => setTimeout(r, 20));
     const primarySec = mainEl.querySelector('[data-dock-section="modules-standalone"]');
@@ -5295,7 +5297,10 @@ test('Beta badges: mascot keeps primary System card + mascot tab header & first 
     assert.ok(mascotCard, 'mascot must remain in modules-standalone primary card section');
     const mascotCardBeta = mascotCard.querySelectorAll('.micro-badge').find((b) => b.textContent === 'Beta');
     assert.ok(mascotCardBeta && mascotCardBeta.classList.contains('is-warn'), 'mascot System card must carry micro-badge.is-warn Beta badge');
-    assert.equal(mainEl.querySelector('[data-dock-section="modules-beta"]')?.querySelector('.dock-mod-card[data-module-id="mascot"]'), null);
+    const suiteCard = mainEl.querySelector('[data-dock-section="modules-suite"]')?.querySelector('.dock-mod-card[data-module-id="codexSuite"]');
+    assert.ok(suiteCard, 'codexSuite must render in modules-suite');
+    assert.equal(suiteCard.querySelectorAll('.micro-badge').find((b) => b.textContent === 'Beta'), undefined, 'codexSuite must not display Beta badge');
+    assert.equal(mainEl.querySelector('[data-dock-section="modules-beta"]'), null);
 
     // 2) Mascot tab: top bar [data-dock-tab-beta="mascot"] and first group head both display Beta badge
     dock.switchTab('mascot');
@@ -5311,7 +5316,7 @@ test('Beta badges: mascot keeps primary System card + mascot tab header & first 
     const groupBeta = firstMascotGroup?.querySelector('.group-head')?.querySelectorAll('.micro-badge').find((b) => b.textContent === 'Beta');
     assert.ok(groupBeta && groupBeta.classList.contains('is-warn'), 'mascot first group head must carry micro-badge.is-warn Beta badge');
 
-    // 3) Workspace tab: mascot header Beta hides, and context-guard card title displays Beta badge
+    // 3) Workspace tab: mascot header Beta hides, and context-guard card title no longer displays Beta badge
     dock.switchTab('workspace', 'telemetry');
     assert.equal(topBeta.hidden, true, 'mascot tab top Beta badge must hide on non-mascot tabs');
     assert.equal(topBeta.hasAttribute('hidden'), true);
@@ -5319,9 +5324,8 @@ test('Beta badges: mascot keeps primary System card + mascot tab header & first 
     const cgCard = mainEl.querySelector('[data-dock-section="context-guard"]');
     assert.ok(cgCard, 'Workspace telemetry subtab must render context-guard card');
     assert.ok(cgCard.querySelector('.prism-card-title'), 'context-guard card must still render .prism-card-title');
-    assert.ok(cgCard.querySelector('.module-name-row'), 'context-guard card header must wrap title in .module-name-row');
     const cgBeta = cgCard.querySelectorAll('.micro-badge').find((b) => b.textContent === 'Beta');
-    assert.ok(cgBeta && cgBeta.classList.contains('is-warn'), 'context-guard card title must carry micro-badge.is-warn Beta badge');
+    assert.equal(cgBeta, undefined, 'context-guard card must no longer carry a Beta badge');
   } finally {
     dock.destroy();
   }
@@ -5888,4 +5892,118 @@ test('dock-shell ignores outside clicks during and spanning ag-th-sw theme ViewT
   } finally {
     shell.destroy();
   }
+});
+
+test('Borealis supportsMascot:false renders ceramic scrim on Mascot tab (0 RPC/write/listener), 11-locale keys, and T2-E module badges', async () => {
+  const bondListeners = [];
+  const { doc, sandbox } = loadDockScripts([
+    'dock-i18n-cjk.js', 'dock-i18n-latin.js', 'dock-i18n-v2-cjk.js', 'dock-i18n-v2-latin.js',
+    'dock-i18n-v2-vi.js', 'dock-i18n-v2-pt-br.js', 'dock-i18n-v3-cjk.js', 'dock-i18n-v3-latin.js',
+    'dock-bridges.js', 'dock-store.js', 'dock-ui-kit.js', 'dock-tab-mascot.js', 'dock-tab-system-modules.js',
+  ], {
+    addEventListener(type, fn) { if (type === 'ag-prism:mascot-bond-updated') bondListeners.push(fn); },
+    removeEventListener(type, fn) {
+      if (type !== 'ag-prism:mascot-bond-updated') return;
+      const i = bondListeners.indexOf(fn);
+      if (i >= 0) bondListeners.splice(i, 1);
+    },
+  });
+
+  // 1) All 11 locales contain masUnsupportedTitle / masUnsupportedDesc / modThemeUnsupported & 0 CJK in latin
+  const packs = sandbox.__agPrismDockI18n.packs;
+  for (const loc of ['zh-CN', 'zh-TW', 'ja', 'ko', 'en', 'de', 'fr', 'es', 'tr', 'vi', 'pt-BR']) {
+    for (const key of ['masUnsupportedTitle', 'masUnsupportedDesc', 'modThemeUnsupported']) {
+      assert.ok(typeof packs[loc]?.[key] === 'string' && packs[loc][key].trim().length > 0, `${loc}.${key} must be non-empty`);
+    }
+  }
+  const latinSrc = fs.readFileSync(path.join(ROOT, 'vendor', 'prism-dock', 'dock-i18n-v3-latin.js'), 'utf8');
+  assert.equal(/[\u3400-\u9FFF\uF900-\uFAFF]/.test(latinSrc), false, 'dock-i18n-v3-latin.js must have 0 CJK chars');
+
+  const bridges = sandbox.__agPrismDockBridges;
+  const dockCalls = [];
+  const patches = [];
+  let switchedTo = '';
+  const st = { lang: 'zh-CN', activeTab: 'mascot', activeSubtab: 'modules', config: { language: 'zh-CN', themeId: 'borealis', mascot: 'crab', showDownloadableContent: true } };
+  const ctx = {
+    doc,
+    win: sandbox,
+    lang: 'zh-CN',
+    uiKit: sandbox.__agPrismDockUiKit,
+    bridges,
+    store: sandbox.__agPrismDockStore,
+    el: bridges.createEl(doc),
+    t: bridges.createTranslator(st, { doc, win: sandbox }),
+    state: st,
+    callDock: async (action, payload) => {
+      dockCalls.push({ action, payload });
+      if (action === 'modules-catalog') {
+        return {
+          ok: true,
+          modules: ['wallpaper', 'mascot', 'ai', 'codexSuite'].map((id) => ({
+            id, enabled: true, beta: false, group: id === 'codexSuite' ? 'embedded' : 'standalone', impactLevel: 'light', tags: [], attachedDlcs: [],
+          })),
+        };
+      }
+      if (action === 'dlc-state') return { ok: true, installed: [], packs: [] };
+      return { ok: true };
+    },
+    patchConfig: async (p) => { patches.push(p); Object.assign(st.config, p); return { ok: true }; },
+    switchTab: (tab) => { switchedTo = tab; return true; },
+    refresh: () => {},
+    toast: () => {},
+  };
+
+  // 2) Mascot tab under Borealis: ceramic scrim + dimmed inert underlay + 0 bond listener + 0 RPC/config write
+  const masBox = doc.createElement('div');
+  sandbox.__agPrismDockModules.mascot.render(masBox, ctx);
+  assert.ok(masBox.querySelector('[data-testid="prism-mascot-unsupported-scrim"]'), 'Borealis must render mascot ceramic unsupported scrim');
+  const underlay = masBox.querySelector('.mascot-unsupported-underlay');
+  assert.ok(underlay && underlay.getAttribute('aria-hidden') === 'true' && underlay.hasAttribute('inert'), 'Mascot underlay must be dimmed & inert');
+  assert.equal(bondListeners.length, 0, 'Borealis mascot tab must not register ag-prism:mascot-bond-updated listener');
+  masBox.querySelector('[data-mascot-preset="quad"]')?.click();
+  masBox.querySelector('[data-testid="prism-mascot-tavern-open"]')?.click();
+  masBox.querySelector('[data-testid="prism-mascot-codex-open"]')?.click();
+  masBox.querySelector('[data-prism-action="disable-mascot"]')?.click();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(patches.length, 0, 'Blocked mascot tab must perform 0 config writes');
+  assert.equal(dockCalls.filter((c) => c.action === 'mascot-stage-open').length, 0, 'Blocked mascot tab must trigger 0 mascot-stage-open RPC');
+  assert.equal(st.config.mascot, 'crab', 'User mascot preference must stay preserved untouched');
+  masBox.querySelector('[data-testid="prism-mascot-unsupported-go-themes"]')?.click();
+  assert.equal(switchedTo, 'themes', 'CTA button must switch directly to themes tab');
+
+  // External theme defaults supportsMascot=false; explicit supportsMascot:true & classic render normally
+  st.config.themeId = 'custom-ink';
+  st.themeManifest = { id: 'custom-ink', name: 'Custom Ink', capabilities: { palette: false } };
+  sandbox.__agPrismDockModules.mascot.render(masBox, ctx);
+  assert.ok(masBox.querySelector('[data-testid="prism-mascot-unsupported-scrim"]'), 'External theme defaults supportsMascot=false');
+  assert.equal(bondListeners.length, 0);
+
+  st.themeManifest = { id: 'custom-ink', name: 'Custom Ink', capabilities: { supportsMascot: true } };
+  sandbox.__agPrismDockModules.mascot.render(masBox, ctx);
+  assert.equal(masBox.querySelector('[data-testid="prism-mascot-unsupported-scrim"]'), null, 'Explicit supportsMascot:true hides scrim');
+  assert.equal(bondListeners.length, 1);
+
+  st.config.themeId = 'classic';
+  sandbox.__agPrismDockModules.mascot.render(masBox, ctx);
+  assert.equal(masBox.querySelector('[data-testid="prism-mascot-unsupported-scrim"]'), null, 'Classic allows mascot tab');
+
+  // 3) T2-E System Modules: Borealis attaches theme-unsupported badges on wallpaper & mascot while switches stay interactive
+  st.config.themeId = 'borealis';
+  const modBox = doc.createElement('div');
+  sandbox.__agPrismDockSystemModules.renderModules(modBox, ctx);
+  await new Promise((r) => setImmediate(r));
+  const wpBadge = modBox.querySelector('[data-testid="prism-mod-theme-unsupported-wallpaper"]');
+  const masBadge = modBox.querySelector('[data-testid="prism-mod-theme-unsupported-mascot"]');
+  assert.ok(wpBadge && wpBadge.classList.contains('is-warn'), 'Borealis T2-E must tag wallpaper card as theme-unsupported');
+  assert.ok(masBadge && masBadge.classList.contains('is-warn'), 'Borealis T2-E must tag mascot card as theme-unsupported');
+  assert.equal(modBox.querySelector('[data-testid="prism-mod-theme-unsupported-ai"]'), null, 'AI tab must not carry theme-unsupported tag');
+  const masSwitch = modBox.querySelector('.dock-mod-card[data-module-id="mascot"]')?.querySelector('[role="switch"]');
+  assert.ok(masSwitch && !masSwitch.disabled, 'Mascot module switch must remain interactive without mutating user preference');
+  assert.equal(st.config.mascot, 'crab');
+
+  st.config.themeId = 'classic';
+  sandbox.__agPrismDockSystemModules.renderModules(modBox, ctx);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(modBox.querySelector('[data-testid="prism-mod-theme-unsupported-wallpaper"]'), null, 'Classic hides wallpaper theme-unsupported tag');
+  assert.equal(modBox.querySelector('[data-testid="prism-mod-theme-unsupported-mascot"]'), null, 'Classic hides mascot theme-unsupported tag');
 });

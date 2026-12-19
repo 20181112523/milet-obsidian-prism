@@ -18,14 +18,17 @@ border-radius:20px;border:0;background:var(--hc);box-shadow:var(--hs2);color:var
 &.is-pool,&.is-heatmap,&.is-models{padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0}
 &.is-kpi{padding:12px 14px;display:flex;flex-direction:column;gap:4px}
 }
-.hv4-island-head-left,.hv4-island-head-right,.hv4-island-sub-caption,.hv4-island-live-meta,.hv4-island-close,.hv4-m3e-badge,.hv4-pool-status,.hv4-pool-countdown,.hv4-pool-model-pill:not([hidden]),.hv4-period-switch,.hv4-kpi-delta,.hv4-subcard-pill,.hv4-heat-legend,.ag-br-ruler-btn,.ag-br-home-stat-seg,.ag-br-ruler-controls,.ag-br-home-dock-group{display:inline-flex;align-items:center}
+.hv4-island-head-left,.hv4-island-head-right,.hv4-island-sub-caption,.hv4-island-live-meta,.hv4-island-close,.hv4-island-refresh,.hv4-m3e-badge,.hv4-pool-status,.hv4-pool-countdown,.hv4-pool-model-pill:not([hidden]),.hv4-period-switch,.hv4-kpi-delta,.hv4-subcard-pill,.hv4-heat-legend,.ag-br-ruler-btn,.ag-br-home-stat-seg,.ag-br-ruler-controls,.ag-br-home-dock-group{display:inline-flex;align-items:center}
 .hv4-island-title-wrap,.hv4-pool-name-wrap,.hv4-pool-week,.hv4-models-list,.hv4-model-bar-row:not([hidden]),.hv4-island-tooltip{display:flex;flex-direction:column}
 .hv4-island-head-left,.hv4-island-head-right{gap:10px}
 .hv4-island-title-wrap{gap:1px}
 .hv4-island-title{margin:0;font-size:15px;font-weight:620;line-height:1.2;color:var(--h1)}
 .hv4-island-sub-caption,.hv4-island-live-meta{gap:6px;font-size:11.5px;color:var(--h2)}
 .hv4-live-dot{width:6px;height:6px;border-radius:99px;background:var(--i-s)}
-.hv4-island-close{width:28px;height:28px;border:0;border-radius:99px;background:var(--i-wl);color:var(--h2);justify-content:center;cursor:pointer;transition:transform .28s var(--hsp),background-color .14s ease;&:hover{background:var(--i-el);color:var(--h1);transform:rotate(90deg) scale(1.06)}}
+.hv4-island-close,.hv4-island-refresh{width:28px;height:28px;border:0;border-radius:99px;background:var(--i-wl);color:var(--h2);justify-content:center;cursor:pointer;transition:transform .28s var(--hsp),background-color .14s ease,opacity .14s ease}
+.hv4-island-close:hover{background:var(--i-el);color:var(--h1);transform:rotate(90deg) scale(1.06)}
+.hv4-island-refresh{&:hover:not(:disabled){background:var(--i-el);color:var(--h1);transform:scale(1.06)}&:disabled{opacity:.44;cursor:not-allowed}&[data-loading="1"] svg{animation:hv4-rf-spin .75s linear infinite}}
+@keyframes hv4-rf-spin{to{transform:rotate(360deg)}}
 .hv4-m3e-badge{width:30px;height:30px;justify-content:center;flex:none;&>svg{width:100%;height:100%;display:block}
 &.is-primary .hv4-m3e-badge-shape{fill:var(--i-pb)}
 &.is-primary .hv4-m3e-badge-glyph{stroke:var(--i-pi);fill:none}

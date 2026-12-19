@@ -286,8 +286,15 @@ async function dispatchPrismDockAction(act, payload, ctx, baseDir, configDir) {
       const status = String((isPlainObject(res) && (res.status || res.reason)) || 'appearance_nav_missing');
       return { ok: false, navigated: false, openedSettings: Boolean(res?.openedSettings), fallbackToNative: true, status, reason };
     }
-    case 'mascot-stage-open':
+    case 'mascot-stage-open': {
+      const cfg = readCurrentConfig(ctx, baseDir);
+      const tid = typeof cfg?.themeId === 'string' && cfg.themeId.trim() ? cfg.themeId.trim() : 'classic';
+      if (tid !== 'classic') {
+        const mf = getDlcService(ctx, baseDir).getThemeManifest(tid, ctx.dlcOpts || {});
+        if (mf?.capabilities?.supportsMascot !== true) return { ok: false, code: 'theme_unsupported', themeId: tid, error: 'Active theme does not support mascot stage' };
+      }
       return await openAuxDockBundle(ctx, buildMascotStageBundleExpression({ rootDir: baseDir }), { prefix: 'stage', readyKey: 'hasStageEngine', fallbackToNative: true });
+    }
     case 'we-scene-props-open':
       return await openAuxDockBundle(ctx, buildWePropsBundleExpression({ rootDir: baseDir }), { prefix: 'we_props', readyKey: 'hasWeProps' });
     case 'wp-gallery-open':

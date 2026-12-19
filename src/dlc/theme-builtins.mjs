@@ -13,6 +13,8 @@ export const BOREALIS_THEME_MANIFEST = Object.freeze({
     accentTone: false,
     cornerStyle: false,
     logoInk: true,
+    supportsWallpaper: false,
+    supportsMascot: false,
   }),
 });
 

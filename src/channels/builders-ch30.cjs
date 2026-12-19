@@ -523,8 +523,8 @@ function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
               }
             }
             else if (isPrebuiltEngineFile(file.rel)) engineParts.push(src.trim().replace(/;?\s*$/, ';'));
-            else if (file.rel === 'vendor/borealis/borealis-asset-bridge.js') bridgeParts.push(minifySingleSource(src, { allowMemberProps: false }));
-            else restParts.push(minifySingleSource(src, { allowMemberProps: false }));
+            else if (file.rel === 'vendor/borealis/borealis-asset-bridge.js') bridgeParts.push(src);
+            else restParts.push(src);
           }
           if (homeParts.length) cssParts.push(`/*@BR_HOME_S*/${homeParts.join('\n')}/*@BR_HOME_E*/`);
           if (wsParts.length) cssParts.push(`/*@BR_WS_S*/${wsParts.join('\n')}/*@BR_WS_E*/`);

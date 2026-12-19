@@ -155,6 +155,85 @@ if (ses > 0 || tot > 0) { uCache = { sessions: ses, totalTokens: tot, cachePct: 
 } catch { uBusy = false; }
 }
 const readRealUsageBreakdown = () => uCache;
+let qPend = null, qManAt = 0, qCool = 0, qCtx = '';
+const isPassQ = () => {
+  try {
+    const c1 = (root.__agPrism || root.__agClaudeStyle)?.getState?.()?.cfg;
+    if (typeof c1?.telemetryPassiveQuotaOnly === 'boolean') return c1.telemetryPassiveQuotaOnly;
+    return Boolean(root.__agPrismDockStore?.getState?.()?.config?.telemetryPassiveQuotaOnly);
+  } catch { return false; }
+};
+const qCoolMs = (now = Date.now()) => Math.max(0, qCool - now, qManAt ? Math.max(0, 5000 - (now - qManAt)) : 0);
+const getQuotaRefreshState = (now = Date.now()) => ({ pending: Boolean(qPend), passive: isPassQ(), cooldownMs: qCoolMs(now) });
+function forceRefreshQuotas(opts = {}) {
+  const now = Date.now();
+  if (opts?.passiveOnly === true || isPassQ()) return Promise.resolve({ ok: false, reason: 'passive', cooldownMs: 0 });
+  if (qPend) return qPend;
+  const cd = qCoolMs(now);
+  if (cd > 0) return Promise.resolve({ ok: false, reason: 'cooldown', cooldownMs: cd });
+  const h = root.agPulseHost, br = root.__agPrismMetricsBridge;
+  const fn = typeof h?.getMetrics === 'function' ? (r) => h.getMetrics(r) : (typeof br?.getMetrics === 'function' ? (r) => br.getMetrics(r) : null);
+  if (!fn) return Promise.resolve({ ok: false, reason: 'offline', cooldownMs: 0 });
+  qManAt = now;
+  const req = { conversationId: null, force: true, quotaRefresh: true, manualQuotaForceRefresh: true, selectLatest: false };
+  qPend = Promise.resolve().then(() => fn(req)).then((sn) => {
+    const t = Date.now(), nk = String(sn?.quotaContextKey || '');
+    if (qCtx && nk && nk !== qCtx) qCool = 0;
+    if (nk) qCtx = nk;
+    const hasQ = Boolean(sn?.groups?.length || sn?.models?.length), deg = Boolean(sn?.quotaDegraded || sn?.degraded);
+    if (Number(sn?.quotaCooldownMs) > 0) qCool = t + Number(sn.quotaCooldownMs);
+    else if (hasQ && !deg) qCool = t + 60000;
+    else if (deg) qManAt = 0;
+    if (sn && root.__agPrismTelemetry?.updateSnapshot) run(() => root.__agPrismTelemetry.updateSnapshot(sn));
+    return { ok: Boolean(sn && (hasQ || sn.isUsingLocalGeminiApiKey === true)), snap: sn || null, reason: sn ? (deg ? 'degraded' : 'ok') : 'empty', cooldownMs: qCoolMs() };
+  }).catch(() => ({ ok: false, reason: 'error', cooldownMs: 0 })).finally(() => { qPend = null; });
+  return qPend;
+}
+function mountQuotaRefreshBtn(doc, qDock, o = {}) {
+  const qHd = qDock?.querySelector?.('.hv4-island-head'), clB = qHd?.querySelector?.('.hv4-island-close'), nop = { sync() {}, destroy() {} };
+  if (!doc || !qHd || !clB || typeof doc.createElement !== 'function') return nop;
+  let btn = qHd.querySelector?.('.hv4-island-refresh'), note = '', iv = 0, tm = 0, off = false;
+  const clrT = () => { if (tm) { run(() => root.clearTimeout?.(tm)); tm = 0; } }, clrI = () => { if (iv) { run(() => root.clearInterval?.(iv)); iv = 0; } };
+  const flash = (msg, ms) => { note = msg; sync(); clrT(); tm = root.setTimeout?.(() => { tm = 0; note = ''; if (!off && o.isVisible?.()) o.onHydrate?.(); }, ms) || 0; };
+  const sync = () => {
+    if (off || !btn) return;
+    const st = getQuotaRefreshState(), sec = Math.ceil(st.cooldownMs / 1e3);
+    btn.disabled = Boolean(st.pending || st.passive || sec > 0);
+    btn.setAttribute?.('data-loading', st.pending ? '1' : '0');
+    btn.setAttribute?.('title', st.passive ? '被动模式 · 仅跟随宿主同步' : st.pending ? '正在刷新实时配额…' : sec > 0 ? `冷却中 · ${sec}s 后可强刷` : '刷新实时配额');
+    const lm = o.isVisible?.() && qDock.querySelector?.('.hv4-island-live-meta span:last-child');
+    if (lm && (st.pending || note || sec > 0)) lm.textContent = st.pending ? '正在同步实时配额…' : note || `5h / 周双窗 · 冷却 ${sec}s`;
+    if (sec > 0 && !iv && typeof root.setInterval === 'function') iv = root.setInterval(() => { if (off || !o.isVisible?.() || qCoolMs() <= 0) { clrI(); note = ''; if (!off && o.isVisible?.()) o.onHydrate?.(); } else sync(); }, 1e3);
+  };
+  const onClk = (ev) => {
+    ev?.stopPropagation?.();
+    if (ev?.isTrusted === false || off) return;
+    o.onAudio?.();
+    const st = getQuotaRefreshState();
+    if (st.passive) return flash('被动模式 · 仅跟随宿主同步', 2400);
+    if (st.cooldownMs > 0) return sync();
+    note = ''; sync();
+    void Promise.resolve(forceRefreshQuotas()).then((r) => {
+      if (off) return;
+      o.onHydrate?.(); sync();
+      if (r?.reason === 'passive') flash('被动模式 · 仅跟随宿主同步', 2400);
+      else if (!r?.ok && r?.reason !== 'cooldown') flash('暂未获取新快照 · 稍后再试', 2600);
+    });
+    sync();
+  };
+  if (!btn) {
+    btn = doc.createElement('button'); btn.type = 'button'; btn.className = 'hv4-island-refresh';
+    for (const [k, v] of [['data-ag-prism-theme-pack-owned', '1'], ['data-testid', 'borealis-quota-refresh-btn'], ['aria-label', '刷新实时配额'], ['title', '刷新实时配额']]) btn.setAttribute(k, v);
+    if (typeof doc.createElementNS === 'function') {
+      const sv = doc.createElementNS('http://www.w3.org/2000/svg', 'svg'), pt = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
+      for (const [k, v] of [['viewBox', '0 0 24 24'], ['width', '14'], ['height', '14'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '2'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round']]) sv.setAttribute(k, v);
+      pt.setAttribute('d', 'M21 12a9 9 0 1 1-2.64-6.36L21 8M21 3v5h-5'); sv.appendChild(pt); btn.appendChild(sv);
+    }
+    const acts = doc.createElement('div'), p = clB.parentNode; acts.className = 'hv4-island-head-right'; acts.setAttribute('data-ag-prism-theme-pack-owned', '1');
+    if (p?.insertBefore) p.insertBefore(acts, clB); else p?.appendChild?.(acts); acts.appendChild(btn); acts.appendChild(clB); btn.addEventListener?.('click', onClk);
+  }
+  return { sync, destroy() { off = true; clrI(); clrT(); try { btn?.removeEventListener?.('click', onClk); } catch {} } };
+}
 function readHomeTelemetry() {
 const q = readLiveQuotas(null), segs = [];
 if (q.gemini) segs.push({ dot: 'is-cobalt', label: 'Gemini', value: `${q.gemini.pct}%` });
@@ -426,6 +505,6 @@ sync, setSuspended, destroy,
 getDebugState: () => ({ polarity: lPol, preset: lPr, suspended: susp, pulseHostsStyled: pN, promptEnhancerStyled: eN, dockHostsStyled: dN, injectedStyleCount: sts.size, pulseObservers: pObs.size, touchedRoots: rts.size, peIconsUpgraded: peR.size, cachedPolarities: Object.keys(cCache).length }),
 };
 }
-mods.prismCompat = { readLiveQuotas, readHomeTelemetry, readRealUsageBreakdown, formatCompactTokens, requestUsageSummary };
+mods.prismCompat = { readLiveQuotas, readHomeTelemetry, readRealUsageBreakdown, formatCompactTokens, requestUsageSummary, forceRefreshQuotas, getQuotaRefreshState, mountQuotaRefreshBtn };
 mods.createPrismCompatController = createPrismCompatController;
 })(typeof window !== 'undefined' ? window : globalThis);

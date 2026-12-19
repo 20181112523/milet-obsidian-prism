@@ -1,7 +1,7 @@
 // Obsidian Prism Dock -- Themes Tab (thin on-demand gallery shell)
 (function(G){'use strict';if(!G)return;
 const W0=typeof window!=='undefined'?window:G,C={gp:0,ui:{}},gW=(x)=>x?.win||W0,gR=(x,c,g)=>x?.[c]||G[g]||W0[g]||0,dEl=(x)=>(x?.doc||W0.document)?.documentElement,gal=(x)=>gW(x)?.__agPrismThemeGallery||G.__agPrismThemeGallery||0;
-const BM=Object.freeze({id:'borealis',name:'Borealis',builtin:!0,kind:'theme',capabilities:{palette:!1,lightPreset:!1,darkAura:!1,accentTone:!1,cornerStyle:!1,logoInk:1,supportsWallpaper:!1}});
+const BM=Object.freeze({id:'borealis',name:'Borealis',builtin:!0,kind:'theme',capabilities:{palette:!1,lightPreset:!1,darkAura:!1,accentTone:!1,cornerStyle:!1,logoInk:1,supportsWallpaper:!1,supportsMascot:!1}});
 const gB=(x)=>gR(x,'bridges','__agPrismDockBridges'),tx=(x,k,fb)=>gB(x)?.tx?.(x,k,fb)??/* CH20_ELIDE_START */(x?.t?.(k,fb)||fb||k)/* CH20_ELIDE_END */;
 const gC=(x)=>gB(x)?.gCfg?.(x)??/* CH20_ELIDE_START */(x?.state?.config||x?.state||{})/* CH20_ELIDE_END */;
 const hasA=(x)=>{try{return Boolean(dEl(x)?.hasAttribute?.('data-astra-engine'));}catch{return!1;}};

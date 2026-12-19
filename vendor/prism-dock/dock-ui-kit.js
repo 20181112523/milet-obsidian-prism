@@ -137,5 +137,27 @@ function loadErrCard(x,err,onRty,tid,rTid){
 const el=(d)=>(tg,cl,s,at,ks)=>{const aS=Array.isArray(s),aA=Array.isArray(at);return mk(d,tg,{...(cl?{class:cl}:0),...(!aS&&s!=null&&s!==''?{text:s}:0),...(aS||aA?0:at)},aS?s:(aA?at:ks));};
 const seg=(ux,t,k,tk,lc,os,v,fn)=>segmentRow(ux,{key:k,reset:false,title:t(tk),value:v,options:os.split(' ').map((p)=>{const[a,b]=p.split(':');return[a,t(b)];}),rowClass:'dock-row',labelWrapClass:'dock-row-info',labelClass:lc,segClass:'dock-segment',btnClass:'dock-seg-btn',role:'radiogroup',itemRole:'radio',settingAttr:k,skipSame:1,onChange:fn});
 const sw=(ux,t,rc,tk,ck,act,fn)=>{const r=toggleRow(ux,{reset:false,title:t(tk),checked:ck,rowClass:rc,labelWrapClass:'dock-row-info',labelClass:'dock-row-title',switchClass:'dock-switch',onChange:fn});r.querySelector?.('[role="switch"]')?.setAttribute?.('data-dock-action',act);return r;};
-return Object.freeze({section,toggleRow,segmentRow,sliderRow,selectRow,actionRow,resetButton,shouldStackSegment,createSubTabs,createHumanErrorCard,loadErrCard,mk,clr,el,seg,sw});
+function themeCaps(x){
+  const st=x?.state||{},c=gB(x)?.gCfg?.(x)||st.config||st.cfg||{},tid=String(c.themeId||st.themeId||'classic').trim().toLowerCase()||'classic',m=st.themeManifest;
+  const mf=tid==='classic'?{id:tid,capabilities:{supportsWallpaper:true,supportsMascot:true}}:(tid==='borealis'?{id:tid,name:'Borealis',capabilities:{supportsWallpaper:false,supportsMascot:false}}:(isO(m)&&(!m.id||String(m.id).trim().toLowerCase()===tid)?m:{id:tid,name:tid,capabilities:{}}));
+  const cp=mf?.capabilities,wp=tid==='classic'||cp?.supportsWallpaper===true,mas=tid==='classic'||cp?.supportsMascot===true;
+  const ov=String(c.themeOverride||'').toLowerCase(),th=ov==='light'||ov==='dark'?ov:String(st.resolvedTheme||st.hostTheme||st.theme||'').toLowerCase();
+  let hostLight=th==='light';
+  if(!hostLight&&th!=='dark')try{hostLight=gD(x)?.documentElement?.getAttribute?.('data-ag-cs-theme')==='light';}catch{}
+  return{tid,mf,wp,mas,hostLight,sig:`${tid}:${+wp}:${+mas}`};
+}
+function unsupportedStage(x,o={}){
+  const p=o.prefix||'wp',tid=String(o.themeId||'borealis'),uT=String(o.title||''),lt=o.hostLight?' is-light':'',dt=(s)=>({'data-testid':`prism-${p}-unsupported-${s}`});
+  const underlay=mk(x,'div',{class:`dock-unsup-underlay ${p}-unsupported-underlay`,'aria-hidden':'true',inert:''});
+  const card=mk(x,'div',{class:`dock-card dock-unsup-card ${p}-unsupported-card${lt}`,attrs:dt('card')},[
+    mk(x,'span',{class:'micro-badge',text:String(o.themeName||tid),attrs:dt('theme')}),
+    mk(x,'h3',{text:uT,attrs:dt('title')}),
+    mk(x,'p',{class:'ctrl-desc',text:String(o.desc||''),attrs:dt('desc')}),
+    mk(x,'button',{type:'button',class:'btn-primary dock-btn-sm',text:String(o.cta||''),attrs:dt('go-themes'),on:{click:(ev)=>{ev?.stopPropagation?.();x?.switchTab?.('themes');}}}),
+  ]);
+  const scrim=mk(x,'div',{class:`dock-unsup-scrim ${p}-unsupported-scrim${lt}`,attrs:{role:'region','aria-label':uT,...dt('scrim')}},[card]);
+  const stage=mk(x,'div',{class:`dock-unsup-stage ${p}-unsupported-stage`,attrs:{'data-theme-id':tid,...dt('stage')}},[underlay,scrim]);
+  return{stage,underlay,scrim,card};
+}
+return Object.freeze({section,toggleRow,segmentRow,sliderRow,selectRow,actionRow,resetButton,shouldStackSegment,createSubTabs,createHumanErrorCard,loadErrCard,themeCaps,unsupportedStage,mk,clr,el,seg,sw});
 });

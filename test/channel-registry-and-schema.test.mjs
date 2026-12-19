@@ -391,9 +391,20 @@ test('CHANNEL_REGISTRY contract covers all 16 delayed/on-demand channels with va
     themeId: 'borealis',
   };
   const newOnReport = cdp.getChannelBudgetReport(newOnCfg, { noDiskCache: true });
-  for (const id of ['mascotBond', 'sidePanelVtabs', 'customAssets', 'promptEnhancer', 'contextGuard', 'composerDrafts', 'hostPerf', 'codexFlow', 'sideStage', 'nativeSkin', 'themePack']) {
+  for (const id of ['sidePanelVtabs', 'customAssets', 'promptEnhancer', 'contextGuard', 'composerDrafts', 'hostPerf', 'codexFlow', 'sideStage', 'nativeSkin', 'themePack']) {
     const row = newOnReport.channels.find((c) => c.id === id);
     assert.equal(row.enabled, true, `${id} should be enabled`);
+    assert.ok(row.bytes > 0 && row.bytes <= row.budgetBytes, `${id} bytes ${row.bytes} must fit budget ${row.budgetBytes}`);
+  }
+  for (const id of ['mascot', 'mascotBond']) {
+    const borRow = newOnReport.channels.find((c) => c.id === id);
+    assert.equal(borRow.enabled, false, `${id} must be disabled under borealis (supportsMascot: false)`);
+    assert.equal(borRow.bytes, 0, `${id} must compile to 0 B under borealis`);
+  }
+  const classicMascotReport = cdp.getChannelBudgetReport({ ...newOnCfg, themeId: 'classic' }, { noDiskCache: true });
+  for (const id of ['mascot', 'mascotBond']) {
+    const row = classicMascotReport.channels.find((c) => c.id === id);
+    assert.equal(row.enabled, true, `${id} should be enabled under classic theme`);
     assert.ok(row.bytes > 0 && row.bytes <= row.budgetBytes, `${id} bytes ${row.bytes} must fit budget ${row.budgetBytes}`);
   }
 });

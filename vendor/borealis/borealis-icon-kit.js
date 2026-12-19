@@ -304,10 +304,10 @@ if (!item || qs(item, 'img,[data-ag-br-settings-profile="1"]')) { if (item && mI
 const tid = String(ga(item, TID) || ''), inPrismNav = Boolean(cl(item, sNav));
 let key = null;
 if (tid.startsWith('settings-nav-item-')) {
-const raw = tid.slice(18).trim().toLowerCase(), grp = item.parentElement?.parentElement;
+const raw = tid.slice(18).trim().toLowerCase(), hit = NAV_SCREENS[raw] || null, grp = item.parentElement?.parentElement;
 const h2 = cl(item, sSide) && grp?.previousElementSibling ? qs(grp.previousElementSibling, 'h2') : null;
-const underH2 = Boolean(h2 && /\b(?:projects?|workspaces?)\b|项目|項目|工作区|工作區/i.test(String(h2.textContent || '')));
-key = (!underH2 || raw === 'conversations') ? (NAV_SCREENS[raw] || null) : null;
+const underH2 = Boolean(h2 && /\b(?:projects?|workspaces?|projekte?|projets?|proyectos?|projeler|projetos?)\b|dự án|项目|項目|工作区|工作區|プロジェクト|ワークスペース|프로젝트|작업 공간/i.test(String(h2.textContent || '')));
+key = hit && (!underH2 || raw === 'conversations') ? hit : null;
 } else if (inPrismNav) key = matchTab(item, NAV_TAB);
 else if (ok(() => item.matches?.(STATIC_COMBINED_SEL))) continue;
 if (!key) { if (mIcons.has(item)) unmountHost(item); continue; }

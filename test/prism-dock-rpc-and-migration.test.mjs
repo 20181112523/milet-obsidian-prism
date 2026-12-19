@@ -2080,3 +2080,35 @@ test('refreshLlmCacheFromLegacy logs redacted warnings on proxy sync throw or in
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('mascot-stage-open RPC rejects Borealis with theme_unsupported without mutating config or evaluating stage bundle', async () => {
+  const tmpDir = makeTempDir('prism-mascot-stage-borealis-');
+  try {
+    const cfg = { ...cdp.DEFAULT_CONFIG, themeId: 'borealis', mascot: 'crab' };
+    fs.writeFileSync(path.join(tmpDir, 'config.json'), JSON.stringify(cfg, null, 2) + '\n', 'utf8');
+    let evalCount = 0;
+    const res = await executePrismDockAction('mascot-stage-open', {}, {
+      baseDir: tmpDir,
+      configDir: tmpDir,
+      getCdp: () => ({
+        ...cdp,
+        readConfig: () => ({ ...cfg }),
+        buildMascotStageBundleExpression: () => { throw new Error('must not build stage bundle under borealis'); },
+      }),
+      entry: {
+        session: {
+          closed: false,
+          async evaluate() { evalCount += 1; return { ok: true }; },
+        },
+      },
+    });
+    assert.equal(res.ok, false);
+    assert.equal(res.code, 'theme_unsupported');
+    assert.equal(res.themeId, 'borealis');
+    assert.equal(evalCount, 0);
+    const after = JSON.parse(fs.readFileSync(path.join(tmpDir, 'config.json'), 'utf8'));
+    assert.equal(after.mascot, 'crab', 'config.mascot must remain untouched');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

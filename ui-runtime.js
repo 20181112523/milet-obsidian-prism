@@ -273,7 +273,7 @@ return acc !== 'follow' ? acc : pal === 'warm' || (pal === 'obsidian' && !isDark
 };
 
 const isExtTheme = () => ga(de(), 'data-ag-theme-id') === 'borealis';
-const isMascotEnabled = () => cfg.features?.mascot !== false && cfg.mascot !== 'off' && cfg.mascot !== false, isStudioHome = () => cfg.homeLayout === 'studio', isCompOn = () => cfg.composerRestyle !== false, isCaretOn = () => !isExtTheme() && cfg.smoothCaret !== false;
+const isMascotEnabled = () => !isExtTheme() && cfg.features?.mascot !== false && cfg.mascot !== 'off' && cfg.mascot !== false, isStudioHome = () => cfg.homeLayout === 'studio', isCompOn = () => cfg.composerRestyle !== false, isCaretOn = () => !isExtTheme() && cfg.smoothCaret !== false;
 
 let _rmFn = null;
 let _rmMql = null;

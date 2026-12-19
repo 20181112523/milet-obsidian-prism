@@ -10,6 +10,7 @@ import { handleThemeAssetBinding, resolveThemeAssetPayload } from '../src/daemon
 import { resolveVerifiedDevRepoFromMeta } from '../src/daemon/repo-update-coordinator.mjs';
 import { getDlcState, getThemeManifest } from '../src/dlc/dlc-manager.mjs';
 import { createWorkbenchServer } from '../workbench/server.cjs';
+import { createSettingsMiniDom } from './helpers/mini-dom.mjs';
 
 const require = createRequire(import.meta.url);
 const cdp = require('../cdp.js');
@@ -319,14 +320,20 @@ test('Borealis is a builtin theme and all dock v3 locales expose its labels and 
     accentTone: false,
     cornerStyle: false,
     logoInk: true,
+    supportsWallpaper: false,
+    supportsMascot: false,
   });
+  const { OFFICIAL_THEME_PACK_META } = require('../src/channels/theme-pack-reader.cjs');
+  assert.equal(OFFICIAL_THEME_PACK_META['theme-borealis'].capabilities.supportsWallpaper, false);
+  assert.equal(OFFICIAL_THEME_PACK_META['theme-borealis'].capabilities.supportsMascot, false);
   first.capabilities.logoInk = false;
   assert.equal(getThemeManifest('borealis').capabilities.logoInk, true);
   const appearance = fs.readFileSync(path.join(ROOT, 'vendor/prism-dock/dock-tab-appearance.js'), 'utf8');
   const themesTab = fs.readFileSync(path.join(ROOT, 'vendor/prism-dock/dock-tab-themes.js'), 'utf8');
   assert.match(themesTab, /id:'borealis',value:'borealis'/);
+  assert.match(themesTab, /supportsMascot:(?:false|!1)/);
   assert.match(themesTab, /borealisHomePreset/);
-  assert.match(appearance, /palette:(?:false|!1),lightPreset:(?:false|!1),darkAura:(?:false|!1),accentTone:(?:false|!1),cornerStyle:(?:false|!1)/);
+  assert.match(appearance, /palette:(?:false|!1),lightPreset:(?:false|!1),darkAura:(?:false|!1),accentTone:(?:false|!1),cornerStyle:(?:false|!1),supportsWallpaper:(?:false|!1),supportsMascot:(?:false|!1)/);
   const required = [
     'appThemeBorealis',
     'appBorealisHomePreset',
@@ -336,6 +343,9 @@ test('Borealis is a builtin theme and all dock v3 locales expose its labels and 
     'ao.borealisDeepNight',
     'tabThemes',
     'themesExtHint',
+    'masUnsupportedTitle',
+    'masUnsupportedDesc',
+    'modThemeUnsupported',
   ];
   for (const file of ['dock-i18n-v3-cjk.js', 'dock-i18n-v3-latin.js']) {
     const source = fs.readFileSync(path.join(ROOT, 'vendor/prism-dock', file), 'utf8');
@@ -3437,6 +3447,181 @@ test('R43 hotfix regression locks: aux-pane sidebar-toggle collision immunity & 
   const probeBlock = hweSrc.slice(hweSrc.indexOf('function probeActiveFiberSubagents'), hweSrc.indexOf('let cachedFiberBridge'));
   assert.equal(probeBlock.includes('running-items-panel'), false, 'probeActiveFiberSubagents must not anchor on running-items-panel');
   assert.ok(probeBlock.includes('backgroundTaskCount'), 'probeActiveFiberSubagents must filter bgOnly trajectories');
+});
+
+test('W1 Borealis: supportsMascot channel/ui-runtime guards, Quotas 60s manual refresh, and 11-locale icon-kit Settings whitelist', async () => {
+  // 1) Mascot & MascotBond channels compile to 0 B under Borealis while staying active under Classic
+  const borCfg = { ...cdp.DEFAULT_CONFIG, themeId: 'borealis', mascot: 'crab' };
+  const clsCfg = { ...cdp.DEFAULT_CONFIG, themeId: 'classic', mascot: 'crab' };
+  assert.equal(cdp.shouldEnableMascot(borCfg), false);
+  assert.equal(cdp.buildMascotChannelExpression(borCfg, { noDiskCache: true }), '');
+  assert.equal(cdp.shouldEnableMascotBond(borCfg), false);
+  assert.equal(cdp.buildMascotBondChannelExpression(borCfg, { noDiskCache: true }), '');
+  assert.equal(cdp.shouldEnableMascot(clsCfg), true);
+  assert.ok(cdp.buildMascotChannelExpression(clsCfg, { noDiskCache: true }).length > 0);
+  assert.equal(cdp.shouldEnableMascotBond(clsCfg), true);
+  assert.ok(cdp.buildMascotBondChannelExpression(clsCfg, { noDiskCache: true }).length > 0);
+  const uiRtSrc = fs.readFileSync(path.join(ROOT, 'ui-runtime.js'), 'utf8');
+  assert.match(uiRtSrc, /const isMascotEnabled\s*=\s*\(\)\s*=>\s*!isExtTheme\(\)\s*&&/);
+
+  // 2) Borealis Quotas 60s manual force-refresh button & compat helper
+  const { doc: qDoc } = createSettingsMiniDom();
+  const metricCalls = [];
+  let updatedSnap = null;
+  let passiveCfg = false;
+  const qWin = {
+    document: qDoc,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    __agPrism: { getState: () => ({ cfg: { telemetryPassiveQuotaOnly: passiveCfg } }) },
+    __agPrismTelemetry: { updateSnapshot: (s) => { updatedSnap = s; } },
+    agPulseHost: {
+      async getMetrics(req) {
+        metricCalls.push(req);
+        return { groups: [{ id: 'gemini', remainingPercent: 88 }], quotaCooldownMs: 60000, quotaContextKey: 'acct-a' };
+      },
+    },
+  };
+  const qCtx = vm.createContext({ window: qWin, globalThis: qWin, document: qDoc, Date, Math, Promise, Map, Set, Object, Array, Number, String, Boolean, RegExp, setTimeout, clearTimeout, setInterval, clearInterval });
+  qCtx.globalThis = qWin;
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-prism-compat.js'), 'utf8'), qCtx);
+  const pc = qWin.__agPrismBorealisModules.prismCompat;
+
+  const qDock = qDoc.createElement('div');
+  const qHead = qDoc.createElement('div'); qHead.className = 'hv4-island-head';
+  const qClose = qDoc.createElement('button'); qClose.className = 'hv4-island-close';
+  const qMeta = qDoc.createElement('div'); qMeta.className = 'hv4-island-live-meta';
+  const qSpan = qDoc.createElement('span'); qSpan.textContent = '5h / 周双窗';
+  qMeta.appendChild(qSpan); qHead.appendChild(qClose); qDock.appendChild(qHead); qDock.appendChild(qMeta);
+  let hydrated = 0;
+  const rfCtl = pc.mountQuotaRefreshBtn(qDoc, qDock, { isVisible: () => true, onHydrate: () => { hydrated += 1; } });
+  const rfBtn = qHead.querySelector('[data-testid="borealis-quota-refresh-btn"]');
+  assert.ok(rfBtn, 'mountQuotaRefreshBtn must mount [data-testid="borealis-quota-refresh-btn"]');
+
+  // Untrusted synthetic click is ignored
+  rfBtn.dispatchEvent?.({ type: 'click', isTrusted: false, stopPropagation() {} });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(metricCalls.length, 0, 'Untrusted click must not invoke getMetrics');
+
+  // Passive mode returns reason: 'passive' without invoking getMetrics
+  passiveCfg = true;
+  const passRes = await pc.forceRefreshQuotas();
+  assert.deepEqual({ ...passRes }, { ok: false, reason: 'passive', cooldownMs: 0 });
+  assert.equal(metricCalls.length, 0);
+
+  // Active mode sends exact manualQuotaForceRefresh payload & locks 60s cooldown
+  passiveCfg = false;
+  const okRes = await pc.forceRefreshQuotas();
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.reason, 'ok');
+  assert.ok(okRes.cooldownMs > 50000);
+  assert.deepEqual({ ...metricCalls[0] }, { conversationId: null, force: true, quotaRefresh: true, manualQuotaForceRefresh: true, selectLatest: false });
+  assert.ok(updatedSnap && Array.isArray(updatedSnap.groups));
+  const cdRes = await pc.forceRefreshQuotas();
+  assert.equal(cdRes.ok, false);
+  assert.equal(cdRes.reason, 'cooldown');
+  assert.equal(metricCalls.length, 1, 'Cooldown must block duplicate forceRefreshQuotas');
+  rfCtl.sync();
+  assert.equal(rfBtn.disabled, true, 'Refresh button must be disabled during 60s cooldown');
+  assert.ok(hydrated >= 0);
+  rfCtl.destroy();
+
+  // 3) borealis-icon-kit NAV_SCREENS whitelist + 11-locale Workspaces/Projects h2 exclusion
+  const mkINode = (tag, attrs = {}, text = '') => {
+    const stMap = new Map();
+    const el = {
+      nodeType: 1, tagName: tag.toUpperCase(), _attrs: new Map(Object.entries(attrs).map(([k, v]) => [k, String(v)])),
+      _kids: [], parentNode: null, parentElement: null, isConnected: true, hidden: false, textContent: text,
+      style: { setProperty(k, v) { stMap.set(k, String(v)); }, removeProperty(k) { stMap.delete(k); }, getPropertyValue(k) { return stMap.get(k) || ''; } },
+      get children() { return this._kids; },
+      get firstChild() { return this._kids[0] || null; },
+      get previousElementSibling() {
+        const p = this.parentNode;
+        if (!p) return null;
+        const i = p._kids.indexOf(this);
+        return i > 0 ? p._kids[i - 1] : null;
+      },
+      get className() { return this._attrs.get('class') || ''; },
+      set className(v) { this._attrs.set('class', String(v)); },
+      getAttribute(k) { return k === 'class' ? this.className || null : (this._attrs.get(k) ?? null); },
+      setAttribute(k, v) { this._attrs.set(k, String(v)); },
+      removeAttribute(k) { this._attrs.delete(k); },
+      hasAttribute(k) { return this._attrs.has(k); },
+      appendChild(c) { c.parentNode = c.parentElement = this; this._kids.push(c); return c; },
+      insertBefore(c, ref) { c.parentNode = c.parentElement = this; const i = ref ? this._kids.indexOf(ref) : -1; if (i >= 0) this._kids.splice(i, 0, c); else this._kids.push(c); return c; },
+      remove() { if (!this.parentNode) return; const i = this.parentNode._kids.indexOf(this); if (i >= 0) this.parentNode._kids.splice(i, 1); this.parentNode = this.parentElement = null; },
+      matches(sel) {
+        for (const raw of sel.split(',')) {
+          const s = raw.trim();
+          if (!s) continue;
+          if (s === 'h2' && this.tagName === 'H2') return true;
+          if (s === 'svg' && this.tagName === 'SVG') return true;
+          if (s === 'img' && this.tagName === 'IMG') return true;
+          if (s === 'button' && this.tagName === 'BUTTON') return true;
+          if (s === '[data-testid="settings-sidebar"] button' && this.tagName === 'BUTTON' && this.closest('[data-testid="settings-sidebar"]')) return true;
+          if (s === '[data-testid^="settings-nav-item-"]' && (this.getAttribute('data-testid') || '').startsWith('settings-nav-item-')) return true;
+          if (s.startsWith('.') && this.className.split(/\s+/).includes(s.slice(1).split('.')[0])) return true;
+          const am = s.match(/^\[([a-z0-9-]+)(?:="([^"]*)")?\]$/i);
+          if (am && (am[2] === undefined ? this.hasAttribute(am[1]) : this.getAttribute(am[1]) === am[2])) return true;
+        }
+        return false;
+      },
+      closest(sel) { for (let c = this; c; c = c.parentElement) if (c.matches(sel)) return c; return null; },
+      querySelectorAll(sel) {
+        const out = [];
+        const walk = (n) => { for (const k of n._kids) { if (k.matches(sel)) out.push(k); walk(k); } };
+        walk(this);
+        return out;
+      },
+      querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
+    };
+    return el;
+  };
+  const iBody = mkINode('body');
+  const iDoc = {
+    body: iBody,
+    documentElement: mkINode('html'),
+    createElement: (t) => mkINode(t),
+    createElementNS: (_ns, t) => mkINode(t),
+    querySelectorAll: (s) => iBody.querySelectorAll(s),
+    querySelector: (s) => iBody.querySelector(s),
+  };
+  const sidebar = mkINode('div', { 'data-testid': 'settings-sidebar' });
+  const btns = {};
+  const mkSection = (heading, items) => {
+    const hdWrap = mkINode('div');
+    hdWrap.appendChild(mkINode('h2', {}, heading));
+    const grp = mkINode('div');
+    const inner = mkINode('div');
+    for (const tid of items) {
+      const b = mkINode('button', { 'data-testid': `settings-nav-item-${tid}` });
+      b.appendChild(mkINode('svg'));
+      inner.appendChild(b);
+      btns[`${heading}:${tid}`] = b;
+    }
+    grp.appendChild(inner); sidebar.appendChild(hdWrap); sidebar.appendChild(grp);
+  };
+  mkSection('General', ['account', 'models']);
+  mkSection('Projekte', ['account', 'conversations']);
+  mkSection('工作区', ['models']);
+  iBody.appendChild(sidebar);
+  const iWin = { document: iDoc, getComputedStyle: () => ({ display: 'flex', visibility: 'visible' }) };
+  const iCtx = vm.createContext({ window: iWin, globalThis: iWin, document: iDoc, Map, Set, Object, Array, String, Number, Boolean, RegExp, Math });
+  iCtx.globalThis = iWin;
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'vendor/borealis/borealis-icon-kit.js'), 'utf8'), iCtx);
+  const ik = iWin.__agPrismBorealisModules.createIconKitController(iDoc);
+  try {
+    ik.sync('dark');
+    assert.ok(btns['General:account'].querySelector('.ag-br-kit-icon'), 'General Account item must receive Borealis icon');
+    assert.ok(btns['General:models'].querySelector('.ag-br-kit-icon'), 'General Models item must receive Borealis icon');
+    assert.equal(btns['Projekte:account'].querySelector('.ag-br-kit-icon'), null, 'German Projekte user item colliding with NAV_SCREENS must be skipped');
+    assert.ok(btns['Projekte:conversations'].querySelector('.ag-br-kit-icon'), 'conversations under Projekte remains allowed');
+    assert.equal(btns['工作区:models'].querySelector('.ag-br-kit-icon'), null, 'Chinese 工作区 user item must be skipped');
+  } finally {
+    ik.destroy();
+  }
 });
 
 

@@ -98,6 +98,7 @@ onRequestClose(){close();opts.onStateChange?.(null);},
 const qDock=qs(opts.hostEl,'.hv4-island-stack.is-quotas'),oDock=qs(opts.hostEl,'.hv4-island-stack.is-overview');
 const tipEl=qs(opts.hostEl,'.hv4-island-tooltip'),tipT=qs(tipEl,'.hv4-island-tooltip-title'),tipS=qs(tipEl,'.hv4-island-tooltip-sub');
 for(const n of[qDock,oDock,tipEl])sa(n,OWNED,'1');
+const qRf=mods.prismCompat?.mountQuotaRefreshBtn?.(doc,qDock,{isVisible:()=>act==='quotas',onHydrate:()=>hydrateQuotas(false),onAudio:()=>root.__agBrAudio?.play?.('tap')});
 let tKey='',tW=168,tH=42,tRaf=0,tAnc=null,tTop=0,tX=0,tY=0;
 const posTip=(x,y)=>{tX=x;tY=y;tipEl.style.left=`${fx(clamp(x,tW*0.5+12,vw()-tW*0.5-12),1)}px`;tipEl.style.top=`${fx(Math.max(tH+52,y-12),1)}px`;};
 function showTip(title,sub,x,y){
@@ -136,6 +137,7 @@ const gM=readPoolModels('gemini',usage),pM=readPoolModels('partner',usage);
 const visible=act==='quotas';
 const lm=visible&&qs(qDock,'.hv4-island-live-meta span:last-child');
 if(lm)lm.textContent=(quotas.gemini||quotas.partner)?'5h / 周双窗 · 实时同步':'5h / 周双窗 · 等待配额快照';
+if(visible)qRf?.sync?.();
 const cards=visible?qsa(qDock,'.hv4-island-card.is-pool'):[],specs=[['gemini','Gemini 共享池',quotas.gemini,gM,'cobalt'],['partner','Claude / GPT 共享池',quotas.partner,pM,'sage']];
 const snap={updatedAt:Date.now(),hasLive:Boolean(quotas.gemini||quotas.partner),gemini:null,partner:null},aB=[];
 for(let i=0;i<specs.length;i+=1){
@@ -242,7 +244,7 @@ hydrateQuotas();
 return{
 open,close,getActive:()=>act,getTopCenterAnchor:()=>raw.getTopCenterAnchor?.()||null,
 refresh(){refreshActive();},syncPosition:syncGeom,contains:(t)=>Boolean(t&&(qDock?.contains?.(t)||oDock?.contains?.(t))),
-destroy(){if(dead)return;dead=true;act=null;hideTip();clrQ();for(const id of tmrs)root.clearTimeout?.(id);tmrs.clear();for(const[el,ev,fn,cap]of lsns){try{el?.removeEventListener?.(ev,fn,cap);}catch{}}lsns.length=0;try{raw.destroy?.();}catch{}},
+destroy(){if(dead)return;dead=true;act=null;hideTip();clrQ();qRf?.destroy?.();for(const id of tmrs)root.clearTimeout?.(id);tmrs.clear();for(const[el,ev,fn,cap]of lsns){try{el?.removeEventListener?.(ev,fn,cap);}catch{}}lsns.length=0;try{raw.destroy?.();}catch{}},
 };
 }
 const PRESET_IDS=['terracotta','lilac_mint','porcelain','deep_night'];

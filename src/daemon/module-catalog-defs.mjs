@@ -36,7 +36,6 @@ export const EMBEDDED_MODULES = Object.freeze({
     offValue: 'off',
     extraOnDefaults: Object.freeze({ sideStage: 'on', nativeSkin: 'on' }),
     extraOffDefaults: Object.freeze({ sideStage: 'off', nativeSkin: 'off' }),
-    beta: true,
     tags: ['host-dom'],
   },
 });

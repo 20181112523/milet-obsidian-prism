@@ -33,7 +33,7 @@ const OFFICIAL_THEME_PACK_META = Object.freeze({
     estimatedBytes: 6_300_000,
     preview: Object.freeze(['#D46B43', '#23344D', '#D9CCE8', '#0D131D']),
     capabilities: Object.freeze({
-      palette: false, lightPreset: false, darkAura: false, accentTone: false, cornerStyle: false, logoInk: true, supportsWallpaper: false,
+      palette: false, lightPreset: false, darkAura: false, accentTone: false, cornerStyle: false, logoInk: true, supportsWallpaper: false, supportsMascot: false,
     }),
     description: 'Material You ceramic theme pack with 4x2 seasonal studios, WebGL2 Living Orb and acoustic feedback.',
   }),
