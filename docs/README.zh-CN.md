@@ -296,6 +296,21 @@ obsidian-prism/
 
 ---
 
+### 5. 生态兼容与友情链接 (Ecosystem & Friends)
+
+- **[Ad Astra Theme for Antigravity](https://github.com/Apollyonin/astra-theme-antigravity)**（作者 `@Apollyonin`）— 面向 Antigravity 的主题插件；双方已完成运行期深度共存与隔离适配，用户可安心共同安装或搭配使用。
+
+---
+
+### 6. 支持与赞助 (Support & Sponsorship)
+
+**Obsidian Prism 与全部官方 DLC 扩展包永久 100% 免费开源（`GPL-3.0-only`），零付费专属功能或特权**。如果这个项目让你的日常使用更顺手，欢迎随缘请喝一杯咖啡，支持持续维护与宿主版本适配：
+
+- **国内赞助渠道**：[**爱发电 (Afdian)**](https://afdian.com/a/RMvdesi) — `https://afdian.com/a/RMvdesi`
+- **国际赞助渠道**：[**Ko-fi**](https://ko-fi.com/rmvdesi) — `https://ko-fi.com/rmvdesi`
+
+---
+
 ## 免责声明与安全边界说明
 
 1. **非官方归属与商标边界**：**Obsidian Prism** 是基于 `GPL-3.0-only` 协议发布的独立非官方社区开源项目，**与 Google LLC 及 Antigravity 官方团队无任何隶属、赞助或官方背书关系**；文档中出现的 `"Google"` 与 `"Antigravity"` 仅用于兼容性描述与说明。

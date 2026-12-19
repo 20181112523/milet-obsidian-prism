@@ -296,6 +296,21 @@ Heartfelt thanks to every community contributor whose Pull Requests, security ha
 
 ---
 
+### 5. Ecosystem & Friends
+
+- **[Ad Astra Theme for Antigravity](https://github.com/Apollyonin/astra-theme-antigravity)** (by `@Apollyonin`) — Companion theme plugin for Antigravity. Both plugins have completed deep runtime coexistence and isolation adaptation so users can safely install and combine them.
+
+---
+
+### 6. Support & Sponsorship
+
+Obsidian Prism and all official DLC extensions are **permanently 100% free and open-source (`GPL-3.0-only`)**, with **zero paid-only features or perks**. If this project helps your daily workflow, a voluntary coffee helps support ongoing maintenance and compatibility updates:
+
+- **International**: [**Ko-fi**](https://ko-fi.com/rmvdesi) — `https://ko-fi.com/rmvdesi`
+- **Domestic (China)**: [**Afdian (爱发电)**](https://afdian.com/a/RMvdesi) — `https://afdian.com/a/RMvdesi`
+
+---
+
 ## Disclaimer & Safety Boundaries
 
 1. **Non-Affiliation & Trademark Boundary**: **Obsidian Prism** is an unofficial, independent community open-source project (`GPL-3.0-only`). It has **zero affiliation with, sponsorship by, or endorsement from Google LLC** or the official Antigravity team. References to `"Google"` and `"Antigravity"` are used strictly for compatibility and descriptive purposes.
