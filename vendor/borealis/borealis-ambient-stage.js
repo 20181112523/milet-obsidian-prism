@@ -4,46 +4,46 @@ if (!root) return;
 const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const DOT_SLEEP_MS = 1200, GLOW_HALF = 120, DOT_PITCH = 26, GLOW_THROTTLE_MS = 32, MAG_SIGMA = 42, MAG_RESET_MS = 220;
-const WAVE_W = 1200, WAVE_H = 120, WAVE_PTS = 11, WAVE_DX = WAVE_W / (WAVE_PTS - 1);
-const WAVE_IDLE_MS = 83, WAVE_RUN_MS = 30, WAVE_TAU_UP = 0.18, WAVE_TAU_DN = 0.32;
+const WAVE_W = 1200, WAVE_H = 104, WAVE_PTS = 11, WAVE_DX = WAVE_W / (WAVE_PTS - 1);
+const WAVE_IDLE_MS = 83, WAVE_RUN_MS = 30, WAVE_TAU_UP = 0.18, WAVE_TAU_DN = 0.30;
 const MOTIONS = new Set(['off', 'subtle', 'standard', 'ultra']);
 const PRESETS = new Set(['terracotta', 'porcelain', 'lilac_mint', 'deep_night']);
 
-// 4x2 palette lock: dark terracotta stays coral-pink #FF8D7E (never muddy brown), deep_night #58C0F8.
+// 4x2 Pixel Tonal seed palette: solid matte color-mix against --b-cv (dark terracotta #FF8D7E, deep_night #58C0F8).
 const WAVE_PALETTE = Object.freeze({
   light: Object.freeze({
-    terracotta: Object.freeze({ hex: '#F4B28C', a1: 0.28, a2: 0.16 }),
-    porcelain: Object.freeze({ hex: '#8FE0C4', a1: 0.26, a2: 0.15 }),
-    lilac_mint: Object.freeze({ hex: '#C7B0F7', a1: 0.26, a2: 0.15 }),
-    deep_night: Object.freeze({ hex: '#9ACDF5', a1: 0.26, a2: 0.15 }),
+    terracotta: Object.freeze({ hex: '#D97543' }),
+    porcelain: Object.freeze({ hex: '#2CA486' }),
+    lilac_mint: Object.freeze({ hex: '#7E5CE0' }),
+    deep_night: Object.freeze({ hex: '#3B8BD6' }),
   }),
   dark: Object.freeze({
-    terracotta: Object.freeze({ hex: '#FF8D7E', a1: 0.19, a2: 0.11 }),
-    porcelain: Object.freeze({ hex: '#5CE0B8', a1: 0.16, a2: 0.095 }),
-    lilac_mint: Object.freeze({ hex: '#BA98FA', a1: 0.17, a2: 0.10 }),
-    deep_night: Object.freeze({ hex: '#58C0F8', a1: 0.17, a2: 0.10 }),
+    terracotta: Object.freeze({ hex: '#FF8D7E' }),
+    porcelain: Object.freeze({ hex: '#5CE0B8' }),
+    lilac_mint: Object.freeze({ hex: '#BA98FA' }),
+    deep_night: Object.freeze({ hex: '#58C0F8' }),
   }),
 });
 
 const TWO_PI = Math.PI * 2;
-const clampY = (y) => (y < 8 ? 8 : y > 114 ? 114 : y);
+const clampY = (y) => (y < 6 ? 6 : y > 98 ? 98 : y);
 function sampleFluidYs(buf, phase, energy, isFront) {
-  const baseH = isFront ? (34 + 34 * energy) : (38 + 40 * energy);
+  const baseH = isFront ? (23 + 21 * energy) : (38 + 26 * energy);
   const baseY = WAVE_H - baseH;
-  const amp = isFront ? (5.4 + 12.2 * energy) : (4.6 + 11.4 * energy);
+  const amp = isFront ? (7.2 + 7.2 * energy) : (9.8 + 9.8 * energy);
   for (let i = 0; i < WAVE_PTS; i += 1) {
     const u = i / (WAVE_PTS - 1);
     let s;
     if (isFront) {
-      s = 0.42 * Math.sin(u * TWO_PI * 1.07 - phase * 0.83 + 2.1) * Math.cos(phase * 0.41 + u * 1.7)
-        + 0.28 * Math.sin(u * TWO_PI * 1.73 + phase * 0.67 + 0.7)
-        + 0.18 * Math.sin(u * TWO_PI * 2.41 - phase * 1.27 + 4.1)
-        + 0.12 * Math.cos(u * TWO_PI * 0.63 + phase * 0.47 + 2.6);
+      s = 0.52 * Math.sin(u * TWO_PI * 0.89 - phase * 0.61 + 3.22) * (0.68 + 0.32 * Math.cos(phase * 0.33 + u * 1.5))
+        + 0.26 * Math.cos(u * TWO_PI * 0.67 + phase * 0.41 + 4.52)
+        + 0.15 * Math.sin(u * TWO_PI * 1.39 - phase * 0.83 + 1.2)
+        + 0.07 * Math.cos(u * TWO_PI * 1.67 + phase * 0.67 + 4.3);
     } else {
-      s = 0.42 * Math.sin(u * TWO_PI * 0.91 + phase * 0.71 + 0.4) * Math.cos(phase * 0.37 - u * 1.9)
-        + 0.28 * Math.sin(u * TWO_PI * 1.53 - phase * 0.59 + 1.9)
-        + 0.18 * Math.sin(u * TWO_PI * 2.27 + phase * 1.13 + 3.2)
-        + 0.12 * Math.cos(u * TWO_PI * 0.57 - phase * 0.43 + 1.1);
+      s = 0.52 * Math.sin(u * TWO_PI * 0.78 + phase * 0.53 + 0.55) * (0.68 + 0.32 * Math.cos(phase * 0.29 - u * 1.3))
+        + 0.26 * Math.cos(u * TWO_PI * 0.63 - phase * 0.37 + 1.85)
+        + 0.15 * Math.sin(u * TWO_PI * 1.43 + phase * 0.79 + 3.1)
+        + 0.07 * Math.cos(u * TWO_PI * 1.71 - phase * 0.61 + 0.9);
     }
     buf[i] = clampY(baseY + amp * s);
   }
@@ -94,32 +94,17 @@ function hasHole(doc, cv) {
   if (chk(de(doc)) || chk(doc?.body) || chk(cv)) return true;
   try { return Boolean(cv?.closest?.('[data-has-browser-hole="true"],[data-has-drawer-browser-hole="true"]')); } catch { return false; }
 }
-function mkSvgWave(doc, cls, gradId, d) {
+function mkSvgWave(doc, cls, d) {
   if (typeof doc.createElementNS !== 'function') return null;
   const svg = doc.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('class', cls);
   svg.setAttribute('viewBox', `0 0 ${WAVE_W} ${WAVE_H}`);
   svg.setAttribute('preserveAspectRatio', 'none');
   svg.setAttribute('aria-hidden', 'true');
-  const defs = doc.createElementNS(SVG_NS, 'defs');
-  const lg = doc.createElementNS(SVG_NS, 'linearGradient');
-  lg.setAttribute('id', gradId);
-  lg.setAttribute('x1', '0');
-  lg.setAttribute('y1', '0');
-  lg.setAttribute('x2', '0');
-  lg.setAttribute('y2', '1');
-  for (const [off, op] of [['0%', '0'], ['28%', '0.72'], ['100%', '1']]) {
-    const st = doc.createElementNS(SVG_NS, 'stop');
-    st.setAttribute('offset', off);
-    st.setAttribute('stop-color', 'currentColor');
-    st.setAttribute('stop-opacity', op);
-    lg.appendChild(st);
-  }
-  defs.appendChild(lg);
-  svg.appendChild(defs);
   const p = doc.createElementNS(SVG_NS, 'path');
   p.setAttribute('d', d);
-  p.setAttribute('fill', `url(#${gradId})`);
+  p.setAttribute('fill', 'currentColor');
+  p.setAttribute('fill-opacity', '1');
   svg.appendChild(p);
   return { svg, path: p };
 }
@@ -234,8 +219,6 @@ function create(ctx = {}) {
     sa(hostEl, 'data-running', running && t === 'ultra' ? '1' : '0');
     if (hostEl.style?.setProperty) {
       hostEl.style.setProperty('--ag-br-wave-col', sp.hex);
-      hostEl.style.setProperty('--ag-br-wave-a1', String(sp.a1));
-      hostEl.style.setProperty('--ag-br-wave-a2', String(sp.a2));
     }
   }
 
@@ -420,8 +403,8 @@ function create(ctx = {}) {
       sa(waveWrap, 'aria-hidden', 'true');
       const initBack = buildFluidPath(sampleFluidYs(backYs, wavePhase, 0, false));
       const initFront = buildFluidPath(sampleFluidYs(frontYs, wavePhase, 0, true));
-      const back = mkSvgWave(doc, 'ag-br-ambient-wave is-back', 'ag-br-wf-g1', initBack);
-      const front = mkSvgWave(doc, 'ag-br-ambient-wave is-front', 'ag-br-wf-g2', initFront);
+      const back = mkSvgWave(doc, 'ag-br-ambient-wave is-back', initBack);
+      const front = mkSvgWave(doc, 'ag-br-ambient-wave is-front', initFront);
       if (back) { backPathEl = back.path; waveWrap.appendChild(back.svg); }
       if (front) { frontPathEl = front.path; waveWrap.appendChild(front.svg); }
       hostEl.appendChild(dotsEl);

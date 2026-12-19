@@ -25,7 +25,7 @@
 html[data-ag-theme-id="borealis"]:not(#_):not(#_){
 --lv-spine:#ffffff1c;--lv-spine-hot:#5b9bff94;--lv-sub:#ffffff14;--lv-sub-hot:#5b9bff78;
 --lv-cobalt:#5b9bff;
---lv-dot-rgb:203,208,216;--lv-dot-a:.065;--lv-gdot-fb:#58C0F8;--lv-gdot-p:54%;--lv-gdot-b:rgba(255,255,255,.94);--lv-gdot-a:.62;
+--lv-dot-rgb:203,208,216;--lv-dot-a:.065;--lv-gdot-fb:#58C0F8;--lv-gdot-p:54%;--lv-gdot-b:rgba(255,255,255,.94);--lv-gdot-a:.62;--lv-wf-bk:16%;--lv-wf-fr:28%;
 --lv-l3-bg:color-mix(in srgb,var(--4) 76%,var(--6));
 --lv-glaze:rgba(255,255,255,.15);--lv-ripple:rgba(91,155,255,.22);
 --lv-part-a:color-mix(in srgb,var(--b-ac) 64%,var(--0));
@@ -35,7 +35,7 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_){
 html[data-ag-theme-id="borealis"]:not([data-ag-borealis-polarity="dark"],[data-ag-cs-theme="dark"],[data-ag-cs-theme-override="dark"]):is([data-ag-borealis-polarity="light"],[data-ag-cs-theme="light"],.theme-light):not(#_):not(#_){
 --lv-spine:#1f1e1c1c;--lv-spine-hot:#2563eb85;--lv-sub:#1f1e1c13;--lv-sub-hot:#2563eb6b;
 --lv-cobalt:#2563eb;
---lv-dot-rgb:45,41,38;--lv-dot-a:.085;--lv-gdot-fb:#2563EB;--lv-gdot-p:64%;--lv-gdot-b:rgba(31,30,28,.86);--lv-gdot-a:.52;
+--lv-dot-rgb:45,41,38;--lv-dot-a:.085;--lv-gdot-fb:#2563EB;--lv-gdot-p:64%;--lv-gdot-b:rgba(31,30,28,.86);--lv-gdot-a:.52;--lv-wf-bk:13%;--lv-wf-fr:24%;
 --lv-l3-bg:color-mix(in srgb,var(--4) 64%,var(--6));
 --lv-glaze:rgba(255,255,255,.62);--lv-ripple:rgba(37,99,235,.16);
 --lv-part-a:color-mix(in srgb,var(--b-ac) 58%,var(--6));
@@ -44,16 +44,16 @@ html[data-ag-theme-id="borealis"]:not([data-ag-borealis-polarity="dark"],[data-a
 }
 
 html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_){
-/* 1. Ambient stage z-index stack: pure CSS dots + GPU glow + dual SVG matte waves (0 Canvas, 0 WebGL2) */
+/* 1. Ambient stage z-index stack: pure CSS dots + GPU glow + dual opaque Pixel Tonal SVG hills (0 Canvas, 0 WebGL2) */
 .bh-cv{position:relative;isolation:isolate}
-.ag-br-ambient-host{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;contain:layout style paint;--ag-br-wave-col:#58C0F8;--ag-br-wave-a1:.17;--ag-br-wave-a2:.10}
+.ag-br-ambient-host{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;contain:layout style paint;--ag-br-wave-col:#58C0F8}
 .ag-br-ambient-dots-layer{position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(circle,rgba(var(--lv-dot-rgb),var(--lv-dot-a)) 1.1px,transparent 1.45px);background-size:26px 26px;background-position:0 0;-webkit-mask-image:radial-gradient(ellipse 64% 62% at 50% 48%,#000 32%,rgba(0,0,0,.18) 100%);mask-image:radial-gradient(ellipse 64% 62% at 50% 48%,#000 32%,rgba(0,0,0,.18) 100%)}
 .ag-br-ambient-glow-layer{position:absolute;left:0;top:0;width:240px;height:240px;overflow:hidden;pointer-events:none;background:none;opacity:0;transform:translate3d(-999px,-999px,0);will-change:transform,opacity;-webkit-mask-image:radial-gradient(circle,#000 0%,rgba(0,0,0,.56) 36%,transparent 72%);mask-image:radial-gradient(circle,#000 0%,rgba(0,0,0,.56) 36%,transparent 72%);transition:opacity 320ms cubic-bezier(.16,1,.3,1)}
 .ag-br-ambient-glow-dots{position:absolute;left:0;top:0;width:292px;height:292px;pointer-events:none;will-change:transform;background-image:radial-gradient(circle,color-mix(in srgb,var(--ag-br-wave-col,var(--lv-gdot-fb)) var(--lv-gdot-p),var(--lv-gdot-b)) 1.35px,transparent 1.75px);background-size:26px 26px;background-position:0 0;opacity:var(--lv-gdot-a)}
-.ag-br-ambient-wave-stage{position:absolute;left:0;right:0;bottom:0;height:118px;pointer-events:none;overflow:hidden;-webkit-mask-image:linear-gradient(to top,#000 0%,rgba(0,0,0,.92) 46%,rgba(0,0,0,.38) 78%,transparent 100%);mask-image:linear-gradient(to top,#000 0%,rgba(0,0,0,.92) 46%,rgba(0,0,0,.38) 78%,transparent 100%)}
-.ag-br-ambient-wave{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;color:var(--ag-br-wave-col)}
-.ag-br-ambient-wave.is-back{opacity:var(--ag-br-wave-a2)}
-.ag-br-ambient-wave.is-front{opacity:var(--ag-br-wave-a1)}
+.ag-br-ambient-wave-stage{position:absolute;left:0;right:0;bottom:0;height:104px;pointer-events:none;overflow:hidden}
+.ag-br-ambient-wave{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;opacity:1}
+.ag-br-ambient-wave.is-back{color:color-mix(in srgb,var(--ag-br-wave-col) var(--lv-wf-bk),var(--b-cv,var(--6,#171b22)));opacity:1}
+.ag-br-ambient-wave.is-front{color:color-mix(in srgb,var(--ag-br-wave-col) var(--lv-wf-fr),var(--b-cv,var(--6,#171b22)));opacity:1}
 .ag-br-ambient-host[data-tier="standard"] .ag-br-ambient-wave.is-front,.ag-br-ambient-host[data-tier="standard"] .ag-br-ambient-glow-layer{display:none!important}
 .ag-br-ambient-host[data-tier="performance"] .ag-br-ambient-wave.is-front,.ag-br-ambient-host[data-tier="performance"] .ag-br-ambient-glow-layer{display:none!important}
 .bh-cv>.bh-vp{position:relative;z-index:1}

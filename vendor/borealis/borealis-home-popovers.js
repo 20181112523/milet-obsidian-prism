@@ -98,14 +98,14 @@ onRequestClose(){close();opts.onStateChange?.(null);},
 const qDock=qs(opts.hostEl,'.hv4-island-stack.is-quotas'),oDock=qs(opts.hostEl,'.hv4-island-stack.is-overview');
 const tipEl=qs(opts.hostEl,'.hv4-island-tooltip'),tipT=qs(tipEl,'.hv4-island-tooltip-title'),tipS=qs(tipEl,'.hv4-island-tooltip-sub');
 for(const n of[qDock,oDock,tipEl])sa(n,OWNED,'1');
-let tKey='',tW=168,tH=42,tRaf=0,tAnc=null,tTop=0;
-const posTip=(x,y)=>{tipEl.style.left=`${fx(clamp(x,tW*0.5+12,vw()-tW*0.5-12),1)}px`;tipEl.style.top=`${fx(Math.max(tH+14,y-12),1)}px`;};
+let tKey='',tW=168,tH=42,tRaf=0,tAnc=null,tTop=0,tX=0,tY=0;
+const posTip=(x,y)=>{tX=x;tY=y;tipEl.style.left=`${fx(clamp(x,tW*0.5+12,vw()-tW*0.5-12),1)}px`;tipEl.style.top=`${fx(Math.max(tH+52,y-12),1)}px`;};
 function showTip(title,sub,x,y){
 if(!tipEl||dead)return;
 const k=`${title||''}\0${sub||''}`,chg=k!==tKey;
 if(chg){tKey=k;sT(tipT,title||'');sT(tipS,sub||'');}
 sa(tipEl,'data-visible','true');posTip(x,y);
-if(chg&&isFn(root.requestAnimationFrame)){cAF(tRaf);tRaf=rAF(()=>{tRaf=0;if(dead||!tipEl||ga(tipEl,'data-visible')!=='true')return;const r=rect(tipEl);if(r&&r.width>20){const nw=Math.max(r.width,148),nh=r.height||42;if(Math.abs(nw-tW)>2||Math.abs(nh-tH)>2){tW=nw;tH=nh;posTip(x,y);}}});}
+if(chg&&isFn(root.requestAnimationFrame)){cAF(tRaf);tRaf=rAF(()=>{tRaf=0;if(dead||!tipEl||ga(tipEl,'data-visible')!=='true')return;const r=rect(tipEl);if(r&&r.width>20){const nw=Math.max(r.width,148),nh=r.height||42;if(Math.abs(nw-tW)>2||Math.abs(nh-tH)>2){tW=nw;tH=nh;posTip(tX,tY);}}});}
 }
 const hideTip=()=>{cAF(tRaf);tRaf=0;tAnc=null;sa(tipEl,'data-visible','false');};
 function bindTip(dk){
@@ -121,6 +121,7 @@ bindTip(qDock);bindTip(oDock);
 function syncGeom(){
 // Opening always measures the current stage, including after a parked Home returns.
 if(dead || !act)return;
+tAnc=null;
 raw.syncPosition?.();
 const sr=rect(opts.hostEl);if(!sr||sr.width<120)return;
 const cx=`${fx(sr.left+sr.width*0.5,1)}px`,w=`${Math.min(692,Math.max(280,Math.floor(sr.width-28)))}px`;
@@ -229,9 +230,10 @@ addL(oDock,'click',(ev)=>{if(!ev?.target?.closest?.('.hv4-period-btn'))return;dG
 }
 function open(kind){
 if(dead)return;
-const prev=act;act=kind===act?null:kind;hideTip();clrQ();
+const prev=act;act=kind===act?null:kind;hideTip();clrQ();tAnc=null;
 dGuard=true;try{raw.open(act);}finally{dGuard=false;}
 refreshActive(prev!==act);
+if(act&&prev!==act)later(()=>{tAnc=null;},440);
 if(act==='overview')mods.prismCompat?.requestUsageSummary?.(()=>hydrateOverview({animateRoll:true}));
 opts.onStateChange?.(act);
 }

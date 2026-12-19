@@ -1118,8 +1118,11 @@ test('Ambient pointer glow uses zero-fog masked aperture + modulo-locked 26px di
   assert.match(livCss, /--lv-gdot-p:64%;--lv-gdot-b:rgba\(31,30,28,\.86\);--lv-gdot-a:\.52/, 'light dot highlight must match calibrated alpha');
   assert.match(livCss, /\.ag-br-ambient-glow-dots\{[^}]*width:292px;height:292px;[^}]*radial-gradient\(circle,[^}]*1\.35px,transparent 1\.75px\);background-size:26px 26px;background-position:0 0/, 'inner glow dots must render discrete 26px dots');
   assert.equal(/ag-br-lv-wave-back|ag-br-lv-wave-front/.test(livCss), false, 'linear 200% sliding wave keyframes must be removed');
-  assert.match(livCss, /\.ag-br-ambient-wave-stage\{[^}]*height:118px;[^}]*mask-image:linear-gradient\(to top,#000 0%,rgba\(0,0,0,\.92\) 46%,rgba\(0,0,0,\.38\) 78%,transparent 100%\)/, 'wave stage must be 118px with calibrated vertical top fade mask');
-  assert.match(livCss, /\.ag-br-ambient-wave\{[^}]*width:100%;height:100%/, 'wave SVG must be full-width in-place (not 200% sliding)');
+  assert.match(livCss, /\.ag-br-ambient-wave-stage\{[^}]*height:104px;[^}]*\}/, 'wave stage must be 104px tall');
+  assert.equal(/\.ag-br-ambient-wave-stage\{[^}]*mask-image/i.test(livCss), false, 'solid Pixel wave stage must have zero mask-image fade');
+  assert.match(livCss, /\.ag-br-ambient-wave\.is-back\{color:color-mix\(in srgb,var\(--ag-br-wave-col\) var\(--lv-wf-bk\),var\(--b-cv,var\(--6,#171b22\)\)\);opacity:1\}/, 'back hill must be 100% opaque tonal color-mix');
+  assert.match(livCss, /\.ag-br-ambient-wave\.is-front\{color:color-mix\(in srgb,var\(--ag-br-wave-col\) var\(--lv-wf-fr\),var\(--b-cv,var\(--6,#171b22\)\)\);opacity:1\}/, 'front hill must be 100% opaque tonal color-mix');
+  assert.match(livCss, /\.ag-br-ambient-wave\{[^}]*width:100%;height:100%[^}]*opacity:1/, 'wave SVG must be full-width in-place and opacity:1');
 
   const listeners = new Map();
   const mkEl = (tag) => {
@@ -1174,20 +1177,22 @@ test('Ambient pointer glow uses zero-fog masked aperture + modulo-locked 26px di
   assert.ok(glow && glowDots && waveStage, 'must mount dot aperture, inner dots, and fluid wave stage');
   assert.equal(waveStage.children.length, 2, 'must mount back and front organic fluid SVGs');
   const backSvg = waveStage.children[0], frontSvg = waveStage.children[1];
-  assert.equal(backSvg.getAttribute('viewBox'), '0 0 1200 120');
-  assert.equal(frontSvg.getAttribute('viewBox'), '0 0 1200 120');
+  assert.equal(backSvg.getAttribute('viewBox'), '0 0 1200 104');
+  assert.equal(frontSvg.getAttribute('viewBox'), '0 0 1200 104');
+  assert.equal(backSvg.children.some((c) => c.tagName === 'DEFS' || c.tagName === 'LINEARGRADIENT'), false, 'solid Pixel SVG must have zero defs/linearGradient');
+  assert.equal(frontSvg.children.some((c) => c.tagName === 'DEFS' || c.tagName === 'LINEARGRADIENT'), false, 'solid Pixel SVG must have zero defs/linearGradient');
   const backPath = backSvg.children.find((c) => c.tagName === 'PATH');
   const frontPath = frontSvg.children.find((c) => c.tagName === 'PATH');
-  const backStops = backSvg.children[0]?.children?.[0]?.children || [];
-  assert.deepEqual(backStops.map((s) => [s.getAttribute('offset'), s.getAttribute('stop-opacity')]), [['0%', '0'], ['28%', '0.72'], ['100%', '1']]);
-  assert.equal(backPath?.getAttribute('fill'), 'url(#ag-br-wf-g1)');
-  assert.equal(frontPath?.getAttribute('fill'), 'url(#ag-br-wf-g2)');
+  assert.equal(backPath?.getAttribute('fill'), 'currentColor');
+  assert.equal(backPath?.getAttribute('fill-opacity'), '1');
+  assert.equal(frontPath?.getAttribute('fill'), 'currentColor');
+  assert.equal(frontPath?.getAttribute('fill-opacity'), '1');
   const avgY = (d) => {
     const ys = [...String(d || '').matchAll(/(?:L0,|C[\d.]+,[\d.]+ [\d.]+,[\d.]+ \d+,)([\d.]+)/g)].map((m) => Number(m[1]));
     return ys.reduce((a, b) => a + b, 0) / Math.max(1, ys.length);
   };
   const idleY = avgY(backPath.getAttribute('d'));
-  assert.ok(idleY >= 74 && idleY <= 92, `idle back fluid must stay low-lying (~38px from bottom), got avgY=${idleY}`);
+  assert.ok(idleY >= 56 && idleY <= 74, `idle back Pixel hill must stay low-lying (~38px from bottom of 104), got avgY=${idleY}`);
 
   // Pointer modulo-locked grid test (positive + negative offsets)
   const move = listeners.get('pointermove');
@@ -1213,14 +1218,14 @@ test('Ambient pointer glow uses zero-fog masked aperture + modulo-locked 26px di
   assert.equal(runSt.webgl2CanvasCount, 0);
   assert.ok(runSt.waveEnergy > 0.85, `running waveEnergy should rise >0.85, got ${runSt.waveEnergy}`);
   const runY = avgY(backPath.getAttribute('d'));
-  assert.ok(runY < idleY - 25, `running fluid must rise visibly (idleY=${idleY.toFixed(1)}, runY=${runY.toFixed(1)})`);
+  assert.ok(runY < idleY - 18, `running Pixel hill must rise visibly (idleY=${idleY.toFixed(1)}, runY=${runY.toFixed(1)})`);
 
-  // Stopping running settles smoothly back to low-lying idle (~950ms) and drops to 12fps timer pacing
+  // Stopping running settles smoothly back to low-lying idle (~900ms) and drops to 12fps timer pacing
   stg.setRunning(false);
   for (let i = 0; i < 38; i += 1) stepRaf(40);
   assert.equal(stg.getState().waveEnergy, 0, 'fluid waveEnergy should settle to 0 after running stops');
   const settledY = avgY(backPath.getAttribute('d'));
-  assert.ok(settledY >= 74 && settledY <= 92, `settled fluid must return low-lying, got avgY=${settledY}`);
+  assert.ok(settledY >= 56 && settledY <= 74, `settled Pixel hill must return low-lying, got avgY=${settledY}`);
   assert.equal(rafQ.size, 0, 'idle 12fps mode should park rAF on pacing timer instead of spinning 60Hz');
   assert.ok(Array.from(tmrQ.values()).some((t) => t.ms === 83), 'idle fluid must pace via 83ms (12fps) timer');
   stg.setRunning(true);
@@ -1364,4 +1369,15 @@ test('Completion badges read real per-turn generatorModel from Fiber steps, neve
   assert.equal(metaText(t4.tb), 'Gemini Helium (High)');
   assert.equal(iconFam(t4.tb), 'gemini');
   ctrl.destroy();
+});
+
+test('Home .agy-home and sidebar .bh-cl forbid contain:layout/paint/strict/content to prevent fixed-overlay drift', () => {
+  const homeCss = readFileSync(new URL('../vendor/borealis/borealis-styles-home.css', import.meta.url), 'utf8');
+  const sbCss = readFileSync(new URL('../vendor/borealis/borealis-styles-sidebar.css', import.meta.url), 'utf8');
+  const homeRules = [...homeCss.matchAll(/&\s*\.agy-home\{[^}]*\}/g)].map((m) => m[0]);
+  const sbRules = [...sbCss.matchAll(/\.bh-cl\{[^}]*\}/g)].map((m) => m[0]);
+  assert.ok(homeRules.some((r) => r.includes('contain:style')), '.agy-home must use contain:style');
+  assert.equal(homeRules.some((r) => /contain:\s*[^;}]*(?:layout|paint|strict|content)/i.test(r)), false, '.agy-home must never create a fixed containing block');
+  assert.ok(sbRules.some((r) => r.includes('contain:style')), '.bh-cl must use contain:style');
+  assert.equal(sbRules.some((r) => /contain:\s*[^;}]*(?:layout|paint|strict|content)/i.test(r)), false, '.bh-cl must never create a fixed containing block');
 });

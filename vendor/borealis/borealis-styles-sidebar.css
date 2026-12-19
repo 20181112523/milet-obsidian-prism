@@ -59,7 +59,7 @@ html[data-ag-theme-id="borealis"]:not(#_){
 .ag-prism-vessel{background:var(--3)!important;border:0!important;box-shadow:var(--b-e2)!important}
 .ag-pp-drop-target{background:var(--sa)!important;outline:0!important;border:0!important;border-radius:10px!important;box-shadow:var(--sas)!important}
 .ag-pp-drop-line{height:2px!important;border-radius:99px!important;background:var(--b-ac)!important;box-shadow:none!important}
-.bh-cl{contain:layout style}
+.bh-cl{contain:style}
 [data-ag-sub-running="1"],[data-testid="overview-panel"] [data-ag-sub-sec-running="1"]{background-image:none!important;box-shadow:none!important}
 }
 /*!@BR_POP_S*/
