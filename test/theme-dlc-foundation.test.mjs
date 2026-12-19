@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { createRequire } from 'node:module';
 
 import { buildThemePackZip } from '../scripts/build-dlc-pack.mjs';
@@ -320,9 +321,10 @@ test('On-demand dock-theme-gallery renders 5 states, handles slot ready auto-mou
   assert.equal(curCfg.themeId, 'classic');
   cleanups.forEach((fn) => fn());
 
-  // Verify on-demand theme-slot-open bundle loads ONLY pure Dock UI slot (0 Ch30 host CSS/client) and fails closed when absent
+  // Verify on-demand theme-slot-open bundle loads ONLY pure Dock UI slot (0 Ch30 host CSS/client), checks per-theme hash, and fails closed when absent
   const slotExpr = buildThemeSlotBundleExpression('borealis', { rootDir: ROOT });
   assert.ok(slotExpr.includes('__agPrismThemeDockSlots'), 'theme-slot bundle must expose __agPrismThemeDockSlots');
+  assert.ok(slotExpr.includes('__agPrismThemeSlotHashes'), 'theme-slot bundle must check per-theme slot hash for hot-reload');
   assert.equal(slotExpr.includes('ag-prism-theme-pack-css'), false, 'theme-slot bundle must NEVER activate Ch30 host CSS');
   assert.equal(buildThemeSlotBundleExpression('classic', { rootDir: ROOT }), '');
   const missingSlotRes = await executePrismDockAction('theme-slot-open', { themeId: 'borealis' }, {
@@ -331,6 +333,40 @@ test('On-demand dock-theme-gallery renders 5 states, handles slot ready auto-mou
   });
   assert.equal(missingSlotRes.ok, false);
   assert.equal(missingSlotRes.code, 'theme_slot_unavailable');
+
+  // Verify hot-reload probe in dock-tab-themes.js: even when a stale window.__agPrismThemeGallery exists, first render calls theme-gallery-open once and refreshes if injected
+  const themesTabPath = path.join(ROOT, 'vendor', 'prism-dock', 'dock-tab-themes.js');
+  const uiKitPath = path.join(ROOT, 'vendor', 'prism-dock', 'dock-ui-kit.js');
+  const tabSandbox = { window: { document: fakeDoc }, document: fakeDoc, setTimeout, clearTimeout };
+  tabSandbox.globalThis = tabSandbox;
+  tabSandbox.window.__agPrismThemeGallery = { renderThemeGallery: () => null };
+  vm.runInNewContext(fs.readFileSync(uiKitPath, 'utf8'), tabSandbox);
+  vm.runInNewContext(fs.readFileSync(themesTabPath, 'utf8'), tabSandbox);
+  let openCalls = 0, refreshCalls = 0;
+  const tabCt = fakeDoc.createElement('div');
+  const tabCtx = {
+    doc: fakeDoc,
+    win: tabSandbox.window,
+    uiKit: tabSandbox.__agPrismDockUiKit,
+    state: { config: { themeId: 'borealis' }, lang: 'zh-CN' },
+    t: (k, fb) => fb || k,
+    callDock: async (act) => {
+      if (act === 'theme-gallery-open') {
+        openCalls += 1;
+        tabSandbox.window.__agPrismThemeGallery = { renderThemeGallery: () => null, _v: 2 };
+        return { ok: true, injected: true, reused: false, hasThemeGallery: true };
+      }
+      return { ok: true };
+    },
+    refresh: () => { refreshCalls += 1; },
+  };
+  tabSandbox.__agPrismDockModules.themes.render(tabCt, tabCtx);
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(openCalls, 1, 'stale __agPrismThemeGallery must trigger one hot-reload theme-gallery-open probe');
+  assert.equal(refreshCalls, 1, 'injected upgrade must trigger refresh');
+  tabSandbox.__agPrismDockModules.themes.render(tabCt, tabCtx);
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(openCalls, 1, 'verified gallery must not re-probe on subsequent renders');
 
   // Verify prism-dock-rpc classic fallback on dlc-theme-manifest & theme-gallery-open bundle availability
   const manRes = await executePrismDockAction('dlc-theme-manifest', { themeId: 'borealis' }, {

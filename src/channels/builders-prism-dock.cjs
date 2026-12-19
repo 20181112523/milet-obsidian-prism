@@ -209,7 +209,7 @@ function buildThemeSlotBundleExpression(themeId, opts = null) {
   if (!payload) return '';
   const tidJson = serializeJsonForEval(tid);
   const hashJson = serializeJsonForEval(computeHash(payload));
-  return `(() => {try{const tid=${tidJson},h=${hashJson},w=typeof window!=='undefined'?window:globalThis,g=globalThis,reg=w.__agPrismThemeDockSlots||g.__agPrismThemeDockSlots;if(reg&&reg[tid]&&typeof reg[tid].mount==='function')return{ok:true,injected:false,reused:true,hasThemeSlot:true,themeId:tid,codeHash:h};;${payload};const r2=w.__agPrismThemeDockSlots||g.__agPrismThemeDockSlots,ready=Boolean(r2&&r2[tid]&&typeof r2[tid].mount==='function');return{ok:ready,injected:true,reused:false,hasThemeSlot:ready,themeId:tid,codeHash:h};}catch(e){return{ok:false,injected:false,hasThemeSlot:false,reason:'theme_slot_bundle_error',error:String(e&&e.message||e).slice(0,240)};}})()`;
+  return `(() => {try{const tid=${tidJson},h=${hashJson},w=typeof window!=='undefined'?window:globalThis,g=globalThis,reg=w.__agPrismThemeDockSlots||g.__agPrismThemeDockSlots,hm=w.__agPrismThemeSlotHashes||g.__agPrismThemeSlotHashes||{};if(reg&&reg[tid]&&typeof reg[tid].mount==='function'&&hm[tid]===h)return{ok:true,injected:false,reused:true,hasThemeSlot:true,themeId:tid,codeHash:h};;${payload};hm[tid]=h;w.__agPrismThemeSlotHashes=hm;g.__agPrismThemeSlotHashes=hm;const r2=w.__agPrismThemeDockSlots||g.__agPrismThemeDockSlots,ready=Boolean(r2&&r2[tid]&&typeof r2[tid].mount==='function');return{ok:ready,injected:true,reused:false,hasThemeSlot:ready,themeId:tid,codeHash:h};}catch(e){return{ok:false,injected:false,hasThemeSlot:false,reason:'theme_slot_bundle_error',error:String(e&&e.message||e).slice(0,240)};}})()`;
 }
 
 const dockPath = (f) => `vendor/prism-dock/${f}`;

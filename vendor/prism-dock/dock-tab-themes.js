@@ -1,6 +1,6 @@
 // Obsidian Prism Dock -- Themes Tab (thin on-demand gallery shell)
 (function(G){'use strict';if(!G)return;
-const W0=typeof window!=='undefined'?window:G,C={gp:0,ui:{}},gW=(x)=>x?.win||W0,gR=(x,c,g)=>x?.[c]||G[g]||W0[g]||0,dEl=(x)=>(x?.doc||W0.document)?.documentElement,gal=(x)=>gW(x)?.__agPrismThemeGallery||G.__agPrismThemeGallery||0;
+const W0=typeof window!=='undefined'?window:G,C={gp:0,gv:0,ui:{}},gW=(x)=>x?.win||W0,gR=(x,c,g)=>x?.[c]||G[g]||W0[g]||0,dEl=(x)=>(x?.doc||W0.document)?.documentElement,gal=(x)=>gW(x)?.__agPrismThemeGallery||G.__agPrismThemeGallery||0;
 const BM=Object.freeze({id:'borealis',name:'Borealis',builtin:!0,kind:'theme',capabilities:{palette:!1,lightPreset:!1,darkAura:!1,accentTone:!1,cornerStyle:!1,logoInk:1,supportsWallpaper:!1,supportsMascot:!1}});
 const gB=(x)=>gR(x,'bridges','__agPrismDockBridges'),tx=(x,k,fb)=>gB(x)?.tx?.(x,k,fb)??/* CH20_ELIDE_START */(x?.t?.(k,fb)||fb||k)/* CH20_ELIDE_END */;
 const gC=(x)=>gB(x)?.gCfg?.(x)??/* CH20_ELIDE_START */(x?.state?.config||x?.state||{})/* CH20_ELIDE_END */;
@@ -12,7 +12,7 @@ function render(ct,x){
   const fb=/* CH20_ELIDE_START */(()=>{const ok=(p)=>p?.kind==='theme'&&p.installed!==!1&&p.verified!==!1&&!p.corrupted&&!p.sleeping&&p.enabled!==!1,ls=[{id:'classic',value:'classic',label:t('appThemeClassic')},{id:'borealis',value:'borealis',label:t('appThemeBorealis','Borealis')}],sn=new Set(['classic','borealis','theme-borealis','lithos-demo']),dl=x.state?.dlcState||x.state?.dlc;for(const p of dl?[...(dl.installed||[]),...(dl.packs||[])]:[]){const i=p?.id?.trim?.();if(i&&!sn.has(i)&&ok(p)){sn.add(i);ls.push({id:i,value:i,label:p.name?.trim?.()||i});}}return{ls,tid:ls.some((z)=>z.id===rT)?rT:'classic'};})()/* CH20_ELIDE_END */;
   const tid=fb?fb.tid:rT;if(tid==='borealis'&&x.state)x.state.themeManifest=BM;
   const sub=String(x.state?.activeSubtab||'').trim().toLowerCase();
-  if(!g&&!C.gp&&x.callDock){const pendH=String(x.state?.highlightSection||'');C.gp=1;Promise.resolve(x.callDock('theme-gallery-open',{})).then((r)=>{C.gp=0;if(r?.ok&&gal(x)){if(pendH&&x.state)x.state.highlightSection=pendH;x.refresh?.();}},()=>{C.gp=0;});}
+  if((!g||!C.gv)&&!C.gp&&x.callDock){const had=!!g,pendH=String(x.state?.highlightSection||'');C.gp=1;Promise.resolve(x.callDock('theme-gallery-open',{})).then((r)=>{C.gp=0;if(had||r?.ok)C.gv=1;if(r?.ok&&gal(x)){if(pendH&&x.state)x.state.highlightSection=pendH;if(!had||r.injected)x.refresh?.();}},()=>{C.gp=0;if(had)C.gv=1;});}
   let g1;
   if(typeof g?.renderThemeGallery==='function'){
     g1=M(x,'div',{class:'pd-theme-gallery-host','data-dock-section':'themes-pack','data-testid':'prism-dock-theme-gallery-host'});
