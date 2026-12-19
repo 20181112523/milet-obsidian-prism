@@ -381,6 +381,10 @@ function create(ctx = {}) {
       const dt = lastDotTick > 0 ? Math.min(0.05, Math.max(0.004, (now - lastDotTick) / 1000)) : 0.0167;
       lastDotTick = now;
 
+      if (targetParallaxY === null) {
+        const scrollTop = Number(vpEl?.scrollTop);
+        targetParallaxY = Number.isFinite(scrollTop) ? scrollTop * DOT_PARALLAX : 0;
+      }
       scrollParallaxY = targetParallaxY;
       const targetP = dotHovering ? 1 : 0;
       if (dotHovering) {
@@ -569,8 +573,9 @@ function create(ctx = {}) {
         const vp = qs(cvEl, '[data-testid="autoscroll-viewport"]');
         if (vp) {
           vpEl = vp;
-          const st = Number(vp.scrollTop);
-          if (Number.isFinite(st)) targetParallaxY = scrollParallaxY = st * DOT_PARALLAX;
+          // Sample when the canvas draws, after the conversation has mounted.
+          targetParallaxY = null;
+          dotNeedsRedraw = true;
           try { vp.addEventListener('scroll', onVpScroll, { passive: true }); } catch {}
         }
       }
@@ -602,8 +607,7 @@ function create(ctx = {}) {
     hostEl = null; dotsCanvas = null; dotCtx = null; dotField = null; dotW = 0; dotH = 0; dotCw = 0; dotCh = 0;
     waveWrap = null; backPathEl = null; frontPathEl = null;
   }
-  function ensureHost() {
-    const cv = qs(doc, '[data-testid="conversation-view"]');
+  function ensureHost(cv) {
     if (!cv || cv.isConnected === false) { if (hostEl) park(); return false; }
     if (cvEl === cv && hostEl && hostEl.isConnected !== false) {
       if (hostEl.parentNode !== cv || cv.firstChild !== hostEl) { try { cv.insertBefore(hostEl, cv.firstChild); } catch {} }
@@ -641,9 +645,10 @@ function create(ctx = {}) {
   function reconcile() {
     if (dead || !doc?.body) return;
     if (qs(doc, '.agy-home')) { park(); unbindNav(); return; }
-    browserHole = hasHole(doc, qs(doc, '[data-testid="conversation-view"]'));
+    const cv = qs(doc, '[data-testid="conversation-view"]');
+    browserHole = hasHole(doc, cv);
     if (browserHole) { park(); unbindNav(); return; }
-    if (!ensureHost()) { unbindNav(); return; }
+    if (!ensureHost(cv)) { unbindNav(); return; }
     bindNav();
     applyPalette();
     syncCvListeners();

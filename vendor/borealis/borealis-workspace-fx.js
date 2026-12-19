@@ -591,7 +591,7 @@ const attachPortal = (n) => {
   if (n.matches?.(GHOST_SEL)) snapCard(n);
 };
 const handleGhostRems = (ns) => {
-  if (!ns?.length || isSusp()) return;
+  if (!trackedCards.size || !ns?.length || isSusp()) return;
   for (const n of ns) {
     if (!n || n.nodeType !== 1 || ga(n, OW) === '1' || n.classList?.contains?.('ag-br-ghost-exit')) continue;
     if (rcMap.has(n)) spawnExitGhost(n);

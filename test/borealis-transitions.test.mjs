@@ -403,7 +403,7 @@ test('A quick Home reversal cancels only the return bloom and preserves actual s
 });
 
 test('Borealis batches passive card measurements, skips the hidden auxiliary pane and disconnects', () => {
-  let callback, disconnected = false, reads = 0, styled = 0;
+  let callback, bodyChanges, ghostQueries = 0, disconnected = false, reads = 0, styled = 0;
   const pending = new Set();
   class Observer {
     constructor(fn) { callback = fn; }
@@ -419,11 +419,21 @@ test('Borealis batches passive card measurements, skips the hidden auxiliary pan
   };
   const hidden = { ...card, closest: s => s.includes('aux-pane-split') ? {} : null };
   const document = {
-    body: {}, documentElement: {}, querySelector: () => null,
+    body: { querySelectorAll: () => [] }, documentElement: {}, querySelector: () => null,
     querySelectorAll: s => s.includes('queued-messages-card') ? [card, hidden] : [],
   };
-  const win = { document, IntersectionObserver: Observer, getComputedStyle() { styled++; return {}; } };
+  const win = {
+    document, IntersectionObserver: Observer, getComputedStyle() { styled++; return {}; },
+    MutationObserver: class {
+      constructor(fn) { this.fn = fn; }
+      observe(target) { if (target === document.body) bodyChanges = this.fn; }
+      disconnect() {}
+    },
+  };
   const fx = load('workspace-fx', win).createWorkspaceFxController();
+  const removedHome = { nodeType: 1, querySelectorAll() { ghostQueries++; return []; } };
+  bodyChanges([{ removedNodes: [removedHome] }]);
+  assert.equal(ghostQueries, 0, 'detaching a Home tree with no captured cards needs no ghost lookup');
   fx.sync();
   fx.sync();
   assert.equal(reads, 0);
@@ -433,6 +443,8 @@ test('Borealis batches passive card measurements, skips the hidden auxiliary pan
   assert.equal(pending.size, 0);
   assert.equal(styled, 1);
   assert.equal(reads, 0);
+  bodyChanges([{ removedNodes: [removedHome] }]);
+  assert.equal(ghostQueries, 1, 'tracked cards still get checked in detached trees');
   fx.sync();
   closed = true;
   callback(entries);
@@ -938,13 +950,39 @@ test('Motion tier subtle aligns to standard across home-popovers and workspace-f
       setBusy: (v) => { busy = v; },
     };
   });
+  const reads = [], cancelled = [];
+  const animation = (name, prop) => ({ effect: { getKeyframes: () => [{ [prop]: '10px' }] }, cancel: () => cancelled.push(name) });
+  const setSpacer = (el, name) => {
+    el.style.minHeight = '180px';
+    el.getAnimations = () => {
+      reads.push([turns[1].style.minHeight, pendingPrev.style.minHeight, cancelled.length]);
+      return [animation(name, 'minHeight'), animation('opacity', 'opacity')];
+    };
+  };
+  const latest = {
+    parentElement: turns[2], getAttribute: k => k === 'data-turn-content' ? 'latest' : null,
+    matches: s => s.includes('data-turn-content="latest"'),
+  };
+  const pendingPrev = { style: {} }, pendingLast = { style: { minHeight: '170px' } };
+  const pending = {
+    parentElement: turns[13], children: [pendingPrev, pendingLast], getAttribute: () => null,
+    matches: s => s.includes('pending-user-messages'),
+  };
+  const list = {
+    children: turns,
+    querySelectorAll: () => [...turns.filter(t => t.getAttribute('aria-busy')), latest, pending],
+  };
+  for (const t of turns) t.parentElement = list;
+  turns[2].style.minHeight = '190px';
+  setSpacer(turns[1], 'history');
+  setSpacer(pendingPrev, 'pending');
   const vp = {
     isConnected: true,
     children: [],
     style: { setProperty() {}, removeProperty() {} },
     classList: { add() {}, remove() {}, contains: () => false },
     appendChild(c) { return c; }, insertBefore(c) { return c; },
-    querySelector: (s) => s === '.gap-y-3' ? { children: turns } : null,
+    querySelector: (s) => s === '.gap-y-3' ? list : null,
     querySelectorAll: () => [],
   };
   const cv = {
@@ -984,11 +1022,31 @@ test('Motion tier subtle aligns to standard across home-popovers and workspace-f
   };
   const mh = load('session-masthead', win).createSessionMastheadController(doc, { getPolarity: () => 'dark' });
   mh.sync('dark', false);
+  assert.deepEqual(reads, [['', '', 0], ['', '', 0]], 'clear all stale sizes before inspecting or cancelling animations');
+  assert.deepEqual(cancelled, ['history', 'pending']);
+  assert.equal(turns[2].style.minHeight, '190px', 'keep the latest turn size');
+  assert.equal(pendingLast.style.minHeight, '170px', 'keep the last pending message size');
   // Turn 0 was initially exempted (busy=true); clear busy and re-sync -> must unobserve+observe to re-virtualize
   turns[0].setBusy(false);
   observed.length = 0; unobserved.length = 0;
   mh.sync('dark', false);
   assert.ok(unobserved.includes(turns[0]) && observed.includes(turns[0]), 'un-exempted offscreen turn must re-observe');
+
+  const stale = turns.slice(3, 11);
+  for (const t of stale) t.style.minHeight = '200px';
+  let subtreeReads = 0;
+  vp.getAnimations = ({ subtree }) => {
+    subtreeReads++;
+    assert.equal(subtree, true);
+    assert.ok(stale.every(t => !t.style.minHeight));
+    return [
+      { ...animation('historical animation', 'minHeight'), effect: { target: stale[0], getKeyframes: () => [{ minHeight: '10px' }] } },
+      { ...animation('latest animation', 'minHeight'), effect: { target: turns[2], getKeyframes: () => [{ minHeight: '10px' }] } },
+    ];
+  };
+  mh.sync('dark', false);
+  assert.equal(subtreeReads, 1, 'a batch of stale spacers uses one subtree animation read');
+  assert.deepEqual(cancelled, ['history', 'pending', 'historical animation']);
 
   // Clicking conversation-navigator-turn clears ag-br-turn-cv and schedules re-observe after 900ms
   turns[1].classList.add('ag-br-turn-cv');
@@ -1287,8 +1345,14 @@ test('Ambient stage pairs OAuth-style on-demand 2D capsule field with 100% opaqu
     }
   };
   const mod = load('ambient-stage', win);
+  let viewportScroll = 160, scrollReads = 0;
+  Object.defineProperty(vp, 'scrollTop', {
+    get: () => { scrollReads++; return viewportScroll; },
+    set: value => { viewportScroll = value; },
+  });
   const stg = mod.ambientStage.create({ doc, root: win, preset: 'deep_night', polarity: 'dark', motionLevel: 'ultra' });
   stg.sync({ preset: 'deep_night', polarity: 'dark', motionLevel: 'ultra' });
+  assert.equal(scrollReads, 0, 'ambient mounting does not read scroll layout');
   const host = cv.children.find((c) => c.className === 'ag-br-ambient-host');
   const dotCv = host?.children.find((c) => c.className === 'ag-br-ambient-dots-canvas');
   const waveStage = host?.children.find((c) => c.className === 'ag-br-ambient-wave-stage');
@@ -1324,6 +1388,8 @@ test('Ambient stage pairs OAuth-style on-demand 2D capsule field with 100% opaqu
   assert.match(ambSrc, /DOT_TAU_PUSH = 0\.042/);
   assert.match(ambSrc, /ringX = targetX; ringY = targetY;/);
   stepRaf(16);
+  assert.equal(scrollReads, 1);
+  assert.equal(dotCv.getAttribute('data-dot-parallax'), '40', 'the first dot frame uses the restored viewport position');
   assert.ok(fills > 0 && arcs > 0, 'first frame must draw batched static far-field dots');
   assert.equal(stg.getState().dotsRafActive, false, 'after static far-field draw, dotRaf must return to 0fps');
 
@@ -1492,8 +1558,12 @@ test('Completion badges read real per-turn generatorModel from Fiber steps, neve
     querySelector: (s) => body.querySelector(s), querySelectorAll: (s) => body.querySelectorAll(s),
     addEventListener() {}, removeEventListener() {},
   };
+  const timers = new Map();
+  let nextId = 0;
   const win = {
-    document: doc, setTimeout: () => 0, clearTimeout() {},
+    document: doc,
+    setTimeout(fn, ms) { timers.set(++nextId, { fn, ms }); return nextId; },
+    clearTimeout(id) { timers.delete(id); },
     __agPrismBorealisModules: {
       userProfile: { getCachedStore: () => ({ getState: () => ({ userStatus: { cascadeModelConfigData: { clientModelConfigs: catalog } } }) }) },
     },
@@ -1501,6 +1571,7 @@ test('Completion badges read real per-turn generatorModel from Fiber steps, neve
   runInNewContext(readFileSync(new URL('../vendor/borealis/borealis-conversation-fx.js', import.meta.url), 'utf8'), { window: win, globalThis: win, document: doc, Map, Set, WeakMap, WeakSet, Array, Object, String, Boolean, Number, Math, RegExp, Date, JSON });
   const ctrl = win.__agPrismBorealisModules.createConversationFxController(doc);
   ctrl.sync('dark', false);
+  assert.equal([...timers.values()].filter(t => t.ms === 260).length, 1, 'one cleanup for all badges mounted in the same sync');
 
   const metaText = (tb) => tb.querySelector('.ag-br-completion-badge')?.children[1]?.textContent;
   const hasFlower = (tb) => tb.querySelector('.ag-br-completion-badge')?.querySelector('svg')?.getAttribute('data-done-flower') === '8';
@@ -1528,6 +1599,7 @@ test('Completion badges read real per-turn generatorModel from Fiber steps, neve
   assert.equal(metaText(t4.tb), 'Gemini Helium (High)');
   assert.equal(iconFam(t4.tb), 'gemini');
   ctrl.destroy();
+  assert.equal(timers.size, 0, 'unmount cancels pending badge cleanup');
 });
 
 test('Home .agy-home and sidebar [data-bh-cl] forbid contain:layout/paint/strict/content to prevent fixed-overlay drift', () => {

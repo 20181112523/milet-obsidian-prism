@@ -153,29 +153,11 @@ function ensureCvIo() {
   }, { rootMargin: '400px 0px' });
   return cvIo;
 }
-function isTurnExempt(el) {
-  if (!el || el.isConnected === false) return true;
-  try {
-    if (el.matches?.(':focus-within') || el.matches?.(CV_EXEMPT_SEL)) return true;
-    if (el.querySelector?.(CV_EXEMPT_SEL)) return true;
-    const ae = doc?.activeElement;
-    if (ae && el.contains?.(ae)) return true;
-  } catch {}
-  return false;
-}
-function syncTurnCv(vp) {
+function syncTurnCv(vp, turns, exempt) {
   if (!vp || dead) return;
   if (cvHostVp && cvHostVp !== vp) cvClearAll();
   if (cvEscaped) return;
-  const list = vp.querySelector?.('.gap-y-3');
-  const raw = [];
-  if (list?.children?.length) {
-    for (let i = 0; i < list.children.length; i += 1) {
-      const ch = list.children[i];
-      if (ch && ch.tagName === 'DIV' && ch.classList?.contains?.('flex') && ch.classList?.contains?.('items-start')) raw.push(ch);
-    }
-  }
-  if (raw.length < CV_MIN_TURNS) {
+  if (turns.length < CV_MIN_TURNS) {
     if (cvTracked.size) cvClearAll();
     return;
   }
@@ -183,7 +165,7 @@ function syncTurnCv(vp) {
   if (!io) return;
   cvActive = true;
   cvHostVp = vp;
-  const liveSet = new Set(raw);
+  const liveSet = new Set(turns);
   for (const el of Array.from(cvTracked)) {
     if (!liveSet.has(el) || el.isConnected === false) {
       el?.classList?.remove?.('ag-br-turn-cv');
@@ -191,11 +173,12 @@ function syncTurnCv(vp) {
       cvTracked.delete(el); cvExempt.delete(el); cvNear.delete(el);
     }
   }
-  const keepFrom = Math.max(0, raw.length - CV_TAIL_KEEP);
-  for (let i = 0; i < raw.length; i += 1) {
-    const el = raw[i];
+  const keepFrom = Math.max(0, turns.length - CV_TAIL_KEEP);
+  const focused = doc?.activeElement;
+  for (let i = 0; i < turns.length; i += 1) {
+    const el = turns[i];
     const wasEx = cvExempt.has(el);
-    const ex = i >= keepFrom || isTurnExempt(el);
+    const ex = i >= keepFrom || exempt.has(el) || el.matches?.(':focus-within') || (focused && el.contains?.(focused));
     if (ex) {
       cvExempt.add(el);
       el.classList?.remove?.('ag-br-turn-cv');
@@ -364,10 +347,9 @@ function readMeta(cv, multi) {
 const pn = cv.closest?.('[data-tiling-pane], [data-pane-id]') || null, sc = pn || cv, ss = pn || (!multi ? doc : cv);
 const cs = Array.from(ss.querySelectorAll?.('nav[aria-label="Breadcrumb"] [data-testid="breadcrumb-segment"]') || []);
 const cur = cs.find((c) => ga(c, 'aria-current') === 'page') || (cs.length ? cs[cs.length - 1] : null);
-const bt = sc.querySelector?.('[data-testid="pane-titlebar"] [data-testid="conversation-title"], [data-testid="pane-titlebar"] h1')
-|| (!multi ? doc.querySelector?.('[data-testid="title-menu-bar"] [data-testid="breadcrumb-title"], [data-testid="pane-titlebar"] [data-testid="conversation-title"]') : null);
-const sr = !multi ? doc.querySelector?.('[data-testid="conversation-row-sidebar"][data-selected="true"]') : null;
-const rt = cleanLbl(cur) || cleanLbl(bt) || cleanLbl(sr);
+const rt = cleanLbl(cur) || cleanLbl(sc.querySelector?.('[data-testid="pane-titlebar"] [data-testid="conversation-title"], [data-testid="pane-titlebar"] h1')
+|| (!multi && doc.querySelector?.('[data-testid="title-menu-bar"] [data-testid="breadcrumb-title"], [data-testid="pane-titlebar"] [data-testid="conversation-title"]')))
+|| (!multi && cleanLbl(doc.querySelector?.('[data-testid="conversation-row-sidebar"][data-selected="true"]')));
 const prev = cs.length >= 2 ? cs[cs.length - 2] : null;
 const ws = sc.querySelector?.('[data-testid="breadcrumb-workspace"], [data-testid="workspace-title"]')
 || (!multi ? doc.querySelector?.('[data-testid="breadcrumb-workspace"], [data-testid="workspace-title"]') : null);
@@ -378,8 +360,8 @@ if (!dfCnt && !multi) {
   dfCnt = rvNum || (doc.querySelectorAll?.('[data-testid="changed-files-card"] button[data-diff-action="accept"], [data-testid="changed-files-card"] [data-testid="changed-file-row"]')?.length || 0);
 }
 const sSel = '[data-testid="subagent-node"], [data-ag-br-swarm-glyph="1"], [data-side-panel-body] [data-testid="subagent-row"]';
-const sSrc = pn ? pn.querySelectorAll?.(sSel) : doc.querySelectorAll?.(sSel);
-const sNs = sSrc && sSrc.length ? sSrc : (!multi ? (doc.querySelectorAll?.(sSel) || []) : []);
+const localSwarm = pn?.querySelectorAll?.(sSel);
+const sNs = pn && (localSwarm?.length || multi) ? (localSwarm || []) : doc.querySelectorAll?.(sSel) || [];
 let aSw = 0;
 const seen = new Set();
 for (let i = 0; i < sNs.length; i += 1) {
@@ -410,37 +392,51 @@ diff: dfCnt, aSw,
 empty: !cv.querySelector?.('[data-testid="user-input-step"], [data-testid="planner-response-text"], [data-testid="agent-response"]'),
 };
 }
-function clearSpacer(el) {
-if (!el || !el.style?.minHeight || !/(?:cqh|px)/i.test(el.style.minHeight)) return;
-el.style.minHeight = '';
-if (typeof el.getAnimations === 'function') {
-for (const an of el.getAnimations()) { try { if (an?.effect?.getKeyframes?.().some((k) => k && 'minHeight' in k)) an.cancel(); } catch {} }
+function syncTurnLayout(vp) {
+const list = vp.querySelector?.('.gap-y-3'), pendingSel = '[data-testid="pending-user-messages"]';
+const turns = [], pending = new Map(), exempt = new Set(), latest = new Set(), changed = [];
+for (const el of list?.children || []) {
+  if (el.tagName === 'DIV' && el.classList?.contains('flex') && el.classList.contains('items-start')) turns.push(el);
 }
+for (const el of list?.querySelectorAll?.(pendingSel + ',' + CV_EXEMPT_SEL) || []) {
+  let turn = el;
+  while (turn && turn !== list && turn.parentElement !== list) turn = turn.parentElement;
+  if (!turn || turn === list) continue;
+  if (el !== turn && el.matches(pendingSel) && !pending.has(turn)) pending.set(turn, el);
+  if (el !== turn && ga(el, 'data-turn-content') === 'latest') latest.add(turn);
+  if (el.matches(CV_EXEMPT_SEL)) exempt.add(turn);
 }
-function pruneStaleSpacers(vp) {
-const list = vp?.querySelector?.('.gap-y-3');
-if (!list || !list.children?.length) return;
-const turns = [];
-for (let i = 0; i < list.children.length; i += 1) {
-const ch = list.children[i];
-if (ch && ch.tagName === 'DIV' && ch.classList?.contains?.('flex') && ch.classList?.contains?.('items-start')) turns.push(ch);
-}
+const clear = (el) => {
+  if (/(?:cqh|px)/i.test(el.style?.minHeight || '')) { el.style.minHeight = ''; changed.push(el); }
+};
 for (let i = 0; i < turns.length; i += 1) {
-const t = turns[i], pm = t.querySelector?.('[data-testid="pending-user-messages"]');
-if ((i < turns.length - 1 && !t.querySelector?.('[data-turn-content="latest"]')) || pm) clearSpacer(t);
-if (pm && pm.children?.length > 1) for (let j = 0; j < pm.children.length - 1; j += 1) clearSpacer(pm.children[j]);
+  const t = turns[i], pm = pending.get(t);
+  if (pm || (i < turns.length - 1 && !latest.has(t))) clear(t);
+  if (pm) for (let j = 0; j < pm.children.length - 1; j += 1) clear(pm.children[j]);
 }
+// Clearing sizes and cancelling animations can both dirty style.
+let animations;
+if (changed.length >= 8 && vp.getAnimations) {
+  const targets = new Set(changed);
+  animations = vp.getAnimations({ subtree: true }).filter(an => targets.has(an.effect?.target));
+} else {
+  animations = changed.flatMap(el => el.getAnimations?.() || []);
+}
+for (const an of animations) {
+  try { if (an?.effect?.getKeyframes?.().some(k => k && 'minHeight' in k)) an.cancel(); } catch {}
+}
+syncTurnCv(vp, turns, exempt);
 }
 function unView(cv) { const r = vs.get(cv); if (!r) return; rm(r.el); rm(r.sDk); vs.delete(cv); }
 function syncMh(cvsA, skipSp) {
 const cvs = cvsA || (doc.querySelector?.('.agy-home') ? [] : Array.from(doc.querySelectorAll?.('[data-testid="conversation-view"]') || []));
 const al = new Set(cvs);
 for (const cv of Array.from(vs.keys())) if (!al.has(cv) || cv.isConnected === false) unView(cv);
-if (cvs.length === 0) { clrClk(); return; }
+if (!cvs.length) { if (cvHostVp?.isConnected === false) cvClearAll(); clrClk(); return; }
 const multi = cvs.length > 1, pl = [];
 for (let i = 0; i < cvs.length; i += 1) {
 const cv = cvs[i], vp = cv.querySelector?.('[data-testid="autoscroll-viewport"]');
-if (vp && !skipSp) { pruneStaleSpacers(vp); syncTurnCv(vp); }
+if (vp && !skipSp) syncTurnLayout(vp);
 const inn = (vp && Array.from(vp.children || []).find((c) => c.tagName === 'DIV')) || vp;
 if (inn) pl.push([cv, inn, readMeta(cv, multi)]);
 }
