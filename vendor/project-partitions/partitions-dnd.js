@@ -27,7 +27,7 @@ tr: { expandAll: 'Bolumdeki tum projeleri ac', collapseAll: 'Bolumdeki tum proje
 vi: { expandAll: 'Mo rong tat ca du an', collapseAll: 'Thu gon tat ca du an', addProj: 'Du an moi trong phan vung nay', dropOut: 'Bo khoi phan vung', autoAssigned: 'Du an moi da tu gan vao "{name}"', draggingPart: 'Sap xep phan vung', draggingProj: 'Di chuyen du an' },
 'pt-BR': { expandAll: 'Expandir todos os projetos', collapseAll: 'Recolher todos os projetos', addProj: 'Novo projeto nesta particao', dropOut: 'Remover da particao', autoAssigned: 'Novo projeto atribuido a "{name}"', draggingPart: 'Reordenar particao', draggingProj: 'Mover projeto' },
 });
-const DND_CSS=['html[data-ag-cs-style]{','& .ag-prism-part-sec-head,& .ag-prism-part-proj-row{touch-action:none;}','& .ag-pp-drag-src{opacity:.42!important;transition:opacity .12s ease;}','& .ag-pp-drop-target{background:var(--ag-prism-accent-soft)!important;outline:1px solid var(--ag-prism-accent-border);border-radius:8px;}','& .ag-pp-drop-line{position:fixed;z-index:9996;height:2px;border-radius:2px;background:var(--ag-prism-accent);box-shadow:0 0 8px var(--ag-prism-accent-border);pointer-events:none;}','& .ag-pp-drag-ghost{position:fixed;z-index:9997;max-width:220px;padding:5px 10px;border-radius:10px;background:var(--ag-prism-bg-popover);border:1px solid var(--ag-prism-border-default);box-shadow:inset 0 1px 0 var(--ag-prism-glass-sheen),var(--ag-prism-shadow-popover);color:var(--ag-prism-text-primary);font:500 12px/1.3 var(--font-sans,system-ui,sans-serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;transform:translate3d(12px,-50%,0);}','& .ag-pp-sec-expall,& .ag-pp-sec-addproj{appearance:none;width:20px;height:20px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted-foreground,var(--ag-prism-text-muted));display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background-color .12s ease,color .12s ease;&:hover{background:var(--sidebar-secondary,var(--ag-prism-bg-hover,rgba(255,255,255,.08)));color:var(--foreground,var(--ag-prism-text-primary));}}','& [data-ag-pp-virtual-host="1"]{padding-bottom:var(--ag-pp-shift-y,0px);box-sizing:content-box;}','& [data-ag-pp-shift-item="1"]{margin-top:var(--ag-pp-shift-y,0px)!important;}','& .ag-prism-partitions-root[data-ag-part-anchor="virtual-after-projects"]{position:absolute;left:0;right:0;top:var(--ag-pp-anchor-y,60px);z-index:15;}','}'].join('\n');
+const DND_CSS=['html[data-ag-cs-style]{','& .ag-prism-part-sec-head,& .ag-prism-part-proj-row{touch-action:none;}','& .ag-pp-drag-src{opacity:.42!important;transition:opacity .12s ease;}','& .ag-pp-drop-target{background:var(--ag-prism-accent-soft)!important;box-shadow:inset 0 0 0 1px var(--ag-prism-accent-border);border-radius:var(--ag-cs-r-md,6px);}','& .ag-pp-drop-line{position:fixed;z-index:10001;height:2px;border-radius:2px;background:var(--ag-prism-accent);box-shadow:0 0 8px var(--ag-prism-accent-border);pointer-events:none;}','& .ag-pp-drag-ghost{position:fixed;z-index:10002;max-width:220px;padding:5px 10px;border-radius:10px;background:var(--ag-prism-bg-popover);border:1px solid var(--ag-prism-border-default);box-shadow:inset 0 1px 0 var(--ag-prism-glass-sheen),var(--ag-prism-shadow-popover);color:var(--ag-prism-text-primary);font:500 12px/1.3 var(--font-sans,system-ui,sans-serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;transform:translate3d(12px,-50%,0);}','& .ag-pp-sec-expall,& .ag-pp-sec-addproj{appearance:none;width:20px;height:20px;padding:0;border:0;border-radius:6px;background:transparent;color:var(--muted-foreground,var(--ag-prism-text-muted));display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background-color .12s ease,color .12s ease;&:hover{background:var(--sidebar-secondary,var(--ag-prism-bg-hover,rgba(255,255,255,.08)));color:var(--foreground,var(--ag-prism-text-primary));}}','& [data-ag-pp-virtual-host="1"]{padding-bottom:var(--ag-pp-shift-y,0px);box-sizing:content-box;}','& [data-ag-pp-shift-item="1"]{margin-top:var(--ag-pp-shift-y,0px)!important;}','& .ag-prism-partitions-root[data-ag-part-anchor="virtual-after-projects"]{position:absolute;left:0;right:0;top:var(--ag-pp-anchor-y,60px);z-index:15;}','}'].join('\n');
 const isFn=v=>typeof v==='function',sf=f=>{try{return f();}catch{}};
 const markOwned=el=>{if(isFn(el?.setAttribute))for(let i=0;i<NO_TR.length;i++)el.setAttribute(NO_TR[i][0],NO_TR[i][1]);return el;};
 function normalizeLang(raw, win) {
@@ -292,7 +292,8 @@ if (dropHighlightEl) dropHighlightEl.classList?.remove?.('ag-pp-drop-target');
 dropHighlightEl = el || null; if (dropHighlightEl) dropHighlightEl.classList?.add?.('ag-pp-drop-target');
 }
 function hitTestTarget(clientX, clientY, targetNode) {
-const elAt = (isFn(doc?.elementFromPoint) ? doc.elementFromPoint(clientX, clientY) : null) || targetNode;
+const els = isFn(doc?.elementsFromPoint) ? doc.elementsFromPoint(clientX, clientY) : null;
+const elAt = (els && [...els].find((n) => n && !n.matches?.('[data-testid="pointer-drag-shield"],.ag-pp-drag-ghost,.ag-pp-drop-line'))) || (isFn(doc?.elementFromPoint) ? doc.elementFromPoint(clientX, clientY) : null) || targetNode;
 if (!elAt || !drag) return null;
 if (drag.kind === 'partition') {
 const sec = elAt.closest?.('.ag-prism-part-section'), pid = sec?.getAttribute?.('data-part-id');
@@ -366,12 +367,14 @@ pendingMove = { cx, cy, target: ev.target };
 if (!isFn(win?.requestAnimationFrame)) { flushPendingMove(); return; }
 if (!moveRaf) moveRaf = win.requestAnimationFrame(flushPendingMove);
 }
-function onPointerUp() {
+function onPointerUp(ev) {
 if (!drag) return;
-if (pendingMove) { if (moveRaf) { try { win?.cancelAnimationFrame?.(moveRaf); } catch {} moveRaf = 0; } flushPendingMove(); }
+const mv = (drag.active && Number.isFinite(ev?.clientX) && Number.isFinite(ev?.clientY)) ? { cx: ev.clientX, cy: ev.clientY, target: ev.target || pendingMove?.target } : pendingMove;
+if (mv) { cancelMoveRaf(); pendingMove = mv; flushPendingMove(); }
 const d = drag, drop = d.drop;
 clearVisuals(); drag = null;
 if (!d.active || !drop) return;
+if (!d.fromPartId && (drop.kind === 'project-into-part' || drop.kind === 'project-order') && doc?.querySelector?.('[data-testid="pointer-drag-shield"]')) { const Ev = win?.PointerEvent || win?.Event; if (isFn(Ev)) try { win.dispatchEvent(new Ev('pointercancel')); } catch {} }
 if (drop.kind === 'partition-order') onReorderPart(d.id, drop.targetPartId, drop.before);
 else if (drop.kind === 'project-order') onReorderProj(d.id, drop.targetPartId, drop.targetProjectId, drop.before);
 else if (drop.kind === 'project-into-part') { if (d.fromPartId !== drop.targetPartId) onAssign(d.id, drop.targetPartId); }
@@ -496,7 +499,7 @@ btn.appendChild(mkSvg(doc, allExpanded ? ['M7 10l5-5 5 5', 'M7 19l5-5 5 5'] : ['
 }
 }
 const bind = (tObj, ev, fn, cap) => { if (!isFn(tObj?.addEventListener)) return; tObj.addEventListener(ev, fn, cap); unsubs.push(() => { try { tObj.removeEventListener?.(ev, fn, cap); } catch {} }); };
-bind(doc, 'pointerdown', onPointerDown, true); bind(win, 'pointermove', onPointerMove, false); bind(win, 'pointerup', onPointerUp, false);
+bind(doc, 'pointerdown', onPointerDown, true); bind(win, 'pointermove', onPointerMove, false); bind(win, 'pointerup', onPointerUp, true);
 bind(win, 'pointercancel', cancelDrag, false); bind(win, 'blur', cancelDrag, false); bind(doc, 'keydown', onKeyDown, true);
 function destroy() {
 if (dead) return;
