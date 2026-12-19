@@ -95,6 +95,7 @@
     uiState.zipOpenMap = uiState.zipOpenMap || {};
     uiState.zipValueMap = uiState.zipValueMap || {};
     uiState.slotReqMap = uiState.slotReqMap || {};
+    uiState.slotErrMap = uiState.slotErrMap || {};
     const pollTimers = new Map();
     let destroyed = false, activeSlotEl = null, activeSlotApi = null, slotReadyBound = false;
 
@@ -208,6 +209,7 @@
       if (!api || !Fn(api.mount) || !slotEl) return false;
       if (activeSlotApi === api && activeSlotEl === slotEl) return true;
       cleanupSlot();
+      while (slotEl.firstChild) slotEl.removeChild(slotEl.firstChild);
       activeSlotEl = slotEl; activeSlotApi = api;
       try {
         const mounted = api.mount(slotEl, buildSlotCtx(themeId));
@@ -217,15 +219,21 @@
     };
     const ensureSlotLoaded = (themeId, slotEl) => {
       if (mountThemeSlot(themeId, slotEl)) return true;
-      if (!Fn(ctx.callDock) || uiState.slotReqMap[themeId]) return false;
+      if (!Fn(ctx.callDock) || uiState.slotReqMap[themeId] || uiState.slotErrMap[themeId]) return false;
       uiState.slotReqMap[themeId] = true;
       void Promise.resolve(ctx.callDock('theme-slot-open', { themeId })).then((r) => {
         uiState.slotReqMap[themeId] = false;
         if (destroyed) return;
-        if (r?.ok && activeSlotEl && activeSlotEl.getAttribute?.('data-theme-slot-id') === themeId) {
-          if (!mountThemeSlot(themeId, activeSlotEl)) redraw();
+        if (r?.ok) {
+          uiState.slotErrMap[themeId] = false;
+          if (activeSlotEl && activeSlotEl.getAttribute?.('data-theme-slot-id') === themeId) {
+            if (!mountThemeSlot(themeId, activeSlotEl)) redraw();
+          }
+        } else {
+          uiState.slotErrMap[themeId] = true;
+          redraw();
         }
-      }, () => { uiState.slotReqMap[themeId] = false; });
+      }, () => { uiState.slotReqMap[themeId] = false; uiState.slotErrMap[themeId] = true; if (!destroyed) redraw(); });
       return false;
     };
     const onSlotReady = (ev) => {
@@ -242,6 +250,7 @@
 
     const openDetail = (tid) => {
       uiState.detailThemeId = tid;
+      uiState.slotErrMap[tid] = false;
       uiState.lastTransition = 'push';
       ctx.onSubtabChange?.(tid);
       redraw();
@@ -529,10 +538,10 @@
           activeSlotEl = slotEl;
           const mountedNow = ensureSlotLoaded(tid, slotEl);
           if (!mountedNow) {
-            if (tid === 'borealis' || uiState.slotReqMap[tid]) {
+            if ((tid === 'borealis' && !uiState.slotErrMap[tid]) || uiState.slotReqMap[tid]) {
               slotEl.appendChild(el('div', { class: 'pd-detail-loading', text: lt(ctx, 'loadingStudio') }));
             } else if (pack) {
-              const hero = mkCoverBox(tid, { preview: pack.preview }, pack.version ? [el('span', { class: 'pd-cover-pill', text: `v${pack.version}` })] : []);
+              const hero = mkCoverBox(tid, { borealisHomePreset: cfg.borealisHomePreset, preview: pack.preview }, pack.version ? [el('span', { class: 'pd-cover-pill', text: `v${pack.version}` })] : []);
               slotEl.appendChild(el('div', { class: 'pd-theme-card' }, hero, pack.description ? el('div', { class: 'pd-theme-foot' }, el('p', { class: 'ctrl-desc', text: S(pack.description) })) : null));
             }
           }

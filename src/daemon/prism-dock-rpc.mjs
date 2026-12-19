@@ -304,7 +304,7 @@ async function dispatchPrismDockAction(act, payload, ctx, baseDir, configDir) {
     case 'theme-slot-open': {
       const tid = typeof payload.themeId === 'string' ? payload.themeId.trim().toLowerCase() : '';
       const dlcCtx = resolveDlcContextOptions(ctx, baseDir);
-      const expr = buildThemeSlotBundleExpression(tid, { rootDir: baseDir, baseDir: dlcCtx.baseDir, dlcDir: dlcCtx.dlcDir, ...(isPlainObject(ctx.dlcOpts) ? ctx.dlcOpts : {}) });
+      const expr = buildThemeSlotBundleExpression(tid, { ...dlcCtx, rootDir: baseDir, ...(isPlainObject(ctx.dlcOpts) ? ctx.dlcOpts : {}) });
       if (!expr) return { ok: false, code: 'theme_slot_unavailable', themeId: tid, error: 'Theme Dock slot unavailable' };
       return await openAuxDockBundle(ctx, expr, { prefix: 'theme_slot', readyKey: 'hasThemeSlot' });
     }

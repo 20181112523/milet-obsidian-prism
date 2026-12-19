@@ -334,6 +334,19 @@ test('On-demand dock-theme-gallery renders 5 states, handles slot ready auto-mou
   assert.equal(missingSlotRes.ok, false);
   assert.equal(missingSlotRes.code, 'theme_slot_unavailable');
 
+  // Verify theme-slot-open forwards channelOrchestrator._gitRepoDir when running from non-git installed pluginDir (dev-local Borealis preview under Classic)
+  const devSlotSandbox = { window: {}, globalThis: null };
+  devSlotSandbox.globalThis = devSlotSandbox;
+  const devSlotRes = await executePrismDockAction('theme-slot-open', { themeId: 'borealis' }, {
+    baseDir: os.tmpdir(),
+    dlcDir: path.join(os.tmpdir(), 'no-such-dlc-dir-' + Date.now()),
+    rpc: { channelOrchestrator: { _gitRepoDir: ROOT } },
+    evaluateInHost: async (expr) => vm.runInNewContext(expr, devSlotSandbox),
+  });
+  assert.equal(devSlotRes.ok, true, 'theme-slot-open must resolve dev-local Borealis via channelOrchestrator._gitRepoDir');
+  assert.equal(devSlotRes.hasThemeSlot, true);
+  assert.equal(typeof devSlotSandbox.window.__agPrismThemeDockSlots?.borealis?.mount, 'function');
+
   // Verify hot-reload probe in dock-tab-themes.js: even when a stale window.__agPrismThemeGallery exists, first render calls theme-gallery-open once and refreshes if injected
   const themesTabPath = path.join(ROOT, 'vendor', 'prism-dock', 'dock-tab-themes.js');
   const uiKitPath = path.join(ROOT, 'vendor', 'prism-dock', 'dock-ui-kit.js');
