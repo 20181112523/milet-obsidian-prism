@@ -13,6 +13,7 @@ function render(ct,x){
   const tid=fb?fb.tid:rT;if(tid==='borealis'&&x.state)x.state.themeManifest=BM;
   const sub=String(x.state?.activeSubtab||'').trim().toLowerCase();
   if((!g||!C.gv)&&!C.gp&&x.callDock){const had=!!g,pendH=String(x.state?.highlightSection||'');C.gp=1;Promise.resolve(x.callDock('theme-gallery-open',{})).then((r)=>{C.gp=0;if(had||r?.ok)C.gv=1;if(r?.ok&&gal(x)){if(pendH&&x.state)x.state.highlightSection=pendH;if(!had||r.injected)x.refresh?.();}},()=>{C.gp=0;if(had)C.gv=1;});}
+  x.onTabCleanup?.(()=>{C.gv=0;});
   let g1;
   if(typeof g?.renderThemeGallery==='function'){
     g1=M(x,'div',{class:'pd-theme-gallery-host','data-dock-section':'themes-pack','data-testid':'prism-dock-theme-gallery-host'});

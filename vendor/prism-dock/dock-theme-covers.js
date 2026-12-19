@@ -357,9 +357,10 @@
     + '.pd-readme-h{font-size:12px;font-weight:600;line-height:1.35;color:var(--ink-primary)}'
     + '.pd-readme-d{font-size:11px;line-height:1.45;color:var(--ink-muted)}'
     + '.pd-readme-foot{padding-top:8px;border-top:1px solid var(--hairline);display:flex;align-items:center}'
-    + '.pd-repo-link{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:8px 11px;border-radius:10px;background:var(--recessed);color:var(--ink-primary);text-decoration:none;font-size:11.5px;font-weight:560;transition:background 140ms ease}'
+    + '.pd-repo-link{display:inline-flex;align-items:center;justify-content:space-between;gap:6px;width:100%;padding:7px 9px;border-radius:10px;background:var(--recessed);color:var(--ink-primary);text-decoration:none;font-size:11px;font-weight:560;transition:background 140ms ease}'
     + '.pd-repo-link:hover{background:var(--group-hover)}'
-    + '.pd-repo-slug{font-family:var(--font-mono);font-size:10.5px;color:var(--ink-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.pd-repo-label{white-space:nowrap;flex:none}'
+    + '.pd-repo-slug{font-family:var(--font-mono);font-size:10px;color:var(--ink-secondary);white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}'
     + ':host([data-motion="off"]) .pd-theme-gallery,:host([data-motion="off"]) .pd-theme-gallery *,:host([data-motion="off"]) .pd-theme-cover::after,:host([data-dock-open="0"]) .pd-theme-gallery *,:host-context(html.ag-th-sw) .pd-theme-gallery,:host-context(html.ag-th-sw) .pd-theme-gallery *{animation:none!important;transition:none!important}'
     + '@media (prefers-reduced-motion:reduce){.pd-theme-gallery,.pd-theme-gallery *,.pd-theme-cover::after{animation:none!important;transition:none!important}}';
 
