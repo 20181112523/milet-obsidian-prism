@@ -331,18 +331,25 @@ export function buildPeriodic3dZip({
 
 function collectThemePackSourceFiles(srcDir, { includeBridge = false } = {}) {
   const allowedExts = new Set(['.js', '.css', '.json', '.png', '.webp', '.woff2', '.glsl', '.md', '.txt']);
+  const skippedDirs = new Set(['.git', 'node_modules']);
   const files = new Map(), realRoot = fs.realpathSync(srcDir);
-  const walk = (cur) => {
+  let totalBytes = 0;
+  const walk = (cur, depth = 0) => {
+    if (depth > 8) throw new Error(`theme_pack_depth_exceeded:${cur}`);
     for (const ent of fs.readdirSync(cur, { withFileTypes: true })) {
+      if (skippedDirs.has(ent.name.toLowerCase())) continue;
       const abs = path.join(cur, ent.name), st = fs.lstatSync(abs);
       if (st.isSymbolicLink()) throw new Error(`refused_theme_symlink:${abs}`);
-      if (st.isDirectory()) { walk(abs); continue; }
+      if (st.isDirectory()) { walk(abs, depth + 1); continue; }
       if (!st.isFile()) continue;
       const rel = path.relative(realRoot, fs.realpathSync(abs)).split(path.sep).join('/');
       if (['dlc.manifest.json', 'manifest.json', '.dlc-meta.json'].includes(rel)) continue;
       if (!includeBridge && rel.toLowerCase() === 'borealis-asset-bridge.js') continue;
       const ext = path.posix.extname(rel).toLowerCase();
       if (!allowedExts.has(ext)) continue;
+      if (files.size >= 128) throw new Error(`theme_pack_too_many_files:${srcDir}`);
+      totalBytes += st.size;
+      if (totalBytes > 32 * 1024 * 1024) throw new Error(`theme_pack_total_too_large:${srcDir}`);
       const buf = fs.readFileSync(abs);
       const reason = ext === '.js' ? scanJs(buf) : ext === '.css' ? scanCss(buf, rel) : null;
       if (reason) throw new Error(`theme_pack_scan_${ext.slice(1)}_failed:${rel}:${reason}`);

@@ -13,7 +13,11 @@ const {
 const { assertSafeRegularFileSync } = require('../utils/fs-safe.cjs');
 
 const MAX_THEME_PACK_FILE_BYTES = 16 * 1024 * 1024;
+const MAX_THEME_PACK_FILE_COUNT = 128;
+const MAX_THEME_PACK_TOTAL_BYTES = 32 * 1024 * 1024;
 const MAX_THEME_PACK_METADATA_BYTES = 128 * 1024;
+const MAX_THEME_PACK_DIR_DEPTH = 8;
+const FORBIDDEN_THEME_DIRS = new Set(['.git', 'node_modules']);
 const PACK_ID_RE = /^[a-z0-9][a-z0-9-]{1,63}$/;
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
@@ -141,10 +145,14 @@ function readSafeFileOnce(file, maxBytes) {
   return fs.readFileSync(file);
 }
 
-function collectVerifiedDiskFiles(dirPath, realBaseDir) {
+function collectVerifiedDiskFiles(dirPath, realBaseDir, { allowedKeys = null } = {}) {
   const diskFiles = new Map();
-  const walk = (cur) => {
+  let fileCount = 0;
+  let totalBytes = 0;
+  const walk = (cur, depth) => {
+    if (depth > MAX_THEME_PACK_DIR_DEPTH) throw new Error('theme_dlc_depth_exceeded');
     for (const ent of fs.readdirSync(cur, { withFileTypes: true })) {
+      if (FORBIDDEN_THEME_DIRS.has(ent.name.toLowerCase())) throw new Error('theme_dlc_forbidden_dir');
       const abs = path.join(cur, ent.name);
       const st = fs.lstatSync(abs);
       if (st.isSymbolicLink()) throw new Error('theme_dlc_symlink_forbidden');
@@ -152,17 +160,33 @@ function collectVerifiedDiskFiles(dirPath, realBaseDir) {
         const realSub = fs.realpathSync(abs);
         const rel = path.relative(realBaseDir, realSub);
         if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('theme_dlc_escape');
-        walk(abs);
+        walk(abs, depth + 1);
       } else if (st.isFile()) {
         const rel = path.relative(realBaseDir, fs.realpathSync(abs)).split(path.sep).join('/');
-        if (!isSafeThemeRelPath(rel) || st.nlink > 1 || st.size > MAX_THEME_PACK_FILE_BYTES) throw new Error('invalid_theme_dlc_file');
-        if (!META_FILES.has(rel)) diskFiles.set(rel, fs.readFileSync(abs));
+        if (!isSafeThemeRelPath(rel) || st.nlink > 1) throw new Error('invalid_theme_dlc_file');
+        if (META_FILES.has(rel)) continue;
+        fileCount += 1;
+        if (fileCount > MAX_THEME_PACK_FILE_COUNT) throw new Error('theme_dlc_too_many_files');
+        if (st.size > MAX_THEME_PACK_FILE_BYTES) throw new Error('theme_dlc_file_too_large');
+        totalBytes += st.size;
+        if (totalBytes > MAX_THEME_PACK_TOTAL_BYTES) throw new Error('theme_dlc_total_too_large');
+        if (allowedKeys && !allowedKeys.has(rel)) throw new Error('theme_dlc_undeclared_file');
+        diskFiles.set(rel, null);
       } else {
         throw new Error('invalid_theme_dlc_entry');
       }
     }
   };
-  walk(dirPath);
+  walk(dirPath, 0);
+  if (allowedKeys && diskFiles.size !== allowedKeys.size) throw new Error('theme_dlc_file_set_mismatch');
+  for (const rel of diskFiles.keys()) {
+    const abs = path.join(realBaseDir, ...rel.split('/'));
+    const st = fs.lstatSync(abs);
+    if (!st.isFile() || st.isSymbolicLink() || st.nlink > 1 || st.size > MAX_THEME_PACK_FILE_BYTES) {
+      throw new Error('invalid_theme_dlc_file');
+    }
+    diskFiles.set(rel, fs.readFileSync(abs));
+  }
   return diskFiles;
 }
 
@@ -221,9 +245,15 @@ function tryReadVerifiedThemeDir({ packId, themeId, dir, expectedParent = null, 
     if (!verifyManifestEd25519SignatureSync(manifest, trustedEd25519Pubkeys)) return null;
 
     const declared = manifest.integrity.files;
-    if (!declared || typeof declared !== 'object' || Array.isArray(declared) || !Object.keys(declared).length) return null;
-    const diskFiles = collectVerifiedDiskFiles(dir, realDir);
+    if (!declared || typeof declared !== 'object' || Array.isArray(declared)) return null;
     const declaredKeys = Object.keys(declared);
+    if (!declaredKeys.length || declaredKeys.length > MAX_THEME_PACK_FILE_COUNT) return null;
+    for (const rel of declaredKeys) {
+      if (!isSafeThemeRelPath(rel) || META_FILES.has(rel)) return null;
+      const expectedHex = String(declared[rel] || '').trim().toLowerCase();
+      if (!SHA256_HEX_RE.test(expectedHex)) return null;
+    }
+    const diskFiles = collectVerifiedDiskFiles(dir, realDir, { allowedKeys: new Set(declaredKeys) });
     if (diskFiles.size !== declaredKeys.length) return null;
 
     const files = new Map();
@@ -408,6 +438,8 @@ function readVerifiedThemePackFiles(themeIdOrPackId, opts = {}) {
 
 module.exports = {
   MAX_THEME_PACK_FILE_BYTES,
+  MAX_THEME_PACK_FILE_COUNT,
+  MAX_THEME_PACK_TOTAL_BYTES,
   MAX_THEME_PACK_METADATA_BYTES,
   OFFICIAL_THEME_PACK_META,
   compareSemverCore,

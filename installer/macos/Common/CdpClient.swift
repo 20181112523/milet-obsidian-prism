@@ -1140,7 +1140,7 @@ enum CdpHelper {
         let runtime: (executable: String, runAsNode: Bool)? =
             findAntigravityNodeRuntime(preferredApp: preferredApp) ?? findFallbackNodeExecutable().map { ($0, false) }
         guard let rt = runtime else { return false }
-        var args = [daemonEntry, "--root", pluginDir]
+        var args = ["--max-old-space-size=768", daemonEntry, "--root", pluginDir]
         if let port = cdpPort, port > 0 { args.append(contentsOf: ["--port", String(port)]) }
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: rt.executable)

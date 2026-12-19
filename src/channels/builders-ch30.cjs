@@ -10,7 +10,7 @@ const { minifySingleSource } = require('../compiler/js-string-pool.cjs');
 const { computeHash, getFileSig, serializeJsonForEval, sha256Text } = require('../utils/fs-safe.cjs');
 const { CHANNEL_MAIN_FRAME_HOST_GUARD } = require('./host-guard.cjs');
 const { tagChannelExpressionHash } = require('./channel-spec.cjs');
-const { readVerifiedThemePackFiles } = require('./theme-pack-reader.cjs');
+const { MAX_THEME_PACK_FILE_COUNT, MAX_THEME_PACK_TOTAL_BYTES, readVerifiedThemePackFiles } = require('./theme-pack-reader.cjs');
 
 const DEFAULT_ROOT_DIR = path.resolve(__dirname, '..', '..');
 const GENERIC_ASSET_BRIDGE_REL = 'src/runtime/theme-asset-bridge.js';
@@ -62,6 +62,8 @@ const ALLOWED_ASSET_EXTENSIONS = new Set(['.webp', '.png', '.woff2', '.glsl']);
 const THEME_FILE_EXTENSIONS = new Set(['.css', '.json', '.png', '.webp', '.woff2', '.glsl', '.md', '.txt']);
 const FORBIDDEN_PACK_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.exe', '.dll', '.node']);
 const MAX_THEME_FILE_BYTES = 8 * 1024 * 1024;
+const MAX_THEME_PACK_DIR_DEPTH = 8;
+const FORBIDDEN_THEME_DIRS = new Set(['.git', 'node_modules']);
 const MEM_CACHE = new Map();
 const MAX_MEM_CACHE_ENTRIES = 8;
 
@@ -227,13 +229,19 @@ function isInside(root, target) {
   return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative));
 }
 
-function walkRegularFiles(root, dir = root, out = []) {
+function walkRegularFiles(root, dir = root, out = [], state = { count: 0, totalBytes: 0 }, depth = 0) {
+  if (depth > MAX_THEME_PACK_DIR_DEPTH) throw new Error('theme_depth_exceeded');
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (FORBIDDEN_THEME_DIRS.has(entry.name.toLowerCase())) throw new Error('theme_forbidden_dir');
     const fullPath = path.join(dir, entry.name);
     const stat = fs.lstatSync(fullPath);
     if (stat.isSymbolicLink()) throw new Error('theme_symlink');
-    if (stat.isDirectory()) walkRegularFiles(root, fullPath, out);
+    if (stat.isDirectory()) walkRegularFiles(root, fullPath, out, state, depth + 1);
     else if (stat.isFile()) {
+      state.count += 1;
+      if (state.count > MAX_THEME_PACK_FILE_COUNT) throw new Error('theme_too_many_files');
+      state.totalBytes += stat.size;
+      if (state.totalBytes > MAX_THEME_PACK_TOTAL_BYTES) throw new Error('theme_total_too_large');
       const rel = path.relative(root, fullPath).split(path.sep).join('/');
       if (FORBIDDEN_PACK_EXTENSIONS.has(path.extname(rel).toLowerCase())) throw new Error('theme_executable_file');
       out.push({ rel, fullPath, stat });

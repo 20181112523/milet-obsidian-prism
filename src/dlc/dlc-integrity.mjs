@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertNoSymlink } from '../security/net-guard.mjs';
 import { humanError } from './dlc-errors.mjs';
-import { DLC_PARADIGM_REGISTRY, OFFICIAL_PACK_KINDS, assertSafeEngineRuntimeCacheDir, isDlcExtensionAllowed, isOfficialSignedTheme, isPlainDlcObject, validateDlcPackageFiles } from './dlc-paradigm.mjs';
+import { DLC_MANIFEST_FILES, DLC_PARADIGM_REGISTRY, MAX_DLC_FILE_COUNT, MAX_DLC_UNCOMPRESSED_BYTES, OFFICIAL_PACK_KINDS, assertSafeEngineRuntimeCacheDir, isDlcExtensionAllowed, isOfficialSignedTheme, isPlainDlcObject, validateDlcPackageFiles } from './dlc-paradigm.mjs';
 import { manifestPathFor } from './dlc-migration.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -15,6 +15,8 @@ export const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 const SEMVER_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$/;
 const THEME_CAP_KEYS = Object.freeze(['palette', 'lightPreset', 'darkAura', 'accentTone', 'cornerStyle', 'logoInk']);
 const ENGINE_CAP_KEYS = Object.freeze(['controlToken', 'bakeDir']);
+const MAX_DLC_DIR_DEPTH = 8;
+const FORBIDDEN_DLC_DIRS = new Set(['.git', 'node_modules']);
 
 const fail = (error, extra = {}) => ({
   ok: false, error, ...(error.startsWith('dlc_') ? { code: error, humanError: humanError(error, extra.id || 'package', extra.locale) } : {}), ...extra,
@@ -224,8 +226,16 @@ export function verifyInstalledPackDir(packId, targetDir, opts = {}) {
     }
     if (!check.ok) return damaged({ manifestError: check.error, code: check.error, error: check.error, humanError: humanError(check.error, packId, opts.locale) });
     const files = new Map();
-    const visit = (dir) => {
+    const pending = [];
+    const declared = check.manifest.integrity.files;
+    const allowThemeJs = check.manifest.kind === 'theme' && isOfficialSignedTheme(check.manifest, opts.trustedEd25519Pubkeys);
+    const isMeta = (rel) => DLC_MANIFEST_FILES.includes(rel) || rel === '.dlc-meta.json';
+    let fileCount = 0;
+    let totalBytes = 0;
+    const visit = (dir, depth = 0) => {
+      if (depth > MAX_DLC_DIR_DEPTH) throw new Error('dlc_depth_exceeded');
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (FORBIDDEN_DLC_DIRS.has(entry.name.toLowerCase())) throw new Error('dlc_forbidden_dir');
         const abs = path.join(dir, entry.name);
         const stat = fs.lstatSync(abs);
         if (stat.isSymbolicLink()) throw new Error('zip_symlink_not_allowed');
@@ -234,12 +244,27 @@ export function verifyInstalledPackDir(packId, targetDir, opts = {}) {
             assertSafeEngineRuntimeCacheDir(abs, 'zip_symlink_not_allowed');
             continue;
           }
-          visit(abs);
-        } else if (stat.isFile()) files.set(path.relative(targetDir, abs).split(path.sep).join('/'), fs.readFileSync(abs));
-        else throw new Error('invalid_entry');
+          visit(abs, depth + 1);
+        } else if (stat.isFile()) {
+          const rel = path.relative(targetDir, abs).split(path.sep).join('/');
+          fileCount += 1;
+          if (fileCount > MAX_DLC_FILE_COUNT) throw new Error('dlc_too_many_files');
+          totalBytes += stat.size;
+          if (totalBytes > MAX_DLC_UNCOMPRESSED_BYTES) throw new Error('dlc_total_too_large');
+          if (!isMeta(rel)) {
+            if (!isDlcExtensionAllowed(check.manifest.kind, rel, { allowThemeJs })) throw new Error('dlc_disallowed_extension');
+            if (!Object.hasOwn(declared, rel)) throw new Error('dlc_undeclared_file');
+          }
+          pending.push({ rel, abs });
+        } else throw new Error('invalid_entry');
       }
     };
     visit(targetDir);
+    for (const { rel, abs } of pending) {
+      const stat = fs.lstatSync(abs);
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_DLC_UNCOMPRESSED_BYTES) throw new Error('invalid_entry');
+      files.set(rel, fs.readFileSync(abs));
+    }
     for (const required of opts.requiredFiles || []) {
       if (!safeRelativeIntegrityPath(required) || !Object.hasOwn(check.manifest.integrity.files, required)) {
         return damaged({ code: 'dlc_integrity_failed', missingFiles: [required] });

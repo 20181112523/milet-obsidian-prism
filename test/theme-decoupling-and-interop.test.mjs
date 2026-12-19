@@ -7,6 +7,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { isTrustedDlcUrl } from '../src/dlc/dlc-zip.mjs';
 import { buildDlcIntegritySignPayload } from '../src/config/dlc-trust-roots.cjs';
+import { verifyInstalledPackDir } from '../src/dlc/dlc-integrity.mjs';
 import { resolveCoverAssetPayload } from '../src/daemon/theme-asset-rpc.mjs';
 import { checkAndAutoUpdateThemes, getPendingThemeUpdates } from '../src/daemon/theme-auto-updater.mjs';
 import { writePrismMasterSignal, clearPrismMasterSignal, writeSharedBorealisPreset, readSharedBorealisConfig } from '../src/daemon/theme-interop.mjs';
@@ -225,6 +226,108 @@ test('theme-interop master signal & shared Borealis preset mirror roundtrip clea
     assert.equal(shared?.homePreset, 'deep_night');
     assert.equal(shared?.source, 'obsidian-prism');
   } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('theme-pack-reader enforces 128-file, 32-MiB, and forbidden-dir hard caps before readFileSync', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-caps-'));
+  const origReadFileSync = fs.readFileSync;
+  try {
+    const emptyRepo = path.join(tmp, 'no-repo');
+    fs.mkdirSync(emptyRepo, { recursive: true });
+
+    // 1) > 128 files rejected before readFileSync on payload files
+    const manyDir = path.join(tmp, 'many');
+    fs.mkdirSync(manyDir, { recursive: true });
+    for (let i = 0; i < 130; i += 1) fs.writeFileSync(path.join(manyDir, `f${i}.css`), 'a{}');
+    let readCalls = 0;
+    const startMany = performance.now();
+    fs.readFileSync = (...args) => {
+      if (String(args[0] || '').startsWith(manyDir) && !String(args[0]).endsWith('.json')) readCalls += 1;
+      return origReadFileSync(...args);
+    };
+    const resMany = readVerifiedThemePackFiles('borealis', { dlcDir: path.join(tmp, 'e1'), standaloneDirs: [manyDir], repoRoot: emptyRepo, gitRepoDir: emptyRepo });
+    fs.readFileSync = origReadFileSync;
+    assert.equal(resMany, null);
+    assert.equal(readCalls, 0);
+    assert.ok(performance.now() - startMany < 500);
+
+    // 2) > 32 MiB total rejected before readFileSync (3 x 12 MiB sparse/zero files)
+    const bigDir = path.join(tmp, 'big');
+    fs.mkdirSync(bigDir, { recursive: true });
+    for (let i = 0; i < 3; i += 1) {
+      const fd = fs.openSync(path.join(bigDir, `blob${i}.webp`), 'w');
+      fs.ftruncateSync(fd, 12 * 1024 * 1024);
+      fs.closeSync(fd);
+    }
+    const { privateKey, pubB64 } = makeEd25519Pair();
+    const bigManifest = {
+      id: 'theme-borealis', kind: 'theme', themeId: 'borealis', version: '1.1.0',
+      integrity: { algorithm: 'sha256', files: { 'blob0.webp': '0'.repeat(64), 'blob1.webp': '0'.repeat(64), 'blob2.webp': '0'.repeat(64) } },
+    };
+    bigManifest.integrity.sigAlg = 'ed25519';
+    bigManifest.integrity.signature = crypto.sign(null, Buffer.from(buildDlcIntegritySignPayload(bigManifest), 'utf8'), privateKey).toString('base64');
+    fs.writeFileSync(path.join(bigDir, 'dlc.manifest.json'), JSON.stringify(bigManifest));
+    readCalls = 0;
+    const startBig = performance.now();
+    fs.readFileSync = (...args) => {
+      if (String(args[0] || '').includes('blob')) readCalls += 1;
+      return origReadFileSync(...args);
+    };
+    const resBig = readVerifiedThemePackFiles('borealis', { dlcDir: path.join(tmp, 'e2'), standaloneDirs: [bigDir], repoRoot: emptyRepo, gitRepoDir: emptyRepo, trustedEd25519Pubkeys: [pubB64] });
+    fs.readFileSync = origReadFileSync;
+    assert.equal(resBig, null);
+    assert.equal(readCalls, 0);
+    assert.ok(performance.now() - startBig < 200);
+
+    // 3) Forbidden .git / node_modules dirs rejected immediately
+    const gitDir = path.join(tmp, 'badgit');
+    fs.mkdirSync(path.join(gitDir, 'node_modules'), { recursive: true });
+    fs.writeFileSync(path.join(gitDir, 'a.css'), 'a{}');
+    const resGit = readVerifiedThemePackFiles('borealis', { dlcDir: path.join(tmp, 'e3'), standaloneDirs: [gitDir], repoRoot: emptyRepo, gitRepoDir: emptyRepo });
+    assert.equal(resGit, null);
+
+    // 4) verifyInstalledPackDir enforces same-root-cause caps before readFileSync
+    const dlcBad = path.join(tmp, 'dlc-bad');
+    fs.mkdirSync(path.join(dlcBad, '.git'), { recursive: true });
+    const dlcManifest = {
+      id: 'theme-borealis', kind: 'theme', themeId: 'borealis', version: '1.1.0', license: 'GPL-3.0-only', compat: { minPrismVersion: '1.0.0' },
+      integrity: { algorithm: 'sha256', files: { 'a.css': '0'.repeat(64) } },
+    };
+    fs.writeFileSync(path.join(dlcBad, 'dlc.manifest.json'), JSON.stringify(dlcManifest));
+    fs.writeFileSync(path.join(dlcBad, 'a.css'), 'a{}');
+    const vGit = verifyInstalledPackDir('theme-borealis', dlcBad, { trustedEd25519Pubkeys: [pubB64] });
+    assert.equal(vGit.ok, false);
+    assert.equal(vGit.code, 'dlc_forbidden_dir');
+    fs.rmSync(path.join(dlcBad, '.git'), { recursive: true, force: true });
+    let dlcReads = 0;
+    fs.readFileSync = (...args) => {
+      if (String(args[0] || '').startsWith(dlcBad) && !String(args[0]).endsWith('.json')) dlcReads += 1;
+      return origReadFileSync(...args);
+    };
+    fs.writeFileSync(path.join(dlcBad, 'extra.css'), 'b{}');
+    const vExtra = verifyInstalledPackDir('theme-borealis', dlcBad, { trustedEd25519Pubkeys: [pubB64] });
+    fs.readFileSync = origReadFileSync;
+    assert.equal(vExtra.ok, false);
+    assert.equal(vExtra.code, 'dlc_undeclared_file');
+    assert.equal(dlcReads, 0);
+    fs.unlinkSync(path.join(dlcBad, 'extra.css'));
+    const bigFd = fs.openSync(path.join(dlcBad, 'a.css'), 'w');
+    fs.ftruncateSync(bigFd, 65 * 1024 * 1024);
+    fs.closeSync(bigFd);
+    dlcReads = 0;
+    fs.readFileSync = (...args) => {
+      if (String(args[0] || '').startsWith(dlcBad) && !String(args[0]).endsWith('.json')) dlcReads += 1;
+      return origReadFileSync(...args);
+    };
+    const vBig = verifyInstalledPackDir('theme-borealis', dlcBad, { trustedEd25519Pubkeys: [pubB64] });
+    fs.readFileSync = origReadFileSync;
+    assert.equal(vBig.ok, false);
+    assert.equal(vBig.code, 'dlc_total_too_large');
+    assert.equal(dlcReads, 0);
+  } finally {
+    fs.readFileSync = origReadFileSync;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

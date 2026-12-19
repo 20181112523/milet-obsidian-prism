@@ -2469,7 +2469,7 @@ namespace AgyClaudeStyle
                 for (int pass = 0; pass < 2; pass++) {
                     bool eNode = pass == 1 || !nodeOk; string exe = eNode ? agExe : nodeExe;
                     if (string.IsNullOrEmpty(exe) || !File.Exists(exe)) continue;
-                    string args = "\"" + entryMjs + "\" --root \"" + pluginDir.TrimEnd('\\', '/') + "\"" + (cdpPort.HasValue && cdpPort.Value > 0 ? " --port " + cdpPort.Value : "");
+                    string args = "--max-old-space-size=768 \"" + entryMjs + "\" --root \"" + pluginDir.TrimEnd('\\', '/') + "\"" + (cdpPort.HasValue && cdpPort.Value > 0 ? " --port " + cdpPort.Value : "");
                     var psi = new ProcessStartInfo { FileName = exe, Arguments = args, WorkingDirectory = Path.GetDirectoryName(entryMjs), UseShellExecute = false, CreateNoWindow = true };
                     if (eNode) psi.EnvironmentVariables["ELECTRON_RUN_AS_NODE"] = "1";
                     Process started = Process.Start(psi); if (started == null) continue;
