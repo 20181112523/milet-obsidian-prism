@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import fsSafe from '../utils/fs-safe.cjs';
 import { assertNoSymlink } from '../security/net-guard.mjs';
 import { humanError } from './dlc-errors.mjs';
 import { DLC_MANIFEST_FILES, DLC_PARADIGM_REGISTRY, MAX_DLC_FILE_COUNT, MAX_DLC_UNCOMPRESSED_BYTES, OFFICIAL_PACK_KINDS, assertSafeEngineRuntimeCacheDir, isDlcExtensionAllowed, isOfficialSignedTheme, isPlainDlcObject, validateDlcPackageFiles } from './dlc-paradigm.mjs';
@@ -16,6 +17,8 @@ const SEMVER_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.
 const THEME_CAP_KEYS = Object.freeze(['palette', 'lightPreset', 'darkAura', 'accentTone', 'cornerStyle', 'logoInk', 'supportsWallpaper', 'supportsMascot']);
 const ENGINE_CAP_KEYS = Object.freeze(['controlToken', 'bakeDir']);
 const MAX_DLC_DIR_DEPTH = 8;
+const MAX_DLC_DIRECTORY_ENTRIES = MAX_DLC_FILE_COUNT * 4;
+const MAX_LOCAL_DLC_METADATA_BYTES = 512 * 1024;
 const FORBIDDEN_DLC_DIRS = new Set(['.git', 'node_modules']);
 
 const fail = (error, extra = {}) => ({
@@ -131,6 +134,9 @@ export function validateDlcPackManifest(raw, { expectedPackId = null, expectedKi
     if (integrity.sigAlg !== 'ed25519') return fail('dlc_integrity_failed', { id, locale });
     sigAlg = integrity.sigAlg;
   }
+  if (integrity.sigVersion !== undefined && (integrity.sigVersion !== 2 || kind !== 'theme')) {
+    return fail('dlc_integrity_failed', { id, locale });
+  }
   let signature;
   if (integrity.signature !== undefined) {
     if (typeof integrity.signature !== 'string') return fail('dlc_integrity_failed', { id, locale });
@@ -183,6 +189,7 @@ export function validateDlcPackManifest(raw, { expectedPackId = null, expectedKi
 
   return {
     ok: true,
+    signedTheme: allowThemeJs,
     manifest: {
       id, kind, name, parentModule, version, minPrismVersion: minV, license: lic,
       ...(themeId ? { themeId } : {}), ...(preview?.length ? { preview } : {}),
@@ -197,6 +204,7 @@ export function validateDlcPackManifest(raw, { expectedPackId = null, expectedKi
         algorithm: 'sha256',
         files: { ...integrity.files },
         ...(sigAlg ? { sigAlg } : {}),
+        ...(integrity.sigVersion === 2 ? { sigVersion: 2 } : {}),
         ...(signature ? { signature } : {}),
       },
       ...(raw.provides !== undefined ? { provides: raw.provides } : {}),
@@ -217,7 +225,8 @@ export function verifyInstalledPackDir(packId, targetDir, opts = {}) {
     assertNoSymlink(targetDir, { expectDir: true });
     const manifestPath = manifestPathFor(targetDir);
     if (!manifestPath) return damaged({ missingFiles: ['dlc.manifest.json'] });
-    const check = validateDlcPackManifest(JSON.parse(fs.readFileSync(manifestPath, 'utf8').replace(/^\uFEFF/, '')), {
+    const manifestBytes = fsSafe.readBoundedRegularFileSync(manifestPath, MAX_LOCAL_DLC_METADATA_BYTES);
+    const check = validateDlcPackManifest(JSON.parse(manifestBytes.toString('utf8').replace(/^\uFEFF/, '')), {
       expectedPackId: packId, currentPrismVersion: opts.currentPrismVersion, platform: opts.platform, arch: opts.arch, locale: opts.locale,
       trustedEd25519Pubkeys: opts.trustedEd25519Pubkeys,
     });
@@ -228,13 +237,15 @@ export function verifyInstalledPackDir(packId, targetDir, opts = {}) {
     const files = new Map();
     const pending = [];
     const declared = check.manifest.integrity.files;
-    const allowThemeJs = check.manifest.kind === 'theme' && isOfficialSignedTheme(check.manifest, opts.trustedEd25519Pubkeys);
+    const allowThemeJs = check.signedTheme;
     const isMeta = (rel) => DLC_MANIFEST_FILES.includes(rel) || rel === '.dlc-meta.json';
     let fileCount = 0;
+    let scannedEntries = 0;
     let totalBytes = 0;
     const visit = (dir, depth = 0) => {
       if (depth > MAX_DLC_DIR_DEPTH) throw new Error('dlc_depth_exceeded');
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      for (const entry of fsSafe.iterateDirectorySync(dir)) {
+        if (++scannedEntries > MAX_DLC_DIRECTORY_ENTRIES) throw new Error('dlc_too_many_entries');
         if (FORBIDDEN_DLC_DIRS.has(entry.name.toLowerCase())) throw new Error('dlc_forbidden_dir');
         const abs = path.join(dir, entry.name);
         const stat = fs.lstatSync(abs);
@@ -260,10 +271,13 @@ export function verifyInstalledPackDir(packId, targetDir, opts = {}) {
       }
     };
     visit(targetDir);
+    let remaining = MAX_DLC_UNCOMPRESSED_BYTES;
     for (const { rel, abs } of pending) {
-      const stat = fs.lstatSync(abs);
-      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_DLC_UNCOMPRESSED_BYTES) throw new Error('invalid_entry');
-      files.set(rel, fs.readFileSync(abs));
+      const cap = isMeta(rel) ? Math.min(remaining, MAX_LOCAL_DLC_METADATA_BYTES) : remaining;
+      const data = abs === manifestPath ? manifestBytes : fsSafe.readBoundedRegularFileSync(abs, cap);
+      if (data.length > cap) throw new Error('dlc_total_too_large');
+      remaining -= data.length;
+      files.set(rel, data);
     }
     for (const required of opts.requiredFiles || []) {
       if (!safeRelativeIntegrityPath(required) || !Object.hasOwn(check.manifest.integrity.files, required)) {
@@ -282,7 +296,7 @@ export function verifyInstalledPackDir(packId, targetDir, opts = {}) {
     }
     const verified = validateDlcPackageFiles(check.manifest, files, {
       sha256Hex, trustedEngineReleases: opts.trustedEngineReleases, trustedUiReleases: opts.trustedUiReleases,
-      trustedEd25519Pubkeys: opts.trustedEd25519Pubkeys, manifest: check.manifest,
+      signedTheme: check.signedTheme, trustedEd25519Pubkeys: opts.trustedEd25519Pubkeys, manifest: check.manifest,
       packVersion: check.manifest.version, zipSha256, checkZipHash, localBridgeMode, locale: opts.locale,
     });
     if (!verified.ok) return damaged({ code: verified.code, error: verified.error, file: verified.file, reason: verified.reason, missingFiles: verified.missingFiles || [], mismatchedFiles: verified.mismatchedFiles || [], humanError: verified.humanError });

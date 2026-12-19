@@ -20,8 +20,6 @@ import {
 } from './channel-coordinator.mjs';
 import { ChannelServiceManager } from './channel-services.mjs';
 import { getDlcRootDir, verifyDlcPackage } from './dlc-manager-service.mjs';
-import { writePrismMasterSignal, writeSharedBorealisPreset } from './theme-interop.mjs';
-import { isAutomatedTestRuntime } from './pid-lock.mjs';
 import { ComposerDraftsStore, purgeComposerDraftsFileSync } from './composer-drafts-store.mjs';
 import { SwarmSessionManager } from './swarm-session-manager.mjs';
 import {
@@ -309,10 +307,6 @@ export class ChannelOrchestrator {
       }
       const opts = cacheOpts !== undefined ? cacheOpts : this.getChannelCacheOpts(true);
       const themeId = String(cfg?.themeId || '');
-      if (!isAutomatedTestRuntime()) {
-        writePrismMasterSignal({ themeId });
-        if (themeId === 'borealis' && cfg?.borealisHomePreset) writeSharedBorealisPreset(cfg.borealisHomePreset);
-      }
       const dlcOpts = this._deps.dlcOpts && typeof this._deps.dlcOpts === 'object' ? this._deps.dlcOpts : {};
       const dlcDir = getDlcRootDir(dlcOpts);
       const { readVerifiedThemePackFiles } = createRequire(import.meta.url)('../channels/theme-pack-reader.cjs');
@@ -345,6 +339,7 @@ export class ChannelOrchestrator {
         rootDir: this._rootDir,
         ...(this._gitRepoDir ? { gitRepoDir: this._gitRepoDir } : {}),
         dlcDir,
+        verifiedThemePack: signedVerified,
         externalTheme,
       };
       const expr = cdpBuildFn(cfg, buildOpts);
@@ -537,6 +532,9 @@ export class ChannelOrchestrator {
       this._configFingerprintTracker.recordSelfWrite(next);
       writeFileAtomicSync(cfgPath, JSON.stringify(next, null, 2) + '\n', { mode: 0o600 });
       cdp?.invalidateConfigCache?.();
+      if (Object.hasOwn(validPatch, 'borealisHomePreset')) {
+        this.services.mirrorBorealisPreset(next.borealisHomePreset);
+      }
       if (Object.prototype.hasOwnProperty.call(expandedPatch, 'autoArchiveOnExit')) {
         this._deps.onAutoArchiveSettingChanged?.();
       }

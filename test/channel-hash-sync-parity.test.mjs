@@ -246,8 +246,9 @@ test('1. All 30 CHANNEL_REGISTRY channels (+ periodicStub & mascotBondCore) extr
   const extractedById = new Map();
   const exprById = new Map();
   for (const ch of cdp.CHANNEL_REGISTRY) {
-    assert.equal(ch.shouldEnable(ALL_ENABLED_CFG), true, `Channel ${ch.id} should be enabled under ALL_ENABLED_CFG`);
-    const expr = String(ch._buildForReport(ALL_ENABLED_CFG, { noDiskCache: true }) || '');
+    const chCfg = ch.id === 'mascot' || ch.id === 'mascotBond' ? { ...ALL_ENABLED_CFG, themeId: 'classic' } : ALL_ENABLED_CFG;
+    assert.equal(ch.shouldEnable(chCfg), true, `Channel ${ch.id} should be enabled under ALL_ENABLED_CFG`);
+    const expr = String(ch._buildForReport(chCfg, { noDiskCache: true }) || '');
     assert.ok(expr.length > 0, `Channel ${ch.id} must build non-empty expression`);
     const bytes = Buffer.byteLength(expr, 'utf8');
     assert.ok(bytes <= ch.budgetBytes, `Channel ${ch.id} (${bytes} B) must remain <= ${ch.budgetBytes} B`);
@@ -618,13 +619,14 @@ test('4. Ring 3A: dock-shell.js sync(sameCfg) triggers 0 clearNode(main) rebuild
     assert.equal(shadow.activeElement, editInput);
     assert.equal(editInput.value, 'sk-draft-unsaved-key');
 
-    // 4) When user is NOT editing and switches to Appearance, genuine palette change DOES update main
+    // 4) When user is NOT editing and switches to Appearance, genuine appearance key change (cornerStyle) DOES update main
     shadow.activeElement = null;
     dock.switchTab('appearance');
     mainClearCount = 0;
-    dock.sync({ ...dock.getState().config, palette: 'obsidian' });
+    const nextMotion = dock.getState().config.motionLevel === 'subtle' ? 'ultra' : 'subtle';
+    dock.sync({ ...dock.getState().config, motionLevel: nextMotion });
     assert.ok(mainClearCount >= 1, 'Genuine visible-tab config change without active input focus must update main');
-    assert.equal(dock.getState().config.palette, 'obsidian');
+    assert.equal(dock.getState().config.motionLevel, nextMotion);
 
     // 5) Immediately syncing same Appearance config again -> 0 clearNode(main)!
     mainClearCount = 0;

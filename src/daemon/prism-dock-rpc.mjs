@@ -11,7 +11,6 @@ import { annotateDlcState, handleDockActions, withDockHumanError } from './prism
 import { handleCustomCssSettingAction } from './custom-css-loader.mjs';
 import { resolveCoverAssetPayload } from './theme-asset-rpc.mjs';
 import { getPendingThemeUpdates } from './theme-auto-updater.mjs';
-import { writeSharedBorealisPreset } from './theme-interop.mjs';
 import { CHANNEL_STATIC_SPECS, MODULE_OVERHEAD_DEFINITIONS, resolveDockBaseDir, refreshLlmCacheFromLegacy, REFRESH_DOCK_AI, buildRefreshLegacyAiExpr } from './prism-dock-legacy-sync.mjs';
 export { refreshLlmCacheFromLegacy, REFRESH_DOCK_AI };
 const require = createRequire(import.meta.url);
@@ -379,7 +378,6 @@ export async function handlePrismDockBinding(rpc, entry, payload, executionConte
   else if (isPlainObject(parsed.input)) actionPayload = parsed.input;
   else { actionPayload = { ...parsed }; delete actionPayload.id; delete actionPayload.action; }
   const result = await executePrismDockAction(action, actionPayload, { rpc, entry, executionContextId });
-  if (result?.ok && actionPayload?.patch?.borealisHomePreset) writeSharedBorealisPreset(actionPayload.patch.borealisHomePreset);
   if (reqId !== null && checkCtx()) {
     const safeId = Number(reqId) | 0;
     const resolveExpr = `(() => { const r = ${formatJsonArgForEval(result)}; if (typeof window.__agPrismDockResolve === 'function') window.__agPrismDockResolve(${safeId}, r); else if (window.__agPrismDockBridge && typeof window.__agPrismDockBridge.resolve === 'function') window.__agPrismDockBridge.resolve(${safeId}, r); })()`;

@@ -204,7 +204,7 @@ test('DLC_MANIFEST_URL constant & getThemeManifest builtin classic + installed t
     const loaded = getThemeManifest('aurora-glass', { baseDir: tmpBase });
     assert.equal(loaded.id, 'aurora-glass');
     assert.equal(loaded.builtin, false);
-    assert.deepEqual(loaded.capabilities, themeManifest.capabilities);
+    assert.deepEqual(loaded.capabilities, { ...themeManifest.capabilities, supportsWallpaper: false, supportsMascot: false });
   } finally {
     fs.rmSync(tmpBase, { recursive: true, force: true });
   }

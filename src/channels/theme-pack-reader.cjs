@@ -9,14 +9,17 @@ const {
   DLC_OFFICIAL_ED25519_PUBKEYS,
   OFFICIAL_THEME_PACKS,
   buildDlcIntegritySignPayload,
+  buildDlcThemeMetadataPayload,
+  LEGACY_THEME_MANIFEST_METADATA_SHA256,
 } = require('../config/dlc-trust-roots.cjs');
-const { assertSafeRegularFileSync } = require('../utils/fs-safe.cjs');
+const { assertSafeRegularFileSync, iterateDirectorySync, readBoundedRegularFileSync } = require('../utils/fs-safe.cjs');
 
 const MAX_THEME_PACK_FILE_BYTES = 16 * 1024 * 1024;
 const MAX_THEME_PACK_FILE_COUNT = 128;
 const MAX_THEME_PACK_TOTAL_BYTES = 32 * 1024 * 1024;
 const MAX_THEME_PACK_METADATA_BYTES = 128 * 1024;
 const MAX_THEME_PACK_DIR_DEPTH = 8;
+const MAX_THEME_PACK_DIRECTORY_ENTRIES = 512;
 const FORBIDDEN_THEME_DIRS = new Set(['.git', 'node_modules']);
 const PACK_ID_RE = /^[a-z0-9][a-z0-9-]{1,63}$/;
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
@@ -35,7 +38,7 @@ const OFFICIAL_THEME_PACK_META = Object.freeze({
     license: 'GPL-3.0-only',
     repoUrl: 'https://github.com/RMvdesi/prism-borealis-console',
     repository: 'https://github.com/RMvdesi/prism-borealis-console',
-    covers: Object.freeze({ dark: 'cover-dark.webp', light: 'cover-light.webp' }),
+    covers: Object.freeze({ dark: 'covers/borealis-dark.webp', light: 'covers/borealis-light.webp' }),
     highResource: true,
     estimatedBytes: 6_300_000,
     preview: Object.freeze(['#D46B43', '#23344D', '#D9CCE8', '#0D131D']),
@@ -98,13 +101,19 @@ function verifyManifestEd25519SignatureSync(manifest, extraPubkeys = null) {
   if (!sigStr || sigStr.length > 256 || !/^[A-Za-z0-9+/]+={0,2}$/.test(sigStr)) return false;
   const sigBuf = Buffer.from(sigStr, 'base64');
   if (sigBuf.length !== 64 || sigBuf.toString('base64').replace(/=+$/, '') !== sigStr.replace(/=+$/, '')) return false;
-  const payload = buildDlcIntegritySignPayload(manifest);
+  let payload, useOfficialKeys;
+  try {
+    payload = buildDlcIntegritySignPayload(manifest);
+    const legacyTheme = manifest.kind === 'theme' && integrity.sigVersion === undefined;
+    useOfficialKeys = !legacyTheme
+      || sha256(Buffer.from(buildDlcThemeMetadataPayload(manifest))) === LEGACY_THEME_MANIFEST_METADATA_SHA256;
+  } catch { return false; }
   if (!payload) return false;
   const payloadBuf = Buffer.from(payload, 'utf8');
   const extras = Array.isArray(extraPubkeys)
     ? extraPubkeys
     : (typeof extraPubkeys === 'string' || Buffer.isBuffer(extraPubkeys) || (extraPubkeys && typeof extraPubkeys === 'object' && extraPubkeys.type === 'public') ? [extraPubkeys] : []);
-  for (const entry of [...extras, ...DLC_OFFICIAL_ED25519_PUBKEYS]) {
+  for (const entry of [...extras, ...(useOfficialKeys ? DLC_OFFICIAL_ED25519_PUBKEYS : [])]) {
     const keyObj = parseEd25519PublicKey(entry);
     if (!keyObj) continue;
     try {
@@ -140,18 +149,19 @@ function isSafeThemeRelPath(rel) {
 }
 
 function readSafeFileOnce(file, maxBytes) {
-  const { stat } = assertSafeRegularFileSync(file, maxBytes);
-  if (stat.nlink > 1 || stat.size < 0 || stat.size > maxBytes) throw new Error('invalid_theme_dlc_file');
-  return fs.readFileSync(file);
+  assertSafeRegularFileSync(file, maxBytes);
+  return readBoundedRegularFileSync(file, maxBytes);
 }
 
 function collectVerifiedDiskFiles(dirPath, realBaseDir, { allowedKeys = null } = {}) {
   const diskFiles = new Map();
   let fileCount = 0;
+  let scannedEntries = 0;
   let totalBytes = 0;
   const walk = (cur, depth) => {
     if (depth > MAX_THEME_PACK_DIR_DEPTH) throw new Error('theme_dlc_depth_exceeded');
-    for (const ent of fs.readdirSync(cur, { withFileTypes: true })) {
+    for (const ent of iterateDirectorySync(cur)) {
+      if (++scannedEntries > MAX_THEME_PACK_DIRECTORY_ENTRIES) throw new Error('theme_dlc_too_many_entries');
       if (FORBIDDEN_THEME_DIRS.has(ent.name.toLowerCase())) throw new Error('theme_dlc_forbidden_dir');
       const abs = path.join(cur, ent.name);
       const st = fs.lstatSync(abs);
@@ -179,18 +189,42 @@ function collectVerifiedDiskFiles(dirPath, realBaseDir, { allowedKeys = null } =
   };
   walk(dirPath, 0);
   if (allowedKeys && diskFiles.size !== allowedKeys.size) throw new Error('theme_dlc_file_set_mismatch');
+  let remaining = MAX_THEME_PACK_TOTAL_BYTES;
   for (const rel of diskFiles.keys()) {
     const abs = path.join(realBaseDir, ...rel.split('/'));
-    const st = fs.lstatSync(abs);
-    if (!st.isFile() || st.isSymbolicLink() || st.nlink > 1 || st.size > MAX_THEME_PACK_FILE_BYTES) {
-      throw new Error('invalid_theme_dlc_file');
-    }
-    diskFiles.set(rel, fs.readFileSync(abs));
+    const bytes = readSafeFileOnce(abs, Math.min(remaining, MAX_THEME_PACK_FILE_BYTES));
+    remaining -= bytes.length;
+    diskFiles.set(rel, bytes);
   }
   return diskFiles;
 }
 
-function tryReadVerifiedThemeDir({ packId, themeId, dir, expectedParent = null, source = 'dlc', lifecycleBaseDir = '', trustedEd25519Pubkeys = null }) {
+function readSignedThemeAssets(realDir, declared, assetPaths, maxAssetBytes) {
+  const files = new Map();
+  for (const rel of assetPaths) {
+    if (!isSafeThemeRelPath(rel) || !Object.hasOwn(declared, rel) || files.has(rel)) continue;
+    const parts = rel.split('/');
+    let abs = realDir;
+    for (const [index, part] of parts.entries()) {
+      abs = path.join(abs, part);
+      const st = fs.lstatSync(abs);
+      if (st.isSymbolicLink() || (index < parts.length - 1 && !st.isDirectory())) {
+        throw new Error('invalid_theme_asset_path');
+      }
+    }
+    if (path.relative(abs, fs.realpathSync(abs))) throw new Error('invalid_theme_asset_path');
+    const buf = readSafeFileOnce(abs, Math.min(maxAssetBytes, MAX_THEME_PACK_FILE_BYTES));
+    if (sha256(buf) !== declared[rel].toLowerCase()) throw new Error('invalid_theme_asset_digest');
+    files.set(rel, buf);
+    break;
+  }
+  return files;
+}
+
+function tryReadVerifiedThemeDir({
+  packId, themeId, dir, expectedParent = null, source = 'dlc', lifecycleBaseDir = '',
+  trustedEd25519Pubkeys = null, selectAssetPaths = null, maxAssetBytes = 0,
+}) {
   try {
     const dirStat = fs.lstatSync(dir);
     if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) return null;
@@ -253,16 +287,13 @@ function tryReadVerifiedThemeDir({ packId, themeId, dir, expectedParent = null, 
       const expectedHex = String(declared[rel] || '').trim().toLowerCase();
       if (!SHA256_HEX_RE.test(expectedHex)) return null;
     }
-    const diskFiles = collectVerifiedDiskFiles(dir, realDir, { allowedKeys: new Set(declaredKeys) });
-    if (diskFiles.size !== declaredKeys.length) return null;
-
-    const files = new Map();
-    for (const rel of declaredKeys) {
-      if (!isSafeThemeRelPath(rel) || META_FILES.has(rel)) return null;
-      const expectedHex = String(declared[rel] || '').trim().toLowerCase();
-      const buf = diskFiles.get(rel);
-      if (!SHA256_HEX_RE.test(expectedHex) || !buf || sha256(buf) !== expectedHex) return null;
-      files.set(rel, buf);
+    const assetOnly = typeof selectAssetPaths === 'function';
+    const files = assetOnly
+      ? readSignedThemeAssets(realDir, declared, selectAssetPaths(manifest), maxAssetBytes)
+      : collectVerifiedDiskFiles(dir, realDir, { allowedKeys: new Set(declaredKeys) });
+    if (!assetOnly && (files.size !== declaredKeys.length
+      || declaredKeys.some((rel) => !files.has(rel) || sha256(files.get(rel)) !== declared[rel].toLowerCase()))) {
+      return null;
     }
     return {
       source,
@@ -279,7 +310,7 @@ function tryReadVerifiedThemeDir({ packId, themeId, dir, expectedParent = null, 
   }
 }
 
-function tryReadVerifiedThemeDlc({ packId, themeId, dlcRoot, lifecycleBaseDir, trustedEd25519Pubkeys }) {
+function tryReadVerifiedThemeDlc({ packId, themeId, dlcRoot, lifecycleBaseDir, trustedEd25519Pubkeys, selectAssetPaths, maxAssetBytes }) {
   try {
     const rootStat = fs.lstatSync(dlcRoot);
     if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) return null;
@@ -288,6 +319,7 @@ function tryReadVerifiedThemeDlc({ packId, themeId, dlcRoot, lifecycleBaseDir, t
     if (path.relative(path.join(realRoot, packId), path.resolve(dir))) return null;
     return tryReadVerifiedThemeDir({
       packId, themeId, dir, expectedParent: dlcRoot, source: 'dlc', lifecycleBaseDir, trustedEd25519Pubkeys,
+      selectAssetPaths, maxAssetBytes,
     });
   } catch {
     return null;
@@ -321,6 +353,8 @@ function tryReadStandaloneThemePack({ packId, themeId, opts = {} }) {
       expectedParent: fs.existsSync(parent) ? parent : null,
       source: 'standalone',
       trustedEd25519Pubkeys: opts.trustedEd25519Pubkeys,
+      selectAssetPaths: opts.selectAssetPaths,
+      maxAssetBytes: opts.maxAssetBytes,
     });
     if (verified) return verified;
   }
@@ -360,8 +394,7 @@ function tryReadLocalDevThemeFiles({ packId, themeId, repoRoot, gitRepoDir, devV
       : (repoRoot || path.join(__dirname, '..', '..'));
     if (/^(?:\\\\|\/\/)/.test(candidate)) return null;
     const repo = path.resolve(candidate);
-    const hasGit = isValidLocalGitDir(repo);
-    if (!hasGit && process.env.PRISM_LOCAL_DLC_DEV !== '1') return null;
+    if (!isValidLocalGitDir(repo)) return null;
     const sub = typeof devVendorSubdir === 'string' && devVendorSubdir.trim() ? devVendorSubdir.trim() : themeId;
     if (!sub || sub.includes('..') || /[\\/]/.test(sub)) return null;
     const vendorDir = path.join(repo, 'vendor', sub);
@@ -422,11 +455,14 @@ function readVerifiedThemePackFiles(themeIdOrPackId, opts = {}) {
       dlcRoot,
       lifecycleBaseDir: opts.baseDir || opts.rootDir || '',
       trustedEd25519Pubkeys: opts.trustedEd25519Pubkeys,
+      selectAssetPaths: opts.selectAssetPaths,
+      maxAssetBytes: opts.maxAssetBytes,
     });
     if (dlc) return dlc;
     const standalone = tryReadStandaloneThemePack({ packId, themeId, opts });
     if (standalone) return standalone;
   }
+  if (opts.forceDevLocal !== true && process.env.PRISM_LOCAL_DLC_DEV !== '1') return null;
   return tryReadLocalDevThemeFiles({
     packId,
     themeId,

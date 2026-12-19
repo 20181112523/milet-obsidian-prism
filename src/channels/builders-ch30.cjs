@@ -2,6 +2,7 @@
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+const { iterateDirectorySync, readBoundedRegularFileSync } = require('../utils/fs-safe.cjs');
 const os = require('node:os');
 const path = require('node:path');
 const { DEFAULT_CONFIG, reconcileConfigAliases } = require('../config/schema.cjs');
@@ -229,9 +230,10 @@ function isInside(root, target) {
   return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative));
 }
 
-function walkRegularFiles(root, dir = root, out = [], state = { count: 0, totalBytes: 0 }, depth = 0) {
+function walkRegularFiles(root, dir = root, out = [], state = { count: 0, entries: 0, totalBytes: 0 }, depth = 0) {
   if (depth > MAX_THEME_PACK_DIR_DEPTH) throw new Error('theme_depth_exceeded');
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+  for (const entry of iterateDirectorySync(dir)) {
+    if (++state.entries > MAX_THEME_PACK_FILE_COUNT * 4) throw new Error('theme_too_many_entries');
     if (FORBIDDEN_THEME_DIRS.has(entry.name.toLowerCase())) throw new Error('theme_forbidden_dir');
     const fullPath = path.join(dir, entry.name);
     const stat = fs.lstatSync(fullPath);
@@ -257,7 +259,7 @@ function readBoundedFile(fullPath, maxBytes = MAX_THEME_FILE_BYTES) {
   if (!stat.isFile() || stat.isSymbolicLink() || stat.size > maxBytes || stat.nlink > 1) {
     throw new Error('theme_invalid_file');
   }
-  return fs.readFileSync(fullPath);
+  return readBoundedRegularFileSync(fullPath, maxBytes);
 }
 
 function inspectThemeCss(cssText, cssPath, declaredFiles) {
@@ -436,7 +438,7 @@ function resolveSignedThemeEntries(themeId, options, fallbackRootDir) {
   const bridgePath = resolveGenericBridgePath(effectiveRoot);
   if (!bridgePath) return null;
   const dlcDir = resolveDefaultDlcDir(options);
-  const verified = readVerifiedThemePackFiles(themeId, {
+  const verified = options.verifiedThemePack || readVerifiedThemePackFiles(themeId, {
     dlcDir,
     userDataDir: options.baseDir,
     baseDir: options.baseDir,
@@ -514,7 +516,8 @@ function createThemePackBuilder({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
       }
       if (signedMeta) {
         fileEntries = signedMeta.entries;
-        extraTag = `${themeId}\0${signedMeta.verified.source}\0${signedMeta.verified.version || ''}`;
+        const { source, version, manifest } = signedMeta.verified;
+        extraTag = [themeId, source, version, manifest?.integrity?.signature || JSON.stringify(manifest?.entry || null)].join('\0');
       } else {
         external = options.externalTheme
           ? validateExternalTheme(themeId, options.externalTheme, options)

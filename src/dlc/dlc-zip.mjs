@@ -153,7 +153,9 @@ export function parseSafeZipBuffer(z, { maxBytes: requestedBytes, maxFiles: requ
     const nm = pc.normalized, low = nm.toLowerCase();
     if (seen.has(low)) return fail('duplicate_zip_entry', { file: nm });
     seen.add(low);
-    if (uSz > maxBytes || totU + uSz > maxBytes) return fail('zip_size_limit_exceeded', { file: nm });
+    const cap = low === 'dlc.manifest.json' || low === 'manifest.json'
+      ? Math.min(maxBytes - totU, MAX_DLC_MANIFEST_BYTES) : maxBytes - totU;
+    if (uSz > cap) return fail('zip_size_limit_exceeded', { file: nm });
     if (lfh + 30 > cdOff || u32(lfh) !== 0x04034b50) return fail('corrupt_zip_local_header', { file: nm });
     const ds = lfh + 30 + u16(lfh + 26) + u16(lfh + 28);
     if (ds + cSz > cdOff) return fail('corrupt_zip_data_bounds', { file: nm });
@@ -163,7 +165,7 @@ export function parseSafeZipBuffer(z, { maxBytes: requestedBytes, maxFiles: requ
       if (cSz !== uSz) return fail('corrupt_zip_stored_size', { file: nm });
       data = Buffer.from(slice);
     } else if (meth === 8) {
-      try { data = zlib.inflateRawSync(slice, { maxOutputLength: Math.max(1, maxBytes - totU) }); } catch (e) {
+      try { data = zlib.inflateRawSync(slice, { maxOutputLength: Math.max(1, uSz) }); } catch (e) {
         return fail(e?.code === 'ERR_BUFFER_TOO_LARGE' || /maxOutputLength|too large/i.test(String(e?.message || '')) ? 'zip_size_limit_exceeded' : 'zip_inflate_failed', { file: nm });
       }
     } else return fail('zip_unsupported_method', { file: nm });

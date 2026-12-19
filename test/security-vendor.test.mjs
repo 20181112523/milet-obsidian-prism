@@ -576,7 +576,7 @@ test('P1 translator-service: blocks IPv6/multicast SSRF variants, keeps explicit
           id: 'relay-http',
           name: 'Public HTTP Relay',
           baseUrl: 'http://216.36.109.246/v1',
-          apiKey: thirdPartyKey,
+          apiKey: '',
           model: 'qwen-local',
         },
         {
@@ -591,6 +591,20 @@ test('P1 translator-service: blocks IPv6/multicast SSRF variants, keeps explicit
     assert.equal(savedCompat.ok, true);
     assert.equal(savedCompat.profiles[0].baseUrl, 'http://216.36.109.246/v1');
     assert.equal(savedCompat.profiles[1].baseUrl, 'http://192.168.1.20:11434/v1');
+    const keyedPublicHttp = svc.saveConfig({
+      activeProfileId: 'relay-http-keyed',
+      profiles: [{ id: 'relay-http-keyed', name: 'Blocked Keyed HTTP', baseUrl: 'http://216.36.109.246/v1', apiKey: thirdPartyKey, model: 'qwen-local' }],
+    });
+    assert.equal(keyedPublicHttp.ok, true);
+    await assert.rejects(() => svc.fetchModels({ profileId: 'relay-http-keyed' }).then((r) => { if (!r.ok) throw new Error(r.error); return r; }), /credentials require HTTPS/i);
+    // Restore clean keyless public HTTP + LAN profiles for reload check
+    svc.saveConfig({
+      activeProfileId: 'lan-ollama',
+      profiles: [
+        { id: 'relay-http', name: 'Public HTTP Relay', baseUrl: 'http://216.36.109.246/v1', apiKey: '', model: 'qwen-local' },
+        { id: 'lan-ollama', name: 'LAN Ollama', baseUrl: 'http://192.168.1.20:11434/v1', apiKey: '', model: 'qwen2.5:7b' },
+      ],
+    });
 
     // 重启重新加载磁盘配置同样保留原 http:// 与局域网地址，绝不回弹默认 OpenAI
     const svcCompatReload = new ThoughtTranslatorService({ configDir: tmpDir, fetchImpl: spyFetch });

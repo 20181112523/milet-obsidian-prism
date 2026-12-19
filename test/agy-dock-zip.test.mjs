@@ -388,8 +388,9 @@ test('release.yml builds plugin zip only on stable releases and keeps SignPath S
   const yml = fs.readFileSync(path.join(ROOT_DIR, '.github', 'workflows', 'release.yml'), 'utf8');
   assert.ok(yml.includes('scripts/build-agy-dock-zip.mjs'));
   assert.ok(yml.includes('[[ "${TAG_NAME#v}" != *-* ]]'));
-  assert.ok(yml.includes('plugin-zip/*.zip'));
-  assert.ok(yml.includes('linux-portable/*'));
+  assert.ok(yml.includes('plugin-zip/rmvdesi.obsidian-prism-${TAG_NAME}.zip'));
+  assert.ok(yml.includes('mapfile -t ASSETS < release-assets.txt'));
+  assert.ok(yml.includes('linux-portable/obsidian-prism-linux-portable.tar.gz'));
   assert.ok(yml.includes('a2c5b60d9c75f073142b653c354b632eedce097b'));
   assert.ok(yml.includes('actions: read'));
   assert.ok(yml.includes('github-artifact-id:'));

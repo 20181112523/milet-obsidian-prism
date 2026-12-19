@@ -19,6 +19,8 @@ import {
   isClashFakeIp,
   isPrivateOrReservedIp,
   isLanModelEndpoint,
+  isRemoteInsecureHttpWithCredentials,
+  REMOTE_HTTP_CREDENTIALS_ERROR,
   verifyOutboundUrlSafety,
   atomicWriteFileExclusiveSync,
   atomicWriteFileExclusiveAsync,
@@ -1667,8 +1669,11 @@ export class ThoughtTranslatorService {
   }
 
   async _request(url, init = {}, proxyOverride = null, reqOpts = null) {
-    const safeInit = { ...(init && typeof init === 'object' ? init : {}), redirect: 'error' };
     const allowHttp = reqOpts?.allowInsecureHttp !== undefined ? Boolean(reqOpts.allowInsecureHttp) : this._allowInsecureHttp;
+    if (isRemoteInsecureHttpWithCredentials(url, '', init?.headers, allowHttp)) {
+      throw Object.assign(new Error(REMOTE_HTTP_CREDENTIALS_ERROR), { code: 'INSECURE_HTTP' });
+    }
+    const safeInit = { ...(init && typeof init === 'object' ? init : {}), redirect: 'error' };
     const lan = isLanModelEndpoint(url, allowHttp);
     const proxy = !lan && !this._hasCustomFetch ? await this._resolveProxyForUrlAsync(url, proxyOverride) : null;
     const effectiveProxyMode = this._resolveEffectiveProxyMode(proxyOverride);

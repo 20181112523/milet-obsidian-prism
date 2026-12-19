@@ -1006,7 +1006,7 @@ export function archiveConversations({
     assertPathChainNoSymlinks(batchDir, 'batch directory');
     persistManifest('in-progress');
 
-    const isRunningInLoop = createLoopRunningChecker(isRunning, checkRunning);
+    const isRunningInLoop = createLoopRunningChecker(isRunning, checkRunning, 0);
 
     for (const item of targets) {
       if (isRunningInLoop()) {
@@ -1273,7 +1273,7 @@ export function restoreArchiveBatch({
 
     assertPathChainNoSymlinks(chosen.batchDir, 'batch directory');
     assertPathChainNoSymlinks(safeConvDir, 'conversations directory');
-    const isRunningInLoop = createLoopRunningChecker(isRunning, checkRunning);
+    const isRunningInLoop = createLoopRunningChecker(isRunning, checkRunning, 0);
 
     for (const item of restoreItems) {
       if (isRunningInLoop()) {

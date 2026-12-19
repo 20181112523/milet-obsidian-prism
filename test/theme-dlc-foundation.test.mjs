@@ -78,6 +78,12 @@ test('Ed25519 signed theme-borealis pack builds, verifies 0-TOCTOU, rejects unsi
     ed25519PublicKeys: [pubRaw],
   });
   assert.equal(built.ok, true);
+  const checked = prepareDlcZipInstall(fs.readFileSync(built.zipPath), {
+    expectedPackId: 'theme-borealis', currentPrismVersion: '1.1.0', trustedEd25519Pubkeys: [pubRaw],
+  }, { parseSafeZipBuffer, validateDlcPackManifest, validateZipEntryPath, sha256Hex });
+  assert.equal(checked.ok, true);
+  assert.equal(checked.signedTheme, true);
+  assert.equal(checked.manifest.integrity.sigVersion, 2);
   assert.equal(built.id, 'theme-borealis');
   assert.equal(built.themeId, 'borealis');
   assert.ok(fs.existsSync(built.zipPath));
@@ -157,7 +163,7 @@ test('Ed25519 signed theme-borealis pack builds, verifies 0-TOCTOU, rejects unsi
   const verifyDisk = verifyDlcPackage('theme-borealis', { baseDir, dlcDir, trustedEd25519Pubkeys: [pubRaw] });
   assert.equal(verifyDisk.ok, true);
 
-  // Dev Bypass: missing DLC fails closed in non-git dir, succeeds only when .git exists
+  // Development loading needs explicit opt-in and a local Git source.
   const devVendorDir = path.join(tmpRoot, 'dev-repo', 'vendor', 'borealis');
   writeFileTree(devVendorDir, { 'borealis-client.js': '// dev\n' });
   assert.equal(readVerifiedThemePackFiles('borealis', {
@@ -165,9 +171,9 @@ test('Ed25519 signed theme-borealis pack builds, verifies 0-TOCTOU, rejects unsi
   }), null, 'Non-.git repo must NOT trigger dev-local bypass');
 
   fs.mkdirSync(path.join(tmpRoot, 'dev-repo', '.git'), { recursive: true });
-  const devRead = readVerifiedThemePackFiles('borealis', {
-    userDataDir: path.join(tmpRoot, 'empty-user'), repoRoot: path.join(tmpRoot, 'dev-repo'),
-  });
+  const devOpts = { userDataDir: path.join(tmpRoot, 'empty-user'), repoRoot: path.join(tmpRoot, 'dev-repo'), standaloneDirs: [] };
+  if (process.env.PRISM_LOCAL_DLC_DEV !== '1') assert.equal(readVerifiedThemePackFiles('borealis', devOpts), null);
+  const devRead = readVerifiedThemePackFiles('borealis', { ...devOpts, forceDevLocal: true });
   assert.equal(devRead?.source, 'dev-local');
   assert.equal(devRead?.files.get('borealis-client.js')?.toString('utf8'), '// dev\n');
 
@@ -220,7 +226,7 @@ test('install-manifest strips Borealis theme DLC sources while preserving shared
   assert.equal(paths.includes('src/runtime/theme-asset-bridge.js'), true);
 });
 
-test('On-demand dock-theme-gallery renders 5 states, handles slot ready auto-mount, and atomic uninstall + RPC integration', async () => {
+test('On-demand dock-theme-gallery renders 5 states, handles slot ready auto-mount, and atomic uninstall + RPC integration', async (t) => {
   const expr = buildThemeGalleryBundleExpression({ rootDir: ROOT });
   assert.ok(expr.includes('__agPrismThemeGallery'), 'Theme gallery bundle must expose __agPrismThemeGallery');
 
@@ -323,7 +329,23 @@ test('On-demand dock-theme-gallery renders 5 states, handles slot ready auto-mou
   cleanups.forEach((fn) => fn());
 
   // Verify on-demand theme-slot-open bundle loads ONLY pure Dock UI slot (0 Ch30 host CSS/client), checks per-theme hash, and fails closed when absent
-  const slotExpr = buildThemeSlotBundleExpression('borealis', { rootDir: ROOT });
+  const slotRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-theme-slot-fixture-'));
+  t.after(() => fs.rmSync(slotRoot, { recursive: true, force: true }));
+  const slotSource = path.join(slotRoot, 'repo', 'vendor', 'borealis');
+  const slotJs = 'window.__agPrismThemeDockSlots = { borealis: { mount() {}, unmount() {} } };';
+  writeFileTree(slotSource, { 'borealis-dock-themes-slot.js': slotJs });
+  fs.mkdirSync(path.join(slotRoot, 'repo', '.git'));
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+  const pack = buildThemePackZip({
+    srcDir: slotSource, outDir: path.join(slotRoot, 'out'),
+    ed25519PrivateKey: privateKey, ed25519PublicKeys: [publicKey],
+  });
+  const slotOpts = {
+    rootDir: ROOT, baseDir: slotRoot, dlcDir: path.join(slotRoot, 'dlc'), standaloneDirs: [],
+    trustedEd25519Pubkeys: [publicKey],
+  };
+  assert.equal(importOfflineZip(pack.zipPath, slotOpts).ok, true);
+  const slotExpr = buildThemeSlotBundleExpression('borealis', slotOpts);
   assert.ok(slotExpr.includes('__agPrismThemeDockSlots'), 'theme-slot bundle must expose __agPrismThemeDockSlots');
   assert.ok(slotExpr.includes('__agPrismThemeSlotHashes'), 'theme-slot bundle must check per-theme slot hash for hot-reload');
   assert.equal(slotExpr.includes('ag-prism-theme-pack-css'), false, 'theme-slot bundle must NEVER activate Ch30 host CSS');
@@ -339,9 +361,9 @@ test('On-demand dock-theme-gallery renders 5 states, handles slot ready auto-mou
   const devSlotSandbox = { window: {}, globalThis: null };
   devSlotSandbox.globalThis = devSlotSandbox;
   const devSlotRes = await executePrismDockAction('theme-slot-open', { themeId: 'borealis' }, {
-    baseDir: os.tmpdir(),
-    dlcDir: path.join(os.tmpdir(), 'no-such-dlc-dir-' + Date.now()),
-    rpc: { channelOrchestrator: { _gitRepoDir: ROOT } },
+    baseDir: slotRoot,
+    dlcOpts: { ...slotOpts, dlcDir: path.join(slotRoot, 'empty-dlc'), forceDevLocal: true },
+    rpc: { channelOrchestrator: { _gitRepoDir: path.join(slotRoot, 'repo') } },
     evaluateInHost: async (expr) => vm.runInNewContext(expr, devSlotSandbox),
   });
   assert.equal(devSlotRes.ok, true, 'theme-slot-open must resolve dev-local Borealis via channelOrchestrator._gitRepoDir');

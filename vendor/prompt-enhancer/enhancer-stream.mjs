@@ -3,7 +3,7 @@ import net from 'node:net';
 import { performance } from 'node:perf_hooks';
 import { validateOutboundProfileUrl } from '../../src/daemon/llm-profiles-service.mjs';
 import { resolveConfiguredProxy, resolveConfiguredProxyMode } from '../../src/daemon/llm-profiles-ops.mjs';
-import { BLOCKED_AI_PORTS, isBlockedSsrfHost, isClashFakeIp, isExplicitLoopbackHost, isLanModelEndpoint, isPrivateOrReservedIp, verifyOutboundUrlSafety } from '../../src/security/net-guard.mjs';
+import { BLOCKED_AI_PORTS, isBlockedSsrfHost, isClashFakeIp, isExplicitLoopbackHost, isLanModelEndpoint, isPrivateOrReservedIp, isRemoteInsecureHttpWithCredentials, REMOTE_HTTP_CREDENTIALS_ERROR, verifyOutboundUrlSafety } from '../../src/security/net-guard.mjs';
 import { fetchPinnedDirect, fetchViaProxy } from '../../sidecars/daemon/proxy-fetch-transport.mjs';
 import { MAX_ENHANCED_CHARS, buildChatReq, clampMs, inferProto, mkErr, normUrl, redactAll } from './enhancer-helpers.mjs';
 
@@ -17,28 +17,11 @@ const ANTHROPIC_IGNORE_EVENTS = new Set(['ping', 'message_start', 'content_block
 const NORMAL_FINISH_REASONS = new Set(['stop', 'end_turn', 'stop_sequence', 'tool_calls', 'function_call', 'STOP']);
 const TRUNCATED_FINISH_REASONS = new Set(['length', 'max_tokens', 'MAX_TOKENS']);
 const SAFETY_FINISH_REASONS = new Set(['content_filter', 'refusal', 'SAFETY', 'RECITATION', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII']);
-const CREDENTIAL_HEADERS = new Set(['authorization', 'x-api-key', 'x-goog-api-key']);
 
 function normStreamProto(protocol, baseUrl = '') {
   const raw = String(protocol || '').trim().toLowerCase();
   if (raw === 'openai' || raw === 'openai-compatible' || raw === 'openai-compat') return 'openai-compat';
   return inferProto(raw, baseUrl);
-}
-
-export function hasAuthCredentials(apiKey = '', headers = null) {
-  if (String(apiKey || '').trim()) return true;
-  if (!headers) return false;
-  const entries = typeof headers.entries === 'function' ? [...headers.entries()] : Array.isArray(headers) ? headers : typeof headers === 'object' ? Object.entries(headers) : [];
-  return entries.some(([k, v]) => CREDENTIAL_HEADERS.has(String(k || '').trim().toLowerCase()) && Boolean(String(v || '').trim()));
-}
-
-export function isRemoteInsecureHttpWithCredentials(rawUrl, apiKey = '', headers = null, allowInsecureHttp = false) {
-  if (allowInsecureHttp === true) return false;
-  try {
-    const u = rawUrl instanceof URL ? rawUrl : new URL(String(rawUrl || ''));
-    const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
-    return u.protocol === 'http:' && Boolean(host) && !isExplicitLoopbackHost(host) && hasAuthCredentials(apiKey, headers);
-  } catch { return false; }
 }
 
 export function classifyStreamError({ status = 0, error = null, aborted = false, timedOut = false, reason = '', secrets = [], proxyInfo = null } = {}) {
@@ -156,7 +139,7 @@ export async function streamEnhancementRequest(options = {}) {
     const port = u.port ? Number(u.port) : u.protocol === 'https:' ? 443 : 80;
     if (BLOCKED_AI_PORTS.has(port) || isBlockedSsrfHost(host)) throw new Error('Blocked endpoint (SSRF protection)');
     if (isRemoteInsecureHttpWithCredentials(u, profile?.apiKey, init?.headers, allowInsecureHttp)) {
-      return failBlocked('insecure_http_blocked', 'Refused to send credentials over remote non-loopback HTTP', 'insecure_http_blocked', { fields: { reason: 'insecure_http_blocked' } });
+      return failBlocked('insecure_http_blocked', REMOTE_HTTP_CREDENTIALS_ERROR, 'insecure_http_blocked', { fields: { reason: 'insecure_http_blocked' } });
     }
     await validator(u.toString(), { skipDnsLookup: true, allowInsecureHttp });
     await verifyOutboundUrlSafety(u.toString(), { skipDnsLookup: true, allowPrivateIp: isLanModelEndpoint(u, allowInsecureHttp) });

@@ -840,7 +840,6 @@ test('PromptEnhancerService allows Fake-IP DNS under active proxy and thought sa
     name: 'Relay',
     protocol: 'openai-compat',
     baseUrl: 'http://203.0.113.20/v1',
-    apiKey: 'sk-test-proxy-fakeip-key-1234',
     defaultModel: 'gpt-4o',
     useProxy: true,
     allowInsecureHttp: true,

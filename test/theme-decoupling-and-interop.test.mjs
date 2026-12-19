@@ -10,7 +10,7 @@ import { buildDlcIntegritySignPayload } from '../src/config/dlc-trust-roots.cjs'
 import { verifyInstalledPackDir } from '../src/dlc/dlc-integrity.mjs';
 import { resolveCoverAssetPayload } from '../src/daemon/theme-asset-rpc.mjs';
 import { checkAndAutoUpdateThemes, getPendingThemeUpdates } from '../src/daemon/theme-auto-updater.mjs';
-import { writePrismMasterSignal, clearPrismMasterSignal, writeSharedBorealisPreset, readSharedBorealisConfig } from '../src/daemon/theme-interop.mjs';
+import { startPrismMasterSignal, readActivePrismMasterSignal, readSharedBorealisConfig } from '../src/daemon/theme-interop.mjs';
 import { getDlcState } from '../src/dlc/dlc-manager.mjs';
 
 const require = createRequire(import.meta.url);
@@ -186,6 +186,29 @@ test('theme-auto-updater silently updates dlc packs when themeAutoUpdate=true, n
   assert.equal(getPendingThemeUpdates(baseDir)['theme-borealis'], undefined);
 });
 
+test('theme auto-update rechecks the global toggle after catalog loading', async () => {
+  let themeAutoUpdate = true;
+  let installCalls = 0;
+  const baseDir = 'catalog-toggle-test';
+  const pack = { id: 'theme-borealis', kind: 'theme', installed: true, source: 'dlc', installedVersion: '1.1.0', version: '1.2.0', url: 'https://rmvdesi.github.io/prism-borealis-console/v1.2.0.zip', sha256: 'a'.repeat(64) };
+  const result = await checkAndAutoUpdateThemes({
+    baseDir,
+    readConfig: () => ({ themeAutoUpdate }),
+    dlcService: {
+      async getDlcState() {
+        await Promise.resolve();
+        themeAutoUpdate = false;
+        return { ok: true, remoteFetched: true, packs: [pack] };
+      },
+      async installRemotePack() { installCalls += 1; },
+    },
+  });
+  assert.equal(result.autoEnabled, false);
+  assert.equal(installCalls, 0);
+  assert.deepEqual(result.updated, []);
+  assert.deepEqual(result.available, [{ id: pack.id, from: '1.1.0', to: '1.2.0' }]);
+});
+
 test('resolveCoverAssetPayload serves built-in & verified pack WebP covers safely and rejects invalid inputs', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-cover-'));
   try {
@@ -208,25 +231,46 @@ test('resolveCoverAssetPayload serves built-in & verified pack WebP covers safel
   }
 });
 
-test('theme-interop master signal & shared Borealis preset mirror roundtrip cleanly', () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-interop-'));
+test('Prism master lease expires and an old instance cannot replace the new instance or its preset', () => {
+  const geminiConfigDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-interop-'));
+  const opts = { geminiConfigDir };
+  const previous = startPrismMasterSignal(() => 'borealis', opts);
+  let current;
   try {
-    const cfgDir = path.join(tmp, '.gemini', 'config');
-    fs.mkdirSync(cfgDir, { recursive: true });
-    const w = writePrismMasterSignal({ geminiConfigDir: cfgDir, themeId: 'borealis', pid: 12345, version: '1.1.0-beta.6' });
-    assert.equal(w.ok, true);
-    assert.equal(fs.existsSync(w.path), true);
-    const c = clearPrismMasterSignal({ geminiConfigDir: cfgDir });
-    assert.equal(c.ok, true);
-    assert.equal(c.removed, true);
+    const first = readActivePrismMasterSignal(opts);
+    assert.equal(first?.themeId, 'borealis');
+    assert.equal(readActivePrismMasterSignal({ ...opts, now: Date.parse(first.expiresAt) }), null);
+    current = startPrismMasterSignal(() => 'classic', opts);
+    const second = readActivePrismMasterSignal(opts);
+    assert.ok(second?.instanceId);
+    assert.notEqual(first.instanceId, second.instanceId);
+    previous.refresh('borealis', true);
+    previous.stop();
+    assert.equal(readActivePrismMasterSignal(opts)?.instanceId, second.instanceId);
+    assert.equal(previous.writePreset('porcelain').skipped, true);
 
-    assert.equal(writeSharedBorealisPreset('invalid', { geminiConfigDir: cfgDir }).ok, false);
-    assert.equal(writeSharedBorealisPreset('deep_night', { geminiConfigDir: cfgDir }).ok, true);
-    const shared = readSharedBorealisConfig({ geminiConfigDir: cfgDir });
-    assert.equal(shared?.homePreset, 'deep_night');
-    assert.equal(shared?.source, 'obsidian-prism');
+    const sharedFile = path.join(geminiConfigDir, 'borealis-config.json');
+    fs.writeFileSync(sharedFile, '{"homePreset":"lilac_mint","extra":{"localOnly":true}}');
+    current.refresh('borealis');
+    assert.equal(readActivePrismMasterSignal(opts)?.themeId, 'borealis');
+    assert.equal(readSharedBorealisConfig(opts)?.homePreset, 'lilac_mint');
+    assert.equal(current.writePreset('invalid').ok, false);
+    assert.equal(current.writePreset('deep_night').ok, true);
+    assert.equal(readSharedBorealisConfig(opts)?.homePreset, 'deep_night');
+    assert.equal(readSharedBorealisConfig(opts)?.source, 'obsidian-prism');
+    assert.equal(JSON.parse(fs.readFileSync(sharedFile, 'utf8')).extra.localOnly, true);
+
+    const broken = '{"partial":';
+    fs.writeFileSync(sharedFile, broken);
+    assert.equal(current.writePreset('porcelain').ok, false);
+    assert.equal(fs.readFileSync(sharedFile, 'utf8'), broken);
+    current.stop();
+    assert.equal(readActivePrismMasterSignal(opts), null);
+    assert.equal(fs.existsSync(path.join(geminiConfigDir, '.obsidian-prism-master.json')), false);
   } finally {
-    fs.rmSync(tmp, { recursive: true, force: true });
+    previous?.stop();
+    current?.stop();
+    fs.rmSync(geminiConfigDir, { recursive: true, force: true });
   }
 });
 

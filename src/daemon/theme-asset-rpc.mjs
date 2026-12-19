@@ -4,6 +4,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { DEFAULT_ROOT_DIR, THEME_ASSET_MAX_PAYLOAD_BYTES } from './constants.mjs';
 import { formatJsonArgForEval } from './fs-atomic.mjs';
+import fsSafe from '../utils/fs-safe.cjs';
 import { verifyDlcPackage } from './dlc-manager-service.mjs';
 
 const require = createRequire(import.meta.url);
@@ -39,7 +40,7 @@ function assertSafeDirectoryTree(rootDir, relativePath) {
   return current;
 }
 
-function readRegularFile(rootDir, relativePath) {
+function readRegularFile(rootDir, relativePath, maxBytes = MAX_ASSET_BYTES) {
   const root = path.resolve(rootDir);
   let current = root;
   const rootStat = fs.lstatSync(root);
@@ -53,12 +54,12 @@ function readRegularFile(rootDir, relativePath) {
     if (index === parts.length - 1 && (!stat.isFile() || stat.nlink > 1)) {
       throw new Error('asset_file_invalid');
     }
-    if (index === parts.length - 1 && stat.size > MAX_ASSET_BYTES) throw new Error('asset_too_large');
+    if (index === parts.length - 1 && stat.size > maxBytes) throw new Error('asset_too_large');
   }
   const realRoot = fs.realpathSync(root);
   const realFile = fs.realpathSync(current);
   if (!isWithin(realRoot, realFile) || realRoot === realFile) throw new Error('asset_path_escape');
-  return fs.readFileSync(current);
+  return fsSafe.readBoundedRegularFileSync(current, maxBytes);
 }
 
 function resolveThemeAssetPayloadUnsafe({ themeId, assetPath, rootDir, gitRepoDir, dlcOpts }) {
@@ -73,6 +74,7 @@ function resolveThemeAssetPayloadUnsafe({ themeId, assetPath, rootDir, gitRepoDi
   const responsePath = relative;
   let bytes = null;
   if (themeId === 'borealis') {
+    const subPath = 'assets/' + relative;
     const dOpts = dlcOpts && typeof dlcOpts === 'object' ? dlcOpts : {};
     const verified = readVerifiedThemePackFiles('borealis', {
       dlcDir: dOpts.dlcDir,
@@ -83,9 +85,10 @@ function resolveThemeAssetPayloadUnsafe({ themeId, assetPath, rootDir, gitRepoDi
       trustedEd25519Pubkeys: dOpts.trustedEd25519Pubkeys,
       standaloneDirs: dOpts.standaloneDirs,
       forceDevLocal: dOpts.forceDevLocal === true,
+      selectAssetPaths: () => [subPath, relative],
+      maxAssetBytes: MAX_ASSET_BYTES,
     });
     if (!verified || !verified.files) return { ok: false, error: 'asset_unavailable' };
-    const subPath = `assets/${relative}`;
     const vBuf = verified.files.get(subPath) || verified.files.get(relative);
     if (!vBuf) return { ok: false, error: 'asset_unavailable' };
     bytes = vBuf;
@@ -152,6 +155,12 @@ export function resolveCoverAssetPayload({ themeId, polarity = 'dark', rootDir, 
     let source = 'builtin';
     if (tid !== 'classic') {
       const dOpts = dlcOpts && typeof dlcOpts === 'object' ? dlcOpts : {};
+      const coverPaths = (manifest) => [
+        manifest?.entry?.covers?.[pol] || manifest?.covers?.[pol],
+        'cover-' + pol + '.webp',
+        'covers/' + pol + '.webp',
+        'covers/' + tid + '-' + pol + '.webp',
+      ].filter((rel) => typeof rel === 'string' && path.posix.extname(rel).toLowerCase() === '.webp');
       const verified = readVerifiedThemePackFiles(tid, {
         dlcDir: dOpts.dlcDir,
         userDataDir: dOpts.baseDir,
@@ -161,11 +170,11 @@ export function resolveCoverAssetPayload({ themeId, polarity = 'dark', rootDir, 
         trustedEd25519Pubkeys: dOpts.trustedEd25519Pubkeys,
         standaloneDirs: dOpts.standaloneDirs,
         forceDevLocal: dOpts.forceDevLocal === true,
+        selectAssetPaths: coverPaths,
+        maxAssetBytes: MAX_COVER_BYTES,
       });
       if (verified?.files) {
-        const declared = verified.manifest?.entry?.covers?.[pol] || verified.manifest?.covers?.[pol] || '';
-        const cands = [declared, `cover-${pol}.webp`, `covers/${pol}.webp`, `covers/${tid}-${pol}.webp`].filter(Boolean);
-        for (const rel of cands) {
+        for (const rel of coverPaths(verified.manifest)) {
           if (rel.includes('..') || rel.includes('\\') || rel.startsWith('/')) continue;
           const buf = verified.files.get(rel);
           if (buf && buf.byteLength > 0 && buf.byteLength <= MAX_COVER_BYTES) {
@@ -183,7 +192,7 @@ export function resolveCoverAssetPayload({ themeId, polarity = 'dark', rootDir, 
         const coversDir = path.join(path.resolve(r), 'assets', 'covers');
         if (!fs.existsSync(coversDir)) continue;
         try {
-          bytes = readRegularFile(coversDir, `${tid}-${pol}.webp`);
+          bytes = readRegularFile(coversDir, `${tid}-${pol}.webp`, MAX_COVER_BYTES);
           if (bytes.byteLength <= MAX_COVER_BYTES) {
             source = 'builtin';
             break;

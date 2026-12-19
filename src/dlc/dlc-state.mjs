@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import fsSafe from '../utils/fs-safe.cjs';
 import { createRequire } from 'node:module';
 import { assertNoSymlink } from '../security/net-guard.mjs';
 import { DLC_PACK_ID_RE, isWithinDir } from './dlc-integrity.mjs';
@@ -16,18 +17,23 @@ export function calcDirSizeSafe(dirPath, rootDir) {
     if (st.isFile()) return st.size;
   } catch { return 0; }
   let total = 0;
-  const walk = (cur) => {
-    let items;
-    try { items = fs.readdirSync(cur, { withFileTypes: true }); } catch { return; }
-    for (const ent of items) {
-      if (ent.isSymbolicLink?.()) continue;
-      const abs = path.join(cur, ent.name);
-      if (!isWithinDir(abs, rootDir, false)) continue;
-      try {
-        const st = fs.lstatSync(abs);
-        if (!st.isSymbolicLink()) st.isDirectory() ? walk(abs) : (st.isFile() && (total += st.size));
-      } catch {}
-    }
+  let remaining = 4096;
+  const walk = (cur, depth = 0) => {
+    if (depth > 12 || remaining === 0) return;
+    try {
+      for (const ent of fsSafe.iterateDirectorySync(cur)) {
+        if (remaining === 0) return;
+        remaining--;
+        if (ent.isSymbolicLink()) continue;
+        const abs = path.join(cur, ent.name);
+        if (!isWithinDir(abs, rootDir, false)) continue;
+        try {
+          const st = fs.lstatSync(abs);
+          if (st.isDirectory()) walk(abs, depth + 1);
+          else if (st.isFile()) total += st.size;
+        } catch {}
+      }
+    } catch {}
   };
   walk(dirPath);
   return total;

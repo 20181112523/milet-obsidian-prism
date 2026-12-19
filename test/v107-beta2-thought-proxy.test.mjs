@@ -2039,7 +2039,7 @@ test('11) Red-team #192 [P2-1 & P2-2]: CONNECT 15s timeout, handover RST crash g
     svcSocksV4.saveConfig({
       proxyMode: 'custom',
       customProxyUrl: `socks5://127.0.0.1:${socksPort}`,
-      profiles: [{ id: 'default', name: 'S5', baseUrl: 'http://pub-v4.example.test/v1', apiKey: 'sk-1', model: 'm1' }],
+      profiles: [{ id: 'default', name: 'S5', baseUrl: 'http://pub-v4.example.test/v1', model: 'm1' }],
     });
 
     // IPv4 resolved locally -> ATYP=0x01

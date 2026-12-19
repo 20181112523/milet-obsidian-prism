@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import fsSafe from '../utils/fs-safe.cjs';
 import path from 'node:path';
 import { revertDlcConfig, revertWallpaperConfig } from './dlc-config.mjs';
 import {
@@ -328,7 +329,7 @@ export function validateDlcPackageFiles(manifest, files, opts = {}) {
     return fail('dlc_unknown_kind', { id: manifest?.id, locale: opts.locale });
   }
   const paradigm = DLC_PARADIGM_REGISTRY[manifest?.kind];
-  const allowThemeJs = manifest.kind === 'theme' && isOfficialSignedTheme(manifest, opts.trustedEd25519Pubkeys);
+  const allowThemeJs = manifest.kind === 'theme' && (opts.signedTheme ?? isOfficialSignedTheme(manifest, opts.trustedEd25519Pubkeys));
   const declared = manifest.integrity.files;
   const fileMap = files instanceof Map ? files : new Map(Object.entries(files || {}));
   const actual = new Set(fileMap.keys());
@@ -482,7 +483,7 @@ export function prepareDlcZipInstall(zipBuf, opts, deps) {
     platform: opts.platform, arch: opts.arch, locale: opts.locale, trustedEd25519Pubkeys: opts.trustedEd25519Pubkeys,
   });
   if (!check.ok) return check;
-  const allowThemeJs = check.manifest.kind === 'theme' && isOfficialSignedTheme(check.manifest, opts.trustedEd25519Pubkeys);
+  const allowThemeJs = check.signedTheme;
   for (const entry of parsed.entries) {
     const pathCheck = deps.validateZipEntryPath(entry.path, { kind: check.manifest.kind, allowThemeJs });
     if (!pathCheck.ok) return fail(pathCheck.error, { id: check.manifest.id, locale: opts.locale, file: entry.path, ext: pathCheck.ext });
@@ -503,15 +504,17 @@ export function prepareDlcZipInstall(zipBuf, opts, deps) {
     ...(typeof opts.allowOfficialBinaryOfflineImport === 'boolean'
       ? { allowOfficialBinaryOfflineImport: opts.allowOfficialBinaryOfflineImport }
       : {}),
-    trustedEd25519Pubkeys: opts.trustedEd25519Pubkeys,
+    signedTheme: check.signedTheme, trustedEd25519Pubkeys: opts.trustedEd25519Pubkeys,
     isZipInstall: true,
     zipSha256: actualSha, locale: opts.locale,
   });
-  return fileCheck.ok ? { ok: true, manifest: check.manifest, parsed, actualSha } : fileCheck;
+  return fileCheck.ok ? { ok: true, manifest: check.manifest, signedTheme: check.signedTheme, parsed, actualSha } : fileCheck;
 }
 
 export function assertSafeEngineRuntimeCacheDir(cacheDir, symlinkError = 'zip_symlink_not_allowed') {
-  for (const entry of fs.readdirSync(cacheDir, { withFileTypes: true })) {
+  let entries = 0;
+  for (const entry of fsSafe.iterateDirectorySync(cacheDir)) {
+    if (++entries > 4096) throw new Error('dlc_runtime_cache_too_many_entries');
     const abs = path.join(cacheDir, entry.name);
     const stat = fs.lstatSync(abs);
     if (stat.isSymbolicLink()) throw new Error(symlinkError);
@@ -535,18 +538,25 @@ export function installLocalEnginePackage(packId, opts, deps) {
       if (targetStat.isDirectory() && opts.forceLocalReceipt !== true) {
         const existingFiles = new Map();
         let canInspect = true;
-        const visit = (dir) => {
-          for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        let visited = 0;
+        let remaining = MAX_DLC_UNCOMPRESSED_BYTES;
+        const visit = (dir, depth = 0) => {
+          if (depth > 8) { canInspect = false; return; }
+          for (const entry of fsSafe.iterateDirectorySync(dir)) {
+            if (++visited > MAX_DLC_FILE_COUNT * 4) { canInspect = false; return; }
             const abs = path.join(dir, entry.name), stat = fs.lstatSync(abs);
             if (stat.isSymbolicLink()) { canInspect = false; return; }
             if (stat.isDirectory()) {
               if (dir === targetDir && id === 'wallpaper-scene-engine' && entry.name === 'rendered-cache') continue;
-              visit(abs);
+              visit(abs, depth + 1);
               if (!canInspect) return;
             } else if (stat.isFile()) {
               const rel = path.relative(targetDir, abs).split(path.sep).join('/');
               if (!['dlc.manifest.json', 'manifest.json', '.dlc-meta.json'].includes(rel)) {
-                existingFiles.set(rel, fs.readFileSync(abs));
+                if (existingFiles.size >= MAX_DLC_FILE_COUNT || stat.size > remaining) { canInspect = false; return; }
+                const data = fsSafe.readBoundedRegularFileSync(abs, remaining);
+                remaining -= data.length;
+                existingFiles.set(rel, data);
               }
             } else {
               canInspect = false;

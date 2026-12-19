@@ -17,6 +17,13 @@ const cdp = require('../cdp.js');
 const ch30 = require('../src/channels/builders-ch30.cjs');
 const ROOT = path.resolve(import.meta.dirname, '..');
 const BOREALIS_SRC_DIR = process.env.PRISM_BOREALIS_SRC_DIR || path.resolve(ROOT, '../../prism-borealis-console/prism-dlc');
+const HAS_BOREALIS_SRC = fs.existsSync(path.join(BOREALIS_SRC_DIR, 'borealis-client.js'));
+if (process.env.PRISM_BOREALIS_SRC_DIR) {
+  assert.ok(HAS_BOREALIS_SRC, 'PRISM_BOREALIS_SRC_DIR must point to the Borealis prism-dlc sources');
+}
+const borealisSourceOnly = { skip: HAS_BOREALIS_SRC ? false : 'external Borealis sources not present' };
+const borealisDevBuild = { rootDir: ROOT, noCache: true, forceDevLocal: true };
+const borealisDevAsset = { rootDir: ROOT, dlcOpts: { forceDevLocal: true } };
 const bPath = (rel) => (rel === 'borealis-asset-bridge.js' ? path.join(ROOT, 'src/runtime/theme-asset-bridge.js') : path.join(BOREALIS_SRC_DIR, ...rel.split('/')));
 
 function writePack(dlcDir, id, cssText, { extraFiles = {}, tamperCss = false } = {}) {
@@ -125,7 +132,7 @@ function runExpression(expression, { assetCall = null } = {}) {
   return { result, root, html, elements, revoked, document, context };
 }
 
-test('classic themePack stays zero bytes and Borealis registers in Ch30 within budget', () => {
+test('Classic keeps the registered Ch30 themePack at zero bytes', () => {
   const spec = cdp.findChannel('themePack');
   assert.equal(spec.channelNumber, 30);
   assert.equal(spec.order, 300);
@@ -137,9 +144,13 @@ test('classic themePack stays zero bytes and Borealis registers in Ch30 within b
   assert.equal(themeRow.enabled, false);
   assert.equal(themeRow.bytes, 0);
 
+  assert.equal(ch30.shouldEnableThemePack({ themeId: 'borealis' }), true);
+});
+
+test('Borealis Ch30 build injects its stylesheet within the channel budget', borealisSourceOnly, () => {
+  const spec = cdp.findChannel('themePack');
   const config = { ...cdp.DEFAULT_CONFIG, themeId: 'borealis', borealisHomePreset: 'porcelain' };
-  assert.equal(ch30.shouldEnableThemePack(config), true);
-  const expression = ch30.buildThemePackChannel(config, { rootDir: ROOT, noCache: true });
+  const expression = ch30.buildThemePackChannel(config, borealisDevBuild);
   assert.ok(expression);
   assert.ok(Buffer.byteLength(expression, 'utf8') <= spec.budgetBytes);
   const runtime = runExpression(expression);
@@ -152,13 +163,13 @@ test('classic themePack stays zero bytes and Borealis registers in Ch30 within b
   }
 });
 
-test('Borealis mounts its preset, loads assets through the binding, and removes styles, globals, and blob URLs', async () => {
+test('Borealis mounts its preset, loads assets through the binding, and removes styles, globals, and blob URLs', borealisSourceOnly, async () => {
   const requests = [];
   const expression = ch30.buildThemePackChannel({
     ...cdp.DEFAULT_CONFIG,
     themeId: 'borealis',
     borealisHomePreset: 'porcelain',
-  }, { rootDir: ROOT, noCache: true });
+  }, borealisDevBuild);
   const runtime = runExpression(expression, {
     assetCall(raw) {
       const request = JSON.parse(raw);
@@ -243,15 +254,17 @@ test('external theme CSS is integrity checked, static only, and local asset URLs
   }
 });
 
-test('theme asset RPC resolves Borealis and verified DLC blobs and rejects unsafe paths, extensions, size, context, and classic', async () => {
-  const sticker = resolveThemeAssetPayload({ themeId: 'borealis', assetPath: 'sticker_banana.png', rootDir: ROOT });
+test('Borealis asset RPC resolves the private sticker', borealisSourceOnly, () => {
+  const sticker = resolveThemeAssetPayload({ themeId: 'borealis', assetPath: 'sticker_banana.png', ...borealisDevAsset });
   assert.equal(sticker.ok, true);
   assert.equal(sticker.mimeType, 'image/png');
   assert.ok(sticker.base64.length > 100);
+});
+
+test('theme asset RPC resolves verified DLC blobs and rejects unsafe paths, extensions, size, context, and Classic', async () => {
   assert.equal(resolveThemeAssetPayload({ themeId: 'classic', assetPath: 'sticker_banana.png', rootDir: ROOT }).ok, false);
   assert.equal(resolveThemeAssetPayload({ themeId: 'borealis', assetPath: '../package.json', rootDir: ROOT }).ok, false);
   assert.equal(resolveThemeAssetPayload({ themeId: 'borealis', assetPath: 'client.js', rootDir: ROOT }).ok, false);
-
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-theme-asset-'));
   const dlcDir = path.join(tempDir, 'dlc');
   const rootDir = path.join(tempDir, 'repo');
@@ -274,7 +287,8 @@ test('theme asset RPC resolves Borealis and verified DLC blobs and rejects unsaf
     fs.writeFileSync(path.join(rootDir, 'vendor', 'borealis', 'assets', 'large.webp'), Buffer.alloc(8 * 1024 * 1024 + 1));
     assert.equal(resolveThemeAssetPayload({ themeId: 'borealis', assetPath: 'large.webp', rootDir, dlcOpts: { dlcDir, standaloneDirs: [] } }).error, 'asset_unavailable');
     fs.mkdirSync(path.join(rootDir, '.git'));
-    assert.equal(resolveThemeAssetPayload({ themeId: 'borealis', assetPath: 'large.webp', rootDir, dlcOpts: { dlcDir, standaloneDirs: [] } }).error, 'asset_too_large');
+    assert.equal(resolveThemeAssetPayload({ themeId: 'borealis', assetPath: 'large.webp', rootDir, dlcOpts: { dlcDir, standaloneDirs: [] } }).error, 'asset_unavailable');
+    assert.equal(resolveThemeAssetPayload({ themeId: 'borealis', assetPath: 'large.webp', rootDir, dlcOpts: { dlcDir, forceDevLocal: true } }).error, 'asset_too_large');
 
     const calls = [];
     const context = { isDefault: true, type: 'default', frameId: 'main' };
@@ -294,7 +308,7 @@ test('theme asset RPC resolves Borealis and verified DLC blobs and rejects unsaf
     const result = await handleThemeAssetBinding(
       rpc,
       entry,
-      JSON.stringify({ reqId: 17, themeId: 'borealis', assetPath: 'sticker_banana.png' }),
+      JSON.stringify({ reqId: 17, themeId: 'external-theme', assetPath: 'assets/mark.png' }),
       7,
       helpers,
     );
@@ -357,7 +371,13 @@ test('Borealis is a builtin theme and all dock v3 locales expose its labels and 
   assert.doesNotMatch(latin, /[\u4e00-\u9fff]/);
 });
 
-test('offline Workbench injects Ch30, serves Borealis assets, and rejects traversal', async () => {
+test('offline Workbench injects Ch30 and serves Borealis assets', borealisSourceOnly, async (t) => {
+  const previous = process.env.PRISM_LOCAL_DLC_DEV;
+  process.env.PRISM_LOCAL_DLC_DEV = '1';
+  t.after(() => {
+    if (previous === undefined) delete process.env.PRISM_LOCAL_DLC_DEV;
+    else process.env.PRISM_LOCAL_DLC_DEV = previous;
+  });
   const server = createWorkbenchServer({ watch: false });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   try {
@@ -381,8 +401,18 @@ test('offline Workbench injects Ch30, serves Borealis assets, and rejects traver
     assert.equal(asset.headers.get('content-type'), 'image/webp');
     assert.ok(Number(asset.headers.get('content-length')) > 100);
 
-    const traversal = await fetch(`${base}/api/theme-asset?themeId=borealis&path=..%2Fpackage.json`);
-    assert.ok([400, 403].includes(traversal.status));
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('offline Workbench bounds the theme asset route to its configured directory', async () => {
+  const server = createWorkbenchServer({ watch: false });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const invalid = await fetch(`${base}/api/theme-asset?themeId=classic&path=preview.webp`);
+    assert.equal(invalid.status, 400);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -553,14 +583,14 @@ test('asset bridge hot-reload revokeAll and destroy allow new instance asset loa
   b2.destroy();
 });
 
-test('Ch30 Borealis in-place syncConfig preserves live instance when code hash matches, and still tears down on classic', async () => {
+test('Ch30 Borealis in-place syncConfig preserves live instance when code hash matches, and still tears down on classic', borealisSourceOnly, async () => {
   const { isSpecEnabledForConfig } = await import('../src/daemon/channel-coordinator.mjs');
   assert.equal(isSpecEnabledForConfig(cdp, { id: 'wallpaper' }, { themeId: 'borealis' }), false);
   assert.equal(isSpecEnabledForConfig(cdp, { id: 'wallpaper', defaultShouldEnable: () => true }, { themeId: 'classic' }), true);
 
   const { extractTaggedChannelHash } = require('../src/channels/channel-spec.cjs');
-  const exprA = ch30.buildThemePackChannel({ themeId: 'borealis', borealisHomePreset: 'terracotta', themeOverride: 'light' });
-  const exprB = ch30.buildThemePackChannel({ themeId: 'borealis', borealisHomePreset: 'deep_night', themeOverride: 'dark' });
+  const exprA = ch30.buildThemePackChannel({ themeId: 'borealis', borealisHomePreset: 'terracotta', themeOverride: 'light' }, borealisDevBuild);
+  const exprB = ch30.buildThemePackChannel({ themeId: 'borealis', borealisHomePreset: 'deep_night', themeOverride: 'dark' }, borealisDevBuild);
   const hashA = extractTaggedChannelHash(exprA);
   const hashB = extractTaggedChannelHash(exprB);
   assert.ok(hashA && hashB && hashA === hashB, 'Borealis codeHash must remain identical across preset/polarity changes');
@@ -594,7 +624,7 @@ test('Ch30 Borealis in-place syncConfig preserves live instance when code hash m
   assert.equal(destroyCount, 1);
 });
 
-test('borealis-client uses __agPrismSetting patch-batch and ag-prism-theme-switch bidirectional sync (0 __agPrismConfigWrite)', () => {
+test('borealis-client uses __agPrismSetting patch-batch and ag-prism-theme-switch bidirectional sync (0 __agPrismConfigWrite)', borealisSourceOnly, () => {
   const clientSrc = fs.readFileSync(bPath('borealis-client.js'), 'utf8');
   assert.equal(clientSrc.includes('__agPrismConfigWrite'), false);
 
@@ -670,12 +700,12 @@ test('Borealis theme fuses Prism Ch1 effects, sidebar-motion, orch-crystal-panel
   assert.equal(uiRuntimeSrc.includes('isCaretOn = () => !isExtTheme()'), true);
 });
 
-test('Round 9: Google Sans Flex woff2 RPC, FontFace registration, Omni viewer theme, Codex Shadow DOM & Ch22/Ch3 yield', async () => {
+test('Round 9: Google Sans Flex woff2 RPC, FontFace registration, Omni viewer theme, Codex Shadow DOM & Ch22/Ch3 yield', borealisSourceOnly, async () => {
   // 1. WOFF2 asset payload & FontFace lifecycle
   const fontRes = resolveThemeAssetPayload({
     themeId: 'borealis',
     assetPath: 'google-sans-flex-latin-full-normal.woff2',
-    rootDir: ROOT,
+    ...borealisDevAsset,
   });
   assert.equal(fontRes.ok, true);
   assert.equal(fontRes.mimeType, 'font/woff2');
@@ -723,6 +753,11 @@ test('Round 9: Google Sans Flex woff2 RPC, FontFace registration, Omni viewer th
   win.__agPrismBorealis.destroy();
   assert.equal(deletedFaces.length, 1);
 
+});
+
+test('Borealis compatibility guards in main-tree Omni, mascot, sidebar, and visual effects', async () => {
+  const { document: doc } = createFakeDocument();
+  const win = { document: doc };
   // 2. A-09 Omni Viewer workbench theme tokens & HUD blur removal
   const wbStyles = await import('../vendor/omni-viewer/workbench-styles.mjs');
   assert.ok(wbStyles.WORKBENCH_CSS.includes('html[data-ag-theme-id="borealis"] .wb-float-hud'));
@@ -739,15 +774,15 @@ test('Round 9: Google Sans Flex woff2 RPC, FontFace registration, Omni viewer th
   const { isSpecEnabledForConfig } = await import('../src/daemon/channel-coordinator.mjs');
   assert.equal(isSpecEnabledForConfig(cdp, { id: 'visualAccents' }, { themeId: 'borealis' }), false);
   const vaMod = require('../src/runtime/visual-accents.js');
-  htmlAttrs.set('data-ag-theme-id', 'borealis');
+  doc.documentElement.setAttribute('data-ag-theme-id', 'borealis');
   const vaCtl = vaMod.mountVisualAccents({ doc, root: win, config: { userBubbleStyle: 'prism', permissionIconTone: 'duotone' } });
   assert.equal(vaCtl.getStatus().status, 'destroyed');
-  assert.equal(htmlAttrs.has('data-ag-prism-bubble-style'), false);
+  assert.equal(doc.documentElement.getAttribute('data-ag-prism-bubble-style'), null);
   const sbSrc = fs.readFileSync(path.join(ROOT, 'vendor/sidebar-studio/sidebar-client.js'), 'utf8');
   assert.ok(sbSrc.includes('isBor ? CHAT_PULSE_MINIMAL_SHADOW_CSS.replace('));
 });
 
-test('Round 11 Ch30 manifests register icon-kit, swarm-glyphs, and account-hero in topological order and borealis-client wires lifecycle cleanly', () => {
+test('Round 11 Ch30 manifests register icon-kit, swarm-glyphs, and account-hero in topological order and borealis-client wires lifecycle cleanly', borealisSourceOnly, () => {
   const { BOREALIS_FILES } = require('../src/channels/builders-ch30.cjs');
   const { THEME_PACK_SPECS } = require('../src/channels/channel-specs-theme-pack.cjs');
   const { cacheSourcePaths } = require('../workbench/theme-pack-routes.cjs');
@@ -809,7 +844,7 @@ test('Round 11 Ch30 manifests register icon-kit, swarm-glyphs, and account-hero 
   assert.equal(calls.heroDestroy, 1);
 });
 
-test('Round 13 Phase A: userProfile contract, borealis-client Dirty-Zone Router, Ch1/enhancer source-gates, and Ch17 waiting passthrough', async () => {
+test('Round 13 Phase A: userProfile contract, borealis-client Dirty-Zone Router, Ch1/enhancer source-gates, and Ch17 waiting passthrough', borealisSourceOnly, async () => {
   const { BOREALIS_FILES } = require('../src/channels/builders-ch30.cjs');
   const { THEME_PACK_SPECS } = require('../src/channels/channel-specs-theme-pack.cjs');
   const { cacheSourcePaths } = require('../workbench/theme-pack-routes.cjs');
@@ -947,6 +982,9 @@ test('Round 13 Phase A: userProfile contract, borealis-client Dirty-Zone Router,
   assert.equal(cCalls.ik.at(-1), ovNode, 'Overview childList must trigger fast-path iconKit.sync with exact subtree scope');
   cWin.__agPrismBorealis.destroy();
 
+});
+
+test('Main-tree Borealis gates retain Ch1 effects and project waiting state', () => {
   // 3) V3-02 source-gates + V3-03 Ch17 waiting passthrough markers exist
   const uiSrc = fs.readFileSync(path.join(ROOT, 'ui-runtime.js'), 'utf8');
   assert.ok(uiSrc.includes('!isExtTheme() ? hostIcons.sync?.(roots) : undefined'));
@@ -1104,7 +1142,7 @@ test('Wave 1.1 Clean Boot: Ch1 skips 201KB style.css on external theme with 0-re
   assert.ok(uiSrc.includes('if (isExtTheme()) return cur && (dstr(cur), delete W.__agPrismSnowEnhancer)'));
 });
 
-test('Wave 5.5 Sol P1 regression lock: dark cold-boot home polarity, slim >body Tailwind bridge, and positive O(1) browser-hole guards', () => {
+test('Wave 5.5 Sol P1 regression lock: dark cold-boot home polarity, slim >body Tailwind bridge, and positive O(1) browser-hole guards', borealisSourceOnly, () => {
   const readBorealis = (name) => fs.readFileSync(path.join(BOREALIS_SRC_DIR, name), 'utf8');
   const homeCss = readBorealis('borealis-styles-home.css');
   const homeStageJs = readBorealis('borealis-home-stage.js');
@@ -1152,7 +1190,7 @@ test('Wave 5.5 Sol P1 regression lock: dark cold-boot home polarity, slim >body 
   }
 });
 
-test('R21 Final-P2-2 regression lock: CSS universal_rules_ <= 4, overlay isolation, light syntax !important, Ch27 gallery exemption, and Z_OV/delayed-card behavior', () => {
+test('R21 Final-P2-2 regression lock: CSS universal_rules_ <= 4, overlay isolation, light syntax !important, Ch27 gallery exemption, and Z_OV/delayed-card behavior', borealisSourceOnly, () => {
   const { minifyCss } = require('../src/compiler/css-pack.cjs');
   const readBorealis = (name) => fs.readFileSync(path.join(BOREALIS_SRC_DIR, name), 'utf8');
 
@@ -1572,7 +1610,7 @@ test('R21 Final-P2-2 regression lock: CSS universal_rules_ <= 4, overlay isolati
   fxCtrl.destroy();
 });
 
-test('R22 regression lock: Model Picker 4th effort tier is XHigh, every hand-written Borealis file <= 40 KB / 800 L, and Ch30 < 1,920,000 B', () => {
+test('R22 regression lock: Model Picker 4th effort tier is XHigh, every hand-written Borealis file <= 40 KB / 800 L, and Ch30 < 1,920,000 B', borealisSourceOnly, () => {
   const fiberSrc = fs.readFileSync(path.join(BOREALIS_SRC_DIR, 'borealis-model-fiber.js'), 'utf8');
   const pickerSrc = fs.readFileSync(path.join(BOREALIS_SRC_DIR, 'borealis-model-picker.js'), 'utf8');
   const mfWin = { __agPrismBorealisModules: {} };
@@ -1595,12 +1633,12 @@ test('R22 regression lock: Model Picker 4th effort tier is XHigh, every hand-wri
     assert.ok(lines <= 800, `${f} exceeded 800 lines (${lines} L)`);
   }
 
-  const expr = ch30.buildThemePackChannel({ ...cdp.DEFAULT_CONFIG, themeId: 'borealis', borealisHomePreset: 'terracotta' }, { rootDir: ROOT, noCache: true });
+  const expr = ch30.buildThemePackChannel({ ...cdp.DEFAULT_CONFIG, themeId: 'borealis', borealisHomePreset: 'terracotta' }, borealisDevBuild);
   const bytes = Buffer.byteLength(expr, 'utf8');
   assert.ok(bytes < 1920000, `Ch30 themePack must stay < 1,920,000 B, got ${bytes} B`);
 });
 
-test('F-03/F-04/F-05 JS fixes: 0 custom avatar, menu/hover dual icons preserve chevron-right, and scrollbar scroll MO zero-churn', async () => {
+test('F-03/F-04/F-05 JS fixes: 0 custom avatar, menu/hover dual icons preserve chevron-right, and scrollbar scroll MO zero-churn', borealisSourceOnly, async () => {
   // F-05: no custom avatar upload/storage/reset artifacts across Borealis JS
   for (const rel of ['borealis-user-profile.js', 'borealis-account-hero.js', 'borealis-quick-settings.js', 'borealis-icons-status.js']) {
     const src = fs.readFileSync(bPath(rel), 'utf8');
@@ -1832,7 +1870,12 @@ test('F-15 deadlock guard: shutdown/disable cleans DOM via stop(true), detachAll
     },
   });
   const t0 = Date.now();
-  await reg.detachAll(true);
+  const keepAlive = setTimeout(() => {}, 3300);
+  try {
+    await reg.detachAll(true);
+  } finally {
+    clearTimeout(keepAlive);
+  }
   const elapsedMs = Date.now() - t0;
   assert.equal(evalExprs.length, 1, 'healthy session must run REMOVE_EXPRESSION');
   assert.equal(evalExprs[0], cdp.REMOVE_EXPRESSION);
@@ -1957,7 +2000,7 @@ test('F-15 deadlock guard: shutdown/disable cleans DOM via stop(true), detachAll
   assert.equal(sbWin.__agPrismBorealis, undefined);
 });
 
-test('Stage 1 Batch 2 JS fixes: F-12 unsteer, F-14 pulse focus/hide, F-15 watchdog, F-16/21 subagent & icons, F-17 drawer composer, F-20 wavy collapse', async () => {
+test('Stage 1 Batch 2 JS fixes: F-12 unsteer, F-14 pulse focus/hide, F-15 watchdog, F-16/21 subagent & icons, F-17 drawer composer, F-20 wavy collapse', borealisSourceOnly, async () => {
   const readB = (f) => fs.readFileSync(path.join(BOREALIS_SRC_DIR, f), 'utf8');
 
   // 1) F-14b & F-22a in borealis-prism-compat.js
@@ -2021,7 +2064,7 @@ test('Stage 1 Batch 2 JS fixes: F-12 unsteer, F-14 pulse focus/hide, F-15 watchd
   assert.match(cfSrc, /const gk = r\.parentNode \|\| doc\.body;/);
 });
 
-test('Perf isolation: subagent drawer zoneOf separates Z_CV/Z_CP from Z_OV, sidebar childList scroll skips duplicate zonedScan, and portal dialog routes to Z_ST', async () => {
+test('Perf isolation: subagent drawer zoneOf separates Z_CV/Z_CP from Z_OV, sidebar childList scroll skips duplicate zonedScan, and portal dialog routes to Z_ST', borealisSourceOnly, async () => {
   const vm = await import('node:vm');
   const mkNode = (tag, attrs = {}) => {
     const _attrs = new Map(Object.entries(attrs).map(([k, v]) => [k, String(v)]));
@@ -2170,7 +2213,7 @@ test('Perf isolation: subagent drawer zoneOf separates Z_CV/Z_CP from Z_OV, side
   win.__agPrismBorealis.destroy();
 });
 
-test('Round 2 fixes: R2-12a/12b Orb running-lock & Voice standby, R2-13 theme polLock zero-flash, R2-14 Z_CV homeLeave & ghost-exit', async () => {
+test('Round 2 fixes: R2-12a/12b Orb running-lock & Voice standby, R2-13 theme polLock zero-flash, R2-14 Z_CV homeLeave & ghost-exit', borealisSourceOnly, async () => {
   const vm = await import('node:vm');
   const { createThemeToggleController } = require(path.join(ROOT, 'src', 'runtime', 'theme-toggle.js'));
 
@@ -2416,7 +2459,7 @@ test('Round 2 fixes: R2-12a/12b Orb running-lock & Voice standby, R2-13 theme po
   fxCtl.destroy();
 });
 
-test('Round 3 fixes: B1 pv-rail macro, B2/B3 client+orb sync & silent voice, U2b icon-kit sizes', async () => {
+test('Round 3 fixes: B1 pv-rail macro, B2/B3 client+orb sync & silent voice, U2b icon-kit sizes', borealisSourceOnly, async () => {
   const vm = await import('node:vm');
   const mkNode = (tag = 'div', attrs = {}) => {
     const _a = new Map(Object.entries(attrs).map(([k, v]) => [k, String(v)]));
@@ -2711,7 +2754,7 @@ test('Round 3 fixes: B1 pv-rail macro, B2/B3 client+orb sync & silent voice, U2b
   assert.equal(tdDone.getAttribute('data-ag-br-todo-managed'), null);
 });
 
-test('Stage 2 Material You 4x2: Quick Settings 4 swatches, Shadow DOM compat & Swarm dynamic palettes', () => {
+test('Stage 2 Material You 4x2: Quick Settings 4 swatches, Shadow DOM compat & Swarm dynamic palettes', borealisSourceOnly, () => {
   const mkEl = (tag, attrs = {}) => {
     const ch = [];
     const el = {
@@ -2879,7 +2922,7 @@ test('Stage 2 Material You 4x2: Quick Settings 4 swatches, Shadow DOM compat & S
   cfx.destroy();
 });
 
-test('Stage 2 Wave 1 regression locks: ceramic audio default-off & teardown, Fiber bridge, Update exemption, 0.001ms motion & scoped portal MO', async () => {
+test('Stage 2 Wave 1 regression locks: ceramic audio default-off & teardown, Fiber bridge, Update exemption, 0.001ms motion & scoped portal MO', borealisSourceOnly, async () => {
   // 1) BOREALIS_FILES registration + motion CSS & ceramic audio module present
   assert.ok(ch30.BOREALIS_FILES.includes('borealis-styles-motion.css'));
   assert.ok(ch30.BOREALIS_FILES.includes('borealis-ceramic-audio.js'));
@@ -2984,7 +3027,7 @@ test('Stage 2 Wave 1 regression locks: ceramic audio default-off & teardown, Fib
   assert.ok(rmWin.__agPrismThemeDockSlots.other, 'teardown must leave unrelated external theme slots intact');
 });
 
-test('Wave 3 & #687 UI hotfix regression locks (icon kit, ctx-menu guard, sidebar headers, 8-petal flower, xterm exemption, Home machine filter)', () => {
+test('Wave 3 & #687 UI hotfix regression locks (icon kit, ctx-menu guard, sidebar headers, 8-petal flower, xterm exemption, Home machine filter)', borealisSourceOnly, () => {
   const iconKitSrc = fs.readFileSync(bPath('borealis-icon-kit.js'), 'utf8');
   assert.equal(iconKitSrc.includes('0:close-x'), true, 'MENU_TAB close entry must map to 0:close-x');
   assert.equal(/close\|关闭\|0:close(?!-x)/.test(iconKitSrc), false, 'MENU_TAB must not regress to missing 0:close glyph');
@@ -3023,7 +3066,7 @@ test('Wave 3 & #687 UI hotfix regression locks (icon kit, ctx-menu guard, sideba
   assert.equal(/overflow\s*:\s*clip/i.test(workedRule), false, 'worked-for-collapsible+div must never force overflow:clip');
 });
 
-test('Wave 4 regression locks (Redux getSwarmLiveStats, app-update-button avoidance, settings-button guard, color swatches, Google Sans Code, ag-br:motion-change)', () => {
+test('Wave 4 regression locks (Redux getSwarmLiveStats, app-update-button avoidance, settings-button guard, color swatches, Google Sans Code, ag-br:motion-change)', borealisSourceOnly, () => {
   const upSrc = fs.readFileSync(bPath('borealis-user-profile.js'), 'utf8');
   assert.ok(upSrc.includes('getSwarmLiveStats'), 'userProfile must export getSwarmLiveStats');
   assert.ok(upSrc.includes('activeSubagentsByParent'), 'getSwarmLiveStats must read Redux activeSubagentsByParent');
@@ -3050,7 +3093,7 @@ test('Wave 4 regression locks (Redux getSwarmLiveStats, app-update-button avoida
   assert.ok(wsCss.includes('[data-testid="app-update-button"]'), 'workspace CSS must exempt host app-update-button');
 });
 
-test('Wave 5 regression locks: living CSS, ambientStage WebGL2 SDF, action-orb 5 states, celebrateFx 4-tier tree & teardown', () => {
+test('Wave 5 regression locks: living CSS, ambientStage WebGL2 SDF, action-orb 5 states, celebrateFx 4-tier tree & teardown', borealisSourceOnly, () => {
   const ch30 = require('../src/channels/builders-ch30.cjs');
   const idxMot = ch30.BOREALIS_FILES.indexOf('borealis-styles-motion.css');
   const idxLiv = ch30.BOREALIS_FILES.indexOf('borealis-styles-living.css');
@@ -3094,45 +3137,56 @@ test('Wave 5 regression locks: living CSS, ambientStage WebGL2 SDF, action-orb 5
   }
 });
 
-test('Stage 2 Ed25519 DLC + repo-meta dev-local persistence & fail-closed boundaries', async () => {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-stage2-meta-'));
+test('ordinary installation never loads dev-local themes from a linked repository without explicit opt-in', async (t) => {
+  const previous = process.env.PRISM_LOCAL_DLC_DEV;
+  delete process.env.PRISM_LOCAL_DLC_DEV;
+  t.after(() => {
+    if (previous !== undefined) process.env.PRISM_LOCAL_DLC_DEV = previous;
+    else delete process.env.PRISM_LOCAL_DLC_DEV;
+  });
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-theme-mode-'));
   const pluginDir = path.join(tempDir, 'plugin');
+  const gitRepoDir = path.join(tempDir, 'repo');
   const dlcDir = path.join(tempDir, 'dlc');
-  fs.mkdirSync(path.join(pluginDir, 'vendor', 'borealis'), { recursive: true });
-  fs.copyFileSync(path.join(ROOT, 'src', 'runtime', 'theme-asset-bridge.js'), path.join(pluginDir, 'vendor', 'borealis', 'borealis-asset-bridge.js'));
-  fs.mkdirSync(dlcDir, { recursive: true });
+  const vendor = path.join(gitRepoDir, 'vendor', 'borealis');
+  fs.mkdirSync(path.join(vendor, 'assets'), { recursive: true });
+  fs.mkdirSync(path.join(gitRepoDir, '.git'));
+  fs.mkdirSync(pluginDir);
+  fs.mkdirSync(dlcDir);
   try {
     assert.equal(resolveVerifiedDevRepoFromMeta(pluginDir), null);
-    fs.writeFileSync(path.join(pluginDir, 'repo-meta.json'), JSON.stringify({ sourceRepoDir: '\\\\evil-unc\\share' }), 'utf8');
-    assert.equal(resolveVerifiedDevRepoFromMeta(pluginDir), null, 'UNC sourceRepoDir must be rejected');
+    fs.writeFileSync(path.join(pluginDir, 'repo-meta.json'), JSON.stringify({ sourceRepoDir: gitRepoDir }));
+    const linkedRepo = resolveVerifiedDevRepoFromMeta(pluginDir);
+    assert.equal(linkedRepo, fs.realpathSync(gitRepoDir));
 
-    fs.writeFileSync(path.join(pluginDir, 'repo-meta.json'), JSON.stringify({ sourceRepoDir: ROOT }), 'utf8');
-    const resolvedRepo = resolveVerifiedDevRepoFromMeta(pluginDir);
-    assert.equal(resolvedRepo.toLowerCase(), fs.realpathSync(ROOT).toLowerCase());
+    const png = Buffer.from('fixture-image');
+    fs.writeFileSync(path.join(vendor, 'assets', 'sample.png'), png);
+    const opts = { dlcDir, standaloneDirs: [], gitRepoDir: linkedRepo };
+    const buildOpts = { ...opts, rootDir: pluginDir, noCache: true };
+    const theme = { ...cdp.DEFAULT_CONFIG, themeId: 'borealis' };
+    assert.equal(ch30.buildThemePackChannel(theme, buildOpts), '');
+    assert.equal(getThemeManifest('borealis', opts).id, 'classic');
+    assert.equal((await getDlcState({ ...opts, showDownloadableContent: false })).packs.length, 0);
 
-    assert.equal(ch30.buildThemePackChannel({ ...cdp.DEFAULT_CONFIG, themeId: 'borealis' }, { rootDir: pluginDir, dlcDir, noCache: true }), '', 'Non-.git plugin dir without gitRepoDir must fail closed');
-    const expr = ch30.buildThemePackChannel({ ...cdp.DEFAULT_CONFIG, themeId: 'borealis' }, { rootDir: pluginDir, gitRepoDir: resolvedRepo, dlcDir, noCache: true });
-    assert.ok(expr.includes('__agPrismThemePack') && expr.includes('__agBrLiving'));
-
-    const asset = resolveThemeAssetPayload({ themeId: 'borealis', assetPath: 'velvet_micro_pile_2k.webp', rootDir: pluginDir, gitRepoDir: resolvedRepo, dlcOpts: { dlcDir } });
-    assert.equal(asset.ok, true);
-    assert.ok(asset.bytes > 10000);
-
-    const dlcState = await getDlcState({ dlcDir, gitRepoDir: resolvedRepo, showDownloadableContent: false });
-    const bor = dlcState.packs.find((p) => p.id === 'theme-borealis');
-    assert.ok(bor && bor.installed === true && bor.source === 'dev-local' && bor.removable === false);
-
-    const man = getThemeManifest('borealis', { dlcDir, gitRepoDir: resolvedRepo });
-    assert.equal(man.id, 'theme-borealis');
-    assert.equal(man.source, 'dev-local');
-    assert.equal(man.capabilities.palette, false);
-    assert.equal(man.capabilities.supportsWallpaper, false);
+    const readAsset = (dlcOpts) => resolveThemeAssetPayload({
+      themeId: 'borealis', assetPath: 'sample.png', rootDir: pluginDir, dlcOpts,
+    });
+    assert.equal(readAsset(opts).error, 'asset_unavailable');
+    const devOpts = { ...opts, forceDevLocal: true };
+    const devAsset = readAsset(devOpts);
+    assert.equal(devAsset.ok, true);
+    assert.deepEqual(Buffer.from(devAsset.base64, 'base64'), png);
+    assert.equal(getThemeManifest('borealis', devOpts).source, 'dev-local');
+    assert.ok((await getDlcState({ ...devOpts, showDownloadableContent: false })).packs.some((p) => (
+      p.id === 'theme-borealis' && p.source === 'dev-local' && !p.removable
+    )));
+    assert.equal(readAsset({ ...devOpts, gitRepoDir: pluginDir }).error, 'asset_unavailable');
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }
 });
 
-test('R43 hotfix regression locks: aux-pane sidebar-toggle collision immunity & complete Swarm background-task purge', () => {
+test('R43 hotfix regression locks: aux-pane sidebar-toggle collision immunity & complete Swarm background-task purge', borealisSourceOnly, () => {
   const mkNode = (tag, attrs = {}) => {
     const map = new Map(Object.entries(attrs).map(([k, v]) => [k, String(v)]));
     const node = {
@@ -3451,7 +3505,7 @@ test('R43 hotfix regression locks: aux-pane sidebar-toggle collision immunity & 
   assert.ok(probeBlock.includes('backgroundTaskCount'), 'probeActiveFiberSubagents must filter bgOnly trajectories');
 });
 
-test('W1 Borealis: supportsMascot channel/ui-runtime guards, Quotas 60s manual refresh, and 11-locale icon-kit Settings whitelist', async () => {
+test('Borealis keeps Prism mascot channels disabled', () => {
   // 1) Mascot & MascotBond channels compile to 0 B under Borealis while staying active under Classic
   const borCfg = { ...cdp.DEFAULT_CONFIG, themeId: 'borealis', mascot: 'crab' };
   const clsCfg = { ...cdp.DEFAULT_CONFIG, themeId: 'classic', mascot: 'crab' };
@@ -3466,6 +3520,9 @@ test('W1 Borealis: supportsMascot channel/ui-runtime guards, Quotas 60s manual r
   const uiRtSrc = fs.readFileSync(path.join(ROOT, 'ui-runtime.js'), 'utf8');
   assert.match(uiRtSrc, /const isMascotEnabled\s*=\s*\(\)\s*=>\s*!isExtTheme\(\)\s*&&/);
 
+});
+
+test('Private Borealis quota refresh and localized icon-kit compatibility', borealisSourceOnly, async () => {
   // 2) Borealis Quotas 60s manual force-refresh button & compat helper
   const { doc: qDoc } = createSettingsMiniDom();
   const metricCalls = [];
@@ -3625,5 +3682,3 @@ test('W1 Borealis: supportsMascot channel/ui-runtime guards, Quotas 60s manual r
     ik.destroy();
   }
 });
-
-

@@ -57,6 +57,9 @@ const WGC_TRUSTED_EXE_SHA256 = Object.freeze([
   // WGC_TRUSTED_EXE_SHA256_APPEND_MARKER
 ]);
 
+// Both shipped v1 Borealis cover revisions use this same activation manifest.
+const LEGACY_THEME_MANIFEST_METADATA_SHA256 = 'ee606e80b4def487821dd8111739c6fa5789797d13d22bc781f29072f7f6ac55';
+
 const DLC_OFFICIAL_ED25519_PUBKEYS = Object.freeze(['x2uDORYuzN7hb7bS//VtS+WtpKSlcTgEPGPeaOZAojE=']);
 const OFFICIAL_THEME_PACKS = Object.freeze({
   'theme-borealis': Object.freeze({ themeId: 'borealis', parentModule: 'appearance' }),
@@ -65,6 +68,21 @@ const OFFICIAL_THEME_PACKS = Object.freeze({
 /**
  * 构造 DLC 清单完整性规范化签名原文（L0 纯函数，零副作用）。
  */
+function canonicalJson(value, depth = 0) {
+  if (depth > 16) throw new Error('DLC manifest exceeds metadata depth budget');
+  if (Array.isArray(value)) return '[' + value.map((item) => canonicalJson(item, depth + 1)).join(',') + ']';
+  if (value && typeof value === 'object') {
+    const keys = Object.keys(value).filter((key) => value[key] !== undefined).sort();
+    return '{' + keys.map((key) => JSON.stringify(key) + ':' + canonicalJson(value[key], depth + 1)).join(',') + '}';
+  }
+  return JSON.stringify(value);
+}
+
+function buildDlcThemeMetadataPayload(manifest) {
+  const { integrity, ...metadata } = manifest;
+  return canonicalJson(metadata);
+}
+
 function buildDlcIntegritySignPayload(manifest) {
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) return '';
   const id = typeof manifest.id === 'string' ? manifest.id.trim() : '';
@@ -76,6 +94,13 @@ function buildDlcIntegritySignPayload(manifest) {
   if (proto !== Object.prototype && proto !== null) return '';
   const keys = Object.keys(files);
   if (keys.length === 0) return '';
+  const sigVersion = manifest.integrity?.sigVersion;
+  if (sigVersion === 2) {
+    if (manifest.kind !== 'theme' || manifest.integrity.sigAlg !== 'ed25519') return '';
+    const { signature, ...integrity } = manifest.integrity;
+    return 'obsidian-prism-dlc-v2\n' + canonicalJson({ ...manifest, integrity });
+  }
+  if (sigVersion !== undefined) return '';
   keys.sort();
   const lines = [];
   for (const rel of keys) {
@@ -93,6 +118,8 @@ module.exports = {
   WGC_BRIDGE_REL,
   WGC_TRUSTED_EXE_SHA256,
   DLC_OFFICIAL_ED25519_PUBKEYS,
+  LEGACY_THEME_MANIFEST_METADATA_SHA256,
+  buildDlcThemeMetadataPayload,
   OFFICIAL_THEME_PACKS,
   isTrustedFileDigest,
   buildDlcIntegritySignPayload,

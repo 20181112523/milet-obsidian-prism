@@ -6114,6 +6114,11 @@ test('Dock Gallery Brief: two-tier .dock-dlc-node + v1.1.0, breathing cover card
     sandbox.__agPrismThemeGallery.renderThemeGallery(ctx, thHost, { dlcState: thSt.dlcState, uiState, onRerender: renderThemes });
   };
   renderThemes();
+  const globalSwitches = thHost.querySelectorAll('[data-testid="pd-theme-auto-update-switch"]');
+  assert.equal(globalSwitches.length, 1);
+  globalSwitches[0].click();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(patches.at(-1), { themeAutoUpdate: false });
   const classicCov = thHost.querySelector('[data-testid="pd-theme-cover-classic"]');
   const borealisCov = thHost.querySelector('[data-testid="pd-theme-cover-borealis"]');
   assert.ok(classicCov && classicCov.querySelector('svg'), 'Gallery list must mount real <svg> inside Classic cover (never stringified by createEl)');
@@ -6127,6 +6132,7 @@ test('Dock Gallery Brief: two-tier .dock-dlc-node + v1.1.0, breathing cover card
   thHost.querySelector('[data-testid="pd-theme-card-classic"]').click();
   assert.equal(thSt.config.themeId, 'borealis', 'Opening unactive Classic detail must keep Borealis active');
   assert.ok(thHost.querySelector('[data-testid="pd-theme-detail-classic"]'), 'Classic detail page must mount');
+  assert.equal(thHost.querySelector('[data-testid="pd-theme-auto-update-switch"]'), null);
   assert.ok(thHost.querySelector('[data-testid="pd-theme-detail-enable"]'), 'Unactive detail page must display Enable Theme button');
   assert.ok(thHost.querySelector('[data-testid="prism-dock-ctrl-palette"]'), 'Classic detail must host moved palette control');
 
@@ -6160,15 +6166,6 @@ test('Dock Gallery Brief: two-tier .dock-dlc-node + v1.1.0, breathing cover card
   const swissCss = fs.readFileSync(path.join(ROOT, 'vendor', 'prism-dock', 'dock-swiss.css'), 'utf8');
   assert.ok(swissCss.includes('[data-dock-section="modules-suite"]'), 'dock-swiss.css must include modules-suite in transparent structural wrapper selector');
   assert.ok(sandbox.__agPrismThemeCovers.GAL_CSS.includes('.pd-classic-detail .dock-group{margin:0!important}'), 'Classic detail CSS must zero inner .dock-group margin to avoid double 16px inset');
-  const borealisCompatPath = path.join(process.env.PRISM_BOREALIS_SRC_DIR || path.resolve(ROOT, '../../prism-borealis-console/prism-dlc'), 'borealis-prism-compat.js');
-  const compatSrc = fs.existsSync(borealisCompatPath)
-    ? fs.readFileSync(borealisCompatPath, 'utf8')
-    : (require('../src/channels/theme-pack-reader.cjs').readVerifiedThemePackFiles('borealis', { repoRoot: ROOT })?.files?.get('borealis-prism-compat.js')?.toString('utf8') || '');
-  assert.ok(compatSrc.length > 0, 'Borealis compat source must be readable from prism-borealis-console or verified DLC');
-  assert.ok(compatSrc.includes('$Dmod-dlc-tree{$dmargin-left:0$!;padding-left:0$!}'), 'Borealis Dock compat must zero .dock-mod-dlc-tree left indent after removing border-left');
-  assert.ok(!compatSrc.includes('$Dbridge-fallback,$Dtab-ai $Dsubblock,$8>$Pfold-body)'), 'Borealis :is() card rule must not include (0,3,0) $8>$Pfold-body selector that overrides transparent wrapper sections');
-  assert.ok(compatSrc.includes('$Ddlc-node .micro-badge'), 'Borealis Dock compat must style nested .dock-dlc-node .micro-badge distinctly from ^wl well');
-
   const dock = sandbox.__agPrismDock;
   try {
     const searchItems = sandbox.__agPrismDockModules.themes.getSearchItems({ doc, win: sandbox, state: thSt, bridges });
@@ -6178,4 +6175,17 @@ test('Dock Gallery Brief: two-tier .dock-dlc-node + v1.1.0, breathing cover card
   } finally {
     dock.destroy();
   }
+});
+
+const borealisCompatPath = path.join(process.env.PRISM_BOREALIS_SRC_DIR || path.resolve(ROOT, '../../prism-borealis-console/prism-dlc'), 'borealis-prism-compat.js');
+const hasBorealisCompat = fs.existsSync(borealisCompatPath);
+if (process.env.PRISM_BOREALIS_SRC_DIR) assert.ok(hasBorealisCompat, 'Explicit Borealis compatibility source is missing');
+
+test('Borealis Dock compatibility retains transparent wrappers and distinct nested DLC badges', {
+  skip: hasBorealisCompat ? false : 'external Borealis sources not present',
+}, () => {
+  const compatSrc = fs.readFileSync(borealisCompatPath, 'utf8');
+  assert.ok(compatSrc.includes('$Dmod-dlc-tree{$dmargin-left:0$!;padding-left:0$!}'), 'Borealis Dock compat must zero .dock-mod-dlc-tree left indent after removing border-left');
+  assert.ok(!compatSrc.includes('$Dbridge-fallback,$Dtab-ai $Dsubblock,$8>$Pfold-body)'), 'Borealis :is() card rule must not include (0,3,0) $8>$Pfold-body selector that overrides transparent wrapper sections');
+  assert.ok(compatSrc.includes('$Ddlc-node .micro-badge'), 'Borealis Dock compat must style nested .dock-dlc-node .micro-badge distinctly from ^wl well');
 });

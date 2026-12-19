@@ -5,7 +5,7 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { createLlmProfilesService, validateOutboundProfileUrl } from '../../src/daemon/llm-profiles-service.mjs';
 import { cleanProfileInput, maskApiKey, requestModelsViaProxy, resolveConfiguredProxy, resolveConfiguredProxyMode } from '../../src/daemon/llm-profiles-ops.mjs';
-import { isClashFakeIp, isExplicitLoopbackHost, isLanModelEndpoint, isPrivateOrReservedIp } from '../../src/security/net-guard.mjs';
+import { isClashFakeIp, isExplicitLoopbackHost, isLanModelEndpoint, isPrivateOrReservedIp, isRemoteInsecureHttpWithCredentials, REMOTE_HTTP_CREDENTIALS_ERROR } from '../../src/security/net-guard.mjs';
 import {
   adaptBody, buildChatReq, buildNoThinkingParams, clampMs, extractAssistantResult, fmtFail, inferProto, isMaskedKey,
   isReasoningModel, mkErr, normUrl, pinnedDirectReq, readBoundedText, recordRejectedParams, redactAll,
@@ -17,7 +17,6 @@ const MAX_BYTES = 256 * 1024;
 const NON_CHAT_RE = /(?:^|[-_/:.])(?:embedding|embeddings|rerank|moderation|whisper|tts|transcribe|imagen|dall-e|veo|sora|lyria|aqa|native-audio|computer-use|deep-research|robotics|customtools|live-translate|nano-banana)(?:$|[-_/:.\d])|-image(?:-|$)|-live(?:-|$)|-realtime(?:-|$)|^antigravity-preview(?:-|$)|^gemini-decision(?:-|$)|^genie-(?:\d|$)|^(?:babbage|davinci)-002$/i;
 const FAST_RE = /(?:^|[-_/:.])(?:flash|mini|nano|haiku|deepseek-chat|turbo|lite)(?:$|[-_/:.\d])/i;
 const NET_RE = /fetch\s+failed|ECONNREFUSED|ENOTFOUND|ECONNRESET|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|EPIPE|ERR_NETWORK|proxy_error|network_unreachable|network|DNS|socket\s+hang\s+up|unreachable/i;
-const CRED_HDRS = new Set(['authorization', 'x-api-key', 'x-goog-api-key']);
 const hostOfUrl = (raw) => new URL(raw).hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
 const uniqKeys = (...parts) => [...new Set(parts.flat().map((key) => String(key || '').trim()).filter(Boolean))];
 
@@ -52,15 +51,9 @@ export function classifySuggesterError({ status = 0, error = null, aborted = fal
   return (rsn === 'network_error' || NET_RE.test(`${code} ${msg}`)) ? 'network_error' : 'provider_error';
 }
 
-function checkRemoteInsecureHttp(rawUrl, apiKey = '', headers = null, allowInsecureHttp = false) {
-  if (allowInsecureHttp === true) return null;
-  try {
-    const url = new URL(normUrl(rawUrl)), host = hostOfUrl(url.href);
-    if (url.protocol !== 'http:' || !host || isExplicitLoopbackHost(host)) return null;
-    const rows = !headers ? [] : typeof headers.entries === 'function' ? [...headers.entries()] : Array.isArray(headers) ? headers : Object.entries(headers);
-    if (!String(apiKey || '').trim() && !rows.some(([k, v]) => CRED_HDRS.has(String(k || '').toLowerCase()) && String(v || '').trim())) return null;
-    return { ok: false, blocked: true, errorCode: 'insecure_http_blocked', code: 'insecure_http_blocked', reason: 'insecure_http_blocked', error: 'Refused to send credentials over remote non-loopback HTTP', latencyMs: 0 };
-  } catch { return null; }
+function checkRemoteInsecureHttp(rawUrl, apiKey, headers, allowInsecureHttp = false) {
+  if (!isRemoteInsecureHttpWithCredentials(normUrl(rawUrl), apiKey, headers, allowInsecureHttp === true)) return null;
+  return { ok: false, blocked: true, errorCode: 'insecure_http_blocked', code: 'insecure_http_blocked', reason: 'insecure_http_blocked', error: REMOTE_HTTP_CREDENTIALS_ERROR, latencyMs: 0 };
 }
 
 function sanitizePublicProfile(profile, san, cfg, binding) {

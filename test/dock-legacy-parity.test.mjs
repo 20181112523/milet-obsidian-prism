@@ -166,7 +166,7 @@ test('1. Permanent schema parity gate: 100% of non-meta/non-alias schema.cjs key
   const ALIAS_KEYS = new Set(['lang', 'homeMode', 'ripple', 'composer', 'promptStyle', 'sidebar']);
   const SHELL_META_KEYS = new Set(['configVersion', 'prismDockPinned', 'hiddenDockTabs', 'showDownloadableContent', 'codexFlow', 'sideStage', 'sideStageMiniPod', 'nativeSkin']);
 
-  const dockTabFiles = fs.readdirSync(DOCK_DIR).filter((f) => /^dock-tab-.*\.js$/.test(f));
+  const dockTabFiles = fs.readdirSync(DOCK_DIR).filter((f) => /^(?:dock-tab-|dock-theme-).*\.js$/.test(f));
   const renderBodies = dockTabFiles.map((f) => {
     const src = fs.readFileSync(path.join(DOCK_DIR, f), 'utf8');
     const cut = [src.indexOf('function getSearchItems'), src.indexOf('function getWorkspaceSearchItems'), src.indexOf('const SIDS='), src.indexOf('const ASRCH=')]

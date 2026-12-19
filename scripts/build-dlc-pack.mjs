@@ -275,10 +275,11 @@ export function maybeSignDlcManifest(manifest, privateKeyInput = '') {
   if (keyObj.type !== 'private' || keyObj.asymmetricKeyType !== 'ed25519') {
     throw new Error('invalid_dlc_ed25519_private_key');
   }
+  manifest.integrity.sigAlg = 'ed25519';
+  if (manifest.kind === 'theme') manifest.integrity.sigVersion = 2;
   const payload = buildDlcIntegritySignPayload(manifest);
   if (!payload) throw new Error('invalid_dlc_sign_payload');
   const sig = crypto.sign(null, Buffer.from(payload, 'utf8'), keyObj);
-  manifest.integrity.sigAlg = 'ed25519';
   manifest.integrity.signature = sig.toString('base64');
   return manifest;
 }

@@ -42,8 +42,7 @@ export async function checkAndAutoUpdateThemes({
   if (!dlcService || typeof dlcService.getDlcState !== 'function') {
     return { ok: false, skipped: true, updated: [], available: [] };
   }
-  const cfg = readConfig() || {};
-  const autoEnabled = cfg.themeAutoUpdate !== false;
+  const canAutoApply = () => readConfig()?.themeAutoUpdate !== false;
   let state;
   try {
     state = await dlcService.getDlcState({ ...dlcOpts, showDownloadableContent: true });
@@ -69,7 +68,7 @@ export async function checkAndAutoUpdateThemes({
       continue;
     }
     recordPendingThemeUpdate(pack.id, remoteVer, baseDir);
-    if (!autoEnabled) {
+    if (!canAutoApply()) {
       available.push({ id: pack.id, from: instVer, to: remoteVer });
       continue;
     }
@@ -83,6 +82,7 @@ export async function checkAndAutoUpdateThemes({
         packMeta: pack,
         expectedPackId: pack.id,
         expectedKind: 'theme',
+        canAutoApply,
       });
       if (res?.ok) {
         clearPendingThemeUpdate(pack.id, baseDir);
@@ -93,6 +93,7 @@ export async function checkAndAutoUpdateThemes({
         }
       } else {
         available.push({ id: pack.id, from: instVer, to: remoteVer, error: res?.error || res?.code || '' });
+        if (res?.error === 'theme_auto_update_disabled') continue;
         log(`theme-auto-update skipped ${pack.id}: ${res?.error || res?.code || 'install_failed'}`);
       }
     } catch (err) {
@@ -100,5 +101,5 @@ export async function checkAndAutoUpdateThemes({
       log(`theme-auto-update error ${pack.id}: ${String(err?.message || err)}`);
     }
   }
-  return { ok: true, autoEnabled, updated, available };
+  return { ok: true, autoEnabled: canAutoApply(), updated, available };
 }

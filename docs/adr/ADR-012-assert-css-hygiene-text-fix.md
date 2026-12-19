@@ -4,7 +4,7 @@
 - **守护铁律**: [`.github/ARCHITECTURE.md`](../../.github/ARCHITECTURE.md) 铁律 ⑥ · **门禁**: [`architecture-fitness.test.mjs`](../../test/gates/architecture-fitness.test.mjs)
 
 ## 背景 / Context
-[`architecture-fitness.test.mjs`](../../test/gates/architecture-fitness.test.mjs) 中的 `Law 6a` 原先以文件路径字符串 `assertCssHygiene(cssPath)` 调用 [`assertCssHygiene(cssText, label)`](../../test/helpers/architecture-helpers.mjs)，导致辅助函数实际只校验了路径文本而非 `style.css` 源码正文。
+[`architecture-fitness.test.mjs`](../../test/gates/architecture-fitness.test.mjs) 中的 `Law 6a` 原先以文件路径字符串 `assertCssHygiene(cssPath)` 调用 [`assertCssHygiene(cssText, label)`](../../test/helpers/mini-dom.mjs)，导致辅助函数实际只校验了路径文本而非 `style.css` 源码正文。
 
 ## 决策 / Decision
 1. 按 [PR #472](https://github.com/RMvdesi/obsidian-prism/pull/472) 与人类维护者授权，将 `Law 6a` 改为先读取 `const cssText = fs.readFileSync(cssPath, 'utf8');`，再传入 `assertCssHygiene(cssText, 'style.css')`。

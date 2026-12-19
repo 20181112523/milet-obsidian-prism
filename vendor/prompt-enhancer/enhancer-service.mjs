@@ -6,7 +6,7 @@ import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { createLlmProfilesService, validateOutboundProfileUrl } from '../../src/daemon/llm-profiles-service.mjs';
 import { cleanProfileInput, parseModels, requestModelsViaProxy, resolveConfiguredProxy, resolveConfiguredProxyMode } from '../../src/daemon/llm-profiles-ops.mjs';
-import { assertNoSymlink, atomicWriteFileExclusiveSync, BLOCKED_AI_PORTS, isBlockedSsrfHost, isClashFakeIp, isExplicitLoopbackHost, isLanModelEndpoint, isPrivateOrReservedIp, verifyOutboundUrlSafety } from '../../src/security/net-guard.mjs';
+import { assertNoSymlink, atomicWriteFileExclusiveSync, BLOCKED_AI_PORTS, isBlockedSsrfHost, isClashFakeIp, isExplicitLoopbackHost, isLanModelEndpoint, isPrivateOrReservedIp, isRemoteInsecureHttpWithCredentials, REMOTE_HTTP_CREDENTIALS_ERROR, verifyOutboundUrlSafety } from '../../src/security/net-guard.mjs';
 import { createProxyFetch } from '../../sidecars/daemon/proxy-fetch.mjs';
 import {
   PROMPT_ENHANCER_ACTIONS,
@@ -50,7 +50,6 @@ import {
 import {
   buildStreamChatReq,
   classifyStreamError,
-  isRemoteInsecureHttpWithCredentials,
   streamEnhancementRequest,
 } from './enhancer-stream.mjs';
 
@@ -184,6 +183,9 @@ export class PromptEnhancerService {
       const u = new URL(normUrl(targetUrl));
       host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
       if (BLOCKED_AI_PORTS.has(u.port ? Number(u.port) : u.protocol === 'https:' ? 443 : 80) || isBlockedSsrfHost(host)) throw new Error('Blocked endpoint (SSRF protection)');
+      if (isRemoteInsecureHttpWithCredentials(u, profile?.apiKey, opts.headers, allowHttp)) {
+        return blk('insecure_http_blocked', REMOTE_HTTP_CREDENTIALS_ERROR, { reason: 'insecure_http_blocked' });
+      }
       await validateOutboundProfileUrl(u.toString(), { skipDnsLookup: true, allowInsecureHttp: allowHttp });
       await verifyOutboundUrlSafety(u.toString(), { skipDnsLookup: true, allowPrivateIp: isLanModelEndpoint(u, allowHttp) });
       cleanUrl = u.toString();
@@ -254,7 +256,7 @@ export class PromptEnhancerService {
     const t0 = performance.now();
     let prep = null;
     try {
-      prep = await this._prepareOutboundTarget(targetUrl, profile, { ...opts, timeoutMs, signal: ctl.signal });
+      prep = await this._prepareOutboundTarget(targetUrl, profile, { ...opts, headers: init?.headers, timeoutMs, signal: ctl.signal });
       if (!prep.ok) return prep;
       const { cleanUrl, proxy, opaque, ip, fam, pOpts, secrets, allowHttp, maxBytes, customFetch, customReq } = prep;
       const reqInit = { ...init, redirect: 'error', signal: ctl.signal };
@@ -483,25 +485,8 @@ export class PromptEnhancerService {
           maxTokens,
           extraBody: payload?.extraBody || null,
         });
-        let parsedStreamUrl = null;
-        try { parsedStreamUrl = new URL(normUrl(streamReq.url)); } catch {}
-        if (parsedStreamUrl) {
-          const sHost = parsedStreamUrl.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
-          const sPort = parsedStreamUrl.port ? Number(parsedStreamUrl.port) : parsedStreamUrl.protocol === 'https:' ? 443 : 80;
-          if (!BLOCKED_AI_PORTS.has(sPort) && !isBlockedSsrfHost(sHost) && isRemoteInsecureHttpWithCredentials(parsedStreamUrl, r.profile?.apiKey, streamReq.headers, Boolean(r.profile?.allowInsecureHttp))) {
-            return {
-              ok: false,
-              blocked: true,
-              errorCode: 'insecure_http_blocked',
-              code: 'insecure_http_blocked',
-              reason: 'insecure_http_blocked',
-              error: 'Refused to send credentials over remote non-loopback HTTP',
-              requestId: reqId,
-              latencyMs: 0,
-            };
-          }
-        }
         const prep = await this._prepareOutboundTarget(streamReq.url, r.profile, {
+          headers: streamReq.headers,
           secrets: r.secrets,
           signal: ctl.signal,
           timeoutMs: r.profile.timeoutMs,

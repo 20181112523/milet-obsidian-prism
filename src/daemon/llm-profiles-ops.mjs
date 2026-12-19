@@ -37,15 +37,6 @@ export function cleanProfileInput(value) {
   return String(value ?? '').replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
 }
 
-export function isNonLoopbackHttpUrl(rawUrl) {
-  try {
-    const u = new URL(String(rawUrl || ''));
-    return u.protocol === 'http:' && !isExplicitLoopbackHost(u.hostname);
-  } catch {
-    return false;
-  }
-}
-
 /** 掩码展示 API Key（绝不返回明文）：短密钥返回 ****，长密钥仅保留前后 3 字符。 */
 export function maskApiKey(rawKey) {
   const s = String(rawKey || '').trim();
@@ -103,7 +94,7 @@ export function profileFailure(result, opts = {}) {
   const baseHuman = formatDockHumanError(humanCode, { status: result.status }, opts.locale);
   const detail = typeof result.error === 'string' ? result.error.trim() : '';
   const attachDetail = Boolean(
-    detail && (code.startsWith('http_') || code === 'invalid_response' || result.reason === 'http_requires_opt_in' || /fake-ip-filter/i.test(detail))
+    detail && (code.startsWith('http_') || code === 'invalid_response' || code === 'insecure_http_blocked' || result.reason === 'http_requires_opt_in' || /fake-ip-filter/i.test(detail))
   );
   const humanError = attachDetail
     ? { ...baseHuman, why: `${baseHuman.why} (${detail})`, message: `${baseHuman.what} ${baseHuman.why} (${detail}) ${baseHuman.action}` }

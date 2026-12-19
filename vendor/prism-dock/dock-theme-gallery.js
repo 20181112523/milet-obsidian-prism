@@ -493,12 +493,9 @@
       }
     };
 
-    const renderAutoUpdateCard = (pack, isStandalone) => {
+    const renderAutoUpdateSetting = () => {
       const K = ctx?.uiKit || G.__agPrismDockUiKit;
       const autoOn = cfg.themeAutoUpdate !== false;
-      const hasUpd = Boolean(pack?.updateAvailable && pack?.latestVersion);
-      const updVer = S(pack?.latestVersion || '').replace(/^v/i, '');
-      const busy = Boolean(pack && uiState.busyMap[pack.id]);
       const card = el('section', { class: 'pd-theme-update-card', 'data-testid': 'pd-theme-auto-update-card' });
 
       if (Fn(K?.toggleRow)) {
@@ -528,23 +525,28 @@
           sw
         ));
       }
-      if (hasUpd && pack && showDownload) {
-        card.appendChild(el('div', { class: 'pd-theme-update-banner', 'data-testid': 'pd-theme-update-banner' },
-          el('span', { class: 'ctrl-desc', text: lt(ctx, 'updateAvailHint', { ver: updVer }) }),
-          el('button', {
-            type: 'button',
-            class: 'btn-primary',
-            text: lt(ctx, 'updateNowBtn', { ver: updVer }),
-            ...(busy ? { disabled: true } : null),
-            'data-testid': 'pd-theme-update-now',
-            onClick: () => void startInstall(pack, 'repair'),
-          })
+      return card;
+    };
+
+    const renderPackUpdate = (body, pack, isStandalone) => {
+      if (isStandalone) {
+        body.appendChild(el('p', { class: 'ctrl-desc', text: lt(ctx, 'standaloneHint'), 'data-testid': 'pd-theme-standalone-hint' }));
+      } else if (showDownload && pack.updateAvailable && pack.latestVersion) {
+        const ver = S(pack.latestVersion).replace(/^v/i, '');
+        body.appendChild(el('div', { class: 'pd-theme-update-card' },
+          el('div', { class: 'pd-theme-update-banner', 'data-testid': 'pd-theme-update-banner' },
+            el('span', { class: 'ctrl-desc', text: lt(ctx, 'updateAvailHint', { ver }) }),
+            el('button', {
+              type: 'button',
+              class: 'btn-primary',
+              text: lt(ctx, 'updateNowBtn', { ver }),
+              ...(uiState.busyMap[pack.id] ? { disabled: true } : null),
+              'data-testid': 'pd-theme-update-now',
+              onClick: () => void startInstall(pack, 'repair'),
+            })
+          )
         ));
       }
-      if (isStandalone) {
-        card.appendChild(el('p', { class: 'ctrl-desc', text: lt(ctx, 'standaloneHint'), 'data-testid': 'pd-theme-standalone-hint' }));
-      }
-      return card;
     };
 
     const renderDetailView = (wrap, tid) => {
@@ -663,7 +665,7 @@
         }
         if (pack) {
           for (const n of buildPackExtras(pack, true, busy)) body.appendChild(n);
-          body.appendChild(renderAutoUpdateCard(pack, isStandalone));
+          renderPackUpdate(body, pack, isStandalone);
           const rmCard = Fn(covers?.renderThemeReadmeCard) ? covers.renderThemeReadmeCard(el, ctx, { themeId: tid, pack }) : null;
           if (rmCard) body.appendChild(rmCard);
         }
@@ -681,7 +683,10 @@
       const cls = `pd-theme-gallery${tr === 'push' ? ' is-push' : tr === 'pop' ? ' is-pop' : ''}`;
       const wrap = el('div', { class: cls, 'data-testid': 'dock-theme-gallery', 'data-theme-view': uiState.detailThemeId ? 'detail' : 'list' });
       if (uiState.detailThemeId) renderDetailView(wrap, uiState.detailThemeId);
-      else renderListView(wrap);
+      else {
+        renderListView(wrap);
+        wrap.appendChild(renderAutoUpdateSetting());
+      }
       container.appendChild(wrap);
     };
 
