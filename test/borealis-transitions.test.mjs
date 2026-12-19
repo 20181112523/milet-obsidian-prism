@@ -886,3 +886,219 @@ test('Motion tier subtle aligns to standard across home-popovers and workspace-f
   assert.ok(observed.includes(turns[1]));
   mh.destroy();
 });
+
+test('R3 locks: theme-toggle Borealis VT freeze/resume/aRv ownership, pop-style tooltip reclaim, QS CSS on-demand, cvEscaped reset & sLc cache', async () => {
+  const { createRequire } = await import('node:module');
+  const require = createRequire(import.meta.url);
+  const { createThemeToggleController } = require('../src/runtime/theme-toggle.js');
+
+  // 1) theme-toggle Borealis VT sets html[data-ag-br-vt-freeze], enables #ag-br-vt-freeze-style, sends deferHeavy, emits vt-resume
+  const mkSt = (id = '') => ({ id, textContent: '', disabled: false, parentNode: null, remove() { this.parentNode = null; stMap.delete(this.id); } });
+  const stMap = new Map();
+  const hAttrs = new Map([['data-ag-theme-id', 'borealis']]);
+  const clsSet = new Set(['theme-dark']);
+  const head = { appendChild(el) { el.parentNode = head; if (el.id) stMap.set(el.id, el); return el; } };
+  const hProps = new Map();
+  let animCalls = 0;
+  const h = {
+    classList: { contains: (c) => clsSet.has(c), add: (...a) => a.forEach((c) => clsSet.add(c)), remove: (...a) => a.forEach((c) => clsSet.delete(c)) },
+    setAttribute: (k, v) => hAttrs.set(k, String(v)),
+    getAttribute: (k) => hAttrs.get(k) ?? null,
+    removeAttribute: (k) => hAttrs.delete(k),
+    style: { setProperty: (k, v) => hProps.set(k, String(v)), getPropertyValue: (k) => hProps.get(k) || '', removeProperty: (k) => hProps.delete(k) },
+    animate: () => { animCalls++; return {}; },
+  };
+  let resolveVt;
+  const dispatched = [];
+  const doc = {
+    documentElement: h,
+    head,
+    body: { classList: { contains: () => false, add() {}, remove() {} }, style: { setProperty() {}, getPropertyValue: () => '', removeProperty() {} } },
+    createElement: (t) => mkSt(t === 'style' ? '' : t),
+    getElementById: (id) => stMap.get(id) || null,
+    querySelector: () => null,
+    startViewTransition: (cb) => { cb(); return { ready: Promise.resolve(), finished: new Promise((r) => { resolveVt = r; }) }; },
+    dispatchEvent: (ev) => dispatched.push(['doc', ev.type, ev.detail]),
+  };
+  const win = {
+    innerWidth: 1280, innerHeight: 800,
+    CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
+    dispatchEvent: (ev) => dispatched.push(['win', ev.type, ev.detail]),
+  };
+  const cfg = { themeOverride: 'dark', language: 'en', performanceMode: 'quality' };
+  const ctl = createThemeToggleController({
+    W: win, D: doc, gC: () => cfg, sO: (v) => { cfg.themeOverride = v; }, gL: () => 'en',
+    isD: () => false, mR: () => false, aR: () => {}, eO: (v) => { cfg.themeOverride = v; },
+    oT: () => {}, gM: (fn) => fn(), sA: (e, k, v) => e.setAttribute(k, v),
+  });
+  win.__agPrismToggleTheme('light');
+  assert.equal(hAttrs.get('data-ag-br-vt-freeze'), '1');
+  assert.equal(stMap.get('ag-br-vt-freeze-style')?.disabled, false);
+  assert.ok(dispatched.some((x) => x[1] === 'ag-br:vt-pause'), 'Borealis VT must emit ag-br:vt-pause');
+  assert.ok(hProps.has('--vt-x') && hProps.has('--vt-y') && hProps.has('--vt-r'), 'Borealis VT must set --vt-x/--vt-y/--vt-r');
+  const swEv = dispatched.find((x) => x[1] === 'ag-prism-theme-switch');
+  assert.equal(swEv?.[2]?.deferHeavy, true);
+  await Promise.resolve();
+  assert.equal(animCalls, 0, 'Borealis VT must not layer h.animate over CSS ag-br-vt-reveal');
+  resolveVt();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(hAttrs.has('data-ag-br-vt-freeze'), false);
+  assert.equal(stMap.get('ag-br-vt-freeze-style')?.disabled, true);
+  assert.ok(dispatched.some((x) => x[1] === 'ag-br:vt-resume'));
+
+  // 1b) If outer aRv already holds data-ag-br-vt-freeze="1", theme-toggle must NOT release it prematurely
+  dispatched.length = 0;
+  hAttrs.set('data-ag-br-vt-freeze', '1');
+  stMap.get('ag-br-vt-freeze-style').disabled = false;
+  win.__agPrismToggleTheme('dark');
+  resolveVt();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(hAttrs.get('data-ag-br-vt-freeze'), '1', 'must not clear outer aRv vt-freeze');
+  assert.equal(dispatched.some((x) => x[1] === 'ag-br:vt-resume'), false);
+  ctl.dispose();
+
+  // 2) bus-router excludes .animate-overview-panel from POP_LIVE_SEL & schedules tooltip reclaim even during keepUntil.pop
+  const routerDoc = new Map();
+  const rListeners = new Map();
+  const rTimers = [];
+  let rTid = 1;
+  let tooltipVisible = true;
+  const popEl = { id: 'ag-prism-borealis-pop-style', textContent: '', disabled: false, remove() { routerDoc.delete(this.id); } };
+  routerDoc.set(popEl.id, popEl);
+  const rDocObj = {
+    documentElement: { getAttribute: () => null, setAttribute() {}, removeAttribute() {} },
+    head: { appendChild(e) { routerDoc.set(e.id, e); return e; } },
+    getElementById: (id) => routerDoc.get(id) || null,
+    querySelector: (s) => (s === '[role="tooltip"],.compact-tooltip' || s.includes('[role="tooltip"]')) && tooltipVisible ? { tagName: 'DIV' } : null,
+    querySelectorAll: () => [],
+    addEventListener: (k, fn) => rListeners.set(k, fn),
+    removeEventListener: (k) => rListeners.delete(k),
+    dispatchEvent() {},
+    createElement: () => ({ id: '', textContent: '', disabled: false, setAttribute() {}, remove() {} }),
+  };
+  const rWin = {
+    document: rDocObj,
+    setTimeout: (fn, ms) => { const id = rTid++; rTimers.push({ id, fn, ms, cleared: false }); return id; },
+    clearTimeout: (id) => { const t = rTimers.find((x) => x.id === id); if (t) t.cleared = true; },
+    requestAnimationFrame: (fn) => { fn(); return 1; },
+    cancelAnimationFrame() {},
+    addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
+  };
+  const brMod = load('bus-router', rWin);
+  assert.equal(brMod.POP_LIVE_SEL.includes('.animate-overview-panel'), true, 'POP_LIVE_SEL must exclude .animate-overview-panel');
+  const router = brMod.createBusRouter(rDocObj);
+  router.applySheets(rDocObj, { textContent: '' }, '/*@BR_POP_S*/.p{color:#111}/*@BR_POP_E*/');
+  router.warmSheet('pop', 500);
+  rTimers.length = 0;
+  rListeners.get('pointerout')();
+  assert.ok(rTimers.some((t) => !t.cleared && t.ms >= 80 && t.ms <= 580), 'pointerout during keepUntil must still queue tooltip reclaim');
+  router.destroy();
+
+  // 3) quick-settings keeps #ag-br-qs-css disabled until opened and re-disables after close
+  const qsStyles = new Map();
+  let qsTimers = [];
+  let qid = 1;
+  const qsHtml = { setAttribute() {}, getAttribute: () => null, removeAttribute() {}, style: { setProperty() {}, getPropertyValue: () => '', removeProperty() {} } };
+  const qsBody = { appendChild() {}, insertBefore() {} };
+  const qsDoc = {
+    documentElement: qsHtml,
+    head: { appendChild(e) { e.isConnected = true; if (e.id) qsStyles.set(e.id, e); return e; } },
+    body: qsBody,
+    getElementById: (id) => qsStyles.get(id) || null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {}, removeEventListener() {},
+    createElement: (tag) => ({ tagName: tag.toUpperCase(), isConnected: false, disabled: false, textContent: '', style: { setProperty() {}, getPropertyValue: () => '', removeProperty() {} }, classList: { add() {}, remove() {}, contains: () => false }, setAttribute(k, v) { if (k === 'id') this.id = v; }, getAttribute: () => null, removeAttribute() {}, appendChild(c) { return c; }, addEventListener() {}, removeEventListener() {}, remove() { qsStyles.delete(this.id); } }),
+    createElementNS: (_, tag) => ({ tagName: tag.toUpperCase(), setAttribute() {}, appendChild(c) { return c; } }),
+  };
+  const qsWin = {
+    document: qsDoc, innerWidth: 1280, innerHeight: 800,
+    setTimeout: (fn, ms) => { const id = qid++; qsTimers.push({ id, fn, ms, cleared: false }); return id; },
+    clearTimeout: (id) => { const t = qsTimers.find((x) => x.id === id); if (t) t.cleared = true; },
+    addEventListener() {}, removeEventListener() {},
+  };
+  const qs = load('quick-settings', qsWin).createQuickSettingsController(qsDoc, { getPolarity: () => 'dark' });
+  const qsSt = qsStyles.get('ag-br-qs-css');
+  assert.ok(qsSt);
+  assert.equal(qsSt.disabled, true, 'ag-br-qs-css must start disabled until QS opens');
+  qs.open();
+  assert.equal(qsSt.disabled, false, 'ag-br-qs-css must enable on QS open');
+  qsTimers = [];
+  qs.close();
+  const disT = qsTimers.find((t) => !t.cleared && t.ms === 320);
+  assert.ok(disT, 'close() must schedule disabling ag-br-qs-css after exit animation');
+  disT.fn();
+  assert.equal(qsSt.disabled, true, 'ag-br-qs-css must reclaim to disabled after close');
+  qs.destroy();
+
+  // 4) session-masthead cvEscaped resets after Escape (60ms)
+  const cvObs = [], cvUnobs = [], cvListeners = new Map(), cvTimers = [];
+  let ctid = 1;
+  const cvTurns = Array.from({ length: 14 }, () => {
+    const cls = new Set(['flex', 'items-start']);
+    return {
+      tagName: 'DIV', isConnected: true,
+      classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c) },
+      matches: () => false, querySelector: () => null, getAttribute: () => null,
+      style: { setProperty() {}, removeProperty() {} },
+    };
+  });
+  const cvVp = { isConnected: true, children: [], style: { setProperty() {}, removeProperty() {} }, classList: { add() {}, remove() {}, contains: () => false }, appendChild: (c) => c, insertBefore: (c) => c, querySelector: (s) => (s === '.gap-y-3' ? { children: cvTurns } : null), querySelectorAll: () => [] };
+  const cvView = { isConnected: true, hidden: false, style: {}, getAttribute: () => null, querySelector: (s) => (s.includes('autoscroll-viewport') ? cvVp : null), querySelectorAll: () => [] };
+  const cvDoc = {
+    hidden: false, activeElement: null, documentElement: { getAttribute: () => null }, body: {},
+    createElement: () => ({ style: { setProperty() {}, removeProperty() {} }, classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, setAttribute() {}, removeAttribute() {}, getAttribute: () => null, appendChild: (c) => c, insertBefore: (c) => c, addEventListener() {}, removeEventListener() {}, querySelector: () => null, querySelectorAll: () => [], remove() {} }),
+    createElementNS: () => ({ style: { setProperty() {}, removeProperty() {} }, setAttribute() {}, appendChild: (c) => c }),
+    querySelector: (s) => (s.includes('autoscroll-viewport') ? cvVp : null),
+    querySelectorAll: (s) => (s.includes('conversation-view') ? [cvView] : []),
+    addEventListener: (k, fn) => cvListeners.set(k, fn),
+    removeEventListener: (k) => cvListeners.delete(k),
+  };
+  const cvWin = {
+    document: cvDoc,
+    IntersectionObserver: class { observe(el) { cvObs.push(el); } unobserve(el) { cvUnobs.push(el); } disconnect() {} },
+    setTimeout: (fn, ms) => { const id = ctid++; cvTimers.push({ id, fn, ms, cleared: false }); return id; },
+    clearTimeout: (id) => { const t = cvTimers.find((x) => x.id === id); if (t) t.cleared = true; },
+  };
+  const mh = load('session-masthead', cvWin).createSessionMastheadController(cvDoc, { getPolarity: () => 'dark' });
+  mh.sync('dark', false);
+  cvTurns[0].classList.add('ag-br-turn-cv');
+  cvListeners.get('keydown')({ key: 'f', ctrlKey: true });
+  assert.equal(cvTurns[0].classList.contains('ag-br-turn-cv'), false);
+  cvObs.length = 0;
+  cvListeners.get('keydown')({ key: 'Escape' });
+  const escT = cvTimers.find((t) => !t.cleared && t.ms === 60);
+  assert.ok(escT, 'Escape after Ctrl+F must arm 60ms cvEscaped reset');
+  escT.fn();
+  assert.ok(cvObs.includes(cvTurns[0]), 'cvEscaped reset must re-observe old turns');
+  mh.destroy();
+
+  // 5) icons-status sLc caches RAIL_HDR querySelectorAll & supports scrollLight sync
+  const isSrc = readFileSync(new URL('../vendor/borealis/borealis-icons-status.js', import.meta.url), 'utf8');
+  assert.match(isSrc, /if\(k===lcK&&sb===lcSb&&tm===lcTm\)/);
+  assert.match(isSrc, /if\(\(ovO\|\|sbL\)&&!chg&&!lDirty&&!pDirty/);
+
+  // 6) quick-settings skips duplicate polarity write & persist when __agPrismToggleTheme handles both
+  let qsPersist = 0, qsToggle = 0;
+  const qsPolWrites = [];
+  qsHtml.setAttribute = (k, v) => { if (k === 'data-ag-borealis-polarity') qsPolWrites.push(v); };
+  qsWin.__agPrismToggleTheme = () => { qsToggle += 1; };
+  const qsBtn = { tagName: 'BUTTON', isConnected: true, className: '', style: { setProperty() {}, getPropertyValue: () => '', removeProperty() {} }, classList: { add() {}, remove() {}, contains: () => false }, setAttribute() {}, getAttribute: () => null, removeAttribute() {}, appendChild(c) { return c; }, addEventListener() {}, removeEventListener() {}, remove() {} };
+  const origCreate = qsDoc.createElement;
+  const qsButtons = new Map();
+  qsDoc.createElement = (tag) => {
+    const el = origCreate(tag);
+    const origSa = el.setAttribute;
+    el.setAttribute = (k, v) => { origSa.call(el, k, v); if (k === 'data-qs-key') qsButtons.set(v, el); };
+    el.addEventListener = (ev, fn) => { if (ev === 'click') el._click = fn; };
+    return el;
+  };
+  const qs2 = load('quick-settings', qsWin).createQuickSettingsController(qsDoc, { getPolarity: () => 'dark', persistSettingBatch: () => { qsPersist += 1; return true; } });
+  qs2.open();
+  qsButtons.get('themeDark')._click({});
+  assert.equal(qsToggle, 1);
+  assert.equal(qsPolWrites.length, 0, 'QS must not pre-write polarity before __agPrismToggleTheme');
+  assert.equal(qsPersist, 0, 'QS must not duplicate persist when __agPrismToggleTheme owns eO()');
+  qs2.destroy();
+  qsDoc.createElement = origCreate;
+});

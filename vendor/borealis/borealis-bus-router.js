@@ -144,6 +144,8 @@ function createBusRouter(doc, opts = {}) {
   const taggedSet = new WeakSet();
   const pendingTags = new Set();
   let tagFlushTimer = 0;
+  let lastAuxAt = 0;
+  let lastAuxVal = false;
 
   const de = () => doc?.documentElement || null;
   const emit = (name, detail) => {
@@ -172,7 +174,13 @@ function createBusRouter(doc, opts = {}) {
     if (el && el.disabled !== !on) el.disabled = !on;
   };
   const isSheetLive = (k) => {
-    if (k === 'aux') return hasLiveAux(doc);
+    if (k === 'aux') {
+      const t = nowMs();
+      if (lastAuxAt > 0 && t - lastAuxAt < 200) return lastAuxVal;
+      lastAuxVal = hasLiveAux(doc);
+      lastAuxAt = t;
+      return lastAuxVal;
+    }
     if (k === 'pop') return Boolean(qsOf(doc, POP_LIVE_SEL) || hasLiveListbox(doc));
     if (k === 'set') return Boolean(isF(opts.isSetLive) ? opts.isSetLive(doc) : qsOf(doc, '[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[role="dialog"]:not(#ag-br-qs-popover,.animate-overview-panel,[data-state="closed"],[aria-hidden="true"]),[role="alertdialog"]:not([data-state="closed"],[aria-hidden="true"]),#ag-br-account-hero,[data-ag-cs-settings-dlg="1"]'));
     return false;
@@ -272,7 +280,8 @@ function createBusRouter(doc, opts = {}) {
     const isSbPop = !inSbList || node.hasAttribute?.('data-base-ui-portal') || node.hasAttribute?.('data-hover-card-popup') || mtOf(node, '[role="menu"],[role="tooltip"],.ag-prism-part-popup');
     const hitA = Boolean(!inSbList && auxEl && auxEl.disabled && ((mtOf(node, AUX_ADD_SEL) && !isAuxPaneHidden(node)) || (hasKids && hasLiveAux(node))));
     const hitP = Boolean(isSbPop && popEl && popEl.disabled && (mtOf(node, POP_ADD_SEL) || (hasKids && qsOf(node, POP_ADD_SEL))));
-    if (hitA) setSheetEnabled('aux', true);
+    if (!inSbList) lastAuxAt = 0;
+    if (hitA) { lastAuxVal = true; lastAuxAt = nowMs(); setSheetEnabled('aux', true); }
     if (hitP) setSheetEnabled('pop', true);
     if (isStreamBurst() && !hitA && !hitP) return;
     if (isGuarded()) {
@@ -298,6 +307,7 @@ function createBusRouter(doc, opts = {}) {
       if (!reclaimTimers.pop) scheduleReclaim('pop', 180, 1);
     }
     if (checkAux && (tid.includes('overview') || tid.includes('diff') || tid.includes('artifact') || tid.includes('terminal') || tid.includes('customizations') || node.hasAttribute?.('data-side-panel-body') || hasKids)) {
+      lastAuxAt = 0;
       if (!reclaimTimers.aux) scheduleReclaim('aux', 220, 2);
     }
     if (checkSet && (role === 'dialog' || role === 'alertdialog' || tid.includes('settings') || id === 'ag-br-account-hero' || hasKids)) {
@@ -428,9 +438,12 @@ function createBusRouter(doc, opts = {}) {
     warmByTarget(ev?.target, 420);
   };
   const onPtrOut = () => {
-    if (dead || !hasSheet.pop || reclaimTimers.pop || Date.now() < keepUntil.pop) return;
+    if (dead || !hasSheet.pop) return;
     const popEl = doc?.getElementById?.(SHEET_META.pop.id);
-    if (popEl && !popEl.disabled && qsOf(doc, '[role="tooltip"],.compact-tooltip')) scheduleReclaim('pop', 260, 2);
+    if (!popEl || popEl.disabled || !qsOf(doc, '[role="tooltip"],.compact-tooltip')) return;
+    const rem = keepUntil.pop - Date.now();
+    if (rem > 0) scheduleReclaim('pop', Math.max(80, Math.min(580, rem + 80)), 3);
+    else if (!reclaimTimers.pop) scheduleReclaim('pop', 260, 3);
   };
   const onPtrDown = (ev) => {
     if (dead) return;
@@ -457,8 +470,8 @@ function createBusRouter(doc, opts = {}) {
   const onClick = (ev) => {
     if (dead) return;
     const t = ev?.target;
-    if (t && clOf(t, ROUTE_TRIG_SEL)) beginRouteTransition(240);
-    if (t && clOf(t, AUX_TRIG_SEL)) scheduleReclaim('aux', 560, 2);
+    if (t && clOf(t, ROUTE_TRIG_SEL)) { lastAuxAt = 0; beginRouteTransition(240); }
+    if (t && clOf(t, AUX_TRIG_SEL)) { lastAuxAt = 0; scheduleReclaim('aux', 560, 2); }
     scheduleReclaim('pop', 560, 1);
     scheduleReclaim('set', 560, 1);
   };

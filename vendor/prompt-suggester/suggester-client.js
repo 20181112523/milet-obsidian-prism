@@ -830,16 +830,19 @@ function createPromptSuggesterRuntime(env = {}) {
    if (destroyed || !config.enabled) return;
    if (doc.hidden) { pendingHiddenCheck = true; return; }
    const budget = { n: 8 };
-   let sawRootAttr = false;
+   let sawRootNonClass = false, sawRootClass = false;
    for (let i = 0; i < muts.length; i++) {
     const m = muts[i];
-    if (m.type === 'attributes' && m.target === doc.documentElement) { sawRootAttr = true; continue; }
+    if (m.type === 'attributes' && m.target === doc.documentElement) {
+     if (m.attributeName === 'class') sawRootClass = true;
+     else sawRootNonClass = true;
+     continue;
+    }
     if ((m.type === 'childList' || m.type === 'attributes') && !isSuggesterNoise(m, budget)) { schedMut(); return; }
    }
-   if (sawRootAttr) {
-    const h = doc?.documentElement;
-    if (h?.classList?.contains?.('ag-th-sw') || h?.getAttribute?.('data-ag-br-vt-freeze') === '1' || domBus?.isTransitionGuarded?.()) schedMut();
-    else syncCards();
+   if (sawRootNonClass || sawRootClass) {
+    if (isTrG()) schedMut();
+    else if (sawRootNonClass || doc.querySelector?.(CARDS_SEL)) syncCards();
    }
   };
   const obsOpts = { childList: true, subtree: true, attributes: true, attributeFilter: 'data-cascade-id|data-ag-cs-row-running|data-ag-cs-lang|data-ag-prism-lang|data-ag-pp-open|data-ag-cs-model-menu|hidden|class|data-op-thought-state'.split('|') };

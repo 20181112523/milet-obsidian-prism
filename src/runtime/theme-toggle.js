@@ -35,14 +35,35 @@
     const sp = (e, k, v) => e?.style?.setProperty?.(k, v);
     const gp = (e, k) => e?.style?.getPropertyValue?.(k) || '';
 
-    let sn = null, dm = '', gn = 0, pd = null, gT = 0, tT = 0, lp = 0, ld = 0, bt = null, idEl = null, idHad = false, wpSeq = 1, wg = 0;
+    let sn = null, dm = '', gn = 0, pd = null, gT = 0, tT = 0, lp = 0, ld = 0, bt = null, idEl = null, idHad = false, wpSeq = 1, wg = 0, vfEl = null, ownFrz = false;
+    const VF_ID = 'ag-br-vt-freeze-style';
+    const setVfCss = (on) => {
+      try {
+        if (!vfEl && on && typeof D.createElement === 'function') {
+          vfEl = D.getElementById?.(VF_ID) || D.createElement('style');
+          if (vfEl) {
+            if (!vfEl.id) vfEl.id = VF_ID;
+            if (!vfEl.textContent) vfEl.textContent = 'button,a,svg,span{transition:none!important}';
+            if (!vfEl.parentNode) (D.head || de())?.appendChild?.(vfEl);
+          }
+        }
+        if (vfEl) vfEl.disabled = !on;
+      } catch {}
+    };
+    const emitVt = (ev) => {
+      if (typeof W.CustomEvent !== 'function') return;
+      for (const tg of [W, D]) try { tg?.dispatchEvent?.(new W.CustomEvent(ev)); } catch {}
+    };
     const vtFrz = (on) => {
+      const h = de();
+      if (h) on ? sA(h, 'data-ag-br-vt-freeze', '1') : h.removeAttribute?.('data-ag-br-vt-freeze');
       for (const s of ['[data-testid="sidebar-split"]>div:first-child', '[data-testid="pane-titlebar-toolbar"]']) {
         const el = qs(s);
         if (el) on ? sA(el, 'data-ag-br-vt-freeze', '1') : el.removeAttribute?.('data-ag-br-vt-freeze');
       }
+      setVfCss(on);
     };
-    const clrTr = () => { CT(gT); gT = 0; pd = null; de()?.classList?.remove?.(NT); vtFrz(false); };
+    const clrTr = (emitRes) => { CT(gT); gT = 0; pd = null; de()?.classList?.remove?.(NT); if (ownFrz) { ownFrz = false; vtFrz(false); if (emitRes) emitVt('ag-br:vt-resume'); } };
     const osD = () => (typeof W.matchMedia === 'function' ? W.matchMedia('(prefers-color-scheme: dark)')?.matches : undefined);
     const ov = () => gC().themeOverride || 'auto';
     const isWpOn = () => {
@@ -160,7 +181,19 @@
       const y = oy > 0 || oy === 0 ? oy : r?.height ? (r.top + r.height / 2) | 0 : 48;
       const ok = () => !isD() && g === gn;
       const ext = isExt(h);
-      pd = ed; CT(gT); if (!ext) h.classList?.add?.(NT); else vtFrz(true);
+      const isBr = h.getAttribute?.('data-ag-theme-id') === 'borealis';
+      const hadFrz = ext && h.getAttribute?.('data-ag-br-vt-freeze') === '1';
+      const useVt = typeof D.startViewTransition === 'function' && !mR() && gC().performanceMode !== 'performance';
+      pd = ed; CT(gT);
+      if (!ext) h.classList?.add?.(NT);
+      else if (useVt && !hadFrz) {
+        ownFrz = true; vtFrz(true);
+        if (isBr) {
+          const mr = Math.ceil(Math.hypot(Math.max(x, iw - x), Math.max(y, ih - y)));
+          sp(h, '--vt-x', `${Math.round(x)}px`); sp(h, '--vt-y', `${Math.round(y)}px`); sp(h, '--vt-r', `${mr}px`);
+          emitVt('ag-br:vt-pause');
+        }
+      }
 
       let pDone = 0;
       const persistNow = () => { if (!pDone && ok()) { pDone = 1; try { eO(nv); } catch {} } };
@@ -169,7 +202,7 @@
         dom(nv, h);
         sO(nv); aR();
         persistNow();
-        try { W.dispatchEvent?.(new CustomEvent('ag-prism-theme-switch', { detail: { ...d, forceSlotSync: true } })); } catch {}
+        try { W.dispatchEvent?.(new CustomEvent('ag-prism-theme-switch', { detail: { ...d, forceSlotSync: true, deferHeavy: Boolean(ext && (hadFrz || useVt)) } })); } catch {}
       };
 
       let dn = 0;
@@ -177,18 +210,20 @@
         if (dn) return;
         dn = 1;
         if (g !== gn) return;
-        clrTr();
+        clrTr(ext);
         if (!isD()) rAF(() => ST(() => { if (ok()) { persistNow(); try { oT(); } catch {} } }, 0));
       };
 
-      if (typeof D.startViewTransition === 'function' && !mR() && gC().performanceMode !== 'performance') {
+      if (useVt) {
         let vt;
         try { vt = D.startViewTransition(cm); } catch { cm(); }
         if (vt?.ready?.then) {
-          const xp = ((x / iw) * 100).toFixed(2), yp = ((y / ih) * 100).toFixed(2);
-          const rp = ((Math.hypot(Math.max(x, iw - x), Math.max(y, ih - y)) / (Math.hypot(iw, ih) / Math.SQRT2)) * 100).toFixed(2);
-          const c = (z) => `circle(${z}% at ${xp}% ${yp}%)`;
-          vt.ready.then(() => { if (ok()) h.animate({ clipPath: [c(0), c(rp)] }, { duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }); }).catch(() => {});
+          if (!isBr) {
+            const xp = ((x / iw) * 100).toFixed(2), yp = ((y / ih) * 100).toFixed(2);
+            const rp = ((Math.hypot(Math.max(x, iw - x), Math.max(y, ih - y)) / (Math.hypot(iw, ih) / Math.SQRT2)) * 100).toFixed(2);
+            const c = (z) => `circle(${z}% at ${xp}% ${yp}%)`;
+            vt.ready.then(() => { if (ok()) h.animate({ clipPath: [c(0), c(rp)] }, { duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }); }).catch(() => {});
+          }
           if (vt.finished?.finally) vt.finished.finally(fn); else ST(fn, 400);
           gT = ST(fn, 900);
         } else rAF(fn);
@@ -227,7 +262,10 @@
       gT = tT = lp = 0;
       pd = null;
       de()?.classList?.remove?.(NT);
+      if (ownFrz) { ownFrz = false; vtFrz(false); emitVt('ag-br:vt-resume'); }
       if (full) {
+        try { vfEl?.remove?.(); } catch {}
+        vfEl = null;
         try { bt?.remove?.(); qs('.ag-prism-theme-toast')?.remove?.(); } catch {}
         bt = null;
         dom('auto');

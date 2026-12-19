@@ -928,3 +928,65 @@ test('F-03 scroll perf: vCanvasMo coalesces bursts into 1 rAF and performs 0 off
     dnd.e();
   }
 });
+
+test('R3 regression lock: hidden canvas never poisons anchorY and child translateY mutations resync shift', () => {
+  const { doc, win, flushRaf } = createMiniDom();
+  const moInstances = [];
+  win.MutationObserver = class SpyMO {
+    constructor(cb) { this.cb = cb; this.targets = []; moInstances.push(this); }
+    observe(t, o) { this.targets.push({ t, o }); }
+    disconnect() { this.disconnected = true; }
+  };
+
+  const listEl = doc.createElement('div');
+  listEl.setAttribute('data-testid', 'conversation-list-sidebar');
+  const canvas = doc.createElement('div');
+  canvas.style.setProperty = function (k, v) { this[k] = String(v); };
+  canvas.style.removeProperty = function (k) { delete this[k]; };
+  canvas.getBoundingClientRect = () => ({ width: 240, height: 400, top: 0, left: 0, right: 240, bottom: 400 });
+
+  const projHdrWrap = doc.createElement('div');
+  projHdrWrap.setAttribute('data-sidebar-section-drop-id', 'main-section-header');
+  projHdrWrap.setAttribute('style', 'transform: translateY(48px)');
+  projHdrWrap.offsetHeight = 40;
+  canvas.appendChild(projHdrWrap);
+
+  const row = doc.createElement('div');
+  row.setAttribute('style', 'transform: translateY(90px)');
+  canvas.appendChild(row);
+  listEl.appendChild(canvas);
+  doc.body.appendChild(listEl);
+
+  const rootEl = doc.createElement('div');
+  rootEl.className = 'ag-prism-partitions-root';
+  rootEl.offsetHeight = 46;
+
+  const dnd = dndMod.attach(win, doc, () => 'en', () => ({ partitions: [{ id: 'p1', name: 'Pages' }], expandedProjects: {} }), () => [], (x) => x, () => {}, () => {}, () => {}, () => {});
+  try {
+    dnd.m(listEl, rootEl);
+    assert.equal(rootEl.style.top, '88px');
+    assert.equal(canvas.style['--ag-pp-shift-y'], '50px');
+
+    // Simulate collapsed sidebar (zero-size canvas) -> must NOT overwrite cached anchorY/top
+    canvas.offsetHeight = 0;
+    canvas.getBoundingClientRect = () => ({ width: 0, height: 0, top: 0, left: 0, right: 0, bottom: 0 });
+    projHdrWrap.setAttribute('style', 'transform: translateY(0px)');
+    projHdrWrap.offsetHeight = 0;
+    const canvasMo = moInstances.find((m) => m.targets.some((t) => t.t === canvas));
+    assert.ok(canvasMo);
+    canvasMo.cb([{ type: 'attributes', target: projHdrWrap, attributeName: 'style' }]);
+    flushRaf();
+    assert.equal(rootEl.style.top, '88px', 'hidden canvas must not poison pp.style.top');
+
+    // Restore visible canvas and move native projects header via child translateY -> must resync
+    canvas.offsetHeight = 400;
+    canvas.getBoundingClientRect = () => ({ width: 240, height: 400, top: 0, left: 0, right: 240, bottom: 400 });
+    projHdrWrap.setAttribute('style', 'transform: translateY(72px)');
+    projHdrWrap.offsetHeight = 40;
+    canvasMo.cb([{ type: 'attributes', target: projHdrWrap, attributeName: 'style' }]);
+    flushRaf();
+    assert.equal(rootEl.style.top, '112px', 'direct child translateY update must resync anchorY');
+  } finally {
+    dnd.e();
+  }
+});

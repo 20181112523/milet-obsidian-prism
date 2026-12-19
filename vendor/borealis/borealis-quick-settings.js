@@ -64,7 +64,7 @@ const recallMot = () => normMot(root.__agBrLastMotion) || normMot(ok(() => root.
 const emitMot = (m, prev) => isFn(root.dispatchEvent) && ok(() => { const E = root.CustomEvent || root.Event; if (isFn(E)) root.dispatchEvent(new E('ag-br:motion-change', { detail: { motionLevel: m, prevLevel: prev } })); });
 function createQuickSettingsController(doc, opts) {
 let dead = false, isOpen = false, drag = false, ptr = null, passClk = false, pol = opts?.getPolarity?.() || 'dark';
-let scVal = readSavedScale(), telOvr = null, telUntil = 0, scrEl = null, scrT = 0, scrRaf = 0, posRaf = 0, lastPh = 340, motObs = null;
+let scVal = readSavedScale(), telOvr = null, telUntil = 0, scrEl = null, scrT = 0, cssT = 0, scrRaf = 0, posRaf = 0, lastPh = 340, motObs = null;
 let stEl = null, popEl = null, ancEl = null, accAv = null, accImg = null, accCore = null, accName = null, accSub = null, accBd = null, slEl = null, slLvl = null, fullLbl = null, slLblT = null, palLbl = null, palName = null, audBtn = null;
 const stopBtns = new Map(), tileRefs = new Map(), swRefs = new Map(), lsns = [], navT = new Set();
 const curPreset = () => { const v = ga(de(doc), 'data-ag-borealis-preset'); return PRESET_SET.has(v) ? v : 'terracotta'; };
@@ -136,6 +136,7 @@ if (!stEl || isDead(stEl)) {
 stEl = doc.getElementById?.(STYLE_ID) || mk(doc, 'style', '', null, { id: STYLE_ID, [OWNED]: '1' });
 txSet(stEl, QS_CSS);
 if (isDead(stEl)) app(doc.head || de(doc), stEl);
+if (!isOpen) stEl.disabled = true;
 }
 };
 const applySlider = (ratio, idx) => {
@@ -168,10 +169,13 @@ const np = pol === 'dark' ? 'light' : 'dark';
 const r = btn?.getBoundingClientRect?.(), cx = r ? Math.round(r.left + r.width / 2) : undefined, cy = r ? Math.round(r.top + r.height / 2) : undefined;
 playSfx(np === 'dark' ? 'toggle_on' : 'toggle_off');
 runReveal(ev || btn, () => {
-pol = np; sa(de(doc), 'data-ag-borealis-polarity', np);
+pol = np;
 if (isFn(root.__agPrismToggleTheme)) ok(() => root.__agPrismToggleTheme(np, cx, cy));
-else if (isFn(opts?.toggleTheme)) opts.toggleTheme(np, cx, cy);
+else {
+sa(de(doc), 'data-ag-borealis-polarity', np);
+if (isFn(opts?.toggleTheme)) opts.toggleTheme(np, cx, cy);
 persist({ themeOverride: np });
+}
 renderState();
 });
 return;
@@ -333,8 +337,8 @@ clrPos();
 posRaf = root.requestAnimationFrame(() => { posRaf = 0; if (!dead && isOpen && popEl) reposition(null, true); });
 };
 const syncTrig = () => { const b = ancEl && !isDead(ancEl) ? ancEl : qs(doc, TRIGGER_SEL); if (b) { if (isOpen) sa(b, SETTINGS_OPEN, '1'); else ra(b, SETTINGS_OPEN); } };
-const open = (tr) => { if (!dead) { if (tr) ancEl = tr; const preR = (ancEl && !isDead(ancEl) ? ancEl : qs(doc, TRIGGER_SEL))?.getBoundingClientRect?.(); ensureDom(); isOpen = true; mountScrim(); renderState(); reposition(preR, true); syncTrig(); } };
-const close = (imm) => { if (!isOpen && !popEl && !scrEl) return; isOpen = false; drag = false; ptr = null; clrPos(); if (popEl) { sa(popEl, 'data-open', 'false'); sa(popEl, 'aria-hidden', 'true'); } unmountScrim(Boolean(imm)); syncTrig(); };
+const open = (tr) => { if (!dead) { if (cssT) { ok(() => root.clearTimeout?.(cssT)); cssT = 0; } ensureStyle(); if (stEl) stEl.disabled = false; if (tr) ancEl = tr; const preR = (ancEl && !isDead(ancEl) ? ancEl : qs(doc, TRIGGER_SEL))?.getBoundingClientRect?.(); ensureDom(); isOpen = true; mountScrim(); renderState(); reposition(preR, true); syncTrig(); } };
+const close = (imm) => { if (!isOpen && !popEl && !scrEl) return; isOpen = false; drag = false; ptr = null; clrPos(); if (popEl) { sa(popEl, 'data-open', 'false'); sa(popEl, 'aria-hidden', 'true'); } unmountScrim(Boolean(imm)); syncTrig(); if (cssT) { ok(() => root.clearTimeout?.(cssT)); cssT = 0; } if (stEl) { if (imm || !isFn(root.setTimeout)) stEl.disabled = true; else cssT = root.setTimeout(() => { cssT = 0; if (!dead && !isOpen && stEl) stEl.disabled = true; }, 320); } };
 const toggle = (tr) => { if (isOpen) close(); else open(tr); };
 const setupListeners = () => {
 if (lsns.length || !doc?.addEventListener) return;
@@ -358,7 +362,7 @@ if (isOpen && popEl) { renderState(); schedReposition(); }
 };
 const destroy = () => {
 if (dead) return;
-dead = true; close(true); dropScrim(); clrNav();
+dead = true; if (cssT) { ok(() => root.clearTimeout?.(cssT)); cssT = 0; } close(true); dropScrim(); clrNav();
 for (const [t, ev, fn, cap] of lsns) ok(() => t.removeEventListener?.(ev, fn, cap));
 lsns.length = 0; if (motObs) { ok(() => motObs.disconnect?.()); motObs = null; } rm(popEl); rm(stEl);
 popEl = stEl = ancEl = accAv = accImg = accCore = accName = accSub = accBd = slEl = slLvl = fullLbl = slLblT = palLbl = palName = audBtn = null;

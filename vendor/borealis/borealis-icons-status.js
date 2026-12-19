@@ -87,7 +87,7 @@ function createIconsStatusController(doc, opts){
 const isSuspFn=isFn(opts?.isSuspended)?opts.isSuspended:()=>false;
 let deadF=false,pol='dark',sus=false,col=false,rInit=false,lHome=false;
 let lDirty=true,pDirty=true,eng=null,wid=1,rSig='',pKey='',pCss='';
-let rBox=null,mPill=null,mList=null,lRow=null,mRaf=0,pRaf=0,hRaf=0,tipT=0,tipRaf=0,scUntil=0,pLastW=-1;
+let rBox=null,mPill=null,mList=null,lRow=null,mRaf=0,pRaf=0,hRaf=0,tipT=0,tipRaf=0,scUntil=0,pLastW=-1,lcK='',lcSb=null,lcTm=null;
 let tipEl=null,tipTxt=null,tipAnc=null,tipM='',tipSv=null,hiEl=null;
 let obsTb=null,hObs=null,tObs=null,lRo=null,lObs=null,oList=null,bObs=null;
 let wExp=true,mColAt=0,keepA=false,foldCool=0,unsubSt=null,subSt=null,lastSbRef=null,lastSpRef=null,lastSp2Ref=null,lastSbOpen=null,lastKdEv=null;
@@ -120,9 +120,12 @@ if(tipAnc&&dead(tipAnc))hideTip();
 if(hiEl&&dead(hiEl))hiEl=null;
 };
 const sLc=(c,h)=>{
-const sb=qs(doc,SB_ROOT);if(sb){s1(sb,RAIL_A,c);s1(sb,HM_A,h);}
+const k=`${c?1:0}:${h?1:0}`,sb=qs(doc,SB_ROOT),tm=qs(doc,'[data-testid="title-menu-bar"]');
+if(k===lcK&&sb===lcSb&&tm===lcTm){if(tipEl)s1(tipEl,HM_A,h);return;}
+lcK=k;lcSb=sb;lcTm=tm;
+if(sb){s1(sb,RAIL_A,c);s1(sb,HM_A,h);}
 for(const el of qsa(doc,RAIL_HDR)){s1(el,RAIL_A,c);s1(el,HM_A,h);}
-const tm=qs(doc,'[data-testid="title-menu-bar"]');if(tm)s1(tm,HM_A,h);
+if(tm)s1(tm,HM_A,h);
 if(tipEl)s1(tipEl,HM_A,h);
 };
 const syncSet=(sc,carets)=>{
@@ -573,11 +576,12 @@ const tb=gTb();
 if(tb!==obsTb){off(tObs);tObs=null;obsTb=tb;if(tb)tObs=mkObs(tb,{attributes:true,attributeFilter:[AEXP]},()=>{const kp=shK();if(kp!==keepA){setKeep(kp);rBt(false);return;}pDirty=true;sSy(0);});}
 if(!bObs&&doc?.body)bObs=mkObs(doc.body,{childList:true},()=>{if(!deadF&&(qs(doc,HC_SEL)||hasHc()))setT('hc',()=>sSt(gL()),16);});
 };
-const sync=(np,ns,ovO=false)=>{
+const sync=(np,ns,ovO=false,sbL=false)=>{
 if(deadF)return;
 const norm=np==='light'?'light':'dark',chg=norm!==pol;
 pol=norm;if(isB(ns))sus=ns;if(chg)lDirty=true;
-if(ovO&&!chg&&!lDirty&&!pDirty&&oList&&oList===gL())return sSt(oList);
+if((ovO||sbL)&&!chg&&!lDirty&&!pDirty&&oList&&oList===gL())return sbL&&nowMs()<scUntil?undefined:sSt(oList);
+if(sbL&&!chg&&nowMs()<scUntil){sSy(Math.max(80,Math.ceil(scUntil-nowMs())+16));return;}
 sWa();rBt(true);
 if(eng){if(chg)eng.setTheme(pol);eng.refreshReducedMotion();}
 };
@@ -593,7 +597,7 @@ lsns.length=0;ok(unsubSt);unsubSt=subSt=lastSbRef=lastSpRef=lastSp2Ref=lastSbOpe
 ok(()=>eng?.destroy?.());eng=null;
 if(keepA||g1(de(),KEEP_A)){ra(de(),KEEP_A);sp(de(),KEEP_W,null);}keepA=false;
 ra(de(),COL_A);for(const el of qsa(doc,`[${RAIL_A}],[${HM_A}]`)){ra(el,RAIL_A);ra(el,HM_A);}ra(mList,M_RDY);for(const n of[mPill,rBox,tipEl])rm(n);
-mList=mPill=rBox=tipEl=tipTxt=lRow=null;pKey='';pIds.clear();ovMem.clear();
+mList=mPill=rBox=tipEl=tipTxt=lRow=lcSb=lcTm=null;pKey='';lcK='';pIds.clear();ovMem.clear();
 const clrM=(m,attr,fn)=>{for(const[k,v]of m){if(attr)ra(k,attr);rm(fn?fn(v):v);}m.clear();};
 const clrS=(s,attr,prop)=>{for(const el of s){ra(el,attr);if(prop)sp(el,prop,null);}s.clear();};
 clrM(mCar,SET_OP);clrM(mAv,SET_AV,v=>v.wrap);clrM(slots,null,v=>v.slot);
