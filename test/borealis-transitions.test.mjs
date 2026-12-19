@@ -383,6 +383,119 @@ test('Pending route scans wait through sidebar drag, navigation, and a theme rev
   assert.equal(timers.size, 0);
 });
 
+test('Confirmed conversation and Home routes start before a queued document scan', () => {
+  const attrs = new Map(), frames = new Map(), timers = new Map();
+  const stages = [], animations = [], sheets = [], headings = [];
+  let id = 0, deliver, beginRoute, scanned = 0, hasViewport = true;
+  const cv = {
+    nodeType: 1, isConnected: true, cid: 'a',
+    matches: s => s.includes('conversation-view'),
+    closest: s => s.includes('conversation-view') ? cv : null,
+    getAttribute: key => key === 'data-cascade-id' ? cv.cid : null,
+    querySelector: s => hasViewport && s.includes('autoscroll-viewport') ? viewport : null,
+  };
+  const makeAnimation = (target, keyframes, opts) => {
+    const event = { target, first: keyframes[0].transform, duration: opts.duration, cancelled: false };
+    animations.push(event);
+    return { cancel() { event.cancelled = true; } };
+  };
+  const viewport = {
+    nodeType: 1,
+    matches: s => s.includes('autoscroll-viewport'),
+    animate: (k, o) => makeAnimation('viewport', k, o),
+  };
+  const home = {
+    nodeType: 1, hidden: true,
+    matches: s => s.includes('.agy-home'), closest: s => s.includes('.agy-home') ? home : null,
+    animate: (k, o) => makeAnimation('home', k, o),
+  };
+  cv.animate = (k, o) => makeAnimation('conversation', k, o);
+  const document = {
+    documentElement: {
+      nodeType: 1,
+      getAttribute: key => attrs.get(key),
+      setAttribute: (key, value) => attrs.set(key, value),
+      removeAttribute: key => attrs.delete(key),
+    },
+    querySelector: s => s === '.agy-home' ? home : s.includes('conversation-view') ? cv : null,
+    querySelectorAll: () => [],
+    body: { nodeType: 1 }, getElementById: () => ({ textContent: '', remove() {} }),
+  };
+  const win = {
+    document,
+    MutationObserver: class {
+      constructor(fn) { this.fn = fn; }
+      observe(_target, options) { if (options.attributes) deliver = this.fn; }
+      disconnect() {}
+    },
+    requestAnimationFrame(fn) { frames.set(++id, fn); return id; },
+    cancelAnimationFrame: n => frames.delete(n),
+    setTimeout(fn, ms) { timers.set(++id, [fn, ms]); return id; },
+    clearTimeout: n => timers.delete(n),
+  };
+  const mods = load('workspace-fx', win);
+  mods.createBusRouter = (_doc, opts) => {
+    beginRoute = opts.onRouteTransitionStart;
+    return { syncRouteSheets(inHome) { sheets.push(inHome); } };
+  };
+  mods.createConversationFxController = () => ({ sync() { scanned++; } });
+  mods.createSessionMastheadController = () => ({ sync(_pol, _susp, opts) { headings.push(!!opts?.headerOnly); } });
+  mods.homeSurge = { playReturnBloom() { stages.push('bloom'); }, playNavSlide() { stages.push('slide'); } };
+  load('client', win);
+  const api = win.__agPrismThemePack;
+  api.init({ themeOverride: 'dark' });
+  const change = (target, attributeName) => deliver([{ type: 'attributes', target, attributeName }]);
+  const step = () => {
+    const batch = [...frames.values()]; frames.clear();
+    for (const fn of batch) fn();
+  };
+  beginRoute(240);
+  cv.cid = 'b';
+  change(cv, 'data-cascade-id');
+  assert.equal(api.getDebugState().workspaceFx.lastTransitionMode, 'thread-swap');
+  assert.deepEqual(sheets, [false]);
+  assert.equal(scanned, 1, 'same-node conversation changes do not need a heavy scan before entering');
+  assert.deepEqual(headings, [false, true], 'the visible title is prepared without decorating the conversation history');
+  step(); step();
+  assert.deepEqual(animations.map(({ target, duration }) => [target, duration]), [['viewport', 160]]);
+
+  home.hidden = false;
+  change(home, 'hidden');
+  assert.deepEqual(sheets, [false, true]);
+  assert.deepEqual(stages, [], 'Home bloom waits until a frame after the route has committed');
+  assert.equal(animations[0].cancelled, true, 'only the previous Borealis route animation is cancelled');
+  step();
+  home.hidden = true;
+  change(home, 'hidden');
+  step(); step();
+  assert.deepEqual(stages, ['slide'], 'rapid reversal cancels the stale Home bloom');
+  assert.deepEqual(sheets, [false, true, false]);
+  assert.equal(animations.at(-1).target, 'conversation');
+  assert.equal(animations.at(-1).duration, 220);
+
+  home.hidden = false;
+  change(home, 'hidden');
+  step(); step();
+  assert.equal(animations.at(-1).target, 'home');
+  assert.equal(animations.at(-1).duration, 220);
+  assert.deepEqual(stages, ['slide', 'bloom']);
+
+  hasViewport = false;
+  home.hidden = true;
+  change(home, 'hidden');
+  step(); step();
+  assert.equal(api.getDebugState().workspaceFx.lastViewKey, 'home', 'wait for the viewport before starting a conversation animation');
+  assert.equal(animations.at(-1).cancelled, true);
+  hasViewport = true;
+  deliver([{ type: 'childList', target: cv, addedNodes: [viewport] }]);
+  step(); step();
+  assert.equal(animations.at(-1).target, 'conversation', 'a late viewport starts the route without waiting for the scan');
+  assert.deepEqual(stages, ['slide', 'bloom', 'slide']);
+  api.destroy();
+  assert.equal(timers.size, 0);
+  assert.equal(frames.size, 0);
+});
+
 test('A quick Home reversal cancels only the return bloom and preserves actual sends', () => {
   for (const mode of ['return', 'send']) {
     let home = true, cleared = 0;

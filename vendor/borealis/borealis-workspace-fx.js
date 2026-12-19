@@ -29,8 +29,8 @@ function createWorkspaceFxController(hooks = {}) {
 const doc = root.document;
 const isSusp = typeof hooks.isSuspended === 'function' ? hooks.isSuspended : () => false;
 const onRet = typeof hooks.onHomeReturn === 'function' ? hooks.onHomeReturn : null;
-const tms = new Set(), ripSc = new WeakSet();
-let dead = false, lKey = qs(doc, '.agy-home') ? 'home' : '', lHome = lKey === 'home', lSend = 0, lBloom = 0;
+const tms = new Set(), ripSc = new WeakSet(), routeAnimations = [];
+let dead = false, lKey = isHomeVis(qs(doc, '.agy-home')) ? 'home' : '', lHome = lKey === 'home', lSend = 0, lBloom = 0;
 if (lHome) root.__agPrismBorealisLastHomeActiveAt = Date.now();
 let tCnt = 0, lMode = 'none', sPill = null, sLbl = null, exitCnt = 0, trRaf = 0, trGen = 0;
 let dDep = 0, aVeil = null, toast = null, tHide = 0, tMorph = 0, bodyObs = null, portalObs = null;
@@ -292,8 +292,11 @@ if (needsMove) {
 }
 }
 mods.syncTopbarSwarmPill = syncTopbarSwarmPill;
-const isHomeVis = (h) => Boolean(h && !h.hidden && ga(h, 'aria-hidden') !== 'true' && h.style?.display !== 'none');
-function activeView(hEl, cEl) {
+function isHomeVis(h) {
+  return mods.homeTheater?.isHomeVis?.(h)
+    ?? Boolean(h && !h.hidden && ga(h, 'aria-hidden') !== 'true' && h.style?.display !== 'none');
+}
+function activeView(hEl, cEl, early) {
 if (!doc?.querySelector) return { k: '', el: null, vp: null, h: false };
 const hRaw = hEl === undefined ? qs(doc, '.agy-home') : hEl;
 const h = isHomeVis(hRaw) ? hRaw : null;
@@ -301,10 +304,14 @@ if (h) return { k: 'home', el: h, vp: null, h: true };
 const c = cEl === undefined ? qs(doc, CV_SEL) : cEl;
 if (!c) return { k: '', el: null, vp: null, h: false };
 const cid = ga(c, 'data-cascade-id') || ga(clOf(c, '[data-cascade-id]'), 'data-cascade-id')
-|| ga(qs(doc, '[data-testid="conversation-row-sidebar"][data-selected="true"]'), 'data-cascade-id') || '';
-return { k: `conv:${cid || 'active'}`, cid, el: clOf(c, 'div.agy-sheet[data-sheet-inset]') || c, vp: qs(c, '[data-testid="autoscroll-viewport"]') || c, h: false };
+|| (!early && ga(qs(doc, '[data-testid="conversation-row-sidebar"][data-selected="true"]'), 'data-cascade-id')) || '';
+return { k: `conv:${cid || 'active'}`, cid, el: clOf(c, 'div.agy-sheet[data-sheet-inset]') || c, cv: c, vp: qs(c, '[data-testid="autoscroll-viewport"]'), h: false };
 }
-const cancelTrRaf = () => { trGen += 1; if (trRaf) { root.cancelAnimationFrame?.(trRaf); trRaf = 0; } };
+const cancelTrRaf = () => {
+  trGen += 1;
+  if (trRaf) { root.cancelAnimationFrame?.(trRaf); trRaf = 0; }
+  for (const a of routeAnimations.splice(0)) a.cancel?.();
+};
 const dblRaf = (fn) => {
   cancelTrRaf();
   const gen = trGen;
@@ -319,43 +326,56 @@ const dblRaf = (fn) => {
   });
 };
 const anim = (el, tf, opt, cnt, op0 = 0.92) => {
-  if (!el || typeof el.animate !== 'function') return;
-  try { el.animate([{ opacity: op0, transform: tf }, { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }], opt); if (cnt) tCnt += 1; } catch {}
+  if (isDead(el) || isSusp() || typeof el.animate !== 'function') return;
+  try {
+    const a = el.animate([{ opacity: op0, transform: tf }, { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }], opt);
+    if (a) routeAnimations.push(a);
+    if (cnt) tCnt += 1;
+  } catch {}
 };
 const spO = (duration, delay = 0) => ({ duration, ...(delay ? { delay } : {}), easing: SPR, fill: 'backwards' });
-function syncTrans(hEl, cEl) {
+function syncTrans(hEl, cEl, early = false) {
 if (dead) return;
-const v = activeView(hEl, cEl), ht = doc?.documentElement;
+const v = activeView(hEl, cEl, early), ht = doc?.documentElement;
 if (ht) {
 const nx = v.h ? 'home' : (v.k ? 'workspace' : '');
 if (nx) { if (ga(ht, 'data-ag-br-view') !== nx) sa1(ht, 'data-ag-br-view', nx); }
 else if (ht.hasAttribute?.('data-ag-br-view')) ra(ht, 'data-ag-br-view');
 }
-if (!v.k || !v.el) return;
+if (!v.k || !v.el) { if (trRaf) cancelTrRaf(); return; }
 if (v.h) root.__agPrismBorealisLastHomeActiveAt = Date.now();
 if (!lKey) {
 const recentH = !v.h && (Date.now() - (Number(root.__agPrismBorealisLastHomeActiveAt) || 0) < 2200 || Date.now() - (Number(root.__agPrismBorealisLastHomeSendAt) || 0) < 2200);
-if (!recentH) { lKey = v.k; lHome = v.h; return; }
+if (!recentH) { lKey = v.k; lHome = v.h; return v; }
 lHome = true;
 }
-if (v.k === lKey) return;
-const prevKey = lKey, fromH = lHome; lKey = v.k; lHome = v.h;
+if (v.k === lKey || (early && !v.h && !v.cid && !lHome && lKey.startsWith('conv:'))) return;
+const fromH = lHome, prevKey = lKey;
+const lastSend = Math.max(lSend, Number(root.__agPrismBorealisLastHomeSendAt) || 0);
+const surge = fromH && !v.h ? mods.homeSurge?.getDebugState?.() : null;
+const surgeLive = surge?.active && surge.mode === 'send';
+const sent = fromH && !v.h && (surgeLive || Date.now() - lastSend < 2200);
+// Send choreography also animates the masthead created by the full scan.
+if (early && sent) return v;
+if (fromH && surge?.mode === 'return') mods.homeSurge.clear?.();
+if (early && !v.h && !v.vp) { cancelTrRaf(); return v; }
+lKey = v.k; lHome = v.h;
 cancelTrRaf();
-if (isSusp() || ga(ht, 'data-ag-cs-perf-mode') === 'performance') return;
+if (isSusp() || ga(ht, 'data-ag-cs-perf-mode') === 'performance') return v;
 const preset = ga(ht, 'data-ag-borealis-preset') || 'terracotta';
 if (v.h) {
-lMode = 'return-home'; fireBloom();
-try { onRet?.(); } catch {}
-dblRaf(() => anim(v.el, 'translate3d(0, 10px, 0)', spO(220), true, 0.92));
-return;
+lMode = 'return-home';
+dblRaf(() => {
+  if (isDead(v.el) || !isHomeVis(v.el) || isSusp()) return;
+  fireBloom();
+  try { onRet?.(); } catch {}
+  anim(v.el, 'translate3d(0, 10px, 0)', spO(220), true, 0.92);
+});
+return v;
 }
-const ls = Math.max(lSend, Number(root.__agPrismBorealisLastHomeSendAt) || 0);
-const surge = mods.homeSurge?.getDebugState?.();
-if (fromH && surge?.mode === 'return') mods.homeSurge.clear?.();
-const surgeLive = surge?.active && surge.mode === 'send';
 const mRaw = String(ga(ht, 'data-ag-cs-motion') || ga(ht, 'data-ag-borealis-motion') || '').trim().toLowerCase();
 const isStd = mRaw === 'standard' || mRaw === 'subtle';
-if (fromH && (surgeLive || Date.now() - ls < 2200)) {
+if (sent) {
 lMode = 'breakthrough';
 if (!surgeLive) {
   try { mods.homeSurge?.triggerSendBreakthrough?.(undefined, undefined, preset, { durationMs: isStd ? 220 : 340 }); } catch {}
@@ -368,18 +388,20 @@ if (isStd) {
     anim(qs(v.el, '[data-testid="borealis-session-masthead"]'), 'translate3d(0, 8px, 0)', spO(220, 40), false, 0.92);
   });
 }
-return;
+return v;
 }
 if (fromH) {
 lMode = 'thread-enter';
 try { mods.homeSurge?.playNavSlide?.(preset); } catch {}
 dblRaf(() => anim(v.el, 'translate3d(14px, 0, 0)', spO(220), true, 0.92));
-return;
+return v;
 }
 const prevCid = prevKey.startsWith('conv:') ? prevKey.slice(5) : '';
-if (!prevCid || prevCid === 'active' || !v.cid) return;
-lMode = 'thread-swap';
-dblRaf(() => anim(v.vp || v.el, 'translate3d(0, 6px, 0)', spO(160), true, 0.94));
+if (prevCid && prevCid !== 'active' && v.cid) {
+  lMode = 'thread-swap';
+  dblRaf(() => anim(v.vp || v.el, 'translate3d(0, 6px, 0)', spO(160), true, 0.94));
+}
+return v;
 }
 function triggerSendRipple(box) {
 if (dead || !box) return;
@@ -570,7 +592,6 @@ if (chipRm) {
 }
 const fxBtn = clOf(t, `${FLEX_GRP} button, ${FLEX_GRP} a`);
 if (fxBtn) triggerFlexPush(fxBtn);
-if (!isSusp() && clOf(t, '[data-testid="new-conversation-button"], [data-testid="home-button"], [aria-label="New conversation"], [aria-label*="\u65b0\u5efa\u5bf9\u8bdd"]') && !qs(doc, '.agy-home') && qs(doc, CV_SEL)) fireBloom();
 };
 const onPd = (ev) => {
 if (dead) return;
@@ -627,8 +648,9 @@ for (const p of qa(doc.body, POP_SEL)) attachPortal(p);
 };
 bind(true);
 return {
+syncRoute() { return syncTrans(undefined, undefined, true); },
 sync() {
-const h = qs(doc, '.agy-home'), c = h ? null : qs(doc, CV_SEL);
+const raw = qs(doc, '.agy-home'), h = isHomeVis(raw) ? raw : null, c = h ? null : qs(doc, CV_SEL);
 ensureRip(); scanExitCards(); syncTopbarSwarmPill(h, c); syncAiBeat(c); syncTrans(h, c);
 },
 triggerSendRipple, showToast: showBorealisToast,

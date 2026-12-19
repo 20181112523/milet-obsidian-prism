@@ -56,7 +56,8 @@ const isHardRed=(doc)=>motionOff||iMAO(doc);
 const isSusp=(doc)=>motionOff||iMAO(doc)||Boolean(doc?.hidden)||ga(de(doc),AT_BL)==='1';
 const sRC=(doc,homeHint,setHint)=>{
 if(!doc)return;
-const inHome=homeHint!==undefined?Boolean(homeHint):Boolean(ga(de(doc),AT_HM)==='1'||homeStage?.isHomeVisible?.()||qsOf(doc,'.agy-home'));
+const home=homeHint===undefined?qsOf(doc,'.agy-home'):null;
+const inHome=homeHint??(root.__agPrismBorealisModules?.homeTheater?.isHomeVis?.(home)??Boolean(home&&!home.hidden&&ga(home,'aria-hidden')!=='true'&&home.style?.display!=='none'));
 busRouter?.syncSheets?.(doc,inHome,setHint===true?{set:true}:null);
 try{for(const el of(doc.querySelectorAll?.(HM_HOST_SEL)||[])){if(inHome)sa(el,'data-ag-br-home','1');else el.removeAttribute?.('data-ag-br-home');}}catch{}
 };
@@ -122,7 +123,7 @@ Promise.resolve(runApply()).then(()=>{if(snap()!==before)finish();else if(isF(ro
 Promise.resolve(vt?.finished).then(cleanup,cleanup);
 }catch{runApply();cleanup();}
 }
-const OV_OPT={glyphsOnly:true},syncSw=()=>root.__agPrismBorealisModules?.syncTopbarSwarmPill?.();
+const OV_OPT={glyphsOnly:true},ROUTE_HEADER={headerOnly:true},syncSw=()=>root.__agPrismBorealisModules?.syncTopbarSwarmPill?.();
 const syncMh=(o)=>{if(sessionMasthead?.sync?.(polarity,suspended,o)?.swarmChanged)syncSw();};
 const sHS=(tp,pr)=>{if(!homeStage)return;if(homeStage.syncStudio)return homeStage.syncStudio(tp,pr);if(tp==='dark'){homeStage.setPreset?.(pr);homeStage.setPolarity?.(tp);}else{homeStage.setPolarity?.(tp);homeStage.setPreset?.(pr);}};
 function scan(doc,mask=Z_ALL,sc=null){
@@ -191,6 +192,7 @@ const S_MENU = '[data-base-ui-portal],[role="menu"],[data-radix-menu-content],[d
 const S_SB = `[data-testid="sidebar-split"]>div:first-child,${S_CList},[data-testid="title-menu-bar"],.ag-prism-partitions-root,[data-hover-card-popup],[data-radix-popper-content-wrapper]`;
 const CP_IN = '#ag-prism-pulse-bar,[data-ag-prism-pulse-bar],[data-testid="subagent-tab-composer"],#antigravity\\.agentSidePanelInputBox';
 const S_CP = `[data-testid="agent-input-box"],.surface-composer,[data-testid="model-selector-trigger"],${CP_IN}`;
+const CV_ROOT='[data-testid="conversation-view"]', PAGE_SEL='.agy-home,'+CV_ROOT;
 const S_CV = '[data-testid="conversation-view"],[data-testid="autoscroll-viewport"],[data-testid="subagent-tab-conversation"]';
 const IGN_SEL = '[data-ag-prism-theme-pack-owned="1"],[data-testid*="overlay-scrollbar"]';
 const SC_SEL = `${S_OV},${S_SB},${S_CV},${S_CP},${S_ST}`;
@@ -275,25 +277,21 @@ if (obs.size === 0 && isF(root.MutationObserver)) {
 const hit = (n, s) => mtOf(n, s) || qsOf(n, s);
 const isIgn = (n) => !n || n.nodeType !== 1 || mtOf(n, IGN_SEL);
 const isMenuN = (n) => !!(n && !hit(n, S_ST) && hit(n, S_MENU));
+const pageZone=(n)=>mtOf(n,'.agy-home')?Z_HOME|Z_CV|Z_CP|Z_SB:mtOf(n,CV_ROOT)?Z_CV|Z_CP|Z_OV:0;
 const rNd = (an, scoped) => {
 if (isIgn(an)) return 0;
-if (mtOf(an, '.agy-home')) return Z_HOME | Z_CV | Z_CP | Z_SB;
-if (mtOf(an, '[data-testid="conversation-view"]')) return Z_CV | Z_CP | Z_OV;
-if (scoped) return 0;
+const page=pageZone(an)||((!scoped||scoped===Z_OV)&&an.firstElementChild?pageZone(qsOf(an,PAGE_SEL)):0);
+if (page || scoped) return page;
 if (hit(an, S_ST)) return Z_ST;
-if (hit(an, S_OV)) {
-let m = Z_OV;
-if (mtOf(an, S_CP) || qsOf(an, CP_IN)) m |= Z_CP;
-if (hit(an, S_CV)) m |= Z_CV;
-return m;
-}
+if (hit(an,S_OV)) return Z_OV|((mtOf(an,S_CP)||qsOf(an,CP_IN))?Z_CP:0)|(hit(an,S_CV)?Z_CV:0);
 if (hit(an, S_SB)) return Z_SB;
 return zoneOf(an, doc);
 };
 let homeQueued = false;
 const mHN = () => {
-sRC(doc, true);
-if (homeQueued || !isF(root.queueMicrotask)) return;
+if(homeQueued)return;
+sRC(doc);
+if (!isF(root.queueMicrotask)) return;
 homeQueued = true;
 root.queueMicrotask(() => { homeQueued = false; if (!destroyed) { homeStage?.syncVisibility?.(); sRC(doc); } });
 };
@@ -303,7 +301,7 @@ for(let j=0;j<nodes.length;j++){const rn=nodes[j];if(!isIgn(rn)&&hit(rn,'.agy-ho
 return false;
 };
 const o=new root.MutationObserver((muts)=>{
-let mk=0,scNull=false;const scs=new Set();
+let mk=0,scNull=false,routeDirty=false;const scs=new Set();
 const addSc=(n)=>{if(scNull)return;const r=clOf(n,SC_SEL)||null;if(scs.has(r))return;if(!r||scs.size>=4){scNull=true;scs.clear();return;}scs.add(r);};
 for(let i=0;i<muts.length;i++){
 const mt=muts[i],t=mt.target,adds=mt.addedNodes,rems=mt.removedNodes;
@@ -326,6 +324,14 @@ if(an==='class'&&getPol(doc,config)===polarity)continue;
 if((an===AT_OV||an===AT_TH)&&polLock&&now()>=supUntil){const hv=ga(de(doc),an);if((hv==='light'||hv==='dark')&&hv!==polLock.pol)polLock=null;}
 mk|=Z_PL;scNull=true;continue;
 }
+if(mt.type==='attributes'){
+const name=mt.attributeName;
+if(name==='data-cascade-id'||name==='hidden'||name==='aria-hidden'){
+const page=pageZone(t)||(t.firstElementChild?pageZone(qsOf(t,name==='data-cascade-id'?CV_ROOT:PAGE_SEL)):0);
+if(page){routeDirty=true;mk|=page;addSc(t);continue;}
+if(name==='data-cascade-id'||name==='aria-hidden')continue;
+}
+}
 if(t===doc.body){
 if(mt.type==='attributes'){
 const an=mt.attributeName;
@@ -336,11 +342,11 @@ continue;
 const ns=adds?.length?adds:rems;let bz=0;
 if(ns?.length)for(let j=0;j<ns.length&&j<4;j++){
 const an=ns[j];
-if(adds?.length&&!isIgn(an)&&isMenuN(an)){sFa(doc,an);continue;}
 const nz=rNd(an);
-if(nz){bz|=nz;addSc(an);if(adds?.length&&(nz&Z_HOME))mHN();if(adds?.length&&(nz&Z_ST))sRC(doc,undefined,true);if(adds?.length&&(nz&(Z_OV|Z_SB)))sFa(doc,an);}
+if(adds?.length&&!(nz&(Z_CV|Z_HOME))&&!isIgn(an)&&isMenuN(an)){sFa(doc,an);continue;}
+if(nz){if(nz&(Z_HOME|Z_CV))routeDirty=true;bz|=nz;addSc(an);if(adds?.length&&(nz&Z_HOME))mHN();if(adds?.length&&(nz&Z_ST))sRC(doc,undefined,true);if(adds?.length&&(nz&(Z_OV|Z_SB)))sFa(doc,an);}
 }
-if(rems?.length&&lHN(rems))bz|=Z_HOME|Z_CV;
+if(rems?.length&&lHN(rems)){routeDirty=true;bz|=Z_HOME|Z_CV;}
 if(bz)mk|=bz;continue;
 }
 if(mt.type==='attributes'&&(mt.attributeName==='class'||mt.attributeName==='style')&&clOf(t,S_CList)&&!mtOf(t,'button,a,[role="button"],[data-testid*="conversation-row"],[data-testid*="project-header"],.ag-prism-part-conv-row'))continue;
@@ -354,11 +360,14 @@ if(rems?.length)for(let j=0;j<rems.length&&j<6;j++){const rn=rems[j];if(rn?.node
 if(adds?.length&&uTF(config))for(let j=0;j<adds.length&&j<6;j++){const an=adds[j];if(an?.nodeType===1&&!isIgn(an)&&(mtOf(an,'.xterm')||qsOf(an,'.xterm'))){schedTf(doc);break;}}
 if(clOf(t,S_MENU)&&!clOf(t,S_ST)){if(mt.type==='childList'&&adds?.length)sFa(doc,t);continue;}
 let z=zoneOf(t,doc);
+if(z===Z_CV&&adds?.length&&mtOf(t,CV_ROOT)){
+for(let j=0;j<adds.length&&j<4;j++)if(mtOf(adds[j],'[data-testid="autoscroll-viewport"]')){routeDirty=true;break;}
+}
 if(adds?.length&&(!z||z===Z_OV||z===Z_SB)){
 const scoped=z;
-for(let j=0;j<adds.length&&j<4;j++){const an=adds[j];if(!scoped&&!isIgn(an)&&isMenuN(an)){sFa(doc,an);continue;}const rz=rNd(an,scoped);z|=rz;if(rz&Z_HOME)mHN();}
+for(let j=0;j<adds.length&&j<4;j++){const an=adds[j],rz=rNd(an,scoped);if(!scoped&&!(rz&(Z_CV|Z_HOME))&&!isIgn(an)&&isMenuN(an)){sFa(doc,an);continue;}if(rz&(Z_HOME|Z_CV))routeDirty=true;z|=rz;if(rz&Z_HOME)mHN();}
 }
-if(rems?.length&&lHN(rems))z|=Z_HOME|Z_CV;
+if(rems?.length&&lHN(rems)){routeDirty=true;z|=Z_HOME|Z_CV;}
 if(!z){if(mt.attributeName==='disabled')z=Z_CP;else continue;}
 if(mt.type==='childList'){
 if(z===Z_SB&&clOf(t,S_CList)){let sent=false;if(adds?.length)for(let j=0;j<adds.length&&j<6;j++)if(!isIgn(adds[j])){sFa(doc,adds[j]);sent=true;}if(!sent&&rems?.length)for(let j=0;j<rems.length&&j<6;j++)if(!isIgn(rems[j])){sFa(doc,t);break;}continue;}
@@ -367,6 +376,13 @@ if(adds?.length&&(z&(Z_OV|Z_SB)))sFa(doc,t);
 }
 addSc(t);mk|=z;
 }
+if(!vtInFlight&&!busRouter?.isDragResizing?.()&&(routeDirty||((mk&(Z_CV|Z_HOME))&&now()<animUntil))){
+const view=workspaceFx?.syncRoute?.();
+if(view){
+busRouter?.syncRouteSheets?.(view.h,view.cv,view.vp);
+if(view.h||view.vp)syncMh(ROUTE_HEADER);
+}
+}
 if(mk){
 if(!vtInFlight&&(mk&Z_PL)&&getPol(doc,config)!==polarity){ct(rTimer);rTimer=0;pMask=0;pFull=false;pScopes.clear();scan(doc);return;}
 sSc(doc,mk,scNull?null:(scs.size===1?[...scs][0]:(scs.size?[...scs]:null)));
@@ -374,7 +390,7 @@ sSc(doc,mk,scNull?null:(scs.size===1?[...scs][0]:(scs.size?[...scs]:null)));
 });
 try{
 o.observe(de(doc),{attributes:true,attributeFilter:[AT_TH,AT_OV,AT_BL,AT_MOT,AT_CM,AT_PM,'data-agy-theme','data-has-browser-hole','class']});
-o.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-agy-theme','data-has-browser-hole','data-has-drawer-browser-hole','disabled','data-selected','data-ag-cs-row-running','data-ag-sub-running','data-ag-br-thinking-live','data-streaming','data-state','data-status','aria-expanded','hidden']});
+o.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-agy-theme','data-has-browser-hole','data-has-drawer-browser-hole','disabled','data-selected','data-ag-cs-row-running','data-ag-sub-running','data-ag-br-thinking-live','data-streaming','data-state','data-status','aria-expanded','hidden','aria-hidden','data-cascade-id']});
 obs.add(o);
 }catch{}
 }

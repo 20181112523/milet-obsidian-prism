@@ -248,10 +248,17 @@ function createBusRouter(doc, opts = {}) {
     if (baseStyleEl && baseStyleEl.textContent !== core) baseStyleEl.textContent = core;
     return { ...hasSheet };
   }
-  function syncSheets(d, inHome, hints = null) {
-    if (!d) return;
+  function syncRouteSheets(inHome, view, viewport) {
     setSheetEnabled('home', Boolean(inHome));
     setSheetEnabled('ws', !inHome);
+    // Apply the shell markers before the first paint. Historical rows still
+    // use the scheduled batch.
+    if (view) tagOneHotEl(view);
+    if (viewport) tagOneHotEl(viewport);
+  }
+  function syncSheets(d, inHome, hints = null) {
+    if (!d) return;
+    syncRouteSheets(inHome);
     const t = Date.now();
     for (const k of ['set', 'aux', 'pop']) {
       if (!hasSheet[k]) continue;
@@ -503,6 +510,7 @@ function createBusRouter(doc, opts = {}) {
     scheduleStreamBatch,
     applySheets,
     syncSheets,
+    syncRouteSheets,
     warmSheet,
     scheduleReclaim,
     syncOnAdded,

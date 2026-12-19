@@ -644,7 +644,9 @@ function create(ctx = {}) {
 
   function reconcile() {
     if (dead || !doc?.body) return;
-    if (qs(doc, '.agy-home')) { park(); unbindNav(); return; }
+    if (ga(doc.documentElement, 'data-ag-br-view') !== 'workspace' && qs(doc, '.agy-home')) {
+      park(); unbindNav(); return;
+    }
     const cv = qs(doc, '[data-testid="conversation-view"]');
     browserHole = hasHole(doc, cv);
     if (browserHole) { park(); unbindNav(); return; }

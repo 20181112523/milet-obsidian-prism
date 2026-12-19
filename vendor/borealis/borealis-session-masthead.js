@@ -428,8 +428,7 @@ for (const an of animations) {
 syncTurnCv(vp, turns, exempt);
 }
 function unView(cv) { const r = vs.get(cv); if (!r) return; rm(r.el); rm(r.sDk); vs.delete(cv); }
-function syncMh(cvsA, skipSp) {
-const cvs = cvsA || (doc.querySelector?.('.agy-home') ? [] : Array.from(doc.querySelectorAll?.('[data-testid="conversation-view"]') || []));
+function syncMh(cvs, skipSp) {
 const al = new Set(cvs);
 for (const cv of Array.from(vs.keys())) if (!al.has(cv) || cv.isConnected === false) unView(cv);
 if (!cvs.length) { if (cvHostVp?.isConnected === false) cvClearAll(); clrClk(); return; }
@@ -680,8 +679,10 @@ if (dead) return;
 const pPol = pol;
 pol = nPol === 'light' ? 'light' : 'dark';
 if (typeof nSusp === 'boolean') susp = nSusp;
-const cvs = doc.querySelector?.('.agy-home') ? [] : Array.from(doc.querySelectorAll?.('[data-testid="conversation-view"]') || []);
-const gOnly = Boolean(opts && opts.glyphsOnly);
+const home = ga(doc.documentElement, 'data-ag-br-view') !== 'workspace' && doc.querySelector?.('.agy-home');
+const cvs = home ? [] : Array.from(doc.querySelectorAll?.('[data-testid="conversation-view"]') || []);
+if(opts?.headerOnly){syncMh(cvs,true);return;}
+const gOnly = Boolean(opts?.glyphsOnly);
 const polOnly = pPol !== pol && vs.size > 0 && cvs.length === vs.size && cvs.every((c) => vs.has(c));
 if (!gOnly) syncMh(cvs, polOnly);
 const res = syncGls(cvs, gOnly);
