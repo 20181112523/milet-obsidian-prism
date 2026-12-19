@@ -569,15 +569,13 @@ function create(ctx = {}) {
       if (!cvPtrBound) {
         try { cvEl.addEventListener('pointermove', onCvMove, { passive: true }); cvEl.addEventListener('pointerleave', onCvLeave, { passive: true }); cvPtrBound = true; } catch {}
       }
-      if (!vpEl) {
-        const vp = qs(cvEl, '[data-testid="autoscroll-viewport"]');
-        if (vp) {
-          vpEl = vp;
-          // Sample when the canvas draws, after the conversation has mounted.
-          targetParallaxY = null;
-          dotNeedsRedraw = true;
-          try { vp.addEventListener('scroll', onVpScroll, { passive: true }); } catch {}
-        }
+      const vp = (!vpEl || vpEl.isConnected !== true) ? qs(cvEl, '[data-testid="autoscroll-viewport"]') : vpEl;
+      if (vp !== vpEl) {
+        if (vpEl) { try { vpEl.removeEventListener('scroll', onVpScroll, { passive: true }); } catch {} }
+        vpEl = vp;
+        targetParallaxY = null;
+        dotNeedsRedraw = true;
+        if (vpEl) { try { vpEl.addEventListener('scroll', onVpScroll, { passive: true }); } catch {} }
       }
     } else if (cvPtrBound || vpEl) {
       if (cvPtrBound) {
@@ -739,7 +737,7 @@ function create(ctx = {}) {
   else polarity = readDomPol(doc);
   motionLevel = ctx.motionLevel ? normM(ctx.motionLevel) : readDomMotion(doc);
 
-  return { sync, setRunning, getState, destroy() { if (dead) return; dead = true; unbindNav(); unmount(); for (const fn of cleanups) fn(); cleanups.length = 0; } };
+  return { sync, reconcile, setRunning, getState, destroy() { if (dead) return; dead = true; unbindNav(); unmount(); for (const fn of cleanups) fn(); cleanups.length = 0; } };
 }
 
 mods.ambientStage = { create, WAVE_PALETTE };

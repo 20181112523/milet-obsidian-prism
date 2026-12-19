@@ -2041,3 +2041,89 @@ test('aria-hidden flips on tooltip/menu overlays short-circuit without page-rout
   assert.deepEqual(api.getDebugState().router, before);
   api.destroy();
 });
+
+test('Ambient stage rebinds scroll parallax when host reuses cvEl and swaps autoscroll-viewport', () => {
+  const fakeCtx = {
+    setTransform() {}, clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {},
+    arc() {}, fill() {}, fillRect() {}, stroke() {}, lineCap: '', lineWidth: 0, strokeStyle: '', fillStyle: '',
+  };
+  const mkEl = (tag) => {
+    const evs = new Map(), removed = [];
+    const el = {
+      tagName: tag.toUpperCase(), isConnected: true, className: '', children: [], parentNode: null, width: 0, height: 0, scrollTop: 0,
+      attrs: new Map(), evs, removed,
+      style: { setProperty(k, v) { this[k] = v; }, removeProperty(k) { delete this[k]; } },
+      setAttribute(k, v) { this.attrs.set(k, String(v)); if (k === 'class') this.className = String(v); },
+      getAttribute(k) { return this.attrs.get(k) ?? null; },
+      removeAttribute(k) { this.attrs.delete(k); },
+      appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+      insertBefore(c, ref) { c.parentNode = this; const i = this.children.indexOf(ref); if (i < 0) this.children.push(c); else this.children.splice(i, 0, c); return c; },
+      remove() { if (this.parentNode) { const i = this.parentNode.children.indexOf(this); if (i >= 0) this.parentNode.children.splice(i, 1); this.parentNode = null; } },
+      addEventListener(ev, fn) { evs.set(ev, fn); },
+      removeEventListener(ev, fn) { removed.push(ev); if (!fn || evs.get(ev) === fn) evs.delete(ev); },
+      querySelector: () => null, querySelectorAll: () => [],
+      getContext: (kind) => (kind === '2d' ? fakeCtx : null),
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 900, height: 700 }),
+    };
+    Object.defineProperty(el, 'firstChild', { get() { return this.children[0] || null; } });
+    return el;
+  };
+  const html = mkEl('html'), body = mkEl('body'), cv = mkEl('div'), vp1 = mkEl('div'), vp2 = mkEl('div');
+  let activeVp = vp1;
+  cv.querySelector = (s) => (s.includes('autoscroll-viewport') ? activeVp : null);
+  cv.appendChild(vp1);
+  body.appendChild(cv);
+  const doc = {
+    documentElement: html, body, hidden: false,
+    createElement: mkEl, createElementNS: (_ns, t) => mkEl(t),
+    querySelector: (s) => (s.includes('autoscroll-viewport') ? activeVp : (s.includes('conversation-view') ? cv : null)),
+    querySelectorAll: () => [], addEventListener() {}, removeEventListener() {},
+  };
+  let now = 1000, rafSeq = 1, tmrSeq = 1;
+  const rafQ = new Map(), tmrQ = new Map();
+  const win = {
+    document: doc, performance: { now: () => now }, devicePixelRatio: 1,
+    __agPrismDomBus: { isTransitionGuarded: () => false },
+    requestAnimationFrame: (fn) => { const id = rafSeq++; rafQ.set(id, fn); return id; },
+    cancelAnimationFrame: (id) => { rafQ.delete(id); },
+    setTimeout: (fn, ms) => { const id = tmrSeq++; tmrQ.set(id, { fn, ms }); return id; },
+    clearTimeout: (id) => { tmrQ.delete(id); },
+    addEventListener() {}, removeEventListener() {},
+  };
+  const stepRaf = (dtMs) => {
+    now += dtMs;
+    const fns = Array.from(rafQ.values()); rafQ.clear();
+    for (const fn of fns) fn(now);
+  };
+  const mod = load('ambient-stage', win);
+  const stg = mod.ambientStage.create({ doc, root: win, preset: 'deep_night', polarity: 'dark', motionLevel: 'ultra' });
+  stg.sync({ preset: 'deep_night', polarity: 'dark', motionLevel: 'ultra' });
+  const host = cv.children.find((c) => c.className === 'ag-br-ambient-host');
+  const dotCv = host?.children.find((c) => c.className === 'ag-br-ambient-dots-canvas');
+  assert.ok(vp1.evs.has('scroll'), 'initial viewport must bind scroll listener');
+
+  vp1.scrollTop = 480;
+  vp1.evs.get('scroll')();
+  stepRaf(16);
+  assert.equal(dotCv.getAttribute('data-dot-parallax'), '120');
+
+  // Host reuses the same conversation-view node while swapping inner autoscroll-viewport
+  vp1.remove();
+  vp1.isConnected = false;
+  activeVp = vp2;
+  cv.appendChild(vp2);
+  stg.sync({ preset: 'deep_night', polarity: 'dark', motionLevel: 'ultra' });
+
+  assert.equal(vp1.evs.has('scroll'), false, 'detached old viewport scroll listener must be removed');
+  assert.ok(vp1.removed.includes('scroll'));
+  assert.ok(vp2.evs.has('scroll'), 'new viewport must bind scroll listener when cvEl is reused');
+
+  vp2.scrollTop = 600;
+  vp2.evs.get('scroll')();
+  stepRaf(16);
+  assert.equal(dotCv.getAttribute('data-dot-parallax'), '150', 'new viewport scrollTop=600 must map to 0.25x=150px parallax');
+  assert.equal(stg.getState().dotParallaxY, 150);
+
+  stg.destroy();
+  assert.equal(vp2.evs.has('scroll'), false, 'destroy must remove active viewport scroll listener');
+});
