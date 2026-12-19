@@ -215,7 +215,7 @@ losttime|1647000|追忆似水年华|追憶似水年華|失われた時を求め�
   const durSec = (d) => (!d ? 0 : isObj(d) ? toNum(d.seconds) + toNum(d.nanos) / 1e9 : toNum(d));
   const tsSec = (ts) => (!ts ? 0 : isS(ts) ? (fin(Date.parse(ts)) ? Date.parse(ts) / 1000 : toNum(ts)) : durSec(ts));
   const Q_IDX = { exhaust: 5, tight: 6, ok: 7, idle: 8 };
-  const ROLLUP_ALIAS = { model_placeholder_m318: 'Gemini 3.8 Flash (High)', model_placeholder_m319: 'Gemini 3.8 Flash (Medium)', model_placeholder_m320: 'Gemini 3.8 Flash (Low)', model_placeholder_m35: 'Claude Sonnet 4.6 (Thinking)', model_placeholder_m26: 'Claude Opus 4.6 (Thinking)', model_openai_gpt_oss_120b_medium: 'GPT-OSS 120B (Medium)' };
+  const ROLLUP_ALIAS = { model_placeholder_m318: 'Gemini 3.8 Flash (High)', model_placeholder_m319: 'Gemini 3.8 Flash (Medium)', model_placeholder_m320: 'Gemini 3.8 Flash (Low)', model_placeholder_m427: 'Gemini 4 Carbon (High)', model_placeholder_m535: 'Gemini 4 Neon (XHigh)', model_placeholder_m35: 'Claude Sonnet 4.6 (Thinking)', model_placeholder_m26: 'Claude Opus 4.6 (Thinking)', model_openai_gpt_oss_120b_medium: 'GPT-OSS 120B (Medium)' };
   const capW = (w) => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : '');
   const fmtEff = (e) => (!e || e === 'n' || e === 'tiered' || e === 'default' ? '' : e === 'xhigh' ? 'XHigh' : e === 'extra-high' ? 'Extra High' : capW(e));
   const normRollupModel = (raw) => {

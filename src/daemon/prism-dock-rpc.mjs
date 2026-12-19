@@ -127,6 +127,17 @@ async function evalInHostContext(ctx, expression, timeoutMs = 3500, awaitPromise
   return res?.result?.value;
 }
 
+async function openAuxDockBundle(ctx, expr, { prefix, readyKey, fallbackToNative = false }) {
+  const nativeFb = fallbackToNative ? { fallbackToNative: true } : null;
+  if (!expr) return { ok: false, ...nativeFb, reason: `${prefix}_bundle_missing` };
+  const res = await evalInHostContext(ctx, expr, 6000);
+  if (!isPlainObject(res)) return { ok: false, ...nativeFb, reason: `${prefix}_eval_empty` };
+  if (res.ok && res[readyKey] !== false) {
+    return { ok: true, injected: res.injected !== false, reused: Boolean(res.reused), [readyKey]: true, ...(res.codeHash ? { codeHash: res.codeHash } : {}) };
+  }
+  return { ok: false, ...nativeFb, reason: String(res.reason || res.error || `${prefix}_inject_failed`) };
+}
+
 function buildModuleOverheadReport(cfg) {
   const specMap = new Map(CHANNEL_STATIC_SPECS.map((s) => [s.id, s]));
   const hiddenSet = new Set(String(cfg.hiddenDockTabs || '').split(',').map((s) => s.trim()).filter(Boolean));
@@ -275,54 +286,14 @@ async function dispatchPrismDockAction(act, payload, ctx, baseDir, configDir) {
       const status = String((isPlainObject(res) && (res.status || res.reason)) || 'appearance_nav_missing');
       return { ok: false, navigated: false, openedSettings: Boolean(res?.openedSettings), fallbackToNative: true, status, reason };
     }
-    case 'mascot-stage-open': {
-      const expr = buildMascotStageBundleExpression({ rootDir: baseDir });
-      if (!expr) return { ok: false, fallbackToNative: true, reason: 'stage_bundle_missing' };
-      const res = await evalInHostContext(ctx, expr, 6000);
-      if (isPlainObject(res)) {
-        if (res.ok && res.hasStageEngine !== false) {
-          return { ok: true, injected: res.injected !== false, reused: Boolean(res.reused), hasStageEngine: true, ...(res.codeHash ? { codeHash: res.codeHash } : {}) };
-        }
-        return { ok: false, fallbackToNative: true, reason: String(res.reason || res.error || 'stage_inject_failed') };
-      }
-      return { ok: false, fallbackToNative: true, reason: 'stage_eval_empty' };
-    }
-    case 'we-scene-props-open': {
-      const expr = buildWePropsBundleExpression({ rootDir: baseDir });
-      if (!expr) return { ok: false, reason: 'we_props_bundle_missing' };
-      const res = await evalInHostContext(ctx, expr, 6000);
-      if (isPlainObject(res)) {
-        if (res.ok && res.hasWeProps !== false) {
-          return { ok: true, injected: res.injected !== false, reused: Boolean(res.reused), hasWeProps: true, ...(res.codeHash ? { codeHash: res.codeHash } : {}) };
-        }
-        return { ok: false, reason: String(res.reason || res.error || 'we_props_inject_failed') };
-      }
-      return { ok: false, reason: 'we_props_eval_empty' };
-    }
-    case 'wp-gallery-open': {
-      const expr = buildWpGalleryBundleExpression({ rootDir: baseDir });
-      if (!expr) return { ok: false, reason: 'wp_gallery_bundle_missing' };
-      const res = await evalInHostContext(ctx, expr, 6000);
-      if (isPlainObject(res)) {
-        if (res.ok && res.hasWpGallery !== false) {
-          return { ok: true, injected: res.injected !== false, reused: Boolean(res.reused), hasWpGallery: true, ...(res.codeHash ? { codeHash: res.codeHash } : {}) };
-        }
-        return { ok: false, reason: String(res.reason || res.error || 'wp_gallery_inject_failed') };
-      }
-      return { ok: false, reason: 'wp_gallery_eval_empty' };
-    }
-    case 'theme-gallery-open': {
-      const expr = buildThemeGalleryBundleExpression({ rootDir: baseDir });
-      if (!expr) return { ok: false, reason: 'theme_gallery_bundle_missing' };
-      const res = await evalInHostContext(ctx, expr, 6000);
-      if (isPlainObject(res)) {
-        if (res.ok && res.hasThemeGallery !== false) {
-          return { ok: true, injected: res.injected !== false, reused: Boolean(res.reused), hasThemeGallery: true, ...(res.codeHash ? { codeHash: res.codeHash } : {}) };
-        }
-        return { ok: false, reason: String(res.reason || res.error || 'theme_gallery_inject_failed') };
-      }
-      return { ok: false, reason: 'theme_gallery_eval_empty' };
-    }
+    case 'mascot-stage-open':
+      return await openAuxDockBundle(ctx, buildMascotStageBundleExpression({ rootDir: baseDir }), { prefix: 'stage', readyKey: 'hasStageEngine', fallbackToNative: true });
+    case 'we-scene-props-open':
+      return await openAuxDockBundle(ctx, buildWePropsBundleExpression({ rootDir: baseDir }), { prefix: 'we_props', readyKey: 'hasWeProps' });
+    case 'wp-gallery-open':
+      return await openAuxDockBundle(ctx, buildWpGalleryBundleExpression({ rootDir: baseDir }), { prefix: 'wp_gallery', readyKey: 'hasWpGallery' });
+    case 'theme-gallery-open':
+      return await openAuxDockBundle(ctx, buildThemeGalleryBundleExpression({ rootDir: baseDir }), { prefix: 'theme_gallery', readyKey: 'hasThemeGallery' });
     case 'custom-css-open':
     case 'custom-css-create-template':
     case 'custom-css-status':

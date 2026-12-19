@@ -6,6 +6,7 @@ const path = require('path');
 const { serializeJsonForEval } = require('../utils/fs-safe.cjs');
 const { DEFAULT_CONFIG, reconcileConfigAliases } = require('../config/schema.cjs');
 const { readCompiledChannelAssets, unwrapConfigAndOpts, buildBootConfigSlice } = require('./channel-assets.cjs');
+const { minifySingleSource } = require('../compiler/js-string-pool.cjs');
 const { CHANNEL_MAIN_FRAME_HOST_GUARD } = require('./host-guard.cjs');
 const { tagChannelExpressionHash } = require('./channel-spec.cjs');
 
@@ -145,6 +146,8 @@ function shouldEnableContextGuard(cfg) {
   return cfg.contextGuard === 'on' || cfg.contextGuard === true;
 }
 
+const WRAPPED_TEMPLATE_CACHE = new Map();
+
 function wrapChannelRuntimeIife({
   channelName,
   globalKey,
@@ -160,7 +163,10 @@ function wrapChannelRuntimeIife({
   hashJson,
   minRuntime,
 }) {
-  return tagChannelExpressionHash(`(() => {
+  const cKey = `${channelName}\0${globalKey}\0${factoryKey}\0${pendingKey}\0${mountMethodName}\0${liveCheckExpr}\0${cleanupBody}\0${cleanupOffArg}\0${cleanupRemountArg}`;
+  let minWrap = WRAPPED_TEMPLATE_CACHE.get(cKey);
+  if (!minWrap) {
+    const rawTpl = `(() => {
   try {
 ${CHANNEL_MAIN_FRAME_HOST_GUARD}
 
@@ -177,8 +183,8 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
       }
     };
 
-    const bootCfg = ${bootCfgJson};
-    const targetHash = ${hashJson};
+    const bootCfg = __BC__;
+    const targetHash = __TH__;
     const mountOrReuse = () => {
       if (needDomMarkerOnReady && !hasDomMarker() && (isPlainHttpLocalhost || !/\\bantigravity\\b/i.test(String(document.title || '')))) {
         return { ok: false, status: 'skipped-non-host' };
@@ -209,7 +215,7 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
       }
 
       cleanupChannel(${cleanupRemountArg});
-      ;${minRuntime};
+      __RAW_BODY__;
 
       let mounted = (typeof window !== 'undefined' && window.${globalKey}) || globalThis.${globalKey};
       const factory = (typeof window !== 'undefined' && window.${factoryKey}) || globalThis.${factoryKey};
@@ -260,9 +266,17 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
     }
     return mountOrReuse();
   } catch (err) {
-    return { ok: false, status: 'error', channel: '${channelName}', error: String(err && err.message || err).slice(0, 300), stack: String(err && err.stack || '').slice(0, 600) };
+    return __ERR_BND__(err);
   }
-})()`, codeHash);
+})()`;
+    minWrap = minifySingleSource(rawTpl, { allowMemberProps: false })
+      .replace(/__ERR_BND__\(([^)]+)\)/, (_, errVar) => `{ ok: false, status: 'error', channel: '${channelName}', error: String(${errVar} && ${errVar}.message || ${errVar}).slice(0, 300), stack: String(${errVar} && ${errVar}.stack || '').slice(0, 600) }`);
+    WRAPPED_TEMPLATE_CACHE.set(cKey, minWrap);
+  }
+  return tagChannelExpressionHash(
+    minWrap.replace('__BC__', () => bootCfgJson).replace('__TH__', () => hashJson).replace('__RAW_BODY__', () => minRuntime),
+    codeHash
+  );
 }
 
 function createCh23Ch24Builders({ rootDir = DEFAULT_ROOT_DIR, readConfig = null, bundleCache = null } = {}) {

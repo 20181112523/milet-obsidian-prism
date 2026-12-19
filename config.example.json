@@ -61,6 +61,7 @@
   "pollIntervalMs": 2500,
   "configVersion": 1,
   "themeId": "classic",
+  "borealisHomePreset": "terracotta",
   "showDownloadableContent": true,
   "hiddenDockTabs": "",
   "prismDockPinned": false,

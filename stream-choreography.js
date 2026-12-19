@@ -792,6 +792,7 @@ states.push([r, run]);
       trackA(wa((convDipEl = row), [K1, kf(0, 1, .988, .78)], 90, SP, 'forwards'));
     };
     const prepareConvSwitchExit = (row) => {
+      if (!canGpuMotion()) return;
       const c = activeVp(row);
       if (!c) return;
       const w = c[0], dr = c[1], seq = ++convSwapSeq, y = dr * -22;

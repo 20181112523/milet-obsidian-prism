@@ -22,6 +22,7 @@ import {
   DLC_PACK_ID_RE, SHA256_HEX_RE, isWithinDir, sha256Hex, validateDlcPackManifest, verifyInstalledPackDir,
 } from './dlc-integrity.mjs';
 import { buildOfflineCatalogState, calcDirSizeSafe, mergeCatalogState, readPackMetaLocal } from './dlc-state.mjs';
+import { BOREALIS_THEME_MANIFEST, cloneBorealisThemeManifest } from './theme-builtins.mjs';
 import {
   UA, MAX_DLC_ZIP_BYTES, MAX_DLC_MANIFEST_BYTES,
   cancelRes, getHeaderVal, isTrustedDlcUrl, validateZipEntryPath, parseSafeZipBuffer, readResWithLimit, safeTrustedFetch,
@@ -49,6 +50,7 @@ export const CLASSIC_THEME_MANIFEST = Object.freeze({
   id: 'classic', kind: 'theme', name: 'Obsidian Classic', version: '1.0.0', minPrismVersion: '1.0.9', license: 'GPL-3.0-only', builtin: true,
   capabilities: Object.freeze({ palette: true, lightPreset: true, darkAura: true, accentTone: true, cornerStyle: true, logoInk: true }),
 });
+export { BOREALIS_THEME_MANIFEST };
 const LOCAL_BRIDGE_RECEIPT_SHA256 = crypto.createHash('sha256').update(LOCAL_BRIDGE_RECEIPT).digest('hex');
 export const WALLPAPER_SCENE_ENGINE_PACK = Object.freeze({
   compat: Object.freeze({ platforms: Object.freeze(['win32']), arch: Object.freeze(['x64']) }),
@@ -184,9 +186,22 @@ export function getThemeManifest(themeId = 'classic', opts = {}) {
     const pId = resolvePackIdFromThemeId(id);
     let verified = pId ? verifyDlcPackage(pId, opts) : null;
     if (!verified?.ok && pId !== id) verified = verifyDlcPackage(id, opts);
-    return verified?.ok && verified.manifest.capabilities ? { ...verified.manifest, builtin: false } : cloneClassic();
-  } catch {
+    if (verified?.ok && verified.manifest.capabilities) return { ...verified.manifest, builtin: false };
+    if (opts.gitRepoDir || opts.repoRoot || process.env.PRISM_LOCAL_DLC_DEV === '1') {
+      const devPack = readVerifiedThemePackFiles(id, {
+        forceDevLocal: true,
+        repoRoot: opts.repoRoot || '',
+        gitRepoDir: opts.gitRepoDir || '',
+      });
+      if (devPack?.source === 'dev-local') {
+        const meta = OFFICIAL_THEME_PACK_META[devPack.packId];
+        if (meta?.capabilities) return { ...meta, capabilities: { ...meta.capabilities }, builtin: false, source: 'dev-local' };
+      }
+    }
+    if (id === 'borealis' && !opts?.dlcDir && !opts?.baseDir) return cloneBorealisThemeManifest();
     return cloneClassic();
+  } catch {
+    return id === 'borealis' && !opts?.dlcDir && !opts?.baseDir ? cloneBorealisThemeManifest() : cloneClassic();
   }
 }
 
@@ -280,9 +295,34 @@ async function fetchRemoteCatalog(manifestUrl, opts = {}) {
   return parsed;
 }
 
+function appendDevLocalThemePacks(inst, opts = {}) {
+  if (!opts || (!opts.gitRepoDir && !opts.repoRoot && process.env.PRISM_LOCAL_DLC_DEV !== '1')) return inst;
+  if (inst.some((p) => p?.id === THEME_BOREALIS_PACK.id)) return inst;
+  const devPack = readVerifiedThemePackFiles('borealis', {
+    forceDevLocal: true,
+    repoRoot: opts.repoRoot || '',
+    gitRepoDir: opts.gitRepoDir || '',
+  });
+  if (!devPack || devPack.source !== 'dev-local') return inst;
+  return [
+    ...inst,
+    {
+      ...THEME_BOREALIS_PACK,
+      installed: true,
+      removable: false,
+      verified: true,
+      corrupted: false,
+      source: 'dev-local',
+      mode: 'dev-local',
+      installDir: devPack.installDir,
+      sizeBytes: calcDirSizeSafe(devPack.installDir, devPack.installDir),
+    },
+  ];
+}
+
 export async function getDlcState(opts = {}) {
   if (opts.legacyDlcDir || opts.pluginDir) migrateLegacyDlcPacks(opts);
-  const show = opts.showDownloadableContent !== false, dlcDir = getDlcRootDir(opts), inst = discoverDlcPacks(opts).packs;
+  const show = opts.showDownloadableContent !== false, dlcDir = getDlcRootDir(opts), inst = appendDevLocalThemePacks(discoverDlcPacks(opts).packs, opts);
   if (!show) return { ok: true, offline: false, showDownloadableContent: false, remoteFetched: false, dlcDir, packs: inst, installed: inst };
   try {
     const cat = await fetchRemoteCatalog(opts.manifestUrl || DLC_MANIFEST_URL, opts);

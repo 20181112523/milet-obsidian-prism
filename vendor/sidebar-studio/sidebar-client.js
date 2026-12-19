@@ -2648,13 +2648,10 @@ return { nav: cachedSidebarSlots.nav, nativeList: cachedSidebarSlots.nativeList,
       const telOff = isGlobalTelemetryOff();
       const prismPulse = document.getElementById('ag-prism-pulse-bar');
       const extPulse = !prismPulse ? document.getElementById('ag-pulse-status-bar') : null;
+      const clrPV = (el) => { try { for (const k of ['bg', 'fg', 'bd']) el.style.removeProperty('--ag-chat-pulse-' + k); } catch {} };
       if (telOff && extPulse) {
         extPulse.removeAttribute('data-ag-chat-minimal');
-        try {
-          extPulse.style.removeProperty('--ag-chat-pulse-bg');
-          extPulse.style.removeProperty('--ag-chat-pulse-fg');
-          extPulse.style.removeProperty('--ag-chat-pulse-bd');
-        } catch {}
+        clrPV(extPulse);
         if (extPulse.shadowRoot) {
           const st = extPulse.shadowRoot.getElementById(CHAT_PULSE_MINIMAL_STYLE_ID);
           if (st) st.remove();
@@ -2664,11 +2661,7 @@ return { nav: cachedSidebarSlots.nav, nativeList: cachedSidebarSlots.nativeList,
       if (!pulse) return;
       if (!active) {
         pulse.removeAttribute('data-ag-chat-minimal');
-        try {
-          pulse.style.removeProperty('--ag-chat-pulse-bg');
-          pulse.style.removeProperty('--ag-chat-pulse-fg');
-          pulse.style.removeProperty('--ag-chat-pulse-bd');
-        } catch {}
+        clrPV(pulse);
         if (pulse.shadowRoot) {
           const st = pulse.shadowRoot.getElementById(CHAT_PULSE_MINIMAL_STYLE_ID);
           if (st) st.remove();
@@ -2676,7 +2669,8 @@ return { nav: cachedSidebarSlots.nav, nativeList: cachedSidebarSlots.nativeList,
         return;
       }
       pulse.setAttribute('data-ag-chat-minimal', '1');
-      const isLight = Boolean(
+      const isBor = document.documentElement?.getAttribute?.('data-ag-theme-id') === 'borealis';
+      const isLight = !isBor && Boolean(
         (document.documentElement &&
           (document.documentElement.classList.contains('light') ||
             document.documentElement.getAttribute('data-theme') === 'light' ||
@@ -2686,20 +2680,22 @@ return { nav: cachedSidebarSlots.nav, nativeList: cachedSidebarSlots.nativeList,
               document.body.classList.contains('light-theme') ||
               document.body.classList.contains('light')))
       );
-      try {
+      if (isBor) clrPV(pulse);
+      else try {
         pulse.style.setProperty('--ag-chat-pulse-bg', isLight ? '#ffffff' : '#1d1e22');
         pulse.style.setProperty('--ag-chat-pulse-fg', isLight ? '#1f1f1f' : '#e3e3e3');
         pulse.style.setProperty('--ag-chat-pulse-bd', isLight ? 'rgba(15,23,42,.12)' : 'rgba(255,255,255,.11)');
       } catch {}
       if (pulse.shadowRoot) {
+        const targetCss = isBor ? CHAT_PULSE_MINIMAL_SHADOW_CSS.replace(/(?:background(?:-(?:color|image))?|border(?:-top)?|box-shadow|(?:-webkit-)?backdrop-filter|filter):[^;}]+;?/g, '') : CHAT_PULSE_MINIMAL_SHADOW_CSS;
         let st = pulse.shadowRoot.getElementById(CHAT_PULSE_MINIMAL_STYLE_ID);
         if (!st) {
           st = document.createElement('style');
           st.id = CHAT_PULSE_MINIMAL_STYLE_ID;
-          st.textContent = CHAT_PULSE_MINIMAL_SHADOW_CSS;
+          st.textContent = targetCss;
           pulse.shadowRoot.appendChild(st);
-        } else if (st.textContent !== CHAT_PULSE_MINIMAL_SHADOW_CSS) {
-          st.textContent = CHAT_PULSE_MINIMAL_SHADOW_CSS;
+        } else if (st.textContent !== targetCss) {
+          st.textContent = targetCss;
         }
         // 确保 Chat 极简卡内始终展示 Gemini 额度，不停留在 Claude 标签
         try {

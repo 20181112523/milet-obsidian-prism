@@ -19,6 +19,7 @@ import {
   buildSidebarCleanupExpression,
 } from './channel-coordinator.mjs';
 import { ChannelServiceManager } from './channel-services.mjs';
+import { getDlcRootDir, verifyDlcPackage } from './dlc-manager-service.mjs';
 import { ComposerDraftsStore, purgeComposerDraftsFileSync } from './composer-drafts-store.mjs';
 import { SwarmSessionManager } from './swarm-session-manager.mjs';
 import {
@@ -298,6 +299,43 @@ export class ChannelOrchestrator {
       const expr = opts ? buildFn(cfg, null, opts) : buildFn(cfg);
       if (cacheOpts === undefined && opts && this.isRunning()) this.scheduleBundleCacheFlush();
       return this.setChannelExpr('hostI18n', expr);
+    }
+
+    if (id === 'themePack') {
+      if (typeof cdpBuildFn !== 'function' || !this.isChannelEnabled(spec, cfg)) {
+        return this.setChannelExpr(id, '');
+      }
+      const opts = cacheOpts !== undefined ? cacheOpts : this.getChannelCacheOpts(true);
+      const themeId = String(cfg?.themeId || '');
+      const dlcOpts = this._deps.dlcOpts && typeof this._deps.dlcOpts === 'object' ? this._deps.dlcOpts : {};
+      const dlcDir = getDlcRootDir(dlcOpts);
+      let externalTheme = null;
+      if (themeId !== 'borealis') {
+        let verified;
+        try {
+          verified = verifyDlcPackage(themeId, { ...dlcOpts, dlcDir });
+        } catch {
+          return this.setChannelExpr(id, '');
+        }
+        if (!verified?.ok || verified.manifest?.kind !== 'theme' || verified.manifest?.id !== themeId) {
+          return this.setChannelExpr(id, '');
+        }
+        externalTheme = {
+          id: themeId,
+          manifest: verified.manifest,
+          installDir: verified.installDir,
+        };
+      }
+      const buildOpts = {
+        ...(opts || {}),
+        rootDir: this._rootDir,
+        ...(this._gitRepoDir ? { gitRepoDir: this._gitRepoDir } : {}),
+        dlcDir,
+        externalTheme,
+      };
+      const expr = cdpBuildFn(cfg, buildOpts);
+      if (cacheOpts === undefined && opts && this.isRunning()) this.scheduleBundleCacheFlush();
+      return this.setChannelExpr(id, expr);
     }
 
     if (typeof cdpBuildFn !== 'function') {

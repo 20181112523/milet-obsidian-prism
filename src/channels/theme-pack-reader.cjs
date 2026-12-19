@@ -33,7 +33,7 @@ const OFFICIAL_THEME_PACK_META = Object.freeze({
     estimatedBytes: 6_300_000,
     preview: Object.freeze(['#D46B43', '#23344D', '#D9CCE8', '#0D131D']),
     capabilities: Object.freeze({
-      palette: true, lightPreset: true, darkAura: true, accentTone: true, cornerStyle: true, logoInk: true,
+      palette: false, lightPreset: false, darkAura: false, accentTone: false, cornerStyle: false, logoInk: true, supportsWallpaper: false,
     }),
     description: 'Material You ceramic theme pack with 4x2 seasonal studios, WebGL2 Living Orb and acoustic feedback.',
   }),
@@ -229,10 +229,31 @@ function tryReadVerifiedThemeDlc({ packId, themeId, dlcRoot, lifecycleBaseDir, t
   }
 }
 
-function tryReadLocalDevThemeFiles({ packId, themeId, repoRoot, devVendorSubdir }) {
+function isValidLocalGitDir(dirPath) {
+  if (typeof dirPath !== 'string' || !dirPath.trim()) return false;
+  const raw = dirPath.trim();
+  if (/^(?:\\\\|\/\/)/.test(raw)) return false;
+  const resolved = path.resolve(raw);
   try {
-    const repo = path.resolve(repoRoot || path.join(__dirname, '..', '..'));
-    const hasGit = fs.existsSync(path.join(repo, '.git'));
+    const st = fs.lstatSync(resolved);
+    if (st.isSymbolicLink() || !st.isDirectory()) return false;
+    const gitMarker = path.join(resolved, '.git');
+    if (!fs.existsSync(gitMarker)) return false;
+    const gst = fs.lstatSync(gitMarker);
+    return !gst.isSymbolicLink() && (gst.isDirectory() || gst.isFile());
+  } catch {
+    return false;
+  }
+}
+
+function tryReadLocalDevThemeFiles({ packId, themeId, repoRoot, gitRepoDir, devVendorSubdir }) {
+  try {
+    const candidate = (typeof gitRepoDir === 'string' && gitRepoDir.trim())
+      ? gitRepoDir.trim()
+      : (repoRoot || path.join(__dirname, '..', '..'));
+    if (/^(?:\\\\|\/\/)/.test(candidate)) return null;
+    const repo = path.resolve(candidate);
+    const hasGit = isValidLocalGitDir(repo);
     if (!hasGit && process.env.PRISM_LOCAL_DLC_DEV !== '1') return null;
     const sub = typeof devVendorSubdir === 'string' && devVendorSubdir.trim() ? devVendorSubdir.trim() : themeId;
     if (!sub || sub.includes('..') || /[\\/]/.test(sub)) return null;
@@ -261,6 +282,7 @@ function readVerifiedThemePackFiles(themeIdOrPackId, opts = {}) {
   const baseDir = opts.userDataDir || opts.baseDir || path.join(homeDir, '.gemini', 'antigravity', 'sidecar_data', 'obsidian-prism');
   const dlcRoot = opts.dlcDir || path.join(baseDir, 'dlc');
   const repoRoot = opts.repoRoot || opts.rootDir || path.join(__dirname, '..', '..');
+  const gitRepoDir = typeof opts.gitRepoDir === 'string' ? opts.gitRepoDir : '';
 
   if (opts.forceDevLocal !== true) {
     const dlc = tryReadVerifiedThemeDlc({
@@ -276,6 +298,7 @@ function readVerifiedThemePackFiles(themeIdOrPackId, opts = {}) {
     packId,
     themeId,
     repoRoot,
+    gitRepoDir,
     devVendorSubdir: opts.devVendorSubdir || themeId,
   });
 }
@@ -284,6 +307,7 @@ module.exports = {
   MAX_THEME_PACK_FILE_BYTES,
   MAX_THEME_PACK_METADATA_BYTES,
   OFFICIAL_THEME_PACK_META,
+  isValidLocalGitDir,
   verifyManifestEd25519SignatureSync,
   resolveThemeIdFromPackId,
   resolvePackIdFromThemeId,

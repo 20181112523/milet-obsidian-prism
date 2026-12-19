@@ -95,6 +95,7 @@ test('Law 4+: Declarative CHANNEL_REGISTRY multi-channel payloads stay within pe
 
   const allEnabledCfg = {
     ...cdp.DEFAULT_CONFIG,
+    themeId: 'borealis',
     omniModule: 'on',
     sidebarStudio: 'on',
     hostLocalization: 'on',

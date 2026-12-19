@@ -24,7 +24,7 @@ const DOCK_RUNTIME_FILES = [
   'dock-i18n-v2-vi.js', 'dock-i18n-v2-pt-br.js',
   'dock-i18n-v3-cjk.js', 'dock-i18n-v3-latin.js', 'dock-bridges.js',
   'dock-store.js', 'dock-ui-kit.js', 'dock-specimen.js',
-  'dock-tab-appearance.js', 'dock-tab-wallpaper-optics.js', 'dock-tab-wallpaper.js',
+  'dock-tab-appearance.js', 'dock-tab-themes.js', 'dock-tab-wallpaper-optics.js', 'dock-tab-wallpaper.js',
   'dock-tab-workspace.js', 'dock-tab-mascot.js', 'dock-tab-ai-profiles.js',
   'dock-tab-ai.js', 'dock-tab-system-modules.js', 'dock-tab-system-about.js', 'dock-tab-system.js',
   'dock-host-trigger.js', 'dock-shell.js',
@@ -1400,7 +1400,10 @@ test('10. Ch20 v3 11-locale dictionary parity, normalizeDockLocale/nLang vi & pt
   vm.runInContext(latinV3Src, v3Ctx, { filename: latinV3Path });
   const v3Packs = v3Box.__agPrismDockI18n?.packs || {};
   const v3Keys = Object.keys(v3Packs.en || {}).sort();
-  assert.equal(v3Keys.length, 55, 'v3 packs must expose 55 keys');
+  assert.equal(v3Keys.length, 66, 'v3 packs must expose 66 keys');
+  for (const borealisKey of ['appThemeBorealis', 'appBorealisHomePreset', 'ao.borealisTerracotta', 'ao.borealisPorcelain', 'ao.borealisLilacMint', 'ao.borealisDeepNight', 'tabThemes', 'themesExtHint', 'wpUnsupportedTitle', 'wpUnsupportedDesc', 'wpUnsupportedCta']) {
+    assert.ok(v3Keys.includes(borealisKey), `v3 packs missing Borealis key: ${borealisKey}`);
+  }
   for (const extraKey of ['er.upd.w', 'er.upa.w', 'dock.sys.updateManual', 'dock.sys.autoPromptRelaunch', 'dock.sys.autoPromptRelaunchDesc', 'wsTelVialMode', 'wsVialModeVial', 'wsVialModeBar']) {
     assert.ok(v3Keys.includes(extraKey), `v3 packs missing new key: ${extraKey}`);
   }
@@ -1581,4 +1584,66 @@ test('12. Bug A: pinned dock width & right-slot-yield share unified --ag-dock-us
     trigCss.includes('html[data-ag-dock-right-slot-yield="1"] .agy-inset-shell>div.absolute.right-0 :is(button,[role="button"],a,[data-testid="toggle-aux-sidebar"]){pointer-events:auto!important'),
     'rightZ50 interactive controls must remain clickable'
   );
+});
+
+test('13. Wave 2 Dock Themes standalone tab: TABS/1-7 keybinds, keyToTab routing, external .pd-theme-ext-slot lifecycle & Ad Astra 0-DOM', () => {
+  const { doc } = createSettingsMiniDom();
+  const slotEvents = [];
+  const winListeners = new Map();
+  const sandbox = {
+    document: doc,
+    location: { href: 'http://127.0.0.1:4458', protocol: 'http:' },
+    navigator: { language: 'zh-CN', platform: 'Win32' },
+    setTimeout, clearTimeout, URL, Map, Set, Uint8Array, TextDecoder, atob,
+    requestAnimationFrame: (cb) => { if (typeof cb === 'function') cb(); return 1; },
+    addEventListener(type, fn) { if (!winListeners.has(type)) winListeners.set(type, new Set()); winListeners.get(type).add(fn); },
+    removeEventListener(type, fn) { winListeners.get(type)?.delete(fn); },
+    __agPrismThemeDockSlots: {
+      borealis: {
+        mount(slotEl, ctx) {
+          slotEvents.push(['mount', ctx.getThemeId(), ctx.getPreset(), ctx.isDark()]);
+          const el = doc.createElement('div');
+          el.setAttribute('data-testid', 'fake-borealis-slot');
+          slotEl.appendChild(el);
+        },
+        unmount() { slotEvents.push(['unmount']); },
+      },
+    },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  const ctx = vm.createContext(sandbox);
+  for (const file of DOCK_RUNTIME_FILES) {
+    const src = fs.readFileSync(path.join(VENDOR_DOCK_DIR, file), 'utf8');
+    vm.runInContext(src, ctx, { filename: file });
+  }
+
+  const ht = sandbox.__agPrismDockHostTrigger;
+  assert.equal(ht.keyToTab('themeId'), 'themes');
+  assert.equal(ht.keyToTab('borealisHomePreset'), 'themes');
+  assert.equal(ht.keyToTab('themeOverride'), 'appearance');
+
+  const dock = sandbox.__agPrismDock;
+  dock.sync({ language: 'zh-CN', themeId: 'borealis', borealisHomePreset: 'terracotta', themeOverride: 'light' });
+  dock.open({ tab: 'appearance' });
+
+  const hostEl = doc.querySelector('[data-testid="ag-prism-dock-host"]');
+  const shadow = hostEl.shadowRoot || hostEl;
+  const themesTabBtn = shadow.querySelector('.rail-btn[data-tab="themes"]');
+  assert.ok(themesTabBtn && themesTabBtn.hidden === false, 'Core themes rail button must be visible');
+
+  // Press '2' to jump to 2nd core tab ('themes') while dock has focus
+  doc.activeElement = hostEl;
+  for (const fn of winListeners.get('keydown') || []) {
+    fn({ key: '2', code: 'Digit2', keyCode: 50, target: hostEl, preventDefault() {} });
+  }
+  assert.equal(dock.getState().activeTab, 'themes', 'Shortcut key "2" must switch to standalone themes tab');
+  assert.ok(shadow.querySelector('[data-testid="fake-borealis-slot"]'), 'themes tab must mount registered __agPrismThemeDockSlots.borealis');
+  assert.equal(shadow.querySelector('[data-testid="prism-astra-synergy-card"]'), null, 'Ad Astra absent must render 0 card DOM');
+  assert.deepEqual(slotEvents[0], ['mount', 'borealis', 'terracotta', false]);
+
+  // Switch away to trigger unmount(slotEl)
+  dock.switchTab('system');
+  assert.ok(slotEvents.some((e) => e[0] === 'unmount'), 'Switching away from themes tab must call unmount(slotEl)');
+  dock.destroy();
 });

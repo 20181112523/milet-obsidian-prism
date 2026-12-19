@@ -1863,7 +1863,7 @@ test('22. H2 Audit-Zero regressions: AI modal inline dirty confirm & copy guard,
   const { doc, sandbox: win } = loadDockScripts([
     'dock-i18n-cjk.js', 'dock-i18n-latin.js', 'dock-i18n-v2-cjk.js', 'dock-i18n-v2-latin.js',
     'dock-bridges.js', 'dock-store.js', 'dock-ui-kit.js',
-    'dock-tab-appearance.js', 'dock-tab-wallpaper-optics.js', 'dock-wp-gallery-filter.js',
+    'dock-tab-appearance.js', 'dock-tab-themes.js', 'dock-tab-wallpaper-optics.js', 'dock-wp-gallery-filter.js',
     'dock-wp-gallery.js', 'dock-tab-wallpaper.js', 'dock-we-props-parser.js', 'dock-we-props.js',
     'dock-tab-workspace.js', 'dock-tab-ai-profiles.js', 'dock-tab-ai.js',
     'dock-tab-system-modules.js', 'dock-tab-system-about.js', 'dock-tab-system.js',
@@ -1960,21 +1960,41 @@ test('22. H2 Audit-Zero regressions: AI modal inline dirty confirm & copy guard,
   assert.equal(nonSceneItems.some((i) => i.key === 'wp.sceneProps'), false, 'Non-scene active wallpaper must not expose wp.sceneProps');
 
   // 4) Appearance strict kind==='theme' + dlcEpoch invalidation
+  const themesMod = win.__agPrismDockModules.themes;
   const appHost = doc.createElement('div');
+  const themesHost = doc.createElement('div');
   const appCtx = {
     ...baseCtx,
     state: { lang: 'zh-CN', dlcEpoch: 1, config: { language: 'zh-CN', themeId: 'classic' }, dlcState: { installed: [{ id: 'misc-addon', name: 'Misc' }, { id: 'custom-theme', name: 'Aurora', kind: 'theme', installed: true }] } },
   };
-  appMod.render(appHost, appCtx);
-  const themeSel = appHost.querySelector('[data-testid="prism-dock-themeId-select"]');
+  themesMod.render(themesHost, appCtx);
+  const themeSel = themesHost.querySelector('[data-testid="prism-dock-themeId-select"]');
   assert.ok(themeSel, 'Theme selector must render when a kind==="theme" pack is installed');
   const themeOpts = Array.from(themeSel.querySelectorAll('option')).map((o) => o.value);
-  assert.deepEqual(themeOpts, ['classic', 'custom-theme'], 'Only strict kind==="theme" packs may appear in theme selector');
+  assert.deepEqual(themeOpts, ['classic', 'borealis', 'custom-theme'], 'Only built-in Borealis and strict kind==="theme" packs may appear in theme selector');
 
   appCtx.state.dlcEpoch = 2;
   appCtx.state.dlcState = { installed: [] };
+  themesMod.render(themesHost, appCtx);
+  assert.deepEqual(
+    Array.from(themesHost.querySelector('[data-testid="prism-dock-themeId-select"]').querySelectorAll('option')).map((o) => o.value),
+    ['classic', 'borealis'],
+    'Built-in Borealis remains available after external themes are removed'
+  );
+
+  appCtx.state.config.themeId = 'borealis';
+  appCtx.state.config.borealisHomePreset = 'porcelain';
+  themesMod.render(themesHost, appCtx);
   appMod.render(appHost, appCtx);
-  assert.equal(appHost.querySelector('[data-testid="prism-dock-themeId-select"]'), null, 'Uninstalling last theme pack must hide selector immediately');
+  const borealisPreset = themesHost.querySelector('[data-testid="prism-dock-borealisHomePreset-select"]');
+  assert.ok(borealisPreset, 'Borealis must expose its home palette selector');
+  assert.equal(borealisPreset.value, 'porcelain');
+  assert.deepEqual(Array.from(borealisPreset.querySelectorAll('option')).map((o) => o.value), [
+    'terracotta', 'porcelain', 'lilac_mint', 'deep_night',
+  ]);
+  assert.equal(appHost.querySelector('[data-testid="prism-dock-ctrl-palette"]'), null, 'Borealis hides legacy palette controls');
+  assert.ok(appHost.querySelector('[data-testid="prism-dock-theme-cap-notice"]'), 'Borealis explains the hidden legacy theme controls');
+  assert.equal(themesMod.getSearchItems(appCtx).some((i) => i.key === 'borealisHomePreset'), true);
 
   // 5) Workspace 3D DLC inline uninstall requires modal confirmation with freed size
   const wsHost = doc.createElement('div');
@@ -2419,7 +2439,7 @@ test('26. Phase 2 UI/UX closure: Ch22 Appearance controls, stale themeId fallbac
   const { doc, sandbox: win } = loadDockScripts([
     'dock-i18n-cjk.js', 'dock-i18n-latin.js', 'dock-i18n-v2-cjk.js', 'dock-i18n-v2-latin.js',
     'dock-bridges.js', 'dock-store.js', 'dock-ui-kit.js',
-    'dock-tab-appearance.js', 'dock-tab-wallpaper-optics.js', 'dock-wp-gallery-filter.js',
+    'dock-tab-appearance.js', 'dock-tab-themes.js', 'dock-tab-wallpaper-optics.js', 'dock-wp-gallery-filter.js',
     'dock-wp-gallery.js', 'dock-tab-wallpaper.js', 'dock-we-props-parser.js', 'dock-we-props.js',
     'dock-tab-workspace.js', 'dock-tab-ai-profiles.js', 'dock-tab-ai.js',
     'dock-tab-system-modules.js', 'dock-tab-system-about.js', 'dock-tab-system.js',
@@ -2438,15 +2458,20 @@ test('26. Phase 2 UI/UX closure: Ch22 Appearance controls, stale themeId fallbac
   const ht = win.__agPrismDockHostTrigger;
   const dock = win.__agPrismDock;
   const appMod = win.__agPrismDockModules.appearance;
+  const themesMod = win.__agPrismDockModules.themes;
   const aiMod = win.__agPrismDockModules.ai;
   const sysMod = win.__agPrismDockSystemModules;
   const weMod = win.__agPrismDockWeProps;
 
-  // 1) Ch22 visualAccents in Appearance -> Color & Atmosphere + hot-apply + search + modified pill + stale themeId zero-exposure
+  // 1) Ch22 visualAccents in Appearance -> Color & Atmosphere + hot-apply + search + stale theme fallback in Themes
   dock.sync({ language: 'zh-CN', themeId: 'removed-stale-theme', userBubbleStyle: 'classic', permissionIconTone: 'off' });
-  dock.open({ tab: 'appearance' });
+  dock.open({ tab: 'themes' });
   const hostEl = doc.querySelector('[data-testid="ag-prism-dock-host"]');
-  assert.equal(hostEl.querySelector('[data-testid="prism-dock-themeId-select"]'), null, 'Stale/uninstalled themeId must smoothly fall back to classic without exposing theme dropdown');
+  const staleThemeSelect = hostEl.querySelector('[data-testid="prism-dock-themeId-select"]');
+  assert.ok(staleThemeSelect, 'Classic and built-in Borealis remain selectable when a saved theme ID is stale');
+  assert.equal(staleThemeSelect.value, 'classic', 'Stale theme IDs must fall back to classic');
+  assert.deepEqual(Array.from(staleThemeSelect.querySelectorAll('option')).map((o) => o.value), ['classic', 'borealis']);
+  dock.open({ tab: 'appearance' });
   const bubCtrl = hostEl.querySelector('[data-testid="prism-dock-ctrl-userBubbleStyle"]');
   const permCtrl = hostEl.querySelector('[data-testid="prism-dock-ctrl-permissionIconTone"]');
   assert.ok(bubCtrl && permCtrl, 'Appearance Color & Atmosphere must render userBubbleStyle and permissionIconTone');
@@ -2463,9 +2488,10 @@ test('26. Phase 2 UI/UX closure: Ch22 Appearance controls, stale themeId fallbac
   assert.ok(dock.getState().modifiedCount >= 2, 'Topbar modified pill must count userBubbleStyle & permissionIconTone');
 
   const appSearch = appMod.getSearchItems({ state: { lang: 'zh-CN', config: dock.getState().config }, t: bridges.createTranslator({ lang: 'zh-CN' }) });
+  const themeSearch = themesMod.getSearchItems({ state: { lang: 'zh-CN', config: dock.getState().config }, t: bridges.createTranslator({ lang: 'zh-CN' }) });
   assert.ok(appSearch.some((i) => i.key === 'userBubbleStyle'), 'userBubbleStyle must be searchable');
   assert.ok(appSearch.some((i) => i.key === 'permissionIconTone'), 'permissionIconTone must be searchable');
-  assert.equal(appSearch.some((i) => i.key === 'themeId'), false, 'Stale themeId must not appear in search when <=1 theme installed');
+  assert.equal(themeSearch.some((i) => i.key === 'themeId'), true, 'Built-in theme selection must remain searchable in themes tab');
 
   // 2) Dock shell IME guard: isComposing=true / keyCode=229 must ignore Escape, '/', and 1-6
   for (const fn of winListeners.get('keydown') || []) {
@@ -3710,7 +3736,7 @@ test('29. P0-B frontend broken-link regressions: allowInsecureHttp & HTTP errors
     const { doc, sandbox } = loadDockScripts([
       'dock-i18n-cjk.js', 'dock-i18n-latin.js', 'dock-i18n-v2-cjk.js', 'dock-i18n-v2-latin.js',
       'dock-bridges.js', 'dock-store.js', 'dock-ui-kit.js',
-      'dock-tab-appearance.js', 'dock-tab-workspace.js', 'dock-tab-system-about.js',
+      'dock-tab-appearance.js', 'dock-tab-themes.js', 'dock-tab-workspace.js', 'dock-tab-system-about.js',
     ]);
     const bridges = sandbox.__agPrismDockBridges;
     const state = {
@@ -3726,10 +3752,12 @@ test('29. P0-B frontend broken-link regressions: allowInsecureHttp & HTTP errors
       patchConfig: (p) => { Object.assign(state.config, p); return Promise.resolve({ ok: true }); },
       callRepo: async (a) => a === 'update-status' ? { ok: true, hasUpdate: true, latestVersion: '1.0.9-beta.3' } : { ok: true },
     };
-    const appHost = doc.createElement('div');
-    sandbox.__agPrismDockModules.appearance.render(appHost, ctx);
-    assert.equal(appHost.querySelector('[data-testid="prism-dock-themeId-select"]'), null, 'Corrupted/sleeping theme packs must NOT expose themeId dropdown');
-    assert.equal(sandbox.__agPrismDockModules.appearance.getSearchItems(ctx).some((i) => i.key === 'themeId'), false);
+    const themesHost = doc.createElement('div');
+    sandbox.__agPrismDockModules.themes.render(themesHost, ctx);
+    const themeSelect = themesHost.querySelector('[data-testid="prism-dock-themeId-select"]');
+    assert.ok(themeSelect, 'Built-in themes remain selectable if external packs are corrupted or sleeping');
+    assert.deepEqual(Array.from(themeSelect.querySelectorAll('option')).map((o) => o.value), ['classic', 'borealis']);
+    assert.equal(sandbox.__agPrismDockModules.themes.getSearchItems(ctx).some((i) => i.key === 'themeId'), true);
 
     const wsHost = doc.createElement('div');
     sandbox.__agPrismDockModules.workspace.render(wsHost, ctx);
@@ -5736,6 +5764,99 @@ test('Issue #429: Dock System tab enables hostLocalization control for zh-TW (ex
     assert.ok(hlSeg, 'hostLocalization segment must render');
     assert.notEqual(hlSeg.getAttribute('aria-disabled'), 'true', `hostLocalization must be enabled for ${JSON.stringify(caseSpec)}`);
   }
+});
+
+test('Wave 4 Seat 1 Dock: supportsWallpaper defaults false, ceramic unsupported scrim + 11-locale keys, and bidirectional motionLevel sync', async () => {
+  const { doc, sandbox } = loadDockScripts([
+    'dock-i18n-cjk.js', 'dock-i18n-latin.js', 'dock-i18n-v3-cjk.js', 'dock-i18n-v3-latin.js',
+    'dock-bridges.js', 'dock-store.js', 'dock-ui-kit.js', 'dock-tab-wallpaper-optics.js',
+    'dock-wp-gallery.js', 'dock-tab-wallpaper.js', 'dock-tab-appearance.js', 'dock-tab-themes.js',
+  ]);
+  const i18nPacks = sandbox.__agPrismDockI18n.packs;
+  for (const lc of ['zh-CN', 'zh-TW', 'ja', 'ko', 'en', 'es', 'fr', 'de', 'tr', 'vi', 'pt-BR']) {
+    for (const k of ['wpUnsupportedTitle', 'wpUnsupportedDesc', 'wpUnsupportedCta']) {
+      assert.ok(String(i18nPacks?.[lc]?.[k] || '').trim().length > 0, `${lc} missing ${k}`);
+    }
+  }
+  const latinSrc = fs.readFileSync(path.join(DOCK_DIR, 'dock-i18n-v3-latin.js'), 'utf8');
+  assert.doesNotMatch(latinSrc, /[\u4e00-\u9fff]/, 'dock-i18n-v3-latin.js must stay 0 CJK');
+
+  let switchedTo = '';
+  const bridges = sandbox.__agPrismDockBridges;
+  const st = {
+    activeTab: 'wallpaper',
+    activeSubtab: 'gallery',
+    open: true,
+    lang: 'zh-CN',
+    config: { language: 'zh-CN', themeId: 'borealis', motionLevel: 'ultra' },
+    resolvedTheme: 'dark',
+    wallpaper: { config: { enabled: false, slots: { dark: {}, light: {} }, library: { recent: [], favorites: [] } } },
+  };
+  const ctx = {
+    doc,
+    win: sandbox,
+    lang: 'zh-CN',
+    uiKit: sandbox.__agPrismDockUiKit,
+    bridges,
+    store: sandbox.__agPrismDockStore,
+    el: bridges.createEl(doc),
+    t: bridges.createTranslator(st, { doc, win: sandbox }),
+    state: st,
+    callWallpaper: async () => ({ ok: true }),
+    patchConfig: async (p) => { Object.assign(st.config, p); return { ok: true }; },
+    switchTab: (tab) => { switchedTo = tab; return true; },
+    refresh: () => {},
+    toast: () => {},
+  };
+
+  const wpBox = doc.createElement('div');
+  sandbox.__agPrismDockModules.wallpaper.render(wpBox, ctx);
+  const scrim = wpBox.querySelector('[data-testid="prism-wp-unsupported-scrim"]');
+  assert.ok(scrim, 'Borealis must render dimmed ceramic unsupported scrim on wallpaper tab');
+  const underlay = wpBox.querySelector('.wp-unsupported-underlay');
+  assert.ok(underlay && underlay.getAttribute('aria-hidden') === 'true', 'Underlay must be dimmed & aria-hidden');
+  wpBox.querySelector('[data-testid="prism-wp-unsupported-go-themes"]')?.click();
+  assert.equal(switchedTo, 'themes', 'CTA button must switch directly to themes tab');
+
+  // External theme without explicit supportsWallpaper defaults false; with supportsWallpaper:true opens cleanly
+  st.config.themeId = 'custom-ink';
+  st.themeManifest = { id: 'custom-ink', name: 'Custom Ink', capabilities: { palette: false } };
+  sandbox.__agPrismDockModules.wallpaper.render(wpBox, ctx);
+  assert.ok(wpBox.querySelector('[data-testid="prism-wp-unsupported-scrim"]'), 'External theme defaults supportsWallpaper=false');
+
+  st.themeManifest = { id: 'custom-ink', name: 'Custom Ink', capabilities: { supportsWallpaper: true } };
+  sandbox.__agPrismDockModules.wallpaper.render(wpBox, ctx);
+  assert.equal(wpBox.querySelector('[data-testid="prism-wp-unsupported-scrim"]'), null, 'Explicit supportsWallpaper:true hides scrim');
+
+  st.config.themeId = 'classic';
+  sandbox.__agPrismDockModules.wallpaper.render(wpBox, ctx);
+  assert.equal(wpBox.querySelector('[data-testid="prism-wp-unsupported-scrim"]'), null, 'Classic allows wallpaper tab');
+
+  // Appearance motionLevel 4-tier bidirectional sync
+  const evListeners = new Map();
+  const appEvWin = {
+    document: doc,
+    CustomEvent: class CustomEvent { constructor(type, init = {}) { this.type = type; this.detail = init.detail; } },
+    addEventListener(type, fn) { if (!evListeners.has(type)) evListeners.set(type, new Set()); evListeners.get(type).add(fn); },
+    removeEventListener(type, fn) { evListeners.get(type)?.delete(fn); },
+    dispatchEvent(ev) { for (const fn of evListeners.get(ev.type) || []) fn(ev); return true; },
+  };
+  let appRefreshes = 0;
+  const appState = { activeTab: 'appearance', lang: 'zh-CN', config: { language: 'zh-CN', themeId: 'borealis', motionLevel: 'ultra' } };
+  const appCtx = {
+    ...ctx,
+    win: appEvWin,
+    state: appState,
+    patchConfig: async (p) => { Object.assign(appState.config, p); return { ok: true }; },
+    refresh: () => { appRefreshes += 1; },
+  };
+  const appHost = doc.createElement('div');
+  sandbox.__agPrismDockModules.appearance.render(appHost, appCtx);
+  appHost.querySelector('[data-testid="prism-dock-motionLevel-subtle"]')?.click();
+  assert.equal(doc.documentElement.getAttribute('data-ag-borealis-motion'), 'subtle');
+  appEvWin.dispatchEvent(new appEvWin.CustomEvent('ag-br:motion-change', { detail: { motionLevel: 'standard' } }));
+  assert.equal(appState.config.motionLevel, 'standard');
+  assert.equal(appRefreshes, 1);
 });
 
 test('dock-shell ignores outside clicks during and spanning ag-th-sw theme ViewTransition', () => {

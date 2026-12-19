@@ -31,7 +31,8 @@ export function calcDirSizeSafe(dirPath, rootDir) {
 
 export const buildBuiltinCatalogPack = (bp, loc) => ({
   ...bp, version: loc?.version || bp.version, installed: Boolean(loc), installedVersion: loc?.version || null,
-  removable: Boolean(loc), mode: loc?.mode || (loc ? 'installed' : null), sizeBytes: loc?.sizeBytes || 0,
+  removable: loc?.removable !== undefined ? Boolean(loc.removable) : Boolean(loc), mode: loc?.mode || (loc ? 'installed' : null), sizeBytes: loc?.sizeBytes || 0,
+  ...(loc?.source ? { source: loc.source } : {}),
   ...(loc ? { verified: loc.verified !== false, corrupted: Boolean(loc.corrupted) } : {}),
   ...(loc?.installDir ? { installDir: loc.installDir } : {}), ...(bp?.preview ? { preview: bp.preview } : {}),
 });
@@ -54,8 +55,8 @@ export function mergeCatalogState(catPacks, inst, builtinCatalog) {
       ...(bp?.preview || it.preview ? { preview: bp?.preview || it.preview } : {}),
       ...(bp?.localZipSupported || bp?.estimatedBytes ? { ...(bp?.localZipSupported ? { localZipSupported: true } : {}), estimatedBytes: bp.estimatedBytes, parentModule: bp.parentModule } : {}),
       ...(hr !== undefined ? { highResource: hr } : {}), ...(plat ? { platform: plat } : {}), ...(lb !== undefined ? { localBridgeSupported: lb } : {}),
-      ...(loc?.mode ? { mode: loc.mode } : {}), ...(loc ? { verified: loc.verified !== false, corrupted: Boolean(loc.corrupted) } : {}),
-      installed: Boolean(loc), installedVersion: loc?.version || null, removable: Boolean(loc), sizeBytes: loc?.sizeBytes || Number(it.sizeBytes) || 0,
+      ...(loc?.mode ? { mode: loc.mode } : {}), ...(loc?.source ? { source: loc.source } : {}), ...(loc ? { verified: loc.verified !== false, corrupted: Boolean(loc.corrupted) } : {}),
+      installed: Boolean(loc), installedVersion: loc?.version || null, removable: loc?.removable !== undefined ? Boolean(loc.removable) : Boolean(loc), sizeBytes: loc?.sizeBytes || Number(it.sizeBytes) || 0,
     });
   }
   for (const bp of builtinCatalog) if (!seen.has(bp.id)) { seen.add(bp.id); mrg.push(buildBuiltinCatalogPack(bp, lMap.get(bp.id))); }
