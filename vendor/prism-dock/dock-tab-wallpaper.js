@@ -328,7 +328,7 @@ function render(box,c){
   const mTog=kit.toggleRow(c,{key:'wp.enabled',title:tx(c,'wpMasterEnable'),checked:d.en,defaultValue:false,slotKey:eff,testId:'prism-wp-master-enabled',onChange:sv,onReset:sv});
   const vfStrip=sp?.renderWallpaperViewfinder
     ?sp.renderWallpaperViewfinder(c,{slotKey:eff,enabled:d.en,lightBadge,masterToggle:mTog})
-    :dv(c,'wp-current-strip',[dv(c,'wp-thumb-mini',null,{'aria-hidden':'true'}),dv(c,'wp-strip-meta',[dv(c,'wp-strip-top',[dv(c,'wp-strip-titles wp-strip-info',[mk(c,'span',{class:'wp-strip-name'})]),lightBadge])])],{...td('current-strip'),'data-slot':eff});
+    :/* CH20_ELIDE_START */dv(c,'wp-current-strip',[dv(c,'wp-thumb-mini',null,{'aria-hidden':'true'}),dv(c,'wp-strip-meta',[dv(c,'wp-strip-top',[dv(c,'wp-strip-titles wp-strip-info',[mk(c,'span',{class:'wp-strip-name'})]),lightBadge])])],{...td('current-strip'),'data-slot':eff})/* CH20_ELIDE_END */;
   const stEl=ui.stickyEl=kit.section(c,{
     id:'wp-sticky',className:'dock-group is-subdominant wp-sticky-card',attrs:td('sticky'),
     children:sp?.renderWallpaperViewfinder?[vfStrip,ui.subBarHost]:[mTog,vfStrip,ui.subBarHost],

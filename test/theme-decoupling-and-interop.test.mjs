@@ -12,10 +12,11 @@ import { resolveCoverAssetPayload } from '../src/daemon/theme-asset-rpc.mjs';
 import { checkAndAutoUpdateThemes, getPendingThemeUpdates } from '../src/daemon/theme-auto-updater.mjs';
 import { startPrismMasterSignal, readActivePrismMasterSignal, readSharedBorealisConfig } from '../src/daemon/theme-interop.mjs';
 import { getDlcState } from '../src/dlc/dlc-manager.mjs';
+import { mergeCatalogState } from '../src/dlc/dlc-state.mjs';
 
 const require = createRequire(import.meta.url);
 const { buildThemePackChannel } = require('../src/channels/builders-ch30.cjs');
-const { readVerifiedThemePackFiles, discoverStandaloneThemePacks } = require('../src/channels/theme-pack-reader.cjs');
+const { compareSemverCore, readVerifiedThemePackFiles, discoverStandaloneThemePacks } = require('../src/channels/theme-pack-reader.cjs');
 const { buildThemeSlotBundleExpression } = require('../src/channels/prism-dock-gallery-bundle.cjs');
 const { DEFAULT_CONFIG } = require('../src/config/schema.cjs');
 
@@ -374,4 +375,63 @@ test('theme-pack-reader enforces 128-file, 32-MiB, and forbidden-dir hard caps b
     fs.readFileSync = origReadFileSync;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('theme SemVer 2.0 prerelease ordering governs dlc-state updateAvailable, theme-auto-updater upgrades, and Borealis release URLs', async () => {
+  const ordered = ['0.1.0-alpha', '0.1.0-alpha.1', '0.1.0-beta.1', '0.1.0-beta.2', '0.1.0-beta.10', '0.1.0-rc.1', '0.1.0', '0.2.0'];
+  for (let i = 0; i < ordered.length; i += 1) {
+    assert.equal(compareSemverCore(ordered[i], ordered[i]), 0, `equal: ${ordered[i]}`);
+    for (let j = i + 1; j < ordered.length; j += 1) {
+      assert.equal(compareSemverCore(ordered[i], ordered[j]), -1, `${ordered[i]} < ${ordered[j]}`);
+      assert.equal(compareSemverCore(ordered[j], ordered[i]), 1, `${ordered[j]} > ${ordered[i]}`);
+    }
+  }
+  assert.equal(compareSemverCore('0.1.0-1', '0.1.0-alpha'), -1);
+  assert.equal(compareSemverCore('0.1.0-beta.99999999999999999999', '0.1.0-beta.100000000000000000000'), -1);
+  assert.equal(compareSemverCore('0.1.0+build.1', '0.1.0+build.2'), 0);
+  assert.equal(compareSemverCore('v0.1.0-beta.1', '0.1.0-beta.1'), 0);
+  for (const bad of ['0.1.0-', '0.1.0-beta..1', '0.1.0+', 'invalid', '']) {
+    assert.equal(compareSemverCore(bad, '0.1.0'), 0, `invalid: ${bad}`);
+  }
+  assert.equal(compareSemverCore(null, '0.1.0'), 0);
+
+  const releaseUrl = 'https://github.com/RMvdesi/prism-borealis-console/releases/download/v0.1.0-beta.1/theme-borealis-v0.1.0-beta.1.zip';
+  assert.equal(isTrustedDlcUrl(releaseUrl), true);
+  assert.equal(isTrustedDlcUrl('https://release-assets.githubusercontent.com/github-production-release-asset/1/2', { allowRedirectCdn: true }), true);
+
+  const inst = [{ id: 'theme-borealis', kind: 'theme', source: 'dlc', version: '0.1.0-beta.1' }];
+  const beta2State = mergeCatalogState([{ id: 'theme-borealis', kind: 'theme', version: '0.1.0-beta.2', url: releaseUrl, sha256: 'a'.repeat(64) }], inst, []);
+  assert.equal(beta2State[0].updateAvailable, true);
+  assert.equal(beta2State[0].latestVersion, '0.1.0-beta.2');
+  const gaState = mergeCatalogState([{ id: 'theme-borealis', kind: 'theme', version: '0.1.0', url: releaseUrl, sha256: 'a'.repeat(64) }], inst, []);
+  assert.equal(gaState[0].updateAvailable, true);
+  assert.equal(gaState[0].latestVersion, '0.1.0');
+  const sameState = mergeCatalogState([{ id: 'theme-borealis', kind: 'theme', version: '0.1.0-beta.1', url: releaseUrl, sha256: 'a'.repeat(64) }], inst, []);
+  assert.equal(sameState[0].updateAvailable, undefined);
+
+  const upgraded = [];
+  const makeSvc = (packs) => ({
+    async getDlcState() { return { ok: true, remoteFetched: true, packs }; },
+    async installRemotePack(id, opts) { upgraded.push({ id, to: opts.packMeta?.version }); return { ok: true }; },
+  });
+  const baseDir = `tmp-semver-${Date.now()}`;
+  const rBeta2 = await checkAndAutoUpdateThemes({
+    baseDir,
+    readConfig: () => ({ themeAutoUpdate: true }),
+    dlcService: makeSvc([{ id: 'theme-borealis', kind: 'theme', installed: true, source: 'dlc', installedVersion: '0.1.0-beta.1', version: '0.1.0-beta.2', url: releaseUrl, sha256: 'a'.repeat(64) }]),
+  });
+  assert.deepEqual(rBeta2.updated, [{ id: 'theme-borealis', from: '0.1.0-beta.1', to: '0.1.0-beta.2' }]);
+  const rGa = await checkAndAutoUpdateThemes({
+    baseDir,
+    readConfig: () => ({ themeAutoUpdate: true }),
+    dlcService: makeSvc([{ id: 'theme-borealis', kind: 'theme', installed: true, source: 'dlc', installedVersion: '0.1.0-beta.2', version: '0.1.0', url: releaseUrl, sha256: 'a'.repeat(64) }]),
+  });
+  assert.deepEqual(rGa.updated, [{ id: 'theme-borealis', from: '0.1.0-beta.2', to: '0.1.0' }]);
+  const rNoDowngrade = await checkAndAutoUpdateThemes({
+    baseDir,
+    readConfig: () => ({ themeAutoUpdate: true }),
+    dlcService: makeSvc([{ id: 'theme-borealis', kind: 'theme', installed: true, source: 'dlc', installedVersion: '0.1.0', version: '0.1.0-rc.1', url: releaseUrl, sha256: 'a'.repeat(64) }]),
+  });
+  assert.deepEqual(rNoDowngrade.updated, []);
+  assert.equal(upgraded.length, 2);
 });

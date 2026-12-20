@@ -49,18 +49,50 @@ const OFFICIAL_THEME_PACK_META = Object.freeze({
   }),
 });
 
-function parseSemverTuple(raw) {
-  const m = /^v?(\d+)\.(\d+)\.(\d+)/.exec(String(raw || '').trim());
+const SEMVER_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$/;
+
+function parseSemverParts(raw) {
+  if (typeof raw !== 'string') return null;
+  const m = SEMVER_RE.exec(raw.trim());
   if (!m) return null;
-  const nums = [Number(m[1]), Number(m[2]), Number(m[3])];
-  return nums.every(Number.isSafeInteger) ? nums : null;
+  const core = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (!core.every(Number.isSafeInteger)) return null;
+  const pre = m[4] ? m[4].split('.') : [];
+  if (pre.some((id) => !id)) return null;
+  if (m[5] && m[5].split('.').some((id) => !id)) return null;
+  return { core, pre };
 }
 
+function comparePrereleaseId(a, b) {
+  const aNum = /^\d+$/.test(a);
+  const bNum = /^\d+$/.test(b);
+  if (aNum && bNum) {
+    const na = BigInt(a);
+    const nb = BigInt(b);
+    return na < nb ? -1 : na > nb ? 1 : 0;
+  }
+  if (aNum !== bNum) return aNum ? -1 : 1; // numeric < non-numeric per SemVer 2.0.0
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+// Standard SemVer 2.0.0 comparison (core + prerelease, ignoring build metadata); keeps export name for callers.
 function compareSemverCore(a, b) {
-  const pa = parseSemverTuple(a);
-  const pb = parseSemverTuple(b);
+  const pa = parseSemverParts(a);
+  const pb = parseSemverParts(b);
   if (!pa || !pb) return 0;
-  return (pa[0] - pb[0]) || (pa[1] - pb[1]) || (pa[2] - pb[2]);
+  const coreCmp = (pa.core[0] - pb.core[0]) || (pa.core[1] - pb.core[1]) || (pa.core[2] - pb.core[2]);
+  if (coreCmp !== 0) return coreCmp < 0 ? -1 : 1;
+  if (!pa.pre.length && !pb.pre.length) return 0;
+  if (!pa.pre.length) return 1;
+  if (!pb.pre.length) return -1;
+  const len = Math.max(pa.pre.length, pb.pre.length);
+  for (let i = 0; i < len; i += 1) {
+    if (i >= pa.pre.length) return -1;
+    if (i >= pb.pre.length) return 1;
+    const cmp = comparePrereleaseId(pa.pre[i], pb.pre[i]);
+    if (cmp !== 0) return cmp;
+  }
+  return 0;
 }
 
 const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex').toLowerCase();
