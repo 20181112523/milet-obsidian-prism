@@ -157,16 +157,22 @@
       if (!isValidDetail(uiState.detailThemeId)) uiState.detailThemeId = '';
     }
     if (uiState.detailThemeId === 'astra' && !astraOn) uiState.detailThemeId = '';
+    const isSynActive = (c = cfg) => astraOn && S(c?.themeId || 'classic').trim() === 'classic' && c?.palette === 'host';
+    const exitAstraToClassic = () => switchTheme('classic', { palette: keepBasePalette(cfg.palette === 'host' ? cfg.preAstraPalette : cfg.palette), preAstraPalette: '' });
     const toggleAstraSynergy = async () => {
       if (!Fn(ctx.patchConfig)) return null;
       const curCfg = ctx.state?.config || ctx.config || {};
-      const nextOn = curCfg.palette !== 'host';
+      const nextOn = !isSynActive(curCfg);
       const patch = nextOn
-        ? { preAstraPalette: keepBasePalette(curCfg.palette || curCfg.preAstraPalette), palette: 'host' }
-        : { palette: keepBasePalette(curCfg.preAstraPalette), preAstraPalette: '' };
+        ? { themeId: 'classic', preAstraPalette: keepBasePalette(curCfg.palette || curCfg.preAstraPalette), palette: 'host' }
+        : { themeId: 'classic', palette: keepBasePalette(curCfg.preAstraPalette), preAstraPalette: '' };
+      if (nextOn && curTheme !== 'classic') cleanupSlot();
       const res = await Promise.resolve(ctx.patchConfig(patch)).catch(() => null);
       if (res !== null) {
         if (ctx.state?.config) Object.assign(ctx.state.config, patch);
+        if (nextOn && curTheme !== 'classic' && Fn(ctx.callDock)) {
+          try { const r = await ctx.callDock('dlc-theme-manifest', { themeId: 'classic' }); if (r?.ok && r.manifest && ctx.state) ctx.state.themeManifest = r.manifest; } catch {}
+        }
         ctx.toast?.(lt(ctx, nextOn ? 'astraEnabledToast' : 'astraDisabledToast'), 'ok');
         redraw();
       }
@@ -413,11 +419,11 @@
     };
     const renderListView = (wrap) => {
       wrap.appendChild(el('div', { class: 'pd-theme-sec-head' }, el('h4', { class: 'pd-theme-sec-title', text: `01 / ${lt(ctx, 'secTitle')}` })));
-      const cActive = curTheme === 'classic';
+      const synOn = isSynActive(cfg), cActive = curTheme === 'classic' && !synOn;
       const cPills = [el('span', { class: 'pd-cover-pill', text: lt(ctx, 'builtinBadge') })];
       const cRight = cActive
         ? el('span', { class: 'pd-theme-active-chip', 'data-testid': 'pd-theme-active-classic' }, lt(ctx, 'activeBadge'), el('span', { class: 'pd-theme-active-chev', text: '\u203a', 'aria-hidden': 'true' }))
-        : el('button', { type: 'button', class: 'btn-primary', text: lt(ctx, 'enableBtn'), 'data-theme-action': 'enable-classic', onClick: (ev) => { stopEv(ev); void switchTheme('classic'); } });
+        : el('button', { type: 'button', class: 'btn-primary', text: lt(ctx, 'enableBtn'), 'data-theme-action': 'enable-classic', onClick: (ev) => { stopEv(ev); void (synOn ? exitAstraToClassic() : switchTheme('classic')); } });
       const cCard = el('div', { class: `pd-theme-card is-clickable${cActive ? ' is-active' : ''}`, 'data-theme-id': 'classic', 'data-testid': 'pd-theme-card-classic' },
         mkCoverBox('classic', { palette: cfg.palette, lightPreset: cfg.lightPreset, darkAuraStyle: cfg.darkAuraStyle, accentTone: cfg.accentTone }, cPills),
         el('div', { class: 'pd-theme-foot' },
@@ -483,7 +489,7 @@
         wrap.appendChild(card);
       }
       if (astraOn) {
-        const aCard = getRm(win)?.renderAstraCard?.(el, ctx, { synOn: cfg.palette === 'host', coverBox: mkCoverBox('astra', {}, [el('span', { class: 'pd-cover-pill is-ok', 'data-testid': 'prism-astra-badge', text: lt(ctx, 'astraExtBadge') })]), bindCardNav, lt, onToggle: () => void toggleAstraSynergy() });
+        const aCard = getRm(win)?.renderAstraCard?.(el, ctx, { synOn, coverBox: mkCoverBox('astra', {}, [el('span', { class: 'pd-cover-pill is-ok', 'data-testid': 'prism-astra-badge', text: lt(ctx, 'astraExtBadge') })]), bindCardNav, lt, onToggle: () => void toggleAstraSynergy() });
         if (aCard) wrap.appendChild(aCard);
       }
     };
@@ -549,7 +555,7 @@
       const src = S(pack?.source || '');
       const isDevLocal = src === 'dev-local', isStandalone = src === 'standalone';
       const canUninst = Boolean(pack && installed && !isDevLocal && !isStandalone && pack.removable !== false);
-      const isActive = isClassic ? curTheme === 'classic' : isAstra ? cfg.palette === 'host' : Boolean(pack && installed && !corrupted && (curTheme === tid || curTheme === pack.id));
+      const synOn = isSynActive(cfg), isActive = isClassic ? (curTheme === 'classic' && !synOn) : isAstra ? synOn : Boolean(pack && installed && !corrupted && (curTheme === tid || curTheme === pack.id));
       const busy = Boolean(pack && uiState.busyMap[pack.id]);
       const titleText = isClassic ? lt(ctx, 'classicName') : isAstra ? 'Ad Astra' : (pack?.name || tid);
       const dis = busy ? { disabled: true } : null;
@@ -569,7 +575,7 @@
             text: lt(ctx, 'enableThisBtn'),
             'data-theme-action': isClassic ? 'enable-classic' : 'enable',
             'data-testid': 'pd-theme-detail-enable',
-            onClick: () => void switchTheme(tid),
+            onClick: () => void (isClassic && synOn ? exitAstraToClassic() : switchTheme(tid)),
           }));
         }
         if (canUninst) {

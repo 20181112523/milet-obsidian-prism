@@ -91,7 +91,8 @@
         'data-testid': `pd-theme-repo-link-${tid || 'ext'}`,
       },
         el('span', { class: 'pd-repo-label', text: rt(ctx, 'repoBtn') }),
-        el('span', { class: 'pd-repo-slug', text: `${repoSlug} \u2197` })
+        el('span', { class: 'pd-repo-slug', text: repoSlug }),
+        el('span', { class: 'pd-repo-arrow', text: '\u2197', 'aria-hidden': 'true' })
       );
       children.push(el('div', { class: 'pd-readme-foot' }, link));
     }

@@ -309,3 +309,66 @@ test('Issue #492 Windows NTFS junction persistence: telemetry-cache, local-conve
     assert.throws(() => new ComposerDraftsStore({ filePath: path.join(cfgJunc, 'sym-inside-trusted.json'), homeDir: fakeHome }).load('c:1'), /symbolic link/i);
   }
 });
+
+test('D14 C2: fs-atomic, archive-storage-probe, brain-archive, and prism-dock-reset honor trusted Windows Gemini root junctions while rejecting arbitrary/child symlinks', { skip: process.platform !== 'win32' }, async (t) => {
+  const { probeWindowsStorageBusySync } = await import('../sidecars/daemon/archive-storage-probe.mjs');
+  const { assertChainNoSymlinkSync, scanBrainStorageSync } = await import('../sidecars/daemon/brain-archive.mjs');
+  const { assertExportAncestorsNoSymlink } = await import('../src/daemon/prism-dock-reset.mjs');
+
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-win-junc-d14-'));
+  const prevHome = process.env.USERPROFILE;
+  t.after(() => {
+    if (prevHome === undefined) delete process.env.USERPROFILE;
+    else process.env.USERPROFILE = prevHome;
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+  });
+
+  const fakeHome = path.join(tmpRoot, 'home');
+  const fakeGemini = path.join(fakeHome, '.gemini');
+  const realCfg = path.join(tmpRoot, 'data', 'config');
+  const realAgy = path.join(tmpRoot, 'data', 'antigravity');
+  const evilTarget = path.join(tmpRoot, 'evil-target');
+  const evilLink = path.join(tmpRoot, 'evil-link');
+  fs.mkdirSync(fakeGemini, { recursive: true });
+  fs.mkdirSync(realCfg, { recursive: true });
+  fs.mkdirSync(path.join(realAgy, 'conversations'), { recursive: true });
+  fs.mkdirSync(path.join(realAgy, 'brain', '11111111-2222-3333-4444-555555555555'), { recursive: true });
+  fs.writeFileSync(path.join(realAgy, 'brain', '11111111-2222-3333-4444-555555555555', 'meta.txt'), 'ok', 'utf8');
+  fs.mkdirSync(evilTarget, { recursive: true });
+
+  const cfgJunc = path.join(fakeGemini, 'config');
+  const agyJunc = path.join(fakeGemini, 'antigravity');
+  fs.symlinkSync(realCfg, cfgJunc, 'junction');
+  fs.symlinkSync(realAgy, agyJunc, 'junction');
+  fs.symlinkSync(evilTarget, evilLink, 'junction');
+
+  // os.homedir() resolves USERPROFILE dynamically on Windows
+  process.env.USERPROFILE = fakeHome;
+
+  // 1) fs-atomic: writeFileAtomicAsync succeeds inside trusted cfgJunc, refuses evilLink
+  const okFile = path.join(cfgJunc, 'd14-atomic.json');
+  assert.equal(await fsAtomic.writeFileAtomicAsync(okFile, '{"ok":true}\n'), true);
+  assert.equal(fs.readFileSync(path.join(realCfg, 'd14-atomic.json'), 'utf8'), '{"ok":true}\n');
+  await assert.rejects(() => fsAtomic.writeFileAtomicAsync(path.join(evilLink, 'bad.json'), '{}'), /symbolic link/i);
+
+  // 2) archive-storage-probe: root baseDir junction passes without invalid-or-missing-dir; arbitrary convDir junction fails
+  const probeOk = probeWindowsStorageBusySync(path.join(agyJunc, 'conversations'), { recentWriteWindowMs: 1, tasklistFn: () => ({ ok: true, csv: '' }) });
+  assert.notEqual(probeOk.reason, 'invalid-or-missing-dir');
+  const evilConv = path.join(evilLink, 'conversations');
+  fs.mkdirSync(path.join(evilTarget, 'conversations'), { recursive: true });
+  const convJunc = path.join(tmpRoot, 'conv-junc');
+  fs.symlinkSync(path.join(evilTarget, 'conversations'), convJunc, 'junction');
+  const probeBad = probeWindowsStorageBusySync(convJunc, { recentWriteWindowMs: 1, tasklistFn: () => ({ ok: true, csv: '' }) });
+  assert.equal(probeBad.busy, true);
+  assert.equal(probeBad.reason, 'invalid-or-missing-dir');
+
+  // 3) brain-archive: trusted agyJunc chain passes & scanBrainStorageSync reads GUID dir; evilLink throws
+  assert.doesNotThrow(() => assertChainNoSymlinkSync(path.join(agyJunc, 'brain', '11111111-2222-3333-4444-555555555555'), 'brain test'));
+  assert.throws(() => assertChainNoSymlinkSync(path.join(evilLink, 'brain'), 'brain test'), /symlink/i);
+  const scanOk = scanBrainStorageSync(path.join(agyJunc, 'brain'));
+  assert.equal(scanOk.brainCount, 1);
+
+  // 4) prism-dock-reset: trusted cfgJunc passes, evilLink throws
+  assert.doesNotThrow(() => assertExportAncestorsNoSymlink(path.join(cfgJunc, 'exports')));
+  assert.throws(() => assertExportAncestorsNoSymlink(path.join(evilLink, 'exports')), /symbolic link/i);
+});

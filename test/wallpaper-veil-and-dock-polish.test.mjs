@@ -524,8 +524,8 @@ test('5. 2B (#373): Conditional Ad Astra Synergy (0 DOM & 0 search when absent; 
   // Verify real built-in Astra WebP cover assets resolve cleanly
   const astraDark = resolveCoverAssetPayload({ themeId: 'astra', polarity: 'dark', rootDir: ROOT });
   const astraLight = resolveCoverAssetPayload({ themeId: 'astra', polarity: 'light', rootDir: ROOT });
-  assert.equal(astraDark.ok && astraDark.source === 'builtin' && astraDark.bytes === 28864, true, 'astra-dark.webp must resolve via cover-asset RPC');
-  assert.equal(astraLight.ok && astraLight.source === 'builtin' && astraLight.bytes === 24428, true, 'astra-light.webp must resolve via cover-asset RPC');
+  assert.equal(astraDark.ok && astraDark.source === 'builtin' && astraDark.bytes === 26038, true, 'astra-dark.webp must resolve via cover-asset RPC');
+  assert.equal(astraLight.ok && astraLight.source === 'builtin' && astraLight.bytes === 22802, true, 'astra-light.webp must resolve via cover-asset RPC');
 
   // Case 3 (#942): Plugin-directory flag (dlcState.astraInstalled) exposes Ad Astra card even without app.asar data-astra-engine attr
   byTestId(detailHost, 'pd-theme-detail-back').click();
@@ -535,6 +535,33 @@ test('5. 2B (#373): Conditional Ad Astra Synergy (0 DOM & 0 search when absent; 
   themesMod.render(hostPluginOnly, ctxPlugin);
   assert.ok(byTestId(hostPluginOnly, 'pd-theme-card-astra'), 'dlcState.astraInstalled must render Ad Astra poster card without data-astra-engine');
   assert.equal(themesMod.getSearchItems(ctxPlugin).some((s) => String(s.key || s.id).includes('astra')), true, 'dlcState.astraInstalled must expose Ad Astra search item');
+
+  // Case 4 (#951): 3-way mutual exclusion (Borealis -> Ad Astra synergy -> Classic)
+  const triCfg = { themeId: 'borealis', palette: 'obsidian', preAstraPalette: '' };
+  const triHost = doc.createElement('div');
+  const triCtx = {
+    ...ctxPlugin,
+    state: { activeSubtab: '', config: triCfg, dlcState: { astraInstalled: true, installed: [{ id: 'theme-borealis', kind: 'theme', themeId: 'borealis', name: 'Borealis', version: '0.1.0-beta.1', installed: true }], packs: [] }, wallpaper: { enabled: false } },
+    patchConfig: async (p) => { Object.assign(triCfg, p); return { ok: true }; },
+  };
+  themesMod.render(triHost, triCtx);
+  byTestId(triHost, 'pd-theme-astra-btn').click();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(triCfg.themeId, 'classic', 'Enabling Ad Astra synergy from Borealis must switch themeId to classic');
+  assert.equal(triCfg.palette, 'host', 'Enabling Ad Astra synergy from Borealis must switch palette to host');
+  assert.equal(triCfg.preAstraPalette, 'obsidian', 'Enabling Ad Astra synergy must save preAstraPalette');
+
+  const triHost2 = doc.createElement('div');
+  themesMod.render(triHost2, triCtx);
+  const clsCard = byTestId(triHost2, 'pd-theme-card-classic');
+  assert.equal(Boolean(byTestId(clsCard, 'pd-theme-active-classic')), false, 'Classic card must not show Active while Ad Astra synergy is ON');
+  const clsEnable = findAll(clsCard, (n) => n.getAttribute?.('data-theme-action') === 'enable-classic')[0];
+  assert.ok(clsEnable, 'Classic card must offer Enable button while Ad Astra synergy is ON');
+  clsEnable.click();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(triCfg.themeId, 'classic', 'Clicking Classic Enable exits synergy into classic');
+  assert.equal(triCfg.palette, 'obsidian', 'Clicking Classic Enable restores preAstraPalette');
+  assert.equal(triCfg.preAstraPalette, '', 'Clicking Classic Enable clears preAstraPalette');
 });
 
 test('6. Four Zeros monochrome Prism Dock CSS hygiene & token bridge', () => {
