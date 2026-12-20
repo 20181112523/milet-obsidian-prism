@@ -33,11 +33,11 @@
 按第 4 节 N-2 规约，当前窗口已推进至 **`v2.42.0`**（活跃相邻次版本窗口为 **`v2.41`–`v2.42`**，越过原 `v2.37.0` / `v2.38.0` 评估节点），逐项复核如下：
 
 - **确认保留（活跃 `primary` 基线）**：`sidebarSplit`、`chatBackdropChain`（`.agy-shell`）、`mainContentBody`、`composerEditor`、`conversationView`、`modelSelectorTrigger`、`modelSelectorPanel`、`hoverCardPortal`、`autoscrollViewport`、`overviewPanelHost` 在 `v2.42.0` 下仍为稳定 `primary` 锚点，继续作为基线保留。
-- **逾期候选回收（已过原 `v2.38.0` 复核窗口，待下一清理 PR 实机验真后剥离）**：
-  - `composerFooter` 原 `primary` 中的 `[data-testid="composer-footer"]`、`[data-testid="agent-input-footer"]`（`v2.37.0` 已移除，现已超 N-2 窗口，仍暂留于 `src/compat/host-selectors.cjs` 末尾，待清理 PR 同步离线夹具后降出）；
-  - `stepPlan` 原 `primary` 中的 `[data-testid="step-plan"]`、`[data-testid="agent-plan-card"]`（仍被 [workbench/replica.html](../../workbench/replica.html) 等旧快照引用，待更新夹具后退为 `fallback` 或清理）；
-  - `sideQuestionButton` 原 `primary` 中的 `[data-testid="side-question-button"]`、`[data-testid="btw-button"]`（主干已统一为 `side-question-toolbar-button` / `side-question-tab-conversation`，待清理 PR 一并收口）；
-  - `v2.33` 时代 `body.monaco-workbench` / `.agy-shell > div` 等过宽结构兜底在 Standalone `v2.42.0` 已无触发需求，待全量单测与 `npm run compat:probe` 复核后移除。
+- **已随 `#500` 降级至 `fallback`（保留老宿主向下兼容）**：
+  - `composerFooter` 原 `primary` 中的 `[data-testid="composer-footer"]`、`[data-testid="agent-input-footer"]` 已移入 `fallback`（`primary` 仅留 `.agy-composer-footer`）；
+  - `stepPlan` 原 `primary` 中的 `[data-testid="step-plan"]`、`[data-testid="agent-plan-card"]` 已移入 `fallback`（`primary` 聚焦 `v2.37.0+` `step-plan-chip` / `thinking-collapsible-trigger` / `tool-group-collapsible` / `worked-for-collapsible`）；
+  - `sideQuestionButton` 原 `primary` 中的 `[data-testid="side-question-button"]`、`[data-testid="btw-button"]` 已移入 `fallback`（`primary` 仅留 `side-question-toolbar-button`），并已同步更新 `test/host-compat-probe.test.mjs` 主锚点夹具；
+  - `v2.33` 时代 `body.monaco-workbench` / `.agy-shell > div` 等过宽结构兜底在 Standalone `v2.42.0` 已无触发需求，留待后续清理窗口复核移除。
 
 ### 1.3 Antigravity 2.38.0 视觉兼容与锚点收敛台账
 

@@ -7,16 +7,7 @@ function isEligibleTarget(target) {
   const title = String(target.title || '').trim();
   if (!url) return false;
   const lowUrl = url.toLowerCase();
-  if (
-    lowUrl.startsWith('devtools://') ||
-    lowUrl.startsWith('data:') ||
-    lowUrl.startsWith('about:') ||
-    lowUrl.startsWith('chrome:') ||
-    lowUrl.startsWith('chrome-extension:') ||
-    lowUrl.startsWith('edge:') ||
-    lowUrl.startsWith('blob:') ||
-    lowUrl.startsWith('plugin:')
-  ) {
+  if (/^(?:devtools:\/\/|(?:data|about|chrome(?:-extension)?|edge|blob|plugin|agy-(?:mcp-app|browser-stream|favicon)):)/.test(lowUrl)) {
     return false;
   }
   if (/^(?:untitled|launchpad)$/i.test(title) || /\/launchpad(?:\.html)?(?:[?#]|$)/i.test(lowUrl)) return false;
