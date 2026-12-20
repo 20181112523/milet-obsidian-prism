@@ -255,7 +255,7 @@ function extractEmbeddedIpv4FromIpv6(h) {
   return null;
 }
 
-export const REMOTE_HTTP_CREDENTIALS_ERROR = 'API credentials require HTTPS for public non-loopback endpoints (or explicit allowInsecureHttp on a private RFC1918/Tailscale LAN IP). For public plain HTTP, remove the API key if the service supports keyless requests.';
+export const REMOTE_HTTP_CREDENTIALS_ERROR = 'API credentials require HTTPS for non-loopback endpoints unless allowInsecureHttp is explicitly enabled. For plain HTTP without opting in, use HTTPS or enable allowInsecureHttp.';
 
 const MODEL_CREDENTIAL_HEADERS = new Set(['authorization', 'x-api-key', 'x-goog-api-key']);
 
@@ -267,7 +267,7 @@ export function isRemoteInsecureHttpWithCredentials(rawUrl, apiKey = '', headers
     return false;
   }
   if (url.protocol !== 'http:' || isExplicitLoopbackHost(url.hostname)) return false;
-  if (allowInsecureHttp === true && isLanModelEndpoint(url, true)) return false;
+  if (allowInsecureHttp === true) return false;
   if (url.username || url.password || String(apiKey || '').trim()) return true;
 
   const entries = Array.isArray(headers) ? headers

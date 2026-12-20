@@ -710,7 +710,7 @@ test('Blocks credentials over remote HTTP even with opt-in, allows authenticated
     url: 'http://api.example.com/v1/chat/completions',
     init: { method: 'POST', headers: { Authorization: 'Bearer sk-123' }, body: '{}' },
     protocol: 'openai-compat',
-    profile: { apiKey: 'sk-123', allowInsecureHttp: true },
+    profile: { apiKey: 'sk-123', allowInsecureHttp: false },
     transport: async () => { transportCalls += 1; return { ok: true, status: 200, body: makeSseStream([]).stream }; },
   });
   assert.equal(blockedStream.ok, false);
@@ -722,12 +722,26 @@ test('Blocks credentials over remote HTTP even with opt-in, allows authenticated
     url: 'http://api.example.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse',
     init: { method: 'POST', headers: { 'X-Goog-Api-Key': 'AIza-header-only' }, body: '{}' },
     protocol: 'gemini',
-    profile: { apiKey: '', allowInsecureHttp: true },
+    profile: { apiKey: '', allowInsecureHttp: false },
     transport: async () => { transportCalls += 1; return { ok: true, status: 200, body: makeSseStream([]).stream }; },
   });
   assert.equal(blockedHeaderStream.ok, false);
   assert.equal(blockedHeaderStream.errorCode, 'insecure_http_blocked');
   assert.equal(transportCalls, 0);
+
+  const allowedKeyedStream = await streamEnhancementRequest({
+    url: 'http://api.example.com/v1/chat/completions',
+    init: { method: 'POST', headers: { Authorization: 'Bearer sk-123' }, body: '{}' },
+    protocol: 'openai-compat',
+    profile: { apiKey: 'sk-123', allowInsecureHttp: true },
+    transport: async () => ({
+      ok: true,
+      status: 200,
+      body: makeSseStream(['data: {"choices":[{"delta":{"content":"Opt-in keyed HTTP done"}}]}\n\ndata: [DONE]\n\n']).stream,
+    }),
+  });
+  assert.equal(allowedKeyedStream.ok, true);
+  assert.equal(allowedKeyedStream.text, 'Opt-in keyed HTTP done');
 
   // Keyless HTTP opt-in still supports [DONE]-only and finish_reason-only SSE tails.
   const allowedOaiStream = await streamEnhancementRequest({
@@ -802,7 +816,7 @@ test('Blocks credentials over remote HTTP even with opt-in, allows authenticated
       baseUrl: 'http://api.example.com/v1',
       apiKey: 'sk-123',
       defaultModel: 'gpt-4o-mini',
-      allowInsecureHttp: true,
+      allowInsecureHttp: false,
       useProxy: false,
       enabled: true,
     }],
@@ -869,7 +883,7 @@ test('Blocks credentials over remote HTTP even with opt-in, allows authenticated
   const sgAllowed = new PromptSuggesterService({ configDir: dir, llmProfilesService: remoteLlm, fetchImpl: countingFetch });
   t.after(() => sgAllowed.dispose());
   sgAllowed.saveConfig({ enabled: true, activeProfileId: 'remote-http' });
-  const sgBlockedDraftConn = await sgAllowed.handleAction('test-connection', { baseUrl: 'http://api.example.com/v1', apiKey: 'sk-123', model: 'gpt-4o-mini', allowInsecureHttp: true });
+  const sgBlockedDraftConn = await sgAllowed.handleAction('test-connection', { baseUrl: 'http://api.example.com/v1', apiKey: 'sk-123', model: 'gpt-4o-mini', allowInsecureHttp: false });
   assert.equal(sgBlockedDraftConn.ok, false);
   assert.equal(sgBlockedDraftConn.errorCode, 'insecure_http_blocked');
   assert.equal(remoteFetchCalls, 0);

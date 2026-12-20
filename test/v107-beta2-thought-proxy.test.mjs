@@ -804,13 +804,21 @@ test('2) Native Node SOCKS5/SOCKS5H tunnel: RFC 1928 no-auth, RFC 1929 auth + re
     assert.equal(noAuthConnects[0].atyp, 0x03, 'Hostname must use ATYP=0x03 remote domain resolution');
     assert.equal(noAuthConnects[0].host, 'external.socks5-noauth.test');
     assert.equal(seenTargetHeaders[0].headers['proxy-authorization'], undefined, 'Must never leak Proxy-Authorization over SOCKS5');
+    const allowedKeyedRes = await svcNoAuth.fetchModels({
+      baseUrl: 'http://external.socks5-noauth.test/v1',
+      apiKey: 'sk-s5-1',
+      model: 'm1',
+      allowInsecureHttp: true,
+    });
+    assert.equal(allowedKeyedRes.ok, true, `Explicit allowInsecureHttp: true must allow keyed plain HTTP, got ${allowedKeyedRes.error}`);
     const blockedKeyedRes = await svcNoAuth.fetchModels({
       baseUrl: 'http://external.socks5-noauth.test/v1',
       apiKey: 'sk-s5-1',
       model: 'm1',
+      allowInsecureHttp: false,
     });
-    assert.equal(blockedKeyedRes.ok, false, 'Public plain HTTP with non-empty apiKey must be refused even with allowInsecureHttp');
-    assert.match(blockedKeyedRes.error, /API credentials require HTTPS/i);
+    assert.equal(blockedKeyedRes.ok, false, 'Non-loopback plain HTTP with non-empty apiKey must be refused when allowInsecureHttp is false');
+    assert.match(blockedKeyedRes.error, /Plaintext http:\/\/ is blocked|API credentials require HTTPS/i);
     svcNoAuth.dispose();
 
     // B) RFC 1929 username/password auth SOCKS5H + SSE streaming + masked config round-trip

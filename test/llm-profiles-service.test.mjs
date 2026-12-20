@@ -1557,21 +1557,24 @@ test('Remote plain HTTP requires explicit allowInsecureHttp opt-in while restric
   assert.equal(lanSaveOk.ok, true, lanSaveOk.error);
   const linkLocalBlocked = svc.saveProfile({ ...lanKeyed, id: 'll-blocked', baseUrl: 'http://169.254.169.254/v1' });
   assert.equal(linkLocalBlocked.ok, false);
-  assert.equal(linkLocalBlocked.code, 'insecure_http_blocked');
+  assert.match(linkLocalBlocked.error, /Invalid or unsupported endpoint URL|SSRF|Blocked/i);
 
-  // Public plain HTTP opt-in only permits keyless requests.
+  // Explicit allowInsecureHttp: true allows keyed requests on non-loopback plain HTTP; false/omitted refuses them.
   const optInDraft = { ...draft, allowInsecureHttp: true };
   for (const protocol of ['openai-compat', 'gemini', 'anthropic']) {
-    const keyed = { ...optInDraft, protocol, apiKey: 'test-only-key' };
+    const deniedKeyed = { ...draft, protocol, apiKey: 'test-only-key', allowInsecureHttp: false };
     for (const refusal of [
-      svc.saveProfile(keyed), await svc.testProfile(keyed),
-      await svc.fetchModels(keyed), await svc.validateAndSaveProfile(keyed),
+      svc.saveProfile(deniedKeyed), await svc.testProfile(deniedKeyed),
+      await svc.fetchModels(deniedKeyed), await svc.validateAndSaveProfile(deniedKeyed),
     ]) {
       assert.equal(refusal.ok, false);
       assert.equal(refusal.code, 'insecure_http_blocked');
       assert.match(refusal.error, /credentials require HTTPS/i);
       assert.doesNotMatch(JSON.stringify(refusal), /test-only-key/);
     }
+    const allowedKeyed = svc.saveProfile({ ...optInDraft, id: `opt-${protocol}`, protocol, apiKey: 'test-only-key' });
+    assert.equal(allowedKeyed.ok, true, allowedKeyed.error);
+    svc.deleteProfile(`opt-${protocol}`);
   }
   assert.equal(fetched.length, 0);
   const valSaveOk = await svc.validateAndSaveProfile(optInDraft);
@@ -1699,9 +1702,9 @@ test('Legacy persisted non-loopback http profiles default allowInsecureHttp to f
   assert.equal(blockedOmitted.ok, false);
   assert.equal(blockedOmitted.reason, 'http_requires_opt_in');
 
-  const blockedOptedIn = await svc.fetchModels('legacy-opted-in');
-  assert.equal(blockedOptedIn.ok, false);
-  assert.equal(blockedOptedIn.reason, 'insecure_http_blocked');
+  const allowedOptedIn = await svc.fetchModels('legacy-opted-in');
+  assert.equal(allowedOptedIn.ok, true, allowedOptedIn.error);
+  assert.deepEqual(allowedOptedIn.models, ['new-relay-model']);
   assert.equal(svc.getSanitizedState().profiles.find(p => p.id === 'legacy-opted-in').hasApiKey, true);
 
   const edited = svc.saveProfile({ id: 'legacy-opted-in', defaultModel: 'new-relay-model', clearApiKey: true });
@@ -1727,12 +1730,17 @@ test('Legacy persisted non-loopback http profiles default allowInsecureHttp to f
       { id: 't-http-opt', name: 'Thought HTTP Opt', baseUrl: 'http://216.36.109.246/v1', apiKey: 'sk-thought-opt-999', model: 'm-http-opt', allowInsecureHttp: true },
     ],
   }, null, 2), 'utf8');
-  const svcLegacy = createLlmProfilesService({ configDir: legacyDir });
+  const svcLegacy = createLlmProfilesService({
+    configDir: legacyDir,
+    fetchImpl: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ data: [{ id: 'm-http-opt' }] }) }),
+  });
   const imported = svcLegacy.getSanitizedState();
   assert.equal(imported.profiles.find((p) => p.id === 't-http')?.allowInsecureHttp, false);
   assert.equal(imported.profiles.find((p) => p.id === 't-http-opt')?.allowInsecureHttp, true);
   assert.equal((await svcLegacy.fetchModels('t-http')).reason, 'insecure_http_blocked');
-  assert.equal((await svcLegacy.fetchModels('t-http-opt')).reason, 'insecure_http_blocked');
+  const legacyOptRes = await svcLegacy.fetchModels('t-http-opt');
+  assert.equal(legacyOptRes.ok, true, legacyOptRes.error);
+  assert.deepEqual(legacyOptRes.models, ['m-http-opt']);
 
   // 3) P1-2: Non-legacy profile in llm-profiles.json omitting allowInsecureHttp keeps false and is blocked on fetch/test
   const nonLegacyDir = mkTmp('prism-llm-nonlegacy-http-');
