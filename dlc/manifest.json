@@ -1,4 +1,5 @@
 {
+  "schemaVersion": 1,
   "packs": [
     {
       "id": "periodic-keyboard-3d",
@@ -12,8 +13,9 @@
       "description": "3D Periodic Keyboard UI add-on (GPL-3.0-only), integrated from RMvdesi/prism-periodic-console.",
       "minPrismVersion": "1.0.9",
       "url": "https://rmvdesi.github.io/obsidian-prism/dlc/periodic-keyboard-3d-v1.1.0.zip",
-      "sha256": "ec495a89095541f5a29095e96c2609f8866c99e5c5b266161a455ccf1c1fdb2f",
-      "sizeBytes": 481414,
+      "sha256": "f75762ac9f137092fd1bfcdf5f539d05e5b06a7d7b66649833765ba61d38602b",
+      "sizeBytes": 483127,
+      "bytes": 483127,
       "files": [
         "pbr-grain-assets.js",
         "audio-fx.js",
@@ -21,6 +23,43 @@
         "keyboard-3d-gl.js",
         "bento-ui.js",
         "periodic-picker.js"
+      ],
+      "entries": [
+        {
+          "path": "audio-fx.js",
+          "sha256": "4a63607e6b214a3db938a930053e7054361412fcf14e62b22e169db826c42d09",
+          "bytes": 27849
+        },
+        {
+          "path": "bento-ui.js",
+          "sha256": "ef12ce1b901a555e5a3ed84c02a6783077de2f67c126a46b27ac5420aa38a346",
+          "bytes": 185694
+        },
+        {
+          "path": "dlc.manifest.json",
+          "sha256": "c23a2e20f6ece89753349628a3af1f41451b74e9faf750986f8d8eeba392f2a4",
+          "bytes": 1251
+        },
+        {
+          "path": "keyboard-3d-gl.js",
+          "sha256": "16d7d5034d5321b09ec8fcd33e21dbf184ec2a844bcd1fd631396dbaab5e0459",
+          "bytes": 574276
+        },
+        {
+          "path": "oled-cyber-screen.js",
+          "sha256": "7808923f710e2b674e065dbbb15e1c5774c489d47adc7d9803097d76effcc42a",
+          "bytes": 124634
+        },
+        {
+          "path": "pbr-grain-assets.js",
+          "sha256": "42bb4854a3be43537f2c29a5218b5670bfd3a420028e3c6067fab994a3132a53",
+          "bytes": 280499
+        },
+        {
+          "path": "periodic-picker.js",
+          "sha256": "8915c290f9a28ff0bcae69f30d848e799c3cff0a09de9144c81bd4663f0f2e26",
+          "bytes": 315451
+        }
       ]
     },
     {
@@ -47,6 +86,323 @@
         "bin/obsidian-prism-wgc-bridge.exe"
       ],
       "releaseTag": "v1.0.9"
+    },
+    {
+      "id": "theme-borealis",
+      "kind": "theme",
+      "parentModule": "appearance",
+      "themeId": "borealis",
+      "name": "Borealis",
+      "version": "0.1.0-beta.1",
+      "capabilities": {
+        "palette": false,
+        "lightPreset": false,
+        "darkAura": false,
+        "accentTone": false,
+        "cornerStyle": false,
+        "logoInk": true,
+        "supportsWallpaper": false,
+        "supportsMascot": false
+      },
+      "preview": [
+        "#D46B43",
+        "#23344D",
+        "#D9CCE8",
+        "#0D131D"
+      ],
+      "repository": "https://github.com/RMvdesi/prism-borealis-console",
+      "repoUrl": "https://github.com/RMvdesi/prism-borealis-console",
+      "covers": {
+        "dark": "covers/borealis-dark.webp",
+        "light": "covers/borealis-light.webp"
+      },
+      "license": "GPL-3.0-only",
+      "minPrismVersion": "1.1.0-beta.5",
+      "highResource": true,
+      "description": "Material You ceramic theme pack with 4x2 seasonal studios, WebGL2 Living Orb and acoustic feedback.",
+      "url": "https://github.com/RMvdesi/prism-borealis-console/releases/download/v0.1.0-beta.1/theme-borealis-v0.1.0-beta.1.zip",
+      "sha256": "34fe3ea86be6265b6ddc75f7249e1e2eb4dee2bec70e20f7cdcc47391afd7577",
+      "sizeBytes": 4792704,
+      "bytes": 4792704,
+      "files": [
+        "assets/google-sans-flex-latin-full-normal.woff2",
+        "assets/sticker_banana.png",
+        "assets/sticker_lab_tag.png",
+        "assets/velvet_micro_normal_2k.webp",
+        "assets/velvet_micro_pile_2k.webp",
+        "borealis-account-hero.js",
+        "borealis-action-orb.js",
+        "borealis-ambient-stage.js",
+        "borealis-bus-router.js",
+        "borealis-celebrate-fx.js",
+        "borealis-ceramic-audio.js",
+        "borealis-client.js",
+        "borealis-composer-attachments.js",
+        "borealis-conversation-fx.js",
+        "borealis-dock-themes-slot.js",
+        "borealis-home-living.js",
+        "borealis-home-popovers.js",
+        "borealis-home-stage.js",
+        "borealis-home-theater.js",
+        "borealis-icon-kit.js",
+        "borealis-icons-status.js",
+        "borealis-model-fiber.js",
+        "borealis-model-picker.js",
+        "borealis-prism-compat.js",
+        "borealis-quick-settings.js",
+        "borealis-session-masthead.js",
+        "borealis-styles-composer.css",
+        "borealis-styles-home.css",
+        "borealis-styles-host-native.css",
+        "borealis-styles-islands.css",
+        "borealis-styles-living.css",
+        "borealis-styles-motion.css",
+        "borealis-styles-prism-addons.css",
+        "borealis-styles-sidebar.css",
+        "borealis-styles-tokens.css",
+        "borealis-styles-workspace.css",
+        "borealis-swarm-glyphs.js",
+        "borealis-user-profile.js",
+        "borealis-workspace-fx.js",
+        "covers/borealis-dark.webp",
+        "covers/borealis-light.webp",
+        "engines/borealis-fluid-stage.bundle.js",
+        "engines/borealis-kit-status.bundle.js",
+        "engines/borealis-orb-v7.bundle.js",
+        "engines/borealis-props-3d.bundle.js"
+      ],
+      "entries": [
+        {
+          "path": "assets/google-sans-flex-latin-full-normal.woff2",
+          "sha256": "87218291dc2464e35c34d2a21f7127bdba4d7beee22975d3552245d2293a6d38",
+          "bytes": 1401788
+        },
+        {
+          "path": "assets/sticker_banana.png",
+          "sha256": "a533a46ec018608f7573ad83bff1f2b2c6f11748d42d50d05a1ba50fcbf483aa",
+          "bytes": 101325
+        },
+        {
+          "path": "assets/sticker_lab_tag.png",
+          "sha256": "8f51c770dfaaef2863afe6104d12aa04e956bab38ae3a3f70c07d8e7ee9c00fa",
+          "bytes": 105694
+        },
+        {
+          "path": "assets/velvet_micro_normal_2k.webp",
+          "sha256": "7ea5e93d99e45e9dbca5bbec4f38338bd098dd0ec8d423a8a1023cf843af27a9",
+          "bytes": 1419190
+        },
+        {
+          "path": "assets/velvet_micro_pile_2k.webp",
+          "sha256": "5927eed535f7f60f5e5dc9ff5c9b2e1645bce1b7783523e19070aba850398644",
+          "bytes": 907860
+        },
+        {
+          "path": "borealis-account-hero.js",
+          "sha256": "96ffeccbe116cb7c8dfd166b6d7ef982ae9a5f33dcc51f12a1551d27014a12e7",
+          "bytes": 39523
+        },
+        {
+          "path": "borealis-action-orb.js",
+          "sha256": "55236795f475248ccb5f9193b21ec73b5e89791a61a12b0a7ba7cd7064af0b9a",
+          "bytes": 37736
+        },
+        {
+          "path": "borealis-ambient-stage.js",
+          "sha256": "7f777c8e6a77d35e544695240b71b992e0d7299d01f840bc6bc5aaacbb6834d3",
+          "bytes": 36182
+        },
+        {
+          "path": "borealis-bus-router.js",
+          "sha256": "47bc049b338a0944938c283b7060fd02478b8c2544ff8ee8590b684e14b23262",
+          "bytes": 26952
+        },
+        {
+          "path": "borealis-celebrate-fx.js",
+          "sha256": "52744a5c5e723221a0eaafb7c8acfabef726ea831b91e8f8f6b7bfc2b97bd2d4",
+          "bytes": 35064
+        },
+        {
+          "path": "borealis-ceramic-audio.js",
+          "sha256": "353a165d8e7ecbaabc0cb5b0f992ace480633f0ba06e09aee433ac960b53f30d",
+          "bytes": 5635
+        },
+        {
+          "path": "borealis-client.js",
+          "sha256": "b6265b8615737968cf8599c4b0545c5ab9f200fc3cea02a8b965dd0112f8092d",
+          "bytes": 38482
+        },
+        {
+          "path": "borealis-composer-attachments.js",
+          "sha256": "4182b616e412351c5d7b903285d7aa4a91553b5576aaff42294e5b093438e20d",
+          "bytes": 9141
+        },
+        {
+          "path": "borealis-conversation-fx.js",
+          "sha256": "03b9aed9e8a4784a9b8e4f10c5e961783780589e4be290df390b4c36e4a40c37",
+          "bytes": 40888
+        },
+        {
+          "path": "borealis-dock-themes-slot.js",
+          "sha256": "40209f2f099f5ae3fc8c27f504df6ac21bb85a1798b89b3d891f82d6af0e8723",
+          "bytes": 26618
+        },
+        {
+          "path": "borealis-home-living.js",
+          "sha256": "cbceeb8bf0c1812ff2c9acefdee215598bf43326b18f6c8d7ad84ff4af4a967c",
+          "bytes": 31385
+        },
+        {
+          "path": "borealis-home-popovers.js",
+          "sha256": "9e659495dddf7017bc072af0e84433de8041ed364f5cd444a6ccf2bb0adece86",
+          "bytes": 40319
+        },
+        {
+          "path": "borealis-home-stage.js",
+          "sha256": "0331e67b1771e21a61ca5caca1af3e9515a315bc45adccb266711c1850ea056e",
+          "bytes": 40829
+        },
+        {
+          "path": "borealis-home-theater.js",
+          "sha256": "3ec2c71319971cc1ccb89de7922a58247e723a4f68b48472e009a38985e34e40",
+          "bytes": 38577
+        },
+        {
+          "path": "borealis-icon-kit.js",
+          "sha256": "ba1aa205e764bcf847bdaad5383500c4dc1549456257c83263ab1fc37d1f0ed6",
+          "bytes": 40429
+        },
+        {
+          "path": "borealis-icons-status.js",
+          "sha256": "18e5ae242756830b73846df39c795a94e1989a579ea74071719b6b4fe49eee30",
+          "bytes": 40465
+        },
+        {
+          "path": "borealis-model-fiber.js",
+          "sha256": "b84220f0fff0e269205359af757ef5988b2bf2a8caf76ea0d2bd78369632e955",
+          "bytes": 15568
+        },
+        {
+          "path": "borealis-model-picker.js",
+          "sha256": "f9a14e0e127b2148c2d54a14e0c6cbd66a3e101656dd81bea81ccb409b186755",
+          "bytes": 30337
+        },
+        {
+          "path": "borealis-prism-compat.js",
+          "sha256": "56cff2b5b5a5c241657cc54b1100349022886f9c0494dda558a8ae394a5cae0b",
+          "bytes": 40878
+        },
+        {
+          "path": "borealis-quick-settings.js",
+          "sha256": "ad4a9f03f63775529063d752dcc63fac27010d7281f32966226aaa0a13921b4e",
+          "bytes": 39842
+        },
+        {
+          "path": "borealis-session-masthead.js",
+          "sha256": "2cfecfbd0f82a16f24e968726ace79ec352f741ec8fdb65bb0abdfe797187785",
+          "bytes": 40557
+        },
+        {
+          "path": "borealis-styles-composer.css",
+          "sha256": "fb0f264a0c896216091438abbe13b97e07cfe311aabc6a5fde022eeedfddd46e",
+          "bytes": 36634
+        },
+        {
+          "path": "borealis-styles-home.css",
+          "sha256": "069648a1a7aa487962c3939eb40e7fb40656f62600ed344b6c6b4812ab76fb2d",
+          "bytes": 34397
+        },
+        {
+          "path": "borealis-styles-host-native.css",
+          "sha256": "cf284916d95217f285eb2851702b5bd7eeb36863d25d97ee15b3c729d461c14a",
+          "bytes": 40478
+        },
+        {
+          "path": "borealis-styles-islands.css",
+          "sha256": "86a94de830790f57346d2f5529e141eaf42ce8fc307a1e2170b7a9b6c183c3f5",
+          "bytes": 40817
+        },
+        {
+          "path": "borealis-styles-living.css",
+          "sha256": "d9d1038ffbfe1bf6d8e04f594e130ba50dfb6453206bbe8f8f4f58412c9132e2",
+          "bytes": 19178
+        },
+        {
+          "path": "borealis-styles-motion.css",
+          "sha256": "31b2ac94eff33502fdb839014720c8dad386345dce30dd40730c97ee2aec54d2",
+          "bytes": 31023
+        },
+        {
+          "path": "borealis-styles-prism-addons.css",
+          "sha256": "48f5e76e7223cdc16e80c71bb8493ce58e8f1fab85c0221dc1f4b7708944e1ef",
+          "bytes": 36740
+        },
+        {
+          "path": "borealis-styles-sidebar.css",
+          "sha256": "f437c6519bc7f73ad340dc3e52870d7877e3c7259233764ba3aed539da212f68",
+          "bytes": 39738
+        },
+        {
+          "path": "borealis-styles-tokens.css",
+          "sha256": "3875e3e8ef776010c19351ba7ea587d8148dc30daad8629242c883383228550b",
+          "bytes": 19932
+        },
+        {
+          "path": "borealis-styles-workspace.css",
+          "sha256": "21cf9c67b50abd397ed82a011410b3d3b611799321369590306d48a04bea10a6",
+          "bytes": 39520
+        },
+        {
+          "path": "borealis-swarm-glyphs.js",
+          "sha256": "9e8b8c4b0bbd09bbd85c47be890c253e186f08cfc7ef6055c8b613216f00f04e",
+          "bytes": 22057
+        },
+        {
+          "path": "borealis-user-profile.js",
+          "sha256": "dfb56d0d24afecbc3e5c1f1fdbf50e09aee1b0cbbf17a030c0d67527c4e98ce0",
+          "bytes": 9238
+        },
+        {
+          "path": "borealis-workspace-fx.js",
+          "sha256": "f2573d3d878ef8c2439ed6b55c7f927a4a052fdf3452a939b539478f53f91e45",
+          "bytes": 36482
+        },
+        {
+          "path": "covers/borealis-dark.webp",
+          "sha256": "b54b8f3bac5d8b729f20e0dec9c6f7aaefe3ac120ba2fe10f8b23af6ef3d43c6",
+          "bytes": 47440
+        },
+        {
+          "path": "covers/borealis-light.webp",
+          "sha256": "9f9503e36d93555c387532f8d28600c2db61e91527a7ee3693b6d718a58e0eb9",
+          "bytes": 45660
+        },
+        {
+          "path": "dlc.manifest.json",
+          "sha256": "15491737913fb1cf922d81070930af69582558e4045778746bc4be47bad1c0a0",
+          "bytes": 7601
+        },
+        {
+          "path": "engines/borealis-fluid-stage.bundle.js",
+          "sha256": "120befeecf120143f2932a9e1b2d24a48cc91e036eaed766acef8ebf70a12d72",
+          "bytes": 80739
+        },
+        {
+          "path": "engines/borealis-kit-status.bundle.js",
+          "sha256": "d8320b711dad47c555876311401d53df57f3f2db8dbfe980e11af7b263f5ef2e",
+          "bytes": 79798
+        },
+        {
+          "path": "engines/borealis-orb-v7.bundle.js",
+          "sha256": "828110aeb9c298b5e913f47b377c0810e6c89058ad84c739ed9d6e9998c4ec18",
+          "bytes": 316658
+        },
+        {
+          "path": "engines/borealis-props-3d.bundle.js",
+          "sha256": "ffd098e9a5dda65c6a2df6e2c385d01741b67325a77a1d6b572f54f4db28159f",
+          "bytes": 840674
+        }
+      ]
     }
   ]
 }
