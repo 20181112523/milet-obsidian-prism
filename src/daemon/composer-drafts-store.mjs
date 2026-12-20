@@ -129,11 +129,20 @@ async function assertSafeFileAsync(filePath, checkRealpath = false, homeDir) {
 const DIRTY_STORE_REFS = new Set();
 const FILE_WRITE_BARRIERS = new Map();
 let beforeExitArmed = false;
-const barrierKeyForPath = (filePath) => fsSafe.normalizeFsComparePath(filePath);
-const hasActiveFileBarrier = (filePath) => FILE_WRITE_BARRIERS.has(barrierKeyForPath(filePath));
+const barrierKeyForPath = (filePath, homeDir) => {
+  try {
+    const resolved = resolveSafeDraftsFilePath(filePath, homeDir);
+    let canonical = resolved;
+    try { canonical = path.join(fs.realpathSync.native(path.dirname(resolved)), path.basename(resolved)); } catch {}
+    return fsSafe.normalizeFsComparePath(canonical);
+  } catch {
+    return fsSafe.normalizeFsComparePath(filePath);
+  }
+};
+const hasActiveFileBarrier = (filePath, homeDir) => FILE_WRITE_BARRIERS.has(barrierKeyForPath(filePath, homeDir));
 
-function enqueueFileBarrier(filePath, taskFn) {
-  const key = barrierKeyForPath(filePath);
+function enqueueFileBarrier(filePath, taskFn, homeDir) {
+  const key = barrierKeyForPath(filePath, homeDir);
   const prev = FILE_WRITE_BARRIERS.get(key) || Promise.resolve();
   const run = prev.catch(() => {}).then(taskFn);
   const tracked = run.catch(() => {}).then(() => { if (FILE_WRITE_BARRIERS.get(key) === tracked) FILE_WRITE_BARRIERS.delete(key); });
@@ -359,7 +368,7 @@ export class ComposerDraftsStore {
             this._settlePersistWaiter(this._persistWaiter, false, err);
             throw err;
           }
-        });
+        }, this._homeDir);
       }
     } finally { if (!this._dirty || this._disposed || this._shuttingDown) this._clearFlushTimer(); }
     return { ok: true, flushed };
@@ -412,13 +421,13 @@ export class ComposerDraftsStore {
     if (dispose) this._disposed = true;
     this._resetState(dispose ? 'store_disposed' : 'store_purged', { resetDiskStat: true });
     const purgeOpts = this._homeDir ? { filePath: this.filePath, homeDir: this._homeDir } : { filePath: this.filePath };
-    if (!this._flushingPromise && !hasActiveFileBarrier(this.filePath)) return Promise.resolve(purgeComposerDraftsFileSync(purgeOpts));
+    if (!this._flushingPromise && !hasActiveFileBarrier(this.filePath, this._homeDir)) return Promise.resolve(purgeComposerDraftsFileSync(purgeOpts));
     const myEpoch = this._writeEpoch;
     return enqueueFileBarrier(this.filePath, async () => {
       if (this._flushingPromise) { try { await this._flushingPromise; } catch {} }
       if (!dispose && this._writeEpoch !== myEpoch) return { ok: true, aborted: true, deleted: false };
       return purgeComposerDraftsFileAsync(purgeOpts);
-    });
+    }, this._homeDir);
   }
 
   async loadAsync(scopeKey) {
@@ -495,7 +504,7 @@ export class ComposerDraftsStore {
       if (committed.aborted || this._disposed || this._writeEpoch !== myEpoch) return this._aborted();
       if (committed.mtimeMs >= 0) { this._diskMtimeMs = committed.mtimeMs; this._diskSize = committed.size; }
       return { ok: true, count: Object.keys(this.entries).length };
-    }));
+    }, this._homeDir));
   }
 
   _prepareSyncMut(scopeKey, rev, clientId, extra) {
@@ -549,11 +558,11 @@ export class ComposerDraftsStore {
     this._resetState('store_purged', { resetDiskStat: true });
     const purgeOpts = this._homeDir ? { filePath: this.filePath, homeDir: this._homeDir } : { filePath: this.filePath };
     const res = purgeComposerDraftsFileSync(purgeOpts);
-    if (hasActiveFileBarrier(this.filePath)) {
+    if (hasActiveFileBarrier(this.filePath, this._homeDir)) {
       const myEpoch = this._writeEpoch;
       enqueueFileBarrier(this.filePath, async () => {
         if (!this._dirty && this._writeEpoch === myEpoch) await purgeComposerDraftsFileAsync(purgeOpts);
-      }).catch(() => {});
+      }, this._homeDir).catch(() => {});
     }
     return res;
   }

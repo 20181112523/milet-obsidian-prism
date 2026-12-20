@@ -129,6 +129,7 @@
     let sbIndex = -1;
     let sbCid = '';
     let sbRect = null;
+    let sbList = null;
     let sbRunning = false;
     const runningCidMap = new Map();
     const runningRowMap = new WeakMap();
@@ -729,14 +730,14 @@ const r = rows[i], run = resolveSidebarRowRunning(r, batchRun ? batchRun.has(r) 
 if (selIdx < 0 && ga(r, 'data-selected') === 'true') { selIdx = i; selRow = r; selRun = run; }
 states.push([r, run]);
 }
-      if (!selRow) return { e: false, i: -1, cid: '', r: null, rn: false, s: null, l: null, t: 0, st: states };
+      if (!selRow) return { e: false, i: -1, cid: '', r: null, rn: false, s: null, l: null, le: null, t: 0, st: states };
       const curCid = getSidebarRowCid(selRow);
       if (sbInit && sbRect && (curCid && sbCid ? curCid === sbCid : selIdx === sbIndex)) return { e: false, i: selIdx, cid: curCid, r: selRow, rn: selRun, s: sbRect, st: states };
       const list = listOf(selRow);
       if (getBus()?.isSkipped?.(selRow)) return { e: false, i: selIdx, cid: curCid, r: selRow, rn: selRun, s: sbRect, st: states };
       const rr = rectOf(selRow), lr = rectOf(list), stTop = list ? list.scrollTop || 0 : 0;
       const snap = rr ? { left: rr.left, top: rr.top, width: rr.width, height: rr.height, ry: lr ? rr.top - lr.top + stTop : rr.top, rx: lr ? rr.left - lr.left : rr.left } : null;
-      return { e: false, i: selIdx, cid: curCid, r: selRow, rn: selRun, s: snap, l: lr, t: stTop, st: states };
+      return { e: false, i: selIdx, cid: curCid, r: selRow, rn: selRun, s: snap, l: lr, le: list, t: stTop, st: states };
     };
 
     const SP = 'cubic-bezier(.22,1,.36,1)';
@@ -834,7 +835,7 @@ states.push([r, run]);
       sentBubbleUntil = nowOf() + 950;
     };
 
-    const rstSb = () => { sbInit = sbRunning = false; sbIndex = -1; sbCid = ''; sbRect = null; };
+    const rstSb = () => { sbInit = sbRunning = false; sbIndex = -1; sbCid = ''; sbRect = null; sbList = null; };
     const syncSidebarSelectionGlide = (snap) => {
       const d = docOf();
       if (!snap || !d) return;
@@ -846,14 +847,14 @@ states.push([r, run]);
       }
       if (snap.st) for (let i = 0; i < snap.st.length; i++) tA(snap.st[i][0], A_RR, snap.st[i][1]);
       if (snap.e) { clearSwapGuards(); return rstSb(); }
-      const selIdx = snap.i, curCid = snap.cid, selRow = snap.r, cs = snap.s, lr = snap.l, st = snap.t;
+      const selIdx = snap.i, curCid = snap.cid, selRow = snap.r, cs = snap.s, lr = snap.l, listEl = snap.le || null, st = snap.t;
       if (!selRow) return;
       const targetRun = !!(snap.rn || ha(selRow, A_RR));
-      if (!sbInit) { sbInit = true; sbIndex = selIdx; sbCid = curCid; sbRect = cs; sbRunning = targetRun; return; }
+      if (!sbInit) { sbInit = true; sbIndex = selIdx; sbCid = curCid; sbRect = cs; sbList = listEl; sbRunning = targetRun; return; }
       const sessionChanged = curCid && sbCid ? curCid !== sbCid : selIdx !== sbIndex;
       if (sessionChanged) { convSwapSeq++; clearSwapGuards(); }
       if (sbIndex >= 0 && selIdx >= 0 && sessionChanged && sbRect && cs && !(suppressEntryMotionUntil > nowOf())) {
-        const fromRect = lr ? { left: lr.left + sbRect.rx, top: lr.top + sbRect.ry - st, width: sbRect.width, height: sbRect.height } : sbRect;
+        const fromRect = lr && (!sbList || !listEl || listEl === sbList) ? { left: lr.left + sbRect.rx, top: lr.top + sbRect.ry - st, width: sbRect.width, height: sbRect.height } : sbRect;
         const dir = selIdx < sbIndex ? 'down' : 'up';
         const vps = AF(qsa(d, S_VP)).filter((vp) => !isSub(vp));
         const matchedVp = curCid ? vps.find((vp) => ga(closestOf(vp, '[data-cascade-id]'), 'data-cascade-id') === curCid) : null;
@@ -884,7 +885,7 @@ states.push([r, run]);
           }
         }
       }
-      sbIndex = selIdx; sbCid = curCid; sbRect = cs; sbRunning = targetRun;
+      sbIndex = selIdx; sbCid = curCid; sbRect = cs; sbList = listEl; sbRunning = targetRun;
     };
 
     const applyCaustic = (el) => { if (el && isMotionUltra()) { sa(el, 'data-ag-cs-caustic', '1'); clrA(el, 'data-ag-cs-caustic', 920); } };

@@ -256,6 +256,18 @@ test('Issue #492 Windows NTFS junction persistence: telemetry-cache, local-conve
   assert.equal((await d3.loadAsync('c:2')).text, 'async junction');
   d3.dispose({ flush: false });
 
+  // Concurrent writes via trusted junction path vs resolved physical path must serialize under one write barrier key
+  const dJunc = new ComposerDraftsStore({ filePath: draftsFile, homeDir: fakeHome });
+  const dReal = new ComposerDraftsStore({ filePath: path.join(realCfg, DRAFTS_STORE_FILENAME), homeDir: fakeHome });
+  await Promise.all([dJunc.upsertAsync('c:j', 'via-junction'), dReal.upsertAsync('c:r', 'via-realpath')]);
+  await Promise.all([dJunc.flush(), dReal.flush()]);
+  dJunc.dispose({ flush: false });
+  dReal.dispose({ flush: false });
+  const dCheck = new ComposerDraftsStore({ filePath: draftsFile, homeDir: fakeHome });
+  assert.equal((await dCheck.loadAsync('c:j')).text, 'via-junction');
+  assert.equal((await dCheck.loadAsync('c:r')).text, 'via-realpath');
+  dCheck.dispose({ flush: false });
+
   const purged = await purgeComposerDraftsFileAsync({ filePath: draftsFile, homeDir: fakeHome });
   assert.equal(purged.deleted, true);
   assert.equal(fs.existsSync(path.join(realCfg, DRAFTS_STORE_FILENAME)), false);

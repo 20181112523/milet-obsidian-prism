@@ -1132,6 +1132,21 @@ test('Issue #491: virtualized sidebar wrappers preserve glide dy/scrollTop & bat
   assert.equal(glideCalls[0].toRect.top, 20);
   assert.equal(dy, 80, 'Virtualized row switch must yield non-zero dy=80 instead of noop 0');
   assert.equal(glideCalls[0].pill.getAttribute('data-ag-cs-glide-running'), '1');
+
+  // Cross-project list switch must glide from previous viewport rect rather than applying old ry onto listB
+  const listB = makeMiniNode('div', { 'data-testid': 'conversation-list-sidebar' }, { left: 0, top: 420, width: 260, height: 300 });
+  const r3Rect = { left: 8, top: 448, width: 240, height: 32 };
+  const row3 = makeMiniNode('div', { 'data-testid': 'conversation-row-sidebar', 'data-cascade-id': 'cid-cross', 'data-selected': 'true' }, r3Rect);
+  const wB = makeMiniNode('div', { class: 'w-full h-full' }, r3Rect);
+  wB.appendChild(row3);
+  listB.appendChild(wB);
+  body.appendChild(listB);
+  row2.setAttribute('data-selected', 'false');
+  ctl.syncSidebarSelectionGlide(ctl.measureSidebarSelectionSnapshot());
+  assert.equal(glideCalls.length, 2, 'Cross-project list switch must invoke glideIndicator');
+  assert.equal(glideCalls[1].fromRect.top, 20, 'Cross-list switch must preserve previous row viewport top (20), not listB.top + old ry');
+  assert.equal(glideCalls[1].toRect.top, 448);
+
   ctl.clearTransientTimers();
 
   // Verify flattened style.css light-mode glide pill overrides stay translucent (crystal/warm + alabaster)
