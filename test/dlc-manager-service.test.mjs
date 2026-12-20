@@ -1180,6 +1180,15 @@ test('DLC timeouts & in-flight deduplication: 6s catalog fallback, 90s ZIP defau
   const br = BUILTIN_DLC_CATALOG.find((p) => p.id === 'theme-borealis');
   assert.ok(br && br.version === '0.1.0-beta.1', 'BUILTIN_DLC_CATALOG must include theme-borealis 0.1.0-beta.1');
 
+  // Node 22's AbortSignal.timeout() is unref'd; keep the loop alive until abort fires in mock fetches.
+  const hangUntilAbort = (_url, init) => new Promise((_, reject) => {
+    const keepAlive = setTimeout(() => reject(new Error('timeout_did_not_abort')), 5_000);
+    init.signal?.addEventListener('abort', () => {
+      clearTimeout(keepAlive);
+      reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+    }, { once: true });
+  });
+
   // safeTrustedFetch must honor timeoutMs even when caller supplies a non-aborting AbortSignal
   const callerAc = new AbortController();
   await assert.rejects(
@@ -1187,9 +1196,7 @@ test('DLC timeouts & in-flight deduplication: 6s catalog fallback, 90s ZIP defau
       signal: callerAc.signal,
       timeoutMs: 500,
       skipDnsLookup: true,
-      fetchFn: (_url, init) => new Promise((_, reject) => {
-        init.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })), { once: true });
-      }),
+      fetchFn: hangUntilAbort,
     }),
     /aborted/i
   );
@@ -1203,9 +1210,7 @@ test('DLC timeouts & in-flight deduplication: 6s catalog fallback, 90s ZIP defau
       showDownloadableContent: true,
       manifestTimeoutMs: 500,
       skipDnsLookup: true,
-      fetchFn: (_url, init) => new Promise((_, reject) => {
-        init.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })), { once: true });
-      }),
+      fetchFn: hangUntilAbort,
     });
     assert.equal(st.ok, true);
     assert.equal(st.offline, true);
