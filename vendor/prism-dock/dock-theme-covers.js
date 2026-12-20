@@ -349,6 +349,7 @@
     + '.pd-theme-tagline{margin:0;font-size:11.5px;line-height:1.4;color:var(--ink-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.pd-theme-act{display:inline-flex;align-items:center;gap:6px;flex:none}'
     + '.pd-theme-act>button{height:28px;padding:0 12px;border-radius:999px;font-size:11.5px;white-space:nowrap}'
+    + '.pd-theme-act>button:disabled{opacity:.48;cursor:not-allowed}'
     + '.pd-theme-active-chip{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 11px;border-radius:999px;font-size:11.5px;font-weight:580;background:var(--ok-soft);color:var(--ok);white-space:nowrap}'
     + '.pd-theme-active-chev{font-size:13px;line-height:1;opacity:.68;transition:transform 160ms ease}'
     + '.pd-theme-card.is-clickable:hover .pd-theme-active-chev{transform:translateX(2px);opacity:1}'

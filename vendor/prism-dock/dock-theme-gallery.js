@@ -6,27 +6,18 @@
   const A = Array.isArray, S = String, Fn = (v) => typeof v === 'function', O = (v) => Boolean(v && typeof v === 'object' && !A(v));
   const POLL_MS = 250, STYLE_ID = 'ag-prism-theme-gallery-css';
   const _st = (fn, ms) => (G.setTimeout || setTimeout)(fn, ms), _ct = (id) => { try { (G.clearTimeout || clearTimeout)(id); } catch {} };
-  const hasAstra = (ctx) => { try { const s = ctx?.state; return Boolean((ctx?.doc || G.document)?.documentElement?.hasAttribute?.('data-astra-engine') || s?.dlcState?.astraInstalled || s?.dlc?.astraInstalled || s?.config?.__astraInstalled); } catch { return false; } };
+  const isAstraLive = (ctx) => { try { return Boolean((ctx?.doc || G.document)?.documentElement?.hasAttribute?.('data-astra-engine')); } catch { return false; } };
+  const hasAstra = (ctx) => { try { const s = ctx?.state; return Boolean(isAstraLive(ctx) || s?.dlcState?.astraInstalled || s?.dlc?.astraInstalled || s?.config?.__astraInstalled); } catch { return false; } };
   const keepBasePalette = (p) => (/^(obsidian|warm|claude)$/.test(S(p || '')) ? S(p) : 'obsidian');
-  const getRm = (win) => {
-    const r = win?.__agPrismThemeReadme || G.__agPrismThemeReadme || null;
-    if (r && Fn(r.renderAstraCard)) return r;
-    if (typeof require === 'function') { try { return require('./dock-theme-readme.js'); } catch {} }
+  const getMod = (win, gk, rel, fnName) => {
+    const m = win?.[gk] || G[gk] || null;
+    if (m && Fn(m[fnName])) return m;
+    if (typeof require === 'function') { try { const r = require(rel); if (r && Fn(r[fnName])) return r; } catch {} }
     return null;
   };
-  const getCovers = (win) => {
-    const c = win?.__agPrismThemeCovers || G.__agPrismThemeCovers || null;
-    if (c && Fn(c.renderThemeCover)) return c;
-    if (typeof require === 'function') {
-      try { const r = require('./dock-theme-covers.js'); if (r && Fn(r.renderThemeCover)) return r; } catch {}
-    }
-    return null;
-  };
-  const lt = (ctx, key, vars) => {
-    const c = getCovers(ctx?.win || G.window || G);
-    if (Fn(c?.lt)) return c.lt(ctx, key, vars);
-    return S(key || '');
-  };
+  const getRm = (win) => getMod(win, '__agPrismThemeReadme', './dock-theme-readme.js', 'renderAstraCard');
+  const getCovers = (win) => getMod(win, '__agPrismThemeCovers', './dock-theme-covers.js', 'renderThemeCover');
+  const lt = (ctx, key, vars) => { const c = getCovers(ctx?.win || G.window || G); return Fn(c?.lt) ? c.lt(ctx, key, vars) : S(key || ''); };
   const fmtMb = (b) => `${(Math.max(0, Number(b) || 0) / 1048576).toFixed(1)} MB`;
   const fmtSize = (ctx, bytes) => {
     const fn = ctx?.formatBytes || G.__agPrismDockUiKit?.formatBytes;
@@ -79,6 +70,7 @@
           if (k === 'text') node.textContent = S(v);
           else if (k === 'class') node.className = S(v);
           else if (k === 'style' && O(v)) Object.assign(node.style, v);
+          else if (k === 'disabled') { node.disabled = Boolean(v); if (v) node.setAttribute(k, ''); }
           else if (k.startsWith('on') && Fn(v)) node.addEventListener(k.slice(2).toLowerCase(), v);
           else node.setAttribute(k, v === true ? '' : S(v));
         }
@@ -149,6 +141,7 @@
       return null;
     };
     const reqDetail = S(helpers.detailThemeId || ctx.state?.activeSubtab || '').trim().toLowerCase();
+    const astraLive = isAstraLive(ctx);
     const astraOn = hasAstra(ctx);
     const isValidDetail = (tid) => tid === 'classic' || (tid === 'astra' && astraOn) || Boolean(findPackByThemeId(tid));
     if (reqDetail && isValidDetail(reqDetail)) {
@@ -157,10 +150,10 @@
       if (!isValidDetail(uiState.detailThemeId)) uiState.detailThemeId = '';
     }
     if (uiState.detailThemeId === 'astra' && !astraOn) uiState.detailThemeId = '';
-    const isSynActive = (c = cfg) => astraOn && S(c?.themeId || 'classic').trim() === 'classic' && c?.palette === 'host';
+    const isSynActive = (c = cfg) => astraLive && S(c?.themeId || 'classic').trim() === 'classic' && c?.palette === 'host';
     const exitAstraToClassic = () => switchTheme('classic', { palette: keepBasePalette(cfg.palette === 'host' ? cfg.preAstraPalette : cfg.palette), preAstraPalette: '' });
     const toggleAstraSynergy = async () => {
-      if (!Fn(ctx.patchConfig)) return null;
+      if (!astraLive || !Fn(ctx.patchConfig)) return null;
       const curCfg = ctx.state?.config || ctx.config || {};
       const nextOn = !isSynActive(curCfg);
       const patch = nextOn
@@ -489,62 +482,25 @@
         wrap.appendChild(card);
       }
       if (astraOn) {
-        const aCard = getRm(win)?.renderAstraCard?.(el, ctx, { synOn, coverBox: mkCoverBox('astra', {}, [el('span', { class: 'pd-cover-pill is-ok', 'data-testid': 'prism-astra-badge', text: lt(ctx, 'astraExtBadge') })]), bindCardNav, lt, onToggle: () => void toggleAstraSynergy() });
+        const aBadge = el('span', { class: `pd-cover-pill${astraLive ? ' is-ok' : ''}`, 'data-testid': 'prism-astra-badge', text: lt(ctx, astraLive ? 'astraExtBadge' : 'astraInactiveBadge') });
+        const aCard = getRm(win)?.renderAstraCard?.(el, ctx, { synOn, astraLive, coverBox: mkCoverBox('astra', {}, [aBadge]), bindCardNav, lt, onToggle: () => void toggleAstraSynergy() });
         if (aCard) wrap.appendChild(aCard);
       }
     };
     const renderAutoUpdateSetting = () => {
-      const K = ctx?.uiKit || G.__agPrismDockUiKit;
-      const autoOn = cfg.themeAutoUpdate !== false;
+      const K = ctx?.uiKit || G.__agPrismDockUiKit, autoOn = cfg.themeAutoUpdate !== false;
       const card = el('section', { class: 'pd-theme-update-card', 'data-testid': 'pd-theme-auto-update-card' });
-      if (Fn(K?.toggleRow)) {
-        const row = K.toggleRow(ctx, {
-          key: 'themeAutoUpdate',
-          fieldId: 'themeAutoUpdate',
-          title: lt(ctx, 'autoUpdateTitle'),
-          desc: lt(ctx, 'autoUpdateDesc'),
-          checked: autoOn,
-          defaultValue: true,
-          reset: false,
-          testId: 'pd-theme-auto-update-switch',
-          onChange: (nx) => void ctx.patchConfig?.({ themeAutoUpdate: Boolean(nx) }),
-        });
-        if (row) card.appendChild(row);
-      } else {
-        const sw = el('button', {
-          type: 'button',
-          role: 'switch',
-          class: `dock-switch${autoOn ? ' is-on' : ''}`,
-          'aria-checked': autoOn ? 'true' : 'false',
-          'data-testid': 'pd-theme-auto-update-switch',
-          onClick: () => void ctx.patchConfig?.({ themeAutoUpdate: !autoOn }),
-        });
-        card.appendChild(el('div', { class: 'ctrl-row' },
-          el('div', { class: 'ctrl-info' }, el('span', { class: 'ctrl-label', text: lt(ctx, 'autoUpdateTitle') }), el('span', { class: 'ctrl-desc', text: lt(ctx, 'autoUpdateDesc') })),
-          sw
-        ));
-      }
+      const row = Fn(K?.toggleRow)
+        ? K.toggleRow(ctx, { key: 'themeAutoUpdate', fieldId: 'themeAutoUpdate', title: lt(ctx, 'autoUpdateTitle'), desc: lt(ctx, 'autoUpdateDesc'), checked: autoOn, defaultValue: true, reset: false, testId: 'pd-theme-auto-update-switch', onChange: (nx) => void ctx.patchConfig?.({ themeAutoUpdate: Boolean(nx) }) })
+        : el('div', { class: 'ctrl-row' }, el('div', { class: 'ctrl-info' }, el('span', { class: 'ctrl-label', text: lt(ctx, 'autoUpdateTitle') }), el('span', { class: 'ctrl-desc', text: lt(ctx, 'autoUpdateDesc') })), el('button', { type: 'button', role: 'switch', class: `dock-switch${autoOn ? ' is-on' : ''}`, 'aria-checked': autoOn ? 'true' : 'false', 'data-testid': 'pd-theme-auto-update-switch', onClick: () => void ctx.patchConfig?.({ themeAutoUpdate: !autoOn }) }));
+      if (row) card.appendChild(row);
       return card;
     };
     const renderPackUpdate = (body, pack, isStandalone) => {
-      if (isStandalone) {
-        body.appendChild(el('p', { class: 'ctrl-desc', text: lt(ctx, 'standaloneHint'), 'data-testid': 'pd-theme-standalone-hint' }));
-      } else if (showDownload && pack.updateAvailable && pack.latestVersion) {
-        const ver = S(pack.latestVersion).replace(/^v/i, '');
-        body.appendChild(el('div', { class: 'pd-theme-update-card' },
-          el('div', { class: 'pd-theme-update-banner', 'data-testid': 'pd-theme-update-banner' },
-            el('span', { class: 'ctrl-desc', text: lt(ctx, 'updateAvailHint', { ver }) }),
-            el('button', {
-              type: 'button',
-              class: 'btn-primary',
-              text: lt(ctx, 'updateNowBtn', { ver }),
-              ...(uiState.busyMap[pack.id] ? { disabled: true } : null),
-              'data-testid': 'pd-theme-update-now',
-              onClick: () => void startInstall(pack, 'repair'),
-            })
-          )
-        ));
-      }
+      if (isStandalone) { body.appendChild(el('p', { class: 'ctrl-desc', text: lt(ctx, 'standaloneHint'), 'data-testid': 'pd-theme-standalone-hint' })); return; }
+      if (!showDownload || !pack.updateAvailable || !pack.latestVersion) return;
+      const ver = S(pack.latestVersion).replace(/^v/i, '');
+      body.appendChild(el('div', { class: 'pd-theme-update-card' }, el('div', { class: 'pd-theme-update-banner', 'data-testid': 'pd-theme-update-banner' }, el('span', { class: 'ctrl-desc', text: lt(ctx, 'updateAvailHint', { ver }) }), el('button', { type: 'button', class: 'btn-primary', text: lt(ctx, 'updateNowBtn', { ver }), ...(uiState.busyMap[pack.id] ? { disabled: true } : null), 'data-testid': 'pd-theme-update-now', onClick: () => void startInstall(pack, 'repair') }))));
     };
     const renderDetailView = (wrap, tid) => {
       const isClassic = tid === 'classic';
@@ -590,7 +546,7 @@
         }
       }
       const statusBadge = isAstra
-        ? el('span', { class: `micro-badge${isActive ? ' is-ok' : ''}`, text: lt(ctx, isActive ? 'astraOnBtn' : 'astraExtBadge'), 'data-testid': 'pd-theme-detail-status' })
+        ? el('span', { class: `micro-badge${isActive ? ' is-ok' : ''}`, text: lt(ctx, !astraLive ? 'astraInactiveBadge' : (isActive ? 'astraOnBtn' : 'astraExtBadge')), 'data-testid': 'pd-theme-detail-status' })
         : isActive
           ? el('span', { class: 'micro-badge is-ok', text: lt(ctx, 'activeBadge'), 'data-testid': 'pd-theme-detail-status' })
           : (!installed
@@ -632,7 +588,7 @@
           shapeTitle: lt(ctx, 'shapeSec'),
         });
       } else if (isAstra) {
-        getRm(win)?.renderAstraDetail?.(body, el, ctx, { isActive, coverBox: mkCoverBox('astra', {}, []), lt, onToggle: () => void toggleAstraSynergy() });
+        getRm(win)?.renderAstraDetail?.(body, el, ctx, { isActive, astraLive, coverBox: mkCoverBox('astra', {}, []), lt, onToggle: () => void toggleAstraSynergy() });
       } else if (!installed && pack) {
         const extras = buildPackExtras(pack, false, busy);
         for (const n of extras) body.appendChild(n);

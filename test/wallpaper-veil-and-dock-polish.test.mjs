@@ -527,16 +527,44 @@ test('5. 2B (#373): Conditional Ad Astra Synergy (0 DOM & 0 search when absent; 
   assert.equal(astraDark.ok && astraDark.source === 'builtin' && astraDark.bytes === 26038, true, 'astra-dark.webp must resolve via cover-asset RPC');
   assert.equal(astraLight.ok && astraLight.source === 'builtin' && astraLight.bytes === 22802, true, 'astra-light.webp must resolve via cover-asset RPC');
 
-  // Case 3 (#942): Plugin-directory flag (dlcState.astraInstalled) exposes Ad Astra card even without app.asar data-astra-engine attr
+  // Case 3 (#942 + #989): Plugin-directory flag (dlcState.astraInstalled) without data-astra-engine shows Inactive badge, disabled button, and guided disabled switch in detail view
   byTestId(detailHost, 'pd-theme-detail-back').click();
   doc.documentElement.removeAttribute('data-astra-engine');
   const hostPluginOnly = doc.createElement('div');
-  const ctxPlugin = { ...ctx, state: { ...ctx.state, activeSubtab: '', dlcState: { astraInstalled: true, installed: [], packs: [] } } };
+  const pluginCfg = { ...ctx.state.config, themeId: 'classic', palette: 'obsidian', preAstraPalette: '' };
+  const ctxPlugin = {
+    ...ctx,
+    state: { ...ctx.state, activeSubtab: '', config: pluginCfg, dlcState: { astraInstalled: true, installed: [], packs: [] } },
+    patchConfig: async (p) => { Object.assign(pluginCfg, p); return { ok: true }; },
+  };
   themesMod.render(hostPluginOnly, ctxPlugin);
-  assert.ok(byTestId(hostPluginOnly, 'pd-theme-card-astra'), 'dlcState.astraInstalled must render Ad Astra poster card without data-astra-engine');
+  const inactiveCard = byTestId(hostPluginOnly, 'pd-theme-card-astra');
+  assert.ok(inactiveCard, 'dlcState.astraInstalled must render Ad Astra poster card without data-astra-engine');
+  assert.equal(inactiveCard.getAttribute('data-astra-live'), '0', 'Ad Astra card without data-astra-engine must mark data-astra-live=0');
+  const inactiveBadge = byTestId(inactiveCard, 'prism-astra-badge');
+  assert.ok(inactiveBadge && !inactiveBadge.classList?.contains('is-ok'), 'Inactive Ad Astra badge must not carry is-ok green pill');
+  const inactiveBtn = byTestId(inactiveCard, 'pd-theme-astra-btn');
+  assert.equal(inactiveBtn?.disabled, true, 'Inactive Ad Astra card button must be disabled');
+  assert.equal(inactiveBtn?.getAttribute('aria-disabled'), 'true', 'Inactive Ad Astra card button must expose aria-disabled=true');
+  inactiveBtn.click();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(pluginCfg.palette, 'obsidian', 'Clicking disabled inactive Ad Astra button must NOT mutate palette');
   assert.equal(themesMod.getSearchItems(ctxPlugin).some((s) => String(s.key || s.id).includes('astra')), true, 'dlcState.astraInstalled must expose Ad Astra search item');
 
-  // Case 4 (#951): 3-way mutual exclusion (Borealis -> Ad Astra synergy -> Classic)
+  const inactiveDetailHost = doc.createElement('div');
+  themesMod.render(inactiveDetailHost, { ...ctxPlugin, state: { ...ctxPlugin.state, activeSubtab: 'astra' } });
+  const inactiveSw = byTestId(inactiveDetailHost, 'prism-astra-synergy-switch');
+  assert.equal(inactiveSw?.disabled, true, 'Inactive Ad Astra detail switch must be disabled');
+  assert.equal(inactiveSw?.getAttribute('aria-disabled'), 'true', 'Inactive Ad Astra detail switch must set aria-disabled=true');
+  inactiveSw.click();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(pluginCfg.palette, 'obsidian', 'Clicking disabled inactive Ad Astra switch must NOT mutate palette');
+  const inactiveDesc = findAll(byTestId(inactiveDetailHost, 'prism-astra-synergy-card'), (n) => n.classList?.contains('ctrl-desc'))[0];
+  assert.match(inactiveDesc?.textContent || '', /Ad Astra Studio/, 'Inactive Ad Astra detail switch desc must guide user to open Ad Astra Studio');
+  byTestId(inactiveDetailHost, 'pd-theme-detail-back').click();
+
+  // Case 4 (#951): 3-way mutual exclusion when Ad Astra engine IS live (Borealis -> Ad Astra synergy -> Classic)
+  doc.documentElement.setAttribute('data-astra-engine', 'on');
   const triCfg = { themeId: 'borealis', palette: 'obsidian', preAstraPalette: '' };
   const triHost = doc.createElement('div');
   const triCtx = {
@@ -545,7 +573,9 @@ test('5. 2B (#373): Conditional Ad Astra Synergy (0 DOM & 0 search when absent; 
     patchConfig: async (p) => { Object.assign(triCfg, p); return { ok: true }; },
   };
   themesMod.render(triHost, triCtx);
-  byTestId(triHost, 'pd-theme-astra-btn').click();
+  const liveBtn = byTestId(triHost, 'pd-theme-astra-btn');
+  assert.equal(Boolean(liveBtn?.disabled), false, 'Live Ad Astra card button must be enabled');
+  liveBtn.click();
   await new Promise((r) => setTimeout(r, 15));
   assert.equal(triCfg.themeId, 'classic', 'Enabling Ad Astra synergy from Borealis must switch themeId to classic');
   assert.equal(triCfg.palette, 'host', 'Enabling Ad Astra synergy from Borealis must switch palette to host');

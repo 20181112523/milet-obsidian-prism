@@ -4,11 +4,11 @@
 
 # Obsidian Prism · 黑曜棱镜
 
-**为 Google Antigravity 打造的原生光学界面套件**
+**更好看、更顺手的完全体 Antigravity**
 
 [English](../README.md) | **简体中文 (当前)**
 
-经典四套配色 & Borealis（4×2 陶瓷主题 DLC）· 多主题封面画廊 · 右侧 Prism Dock 工作台 · 默认 2D 扁平周期表（可选 3D 扩展包）· 会呼吸的 512K 上下文试管 · 推理等级滑块 · 像素伙伴（Beta）· 动静态与实时场景壁纸 · 可选 Chat 对话模式（Beta）
+原生光学多主题画廊 × 对标 Codex / Claude 桌面端的清爽工作流与实用增强套件 · 按需启停，不用即 `0` 负担
 
 [**路线图与通道预约 (Roadmap)**](./ROADMAP.md) · [**宿主兼容矩阵 (Host Matrix)**](./host-compat/matrix.md) · [**更新日志 (CHANGELOG)**](../CHANGELOG.md) · [**下载安装包 (Releases)**](https://github.com/RMvdesi/obsidian-prism/releases) · [**社区讨论 (Discussions)**](https://github.com/RMvdesi/obsidian-prism/discussions) · [**问题反馈 (Issues)**](https://github.com/RMvdesi/obsidian-prism/issues)
 
@@ -38,81 +38,88 @@
 
 ---
 
-## 亮点
+## 01 · 多主题产品画廊：Classic 黑曜棱镜 × Borealis 素烧极光双旗舰
 
-- **经典四套配色、Borealis（4×2 陶瓷主题 DLC）与多主题封面画廊**：内置深空黑曜、暖炭玄岩、白昼冷晶、暖白画册四套经典配色（支持跟随系统亮暗切换、`external` 宿主调色盘穿透与 Smoked Obsidian 烟熏切面质感），并新增官方 Ed25519 V2 签名的 [**Borealis（`theme-borealis`）**](https://github.com/RMvdesi/prism-borealis-console) 陶瓷主题 DLC（4 套预设 × 深浅双态 + 3D 极光球）。打开 **Prism Dock → 主题画廊（Theme Gallery）** 即可预览实时封面与内嵌 README 简介，一键下载启用、自动识别独立主题，并支持按主题独立的自动更新开关（`themeAutoUpdate`，默认开启）。
-- **右侧统一 Prism Dock 工作台（`Ch20`）与 2D/3D 周期表（`Ch8`）**：贴靠右侧的可隐藏 Shadow DOM 控制坞（`380–560px` 拖拽调宽、`Alt+Shift+P` 呼出、`1–7` 快捷键），收拢为 **4 项核心页签**（外观 / 主题 / 工作区 / 系统）与 **3 项可隐藏模块**（壁纸 / 桌宠 / AI，支持即时停用与 6 秒撤销），同时保留 Antigravity 原生设置页兼容入口。`Ch8` 默认启用纯 DOM **2D 扁平元素周期表**（`-80%+` 体积载荷，`~160 KB vs ~831 KB`，`0` 常驻 WebGL2/AudioContext/`rAF`），原生支持 **`Gemini Helium (2He)`**（`501.6nm`），喜欢立体按键光效的用户可按需安装官方 `periodic-keyboard-3d` DLC 扩展包并随时热切回 **3D 键盘模式**（`periodicModelPicker: "keyboard3d"`）。
-- **零假死遥测与双窗口配额（适配 `Antigravity v2.33.0–v2.42.0`）**：512K 上下文试管点击即可展开用量浮窗，呈现配对 `5 小时 + 周度（Weekly）` 配额预测、**三级零误判模型路由**（`routedModel` 与灰路由微标 `⚡`）、**`2.41.3+` 手动 60 秒配额刷新**、可点击切换的单次/平均 Cache 命中率、`/btw` 前缀切片独立计费与本机回环进程校验，彻底根治 7.2 秒长会话遥测假死。
-- **推理等级，一拨就换**：模型菜单里内置星空滑块；选中 Orchestrator 时滑块变为会折射光线的切工水晶，周期表键帽实时同步当前实际调用的子模型。
-- **Paint 前 0ms 思考与标题翻译**：通过 Paint 前微任务 `thought-fast-cache` 水合消除思考/工具/标题首帧英文闪屏；支持免配置机翻与兼容模型流式转译（保留自定义中转路径不强拼 `/v1`）、**一键诊断**、OS 系统代理自动检测与手动 HTTP/SOCKS5 及 Fake-IP 自动模式支持。
-- **300Hz 零降质性能优化与焦点/滚屏人体工学**：坚持 A 类真减负、零砍画质——完整保留默认档毛玻璃质感与丝滑 GPU 动画，同时运行时零通用 `:is()` 规则（`230 → 0`）、消除交互回流抖动（鼠标扫过 `92.7 → 300.0 fps`）、失焦/性能档严格 `0fps` 休眠（前台 `balanced`/`quality` 恢复 `conv-aura` 轻柔空闲微动效），并提供 `strictInputFocus` 防抢焦与 Windows 鼠标中键双模顺滑滚屏。
-- **转正的动静态与实时场景壁纸（`Ch7`）+ 3 款官方 DLC**：统一收纳于 **画廊与素材 | 画面调节 | 场景**（`Gallery | Optics | Scene`），支持内置精选世界、100% 本机只读图片（JPG/PNG/WebP/GIF/AVIF）与 MP4/WebM 视频，以及 Steam 创意工坊媒体与实时场景（Steam 网页壁纸因沙盒安全策略默认禁用），具备 **`convOverlay`（`0%..100%`）对话遮罩滑块**、Browser Hole 避让与失焦 `0fps` 暂停；**3 款官方 DLC 扩展包**——**`theme-borealis`**、**`wallpaper-scene-engine`**（原生 WGC 实时舞台）与 **`periodic-keyboard-3d`**（3D 机械键盘）——均支持按需安装与干净卸载（未安装时主包 `0 B`）。
-- **30 条按需通道（`Ch2–Ch30`，29 条活跃 + 1 条暂缓预留 `Ch29 nativeSkin`）与全栈 11 语种一等公民**：完整覆盖 `en` / `zh-CN` / `zh-TW` / `ja` / `ko` / `es` / `fr` / `de` / `tr` / `vi` / `pt-BR`（非 CJK 语种 0 汉字，关态 `0 B`），含已转正的 **`Ch27 codexFlow`**、**`Ch28 sideStage`** 与原生风静默 **`Ch24 contextGuard`**，以及 `Ch17 projectPartitions`、`Ch18 sidePanelVtabs`（右栏竖向标签轨）、`Ch19 customAssets`（全局 UI/终端字体与 `custom.css` 热重载）、`Ch22 visualAccents`（`prism`/`aura` 气泡质感与 `duotone` 权限图标）、`Ch23 promptEnhancer`、`Ch25 composerDrafts`、`Ch26 hostPerf`、`Ch30 themePack` 与 `batterySaver`。
-- **`v1.1.0` 运行时加固与跨重启可靠性**：落地 **Windows Watcher 零常驻按需唤醒**（`0` 后台常驻进程）、**三级内存水位 / `GOMEMLIMIT` 与离线归档护盾**、**`Gemini Helium (2He)`** 周期表与**三级零误判模型路由**及 **`2.41.3+` 手动 60 秒配额刷新**，并完整兼容受信任的 **Windows NTFS Junction**（[`#492`](https://github.com/RMvdesi/obsidian-prism/issues/492) / [PR #364](https://github.com/RMvdesi/obsidian-prism/pull/364)）。
-- **像素伙伴（Beta）、可选 Chat 模式（Beta · `Ch3`）与 Omni 工作台**：11 款昼夜像素摆件搭载 2.5D 方向性环境光与背光轮廓光、`mascotBond` 18 项互动图鉴（`Ch10.5`）、Clawd 冬日针织装扮与打字落雪粒子池、独立可选的 Chat 对话空间（`sidebarStudio`，Beta，支持 `Pure`/`Spark` 分模式指令）、侧栏内置浏览器 + `127.0.0.1` 流式检视台 + `Ch6 inlineDiff` 独立开关、右键 `/btw` 与原生斜杠指令。
+<p align="center">
+  <img src="../assets/screenshots/prism-dock-gallery.webp" width="100%" alt="全新实心矢量图标 Prism Dock 与 Classic / Borealis 多主题产品封面画廊" />
+</p>
 
----
+- **全新右侧 Prism Dock 控制坞**：换装 7 枚高辨识度实心矢量导航图标（`Alt+Shift+P` 呼出、`380–560px` 拖拽调宽、`1–7` 快捷键），收拢 **4 项核心页签**（外观 / 主题 / 工作区 / 系统）与 **3 项可隐藏模块**（壁纸 / 桌宠 / AI），停用支持 6 秒一键撤销。
+- **先看简介再启用**：内置多主题封面画廊，深浅实时封面同框预览，点开就能直接看主题介绍、一键下载并启用，还能自动识别本机独立安装的主题包。
+- **按主题独立更新、关掉零负担**：每款主题可单独开启自动更新（默认开启）；未启用的主题包在日常使用中占 `0` 资源负担。
 
-## 界面预览
-
-### 1. 经典主题（四套配色）
+### Classic 经典四色（内置即用）
 
 <p align="center">
   <img src="../assets/screenshots/palettes.webp" width="100%" alt="经典四套深浅配色方案" />
 </p>
 
-| 主题预设 | 配置键值 | 侧栏底色 | 主画布 | 说明 |
+| 主题预设 | 配置键值 | 侧栏底色 | 主画布 | 适合场景 |
 | :--- | :--- | :--- | :--- | :--- |
-| **深空黑曜** | `palette: "obsidian"` | `#09090B` | `#0E0E11` | 冷调深灰底色，高对比度代码阅读配色 |
-| **暖炭玄岩** | `palette: "warm"` | `#10100F` | `#141413` | 暖炭褐底色，低蓝光夜间配色 |
-| **白昼冷晶** | `lightPreset: "crystal"` | `#E8EEF6` | `#F4F7FB` | 冷调浅灰蓝侧栏与高明度工作区 |
-| **暖白画册** | `lightPreset: "alabaster"` | `#EBE6DC` | `#F6F4EE` | 暖白纸色背景，柔和对比度浅色配色 |
+| **深空黑曜** | `palette: "obsidian"` | `#09090B` | `#0E0E11` | 冷调深灰高对比，长时间写代码更锐利 |
+| **暖炭玄岩** | `palette: "warm"` | `#10100F` | `#141413` | 低蓝光暖炭底色，夜间阅读更护眼 |
+| **白昼冷晶** | `lightPreset: "crystal"` | `#E8EEF6` | `#F4F7FB` | 清冷浅灰蓝侧栏，白天办公通透清爽 |
+| **暖白画册** | `lightPreset: "alabaster"` | `#EBE6DC` | `#F6F4EE` | 柔和暖白纸感，久看也不刺眼 |
 
-### 2. Borealis 陶瓷主题包（Beta · 官方 DLC）
-
-**Borealis（Beta · [`theme-borealis` · `RMvdesi/prism-borealis-console`](https://github.com/RMvdesi/prism-borealis-console)）** 是通过 `Ch30 themePack` 按需动态加载的官方 Ed25519 V2 签名陶瓷主题 DLC（当前处于 **Beta** 阶段，独立于主程序版本号迭代；默认使用经典主题时 `0 B` 载荷）。内置 **4×2 陶瓷预设**（`terracotta`、`porcelain`、`lilac_mint`、`deep_night` 四套色调 × 深浅双模式）、双层色阶表面与实时 **3D 极光球**（启用 Borealis 时会自动停用像素伙伴以保持克制纯粹的陶瓷观感）。
+### Borealis 素烧极光（Beta · 官方陶瓷主题包）
 
 <p align="center">
   <img src="../assets/screenshots/borealis-showcase.webp" width="100%" alt="Borealis 陶瓷主题展示图" />
 </p>
 
-用户可直接在右侧 **Prism Dock → 主题画廊（Theme Gallery）** 内预览主题简介与亮点（内嵌 README 预览），**一键下载并启用**，自动识别独立安装的主题包，并可通过按主题独立的自动更新开关（`themeAutoUpdate`，默认开启）持续保持最新。
+- **4×2 四季素烧陶瓷画室**：陶土暖红、素白青瓷、丁香薄荷、深海静夜，每套均配齐深浅双态与柔和哑光层叠质感。
+- **3D 极光灵球，后台静默休眠**：轻柔灵动不抢戏，切走窗口即安静休眠；启用 Borealis 时像素桌宠会自动让位，保持画面纯粹。
+- **官方离线签名扩展**：独立托管于 [**`RMvdesi/prism-borealis-console`**](https://github.com/RMvdesi/prism-borealis-console)，经 Ed25519 签名校验后按需加载，不启用即 `0` 负担。
 
-### 3. 光学细节：上下文试管 · 推理滑块 · 切工水晶
+---
 
-点击底部试管可展开用量浮窗，查看上下文切片、5 小时与周度配额余量；模型菜单里的推理等级滑块随档位点亮星辰，Orchestrator 则显示为切工水晶条。
+## 02 · 不抓狂的清爽对话与代码审阅流（对标 Codex / Claude 桌面端手感）
+
+<p align="center">
+  <img src="../assets/screenshots/codex-flow-diff.webp" width="100%" alt="清爽无硬框动态步骤聚合流与翡翠左轨行内 Diff" />
+</p>
+
+- **去掉杂乱硬边框的步骤聚合流**：把零碎工具卡片收纳为干净连贯的动态时间线，配会话内联画廊与快捷回溯导航，长任务一眼扫到底。
+- **告别刺眼荧光绿的行内 Diff**：改用清爽干净的底色搭配 `2px` 翡翠左轨标识改动；长代码块自带吸顶表头，完成态可随时手动折叠腾空间。
+- **不抢焦点、滚屏顺滑、草稿防丢**：AI 流式吐字时再也不抢走你正在打字的光标；Windows 鼠标中键巡航滚屏告别卡死；未发出的输入草稿跨刷新、跨重启自动留存。
+- **无感防爆窗 & 全屏侧栏舞台**：长对话在后台静默守护避免突然撞顶爆窗，需要精看截图或批注时一键展开全屏侧栏分屏舞台。
+
+---
+
+## 03 · 一眼看清的双池额度试管 & 零闪烁思考秒翻
 
 <p align="center">
   <img src="../assets/screenshots/optics.webp" width="100%" alt="512K 上下文试管、推理等级滑块与 Orchestrator 切工水晶" />
 </p>
 
-### 4. 像素伙伴（Beta）
+- **512K 呼吸试管，双池余额一点就看**：点击底部试管直接展开 **5 小时 + 周度（Weekly）双池额度余量**、缓存命中率（点一下切换单次 / 平均）与支持宿主上的**一键手动刷新**（60 秒冷却）。
+- **真实路由模型一目了然**：直接显示实际应答的模型代号，遇灰测漂移自动亮起 `⚡` 提醒；模型菜单自带星空推理滑块，切到 Orchestrator 时化作折射光线的切工水晶。
+- **思考过程 0 闪烁直出母语**：思考内容、工具摘要与会话标题首帧直接呈现译文（支持**沉浸单语 / 双语对照**），告别先闪一秒英文再跳变的割裂感。
+- **免配即用，也支持自带 API**：内置免配置机翻，随时可切任意 OpenAI 兼容接口（自动识别系统代理、支持 HTTP/SOCKS5 与双栈快速回退、保留自定义中转路径），顶部附**「一键诊断」**秒查连通性。
 
-输入框上方的像素伙伴可以拖拽、叠成 5 层高塔；满足特定条件时小紫猫会披上彩虹极光，身旁还有 11 款昼夜像素摆件（搭载 2.5D 方向性环境光与背光轮廓光）、`mascotBond` 18 项互动图鉴（`Ch10.5`）、冬日针织帽与围巾装扮及打字落雪粒子互动；无操作时自动休眠，可在 **Prism Dock → 桌宠** 随时调整阵容或关闭（切换 Borealis 主题时自动停用）。
+---
+
+## 04 · 自由选装扩展与省心底座（用哪个开哪个，关掉即 `0` 占用）
 
 <p align="center">
   <img src="../assets/screenshots/companions.webp" width="100%" alt="像素伙伴叠叠乐与彩虹彩蛋" />
 </p>
 
-### 5. Chat 对话模式（可选 · Beta · `Ch3`）
-
-默认关闭（关闭态 `0 B`），可在 **Prism Dock → 工作区**（或兼容入口 **设置 → 外观**）中开启。开启后侧栏顶部可在 Code 与 Chat 之间切换，用文件夹整理日常对话，支持 `Pure` / `Spark` 分模式自定义指令，权限按项目隔离，不改动全局工程设置。
-
 <p align="center">
   <img src="../assets/screenshots/chat-mode.webp" width="100%" alt="Chat 对话模式（可选 · Beta）" />
 </p>
 
-### 6. 更多能力
+- **默认超轻 2D 扁平周期表选模器 & 可选 3D 机械键盘**：开箱即享轻快纯平面周期表（已支持最新 **`Gemini Helium`**），喜欢立体按键光效可随时按需安装/卸载官方 **3D 机械键盘扩展包**。
+- **动静态与 Steam 实时场景壁纸工作室**：精选世界、本机只读图片（JPG/PNG/WebP/GIF/AVIF）与 MP4/WebM 视频、Steam 实时场景一处管全，自带 **对话蒙版滑块（`0%–100%`）**，切出窗口静默暂停省电。
+- **像素小宠物（Beta）& 可选日常 Chat 对话模式（Beta）**：可拖拽叠起 5 层高塔，配 11 款昼夜光影摆件、冬日针织帽围巾与打字抖雪互动（Borealis 下自动休眠）。开启 **Chat 模式**即可用文件夹整理日常对话，搭配内置侧栏浏览器与大文件流式检视台。
+- **11 国界面语言与零骚扰 Windows 底座**：完整覆盖 `en` / `zh-CN` / `zh-TW` / `ja` / `ko` / `es` / `fr` / `de` / `tr` / `vi` / `pt-BR`。**Windows 零后台常驻进程**（随客户端按需唤醒不惹杀软），内置 **三级内存水位护盾 + 离线会话安全归档**，原生兼容 **Windows 目录映射（NTFS Junction）**。
 
-- **右侧统一 Prism Dock 工作台（`Ch20`）、多主题封面画廊与兼容设置入口**：可隐藏贴边 Shadow DOM 控制坞（支持 `380–560px` 拖拽调宽、`Alt+Shift+P` 快捷键、`1–7` 切页与 `/` 全域搜索），包含 **4 项核心页签**（外观 / 主题 / 工作区 / 系统）与 **3 项可隐藏模块**（壁纸 / 桌宠 / AI，支持即时停用与 6 秒撤销）、**主题画廊**（经典 + Borealis + 独立主题实时封面、内嵌 README 简介预览、一键下载启用与按主题 `themeAutoUpdate`）、**11 种界面语言**（`en` / `zh-CN` / `zh-TW` / `ja` / `ko` / `es` / `fr` / `de` / `tr` / `vi` / `pt-BR`）、字体调节、场景预设、更新通道切换（正式版 / Beta）、脱敏配置导出/导入与快照恢复，同时保留 Antigravity 原生 **设置 → 外观** 兼容入口（`v1.0.9` 起功能冻结，仅作维护兼容）。
-- **2D 扁平周期表模型选择器（默认）& `periodic-keyboard-3d` 官方 DLC（`Ch8`）**：默认启用纯 DOM 2D 扁平模式（载荷 `-80%+`，`~160 KB vs ~831 KB`，0 WebGL 常驻）并原生支持 **`Gemini Helium (2He)`**（`501.6nm`），将基于原作者独立设计稿仓库 [`RMvdesi/prism-periodic-console`](https://github.com/RMvdesi/prism-periodic-console) 集成并以 `GPL-3.0` 开源的 **3D 键盘模式**剥离为可按需安装/卸载的官方 DLC 扩展包（未安装时主包 `0 B`）。
-- **壁纸工作室（`Ch7`）与 `wallpaper-scene-engine` 官方 DLC**：通过 **画廊与素材 | 画面调节 | 场景**（`Gallery | Optics | Scene`）三段结构整合内置精选世界、100% 本机只读图片（JPG/PNG/WebP/GIF/AVIF）与动态视频（MP4/WebM），以及 Steam 创意工坊媒体与实时场景（Steam 网页壁纸因沙盒安全策略禁用），支持透明度/模糊/护眼遮罩及**对话页蒙版透明度滑块 `convOverlay`（`0%..100%`）**、Browser Hole 避让、失焦 `0fps` 暂停与 Windows 原生 `wallpaper-scene-engine` WGC 实时场景引擎 DLC。连同 `theme-borealis` 与 `periodic-keyboard-3d`，现已提供 **3 款官方 DLC**。
-- **思考转译与标题翻译（`Ch5`）**：按需加载模块（关闭态 `0 B`），内置 Paint 前 `0ms` 微任务防闪屏直贴通道（`thought-fast-cache` 三池预热）、免配置机器翻译与 OpenAI 兼容模型流式转译（保留自定义中转路径不强拼 `/v1`）、OS 系统代理自动检测与手动 HTTP/SOCKS5 及 Fake-IP 自动模式支持、可选工具摘要与会话标题自动翻译、卡片顶部「一键诊断」及源码路径/行号跳转。
-- **已转正工作流与按需生产力通道（关闭态 `0 B`）**：`v1.1.0` 已正式从 Beta 转正 **`Ch27 codexFlow`**（会话聚合流、原地内联画廊、防挫败守护与 `/customizations` 导航回溯）、**`Ch28 sideStage`**（全屏侧栏舞台与截图批注工作流）与原生风静默 **`Ch24 contextGuard`**（后台静默 `/compact` 守卫）。其余按需通道包括 `Ch17 projectPartitions`、`Ch18 sidePanelVtabs`、`Ch19 customAssets`（全局 UI/终端字体与实时 `custom.css`）、`Ch22 visualAccents`（`prism`/`aura` 气泡与 `duotone` 权限图标）、`Ch23 promptEnhancer`、`Ch25 composerDrafts`、`Ch26 hostPerf`、`Ch30 themePack`、`batterySaver`、`strictInputFocus` 与 Windows 鼠标中键双模顺滑滚屏（`Ch29 nativeSkin` 当前暂缓预留并退出主注入）。
-- **Windows 零常驻 Watcher、内存护盾与 Omni 工作台**：Windows Watcher 全面重构为零常驻按需唤醒（`0` 后台常驻进程），新增**三级内存水位 / `GOMEMLIMIT` 与离线归档护盾**，并完整兼容受信任的 Windows NTFS Junction（[`#492`](https://github.com/RMvdesi/obsidian-prism/issues/492) / [PR #364](https://github.com/RMvdesi/obsidian-prism/pull/364)）；配合 Omni 侧栏内置浏览器与流式检视台（`Ch2`）、`Ch6 inlineDiff` 独立开关、Smoked Obsidian 切面（`Ch15` / `Ch16`）、长代码块吸顶折叠、`Alt+↑` / `Alt+↓` 上下轮跳转，以及右键 `/btw` 与原生斜杠快捷指令。
+> 所有扩展模块与 3 款官方 DLC（`theme-borealis`、`wallpaper-scene-engine`、`periodic-keyboard-3d`）均独立按需安装启停——**不用即 `0` 占用**。
+
+---
 
 <details>
-<summary><strong>技术细节：性能、安全边界、遥测与配置（点击展开）</strong></summary>
+<summary><strong>技术细节：架构、性能、安全边界、遥测与配置（点击展开）</strong></summary>
 
 **Obsidian Prism (`v1.1.0`)** 在不改动宿主业务逻辑、不触碰外部插件锁文件的前提下，通过模块化按需加载插件架构为 Antigravity 桌面端提供经典四套配色与 Borealis（4×2 陶瓷主题 DLC）、多主题封面画廊、右侧统一 Prism Dock 控制坞、工作台交互与行内 Diff 增强、侧边栏内置浏览器与多格式流式检视台、零假死配额遥测、0ms 思考过程转译、动静态与实时场景壁纸及 3 款经签名或 SHA-256 校验的官方按需 DLC 扩展：
 
@@ -139,7 +146,7 @@ Obsidian Prism 提供 **「免环境图形安装包」**、**「AGY Dock 托管�
 
 ### 方式一：独立安装包与 AGY Dock 插件包（推荐普通用户）
 点击下方直链下载对应系统安装包或插件归档（或前往 [**GitHub Releases**](https://github.com/RMvdesi/obsidian-prism/releases) 查看历史版本与 Beta 预发布版）：
-1. **Windows (`x64`)**：下载 [**`obsidian-prism-installer.exe`**](https://github.com/RMvdesi/obsidian-prism/releases/latest/download/obsidian-prism-installer.exe) 并双击运行，点击安装即可一键部署完整本地插件至 `~/.gemini/config/plugins/obsidian-prism`，自动复用 Antigravity 内置运行时无窗拉起后台守护服务并注册开机自启；再次运行同一程序可一键干净卸载还原。
+1. **Windows (`x64`)**：下载 [**`obsidian-prism-installer.exe`**](https://github.com/RMvdesi/obsidian-prism/releases/latest/download/obsidian-prism-installer.exe) 并双击运行，点击安装即可一键部署完整本地插件至 `~/.gemini/config/plugins/obsidian-prism`，自动复用 Antigravity 内置运行时无窗拉起后台守护服务（零后台常驻进程，随客户端按需无感就位）；再次运行同一程序可一键干净卸载还原。
    - *卡巴斯基等严格杀软误报提示*：未签名开源 `.exe` 可能触发启发式误报——建议直接改用下方 **方式二（免 `.exe` 纯 Node CLI 安装）**！
 2. **macOS (`Apple Silicon & Intel Universal`)**：下载 [**`Obsidian-Prism-macOS-universal.dmg`**](https://github.com/RMvdesi/obsidian-prism/releases/latest/download/Obsidian-Prism-macOS-universal.dmg)，挂载镜像并将 `Obsidian Prism.app` 拖入 `/Applications`，随后**双击运行一次 `Obsidian Prism.app`** 即可完成本地插件部署与 `LaunchAgent` 自启配置（同一应用亦提供一键卸载还原）。
 3. **Linux (`Portable Archive`)**：下载 [**`obsidian-prism-linux-portable.tar.gz`**](https://github.com/RMvdesi/obsidian-prism/releases/latest/download/obsidian-prism-linux-portable.tar.gz)，解压后在目录内执行 `./install.sh` 即可无损部署本地插件并拉起后台守护（需系统已安装 Node.js >= 22，随包附带 `./uninstall.sh` 一键卸载还原）。
@@ -190,7 +197,7 @@ node tools/install-plugin.cjs --status
   2. **在线更新裸启一键恢复**：当守护进程检测到运行中的客户端未开启本地桥接端口时，会弹出**单次确认提示框**（同一客户端进程生命周期最多提示 1 次），确认后自动带 `--remote-debugging-port=0` 重新打开恢复全套界面；macOS 用户亦可执行 `open -a "/Applications/Antigravity.app" --args --remote-debugging-port=0`。
 - **想法建议、壁纸展示或提交大功能 PR 该去哪里？**
   - **日常提问、早期想法、壁纸与样式展示**：欢迎前往 [**GitHub Discussions**](https://github.com/RMvdesi/obsidian-prism/discussions)；
-  - **大功能或新按需通道（`Ch18+`）**：动工前请先阅读 [**路线图与通道预约 (`docs/ROADMAP.md`)**](./ROADMAP.md) 并通过 Issue / RFC 领号对齐。
+  - **大功能或新按需通道**：动工前请先阅读 [**路线图与通道预约 (`docs/ROADMAP.md`)**](./ROADMAP.md) 并通过 Issue / RFC 领号对齐。
 
 <details>
 <summary><strong>命令行维护工具与仓库目录结构（点击展开）</strong></summary>
@@ -302,7 +309,7 @@ obsidian-prism/
 ### 4. 代码签名策略与发版验真 (Code Signing Policy)
 
 - **代码签名计划与策略**：完整签名范围、公开 CI 签名流程与团队审签治理请见 [**`docs/CODE_SIGNING_POLICY.md`**](./CODE_SIGNING_POLICY.md)。Windows 官方发版产物（`obsidian-prism-wgc-bridge.exe`、`obsidian-prism-watcher.exe` 与 `obsidian-prism-installer.exe`）计划采用 [SignPath.io](https://signpath.io/) 提供的免费开源代码签名服务，并由 [SignPath Foundation](https://signpath.org/) 颁发证书；可复现 `@v3.2` 签名流水线已集成于 [`.github/workflows/release.yml`](../.github/workflows/release.yml)，**待公开仓库 CI 签名管道启用后于官方公开标签发版生效**（在签名管道正式启用前，未签名构建仍可能触发系统初次运行提示）。
-- **开源协议、项目成员与安全政策**：本项目采用 **[`GPL-3.0-only`](../LICENSE)** 开源许可（附 [`NOTICE`](../NOTICE) 归属声明），全部源码公开可审计且零运行期外部 npm 依赖；项目维护者与社区贡献者名单见 [`docs/CONTRIBUTORS.md`](./CONTRIBUTORS.md)，安全漏洞披露与证书撤销机制见 [`.github/SECURITY.md`](../.github/SECURITY.md)。
+- **开源协议、项目成员与安全政策**：本项目采用 **[`GPL-3.0-only`](../LICENSE)** 开源许可（附 [`NOTICE`](../NOTICE) 归属声明），全部源码公开可审计且零运行期外部 npm 依赖；项目维护者与社区贡献者名单见 [`docs/CONTRIBUTORS.md`](./docs/CONTRIBUTORS.md)，安全漏洞披露与证书撤销机制见 [`.github/SECURITY.md`](../.github/SECURITY.md)。
 - **发版产物验真**：每次 GitHub Release 均附带由公开 CI 生成的 `SHA256SUMS.txt` 校验清单；用户可随时核对文件 SHA-256 哈希，并在签名管道启用后通过 PowerShell `Get-AuthenticodeSignature` 核验 Authenticode 数字签名。
 
 ---

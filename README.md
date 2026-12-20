@@ -4,11 +4,11 @@
 
 # Obsidian Prism
 
-**A native optical UI suite for Google Antigravity**
+**The complete optical & workflow upgrade for Google Antigravity**
 
 **English (Current)** | [简体中文](./docs/README.zh-CN.md)
 
-Classic (4 palettes) & Borealis (4×2 ceramic DLC) · Multi-Theme Cover Gallery · Right-hand Prism Dock · 2D Flat Periodic Model Picker (default) & Optional 3D DLC · 512K context vial · Reasoning effort slider · Pixel companions (Beta) · Static / Live Video & Scene Wallpaper · Optional Chat Mode (Beta)
+Multi-theme cover gallery · Classic & Borealis flagship themes · Codex-grade clean conversation flow · Dual-window quota vial · Instant thought translation · `0 B` when a module is off
 
 [**Roadmap & Channel Registry**](./docs/ROADMAP.md) · [**Host Compatibility Matrix**](./docs/host-compat/matrix.md) · [**Changelog**](./CHANGELOG.md) · [**Releases**](https://github.com/RMvdesi/obsidian-prism/releases) · [**Discussions**](https://github.com/RMvdesi/obsidian-prism/discussions) · [**Issues**](https://github.com/RMvdesi/obsidian-prism/issues)
 
@@ -38,83 +38,90 @@ Classic (4 palettes) & Borealis (4×2 ceramic DLC) · Multi-Theme Cover Gallery 
 
 ---
 
-## Highlights
+## 01 · Multi-Theme Product Gallery: Classic × Borealis Flagships
 
-- **Classic (4 palettes), Borealis (4×2 ceramic DLC) & Multi-Theme Cover Gallery**: Ships built-in **Obsidian Dark**, **Warm Charcoal**, **Daylight Crystal**, and **Warm Alabaster** porcelain surfaces with automatic light/dark following, `external` host palette passthrough, and unified Smoked Obsidian faceted surfaces — plus the official Ed25519 V2-signed [**Borealis** (`theme-borealis`)](https://github.com/RMvdesi/prism-borealis-console) ceramic theme DLC (4 presets × dark/light + 3D aurora orb). Browse and preview themes via the **Prism Dock → Theme Gallery** with living covers, in-gallery README previews, one-click download/enable, standalone theme recognition, and independent per-theme auto-update (`themeAutoUpdate`, default on).
-- **Unified Right-Hand Prism Dock (`Ch20`) & 2D/3D Periodic Picker (`Ch8`)**: A hideable Shadow DOM workbench (`380–560px` drag-resizable, `Alt+Shift+P` toggle, shortcuts `1–7`) organized into **4 core tabs** (*Appearance*, *Themes*, *Workspace*, *System*) and **3 hideable modules** (*Wallpaper*, *Mascot*, *AI*) with 6s Undo toast, plus compatibility access from Antigravity's native Settings panel. `Ch8` defaults to the pure-DOM **2D Flat Periodic Model Picker** (-80%+ payload, `~160 KB vs ~831 KB`, `0` resident WebGL2/AudioContext/`rAF`) with **`Gemini Helium (2He)`** (`501.6nm`) support, and loads **3D Keyboard Mode** on demand via the installable `periodic-keyboard-3d` Official DLC.
-- **Zero-Stall Telemetry & Dual-Window Quota (`Antigravity v2.33.0–v2.42.0` Ready)**: A living 512K context vial opens a breakdown popover with paired 5-hour + weekly quota forecasts, **3-tier zero-false-positive model routing** (`routedModel` & gray-route indicator `⚡`), **`2.41.3+` manual 60s quota refresh**, clickable Latest/Avg cache hit rate toggle, `/btw` prefix slicing, passive local loopback telemetry discovery, and zero-stall trajectory updates.
-- **Reasoning effort at your fingertips**: A starfield slider lives inside the model menu; selecting Orchestrator transforms it into a light-refracting cut-crystal bar and reflects the active invoked sub-model on the keycap.
-- **Pre-paint 0ms thinking & title translation**: Eliminate English FOUC via pre-paint `thought-fast-cache` microtask hydration; translate chain-of-thought (**Immersive** or **Stacked Bilingual**) with **1-Click Diagnose**, OS proxy auto-detection + manual HTTP/SOCKS5 & Fake-IP auto-mode support, custom relay URL preservation, and optional tool-summary & session-title translation.
-- **300Hz Zero-Degradation Performance & Focus/Scroll Ergonomics**: True Class-A engineering — keeps frosted glass (`backdrop-filter`) and smooth GPU animations intact while eliminating runtime `:is()` universal rules (`230 → 0`), interactive layout thrashing (`92.7 → 300.0 fps` mouse sweep), and idle GPU drain (`0fps` deep sleep with subtle foreground `conv-aura` motion in `balanced`/`quality`), plus `strictInputFocus` anti-steal protection and Windows middle-mouse hold/cruise autoscroll.
-- **Promoted Static / Video & Scene Wallpaper (`Ch7`) + 3 Official DLCs**: Unified under **Gallery | Optics | Scene** with curated worlds, 100% local read-only images (JPG/PNG/WebP/GIF/AVIF) & MP4/WebM videos, Steam media/scenes (Steam Web wallpapers blocked by sandbox policy), **`convOverlay` (`0%..100%`) conversation scrim slider**, Browser Hole avoidance, and `0fps` blur pause. **3 official DLC packs** — **`theme-borealis`**, **`wallpaper-scene-engine`** (native WGC live stage), and **`periodic-keyboard-3d`** — install and uninstall cleanly on demand (`0 B` in core bundles when uninstalled).
-- **30 On-Demand Channels (`Ch2–Ch30`, 29 active + 1 deferred `Ch29 nativeSkin`) & 11 First-Class UI Languages**: Complete coverage across `en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `es`, `fr`, `de`, `tr`, `vi`, and `pt-BR` (`0` CJK characters in non-CJK locales, `0 B` when `off`), featuring graduated **`Ch27 codexFlow`**, **`Ch28 sideStage`**, and native-style quiet **`Ch24 contextGuard`** alongside opt-in `Ch17 projectPartitions`, `Ch18 sidePanelVtabs`, `Ch19 customAssets` (UI/terminal fonts & live `custom.css`), `Ch22 visualAccents` (`prism`/`aura` user bubbles & `duotone` permission icons), `Ch23 promptEnhancer`, `Ch25 composerDrafts`, `Ch26 hostPerf`, `Ch30 themePack`, and `batterySaver`.
-- **`v1.1.0` Runtime Hardening & Cross-Restart Reliability**: Introduces **zero-resident Windows Watcher** on-demand wake-up (`0` background watcher processes), **3-tier memory watermark / `GOMEMLIMIT` & offline archive shield**, **`Gemini Helium (2He)`** periodic picker & **3-tier zero-false-positive model routing** with **`2.41.3+` manual 60s quota refresh**, and trusted **Windows NTFS Junction compatibility** ([`#492`](https://github.com/RMvdesi/obsidian-prism/issues/492) / [PR #364](https://github.com/RMvdesi/obsidian-prism/pull/364)).
-- **Pixel companions (Beta), Optional Chat Mode (Beta · `Ch3`) & Omni workbench**: 11 day/night habitat props with 2.5D directional & silhouette backlighting, `mascotBond` 18-interaction codex (`Ch10.5`), winter knit hat/scarf & composer typing snow-shedding, an optional Chat workspace (`sidebarStudio`, Beta) with per-mode `Pure`/`Spark` custom instructions, a side-pane browser + `127.0.0.1` Range streaming file viewer + independent `Ch6 inlineDiff` toggle, and right-click `/btw` & slash shortcuts.
+<p align="center">
+  <img src="assets/screenshots/prism-dock-gallery.webp" width="100%" alt="Right-hand Prism Dock with vector icons and multi-theme cover gallery featuring Classic and Borealis" />
+</p>
 
----
+- **One-click theme gallery in the new Prism Dock**: Docked on the right edge (`Alt+Shift+P`, drag-resizable `380–560px`, shortcuts `1–7`), organized into **4 core tabs** (*Appearance*, *Themes*, *Workspace*, *System*) and **3 hideable modules** (*Wallpaper*, *Mascot*, *AI*) with crisp solid vector icons and 6-second Undo.
+- **Preview before you switch**: Browse living dark/light covers, read each theme's introduction right inside the gallery, download and enable with one click, and recognize standalone installed themes automatically.
+- **Stay fresh, stay lightweight**: Each theme updates independently in the background (`themeAutoUpdate`, default on), and any theme you aren't using stays at `0 B` footprint.
 
-## Visual Overview
-
-### 1. Classic Themes (4 Palettes)
+### Classic (4 Built-in Palettes)
 
 <p align="center">
   <img src="assets/screenshots/palettes.webp" width="100%" alt="Classic four dark and daylight themes" />
 </p>
 
-| Theme Preset | Config Key | Sidebar | Canvas | Notes |
+| Theme Preset | Config Key | Sidebar | Canvas | Best For |
 | :--- | :--- | :--- | :--- | :--- |
-| **Obsidian Dark** | `palette: "obsidian"` | `#09090B` | `#0E0E11` | Cool dark slate palette tuned for high-contrast code reading |
-| **Warm Charcoal** | `palette: "warm"` | `#10100F` | `#141413` | Warm charcoal dark palette with reduced blue-light glare |
-| **Daylight Crystal** | `lightPreset: "crystal"` | `#E8EEF6` | `#F4F7FB` | Cool slate-blue sidebar paired with a bright workspace canvas |
-| **Warm Alabaster** | `lightPreset: "alabaster"` | `#EBE6DC` | `#F6F4EE` | Warm paper-tinted daylight palette with softer contrast |
+| **Obsidian Dark** | `palette: "obsidian"` | `#09090B` | `#0E0E11` | High-contrast cool slate built for long coding sessions |
+| **Warm Charcoal** | `palette: "warm"` | `#10100F` | `#141413` | Softer charcoal tones with reduced blue-light glare |
+| **Daylight Crystal** | `lightPreset: "crystal"` | `#E8EEF6` | `#F4F7FB` | Crisp slate-blue sidebar with a bright workspace canvas |
+| **Warm Alabaster** | `lightPreset: "alabaster"` | `#EBE6DC` | `#F6F4EE` | Paper-tinted daylight canvas that feels calm and readable |
 
-### 2. Borealis Ceramic Theme Pack (Beta · Official DLC)
-
-**Borealis (Beta · [`theme-borealis` · `RMvdesi/prism-borealis-console`](https://github.com/RMvdesi/prism-borealis-console))** is an official Ed25519 V2-signed ceramic theme DLC (currently in **Beta**, versioned independently of Obsidian Prism core) loaded on demand through `Ch30 themePack` (`0 B` when running Classic). It brings **4×2 ceramic presets** (`terracotta`, `porcelain`, `lilac_mint`, and `deep_night` in both dark and light modes), tonal dual-hill surfaces, and a live **3D aurora orb** (pixel companions automatically stay disabled while Borealis is active to preserve its calm ceramic aesthetic).
+### Borealis (Beta · Official Ceramic Theme Pack)
 
 <p align="center">
-  <img src="assets/screenshots/borealis-showcase.webp" width="100%" alt="Borealis ceramic theme showcase" />
+  <img src="assets/screenshots/borealis-showcase.webp" width="100%" alt="Borealis ceramic theme pack showcase" />
 </p>
 
-Open **Prism Dock → Theme Gallery** to preview the theme's introduction and highlights directly inside the gallery (in-gallery README preview), **download & enable with one click**, recognize standalone installed themes automatically, and keep packs fresh via independent per-theme auto-update (`themeAutoUpdate`, default on).
+- **4×2 seasonal ceramic studios**: Terracotta, Porcelain, Lilac Mint, and Deep Night — each crafted in both dark and light modes with soft matte tonal surfaces.
+- **Living 3D aurora orb**: Calm reactive warmth while you work, pausing silently when you step away (`0fps` idle sleep; pixel companions auto-pause to keep the ceramic aesthetic clean).
+- **Official signed extension**: Hosted at [**`RMvdesi/prism-borealis-console`**](https://github.com/RMvdesi/prism-borealis-console) and verified with an offline Ed25519 signature — zero cost to Classic users until enabled.
 
-### 3. Optical Details: Context Vial · Effort Slider · Cut Crystal
+---
 
-Click the vial to open the usage popover with context slices, 5-hour & weekly quota headroom. The effort slider lights up its starfield as you climb tiers, and Orchestrator appears as a cut-crystal bar.
+## 02 · Clean Conversation & Code Review Flow (Codex / Claude Feel)
+
+<p align="center">
+  <img src="assets/screenshots/codex-flow-diff.webp" width="100%" alt="Clean Codex-style conversation flow with borderless step grouping and quiet emerald-rail inline diffs" />
+</p>
+
+- **Borderless, distraction-free step flow**: Collapses cluttered tool boxes into a calm grouped timeline with an inline media gallery and back navigation — reading long agent runs feels effortless.
+- **Quiet inline diffs & sticky code blocks**: Replaces jarring neon-green walls with a crisp dark surface and a subtle `2px` emerald left rail. Long finished code blocks keep sticky headers and fold cleanly whenever you want space back.
+- **Never lose focus or drafts**: Streaming replies stop stealing your cursor while you type, Windows middle-mouse hold/cruise scrolling glides without getting stuck, and unsent drafts survive reloads and restarts automatically.
+- **Silent context guard & split side stage**: Quietly shields long threads from hitting the ceiling and opens a clean fullscreen side stage for screenshots and visual annotations whenever you need room to review.
+
+---
+
+## 03 · Dual-Window Quota Vial & Zero-Flash Thought Translation
 
 <p align="center">
   <img src="assets/screenshots/optics.webp" width="100%" alt="512K context vial, reasoning effort slider and Orchestrator cut crystal" />
 </p>
 
-### 4. Pixel Companions (Beta)
+- **See your true headroom at a glance**: A living 512K context vial opens straight into **5-hour + weekly quota pools**, cache hit rate (click to toggle latest vs. average), and **one-click manual refresh** (with a 60s cooldown on supported hosts).
+- **Know which model actually answered**: Surfaces the live routed model name right inside your view, marks silent gray-route switches with `⚡`, and swaps the model menu's starfield reasoning slider into a cut-crystal bar when Orchestrator takes the lead.
+- **Zero-flash native-language thinking**: Translates chain-of-thought, tool summaries, and session titles straight into your language (**Immersive** or **Stacked Bilingual**) with no English flash on first paint.
+- **Zero-config or bring your own API**: Start immediately with built-in machine translation or plug in any OpenAI-compatible endpoint — complete with system proxy detection, HTTP/SOCKS5 & dual-stack fallback, custom relay paths, and **1-Click Diagnose**.
 
-Drag the companions above the composer and stack them five high; under the right conditions the purple cat dons a rainbow aurora cape, beside 11 day/night pixel habitat props with 2.5D directional & silhouette backlighting, a `mascotBond` 18-interaction codex (`Ch10.5`), winter knit hat/scarf decor, and composer typing snow-shedding. They doze off when idle and can be configured or turned off anytime in **Prism Dock → Mascot** (automatically turned off under Borealis).
+---
+
+## 04 · Pick-What-You-Love Extensions & Calm Runtime Foundation
 
 <p align="center">
   <img src="assets/screenshots/companions.webp" width="100%" alt="Pixel companions tower and rainbow easter egg" />
 </p>
 
-### 5. Chat Mode (Optional · Beta · `Ch3`)
-
-Off by default (`0 B` when disabled) — enable it under **Prism Dock → Workspace** (or compatibility **Settings → Appearance**). A switcher at the top of the sidebar flips between Code and Chat, with folders for everyday conversations, per-mode `Pure` / `Spark` custom instructions, and project-scoped permissions that never touch global Code settings.
-
 <p align="center">
   <img src="assets/screenshots/chat-mode.webp" width="100%" alt="Chat Mode (Optional, Beta)" />
 </p>
 
-### 6. More Capabilities
+- **2D Periodic Model Picker & Optional 3D Keyboard**: Defaults to a featherweight flat 2D periodic table (supporting the latest **`Gemini Helium`**), with the tactile **3D mechanical keyboard** available as a clean install/uninstall official DLC.
+- **Static, Video & Steam Scene Wallpapers**: Mix curated worlds, local read-only images (JPG/PNG/WebP/GIF/AVIF) & MP4/WebM loops, or live Steam Workshop scenes with a **conversation scrim slider (`0%–100%`)** that pauses silently when unfocused.
+- **Pixel Companions (Beta) & Optional Chat Mode (Beta)**: Drag and stack companions five high beside 11 day/night habitat props with winter knit hat/scarf decor and typing snow-shedding (off under Borealis). Flip on optional **Chat Mode** anytime for everyday folders and custom instructions, plus a built-in side-pane browser and large-file streaming viewer.
+- **11 languages & worry-free Windows hygiene**: Full UI coverage in `en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `es`, `fr`, `de`, `tr`, `vi`, and `pt-BR`. Runs with **zero resident Windows Watcher processes** (waking only on demand so strict antivirus stays quiet), a **3-tier memory watermark shield + safe offline conversation archiving**, and native **Windows NTFS Junction** support.
 
-- **Right-Hand Prism Dock (`Ch20`), Multi-Theme Cover Gallery & Compatibility Settings**: Hideable Shadow DOM workbench docked on the right edge (`380–560px` drag-resizable, `Alt+Shift+P` toggle, shortcuts `1–7`, `/` search) with **4 core tabs** (*Appearance*, *Themes*, *Workspace*, *System*) and **3 hideable modules** (*Wallpaper*, *Mascot*, *AI*) supporting instant disable + 6s Undo toast, the **Theme Gallery** (living covers for Classic + Borealis + standalone themes, in-gallery README previews, one-click install/enable, and per-theme `themeAutoUpdate`), **11 UI languages** (`en` / `zh-CN` / `zh-TW` / `ja` / `ko` / `es` / `fr` / `de` / `tr` / `vi` / `pt-BR`), typography, motion presets, update channel selection (Stable / Beta), sanitized JSON backup/restore, and one-click updates. Compatibility controls remain accessible from Antigravity's native **Settings → Appearance**.
-- **2D Flat Periodic Model Picker (Default) & `periodic-keyboard-3d` DLC (`Ch8`)**: Ships with the lightweight pure-DOM 2D Flat Periodic Table by default (-80%+ payload, `~160 KB vs ~831 KB`, `0` resident WebGL2 contexts) with **`Gemini Helium (2He)`** (`501.6nm`) support, while decoupling the full interactive **3D Keyboard Mode** (originating from the author's design study repository [`RMvdesi/prism-periodic-console`](https://github.com/RMvdesi/prism-periodic-console) and integrated here under `GPL-3.0`) into an installable/uninstallable **Official DLC** (`0 B` in core bundles when uninstalled).
-- **Wallpaper Studio (`Ch7`) & `wallpaper-scene-engine` Official DLC**: Consolidates curated built-in worlds, 100% local read-only images (JPG/PNG/WebP/GIF/AVIF) and videos (MP4/WebM), and Steam Workshop media/live scenes under **Gallery | Optics | Scene** (Steam Web wallpapers are blocked under sandbox policy) with opacity/blur/dim controls, **`convOverlay` (`0%..100%`) conversation scrim opacity slider**, Browser Hole avoidance, `0fps` pause on blur/hide, and the optional `wallpaper-scene-engine` native WGC live stage DLC (Windows). Together with `theme-borealis` and `periodic-keyboard-3d`, Obsidian Prism ships **3 official DLCs**.
-- **Thought & Title Translator (`Ch5`)**: On-demand module (`0 B` injected when disabled) featuring pre-paint `0ms` translation hydration (`thought-fast-cache` with three LRU pools), zero-config machine translation or OpenAI-compatible streaming endpoints (preserving custom relay base URLs without forced `/v1`), OS proxy auto-detection + manual HTTP/SOCKS5 proxy with Fake-IP auto-mode support, optional tool-summary & session-title translation, **1-Click Diagnose**, and clickable source paths/line numbers.
-- **Graduated Workflows & On-Demand Channels (`0 B` when `off`)**: Graduated from Beta in `v1.1.0`: **`Ch27 codexFlow`** (session aggregation, inline media gallery, anti-frustration guard & `/customizations` back navigation), **`Ch28 sideStage`** (fullscreen side stage & visual capture/annotation), and quiet native-style **`Ch24 contextGuard`** (silent `/compact` shield). Opt-in modules also include `Ch17 projectPartitions`, `Ch18 sidePanelVtabs`, `Ch19 customAssets` (global UI/terminal fonts & live `custom.css`), `Ch22 visualAccents` (`prism`/`aura` user bubbles & `duotone` permission icons), `Ch23 promptEnhancer`, `Ch25 composerDrafts`, `Ch26 hostPerf`, `Ch30 themePack`, `batterySaver`, `strictInputFocus`, and Windows middle-mouse hold/cruise autoscroll (`Ch29 nativeSkin` is currently deferred/reserved, `off` and withdrawn from active injection).
-- **Zero-Resident Windows Watcher, Memory Shield & Omni Workbench**: Eliminates the persistent Windows watcher daemon in favor of zero-resident one-shot wake-up (`0` background watcher processes), adds a **3-tier memory watermark / `GOMEMLIMIT` & offline archive shield**, and preserves trusted Windows NTFS Junctions ([`#492`](https://github.com/RMvdesi/obsidian-prism/issues/492) / [PR #364](https://github.com/RMvdesi/obsidian-prism/pull/364)). Plus Omni side-pane browser + streaming multi-format viewer (`Ch2`), independent `Ch6 inlineDiff` toggle, Smoked Obsidian surfaces (`Ch15` / `Ch16`), sticky/foldable code blocks, `Alt+↑` / `Alt+↓` turn navigation, and right-click `/btw` + native `/compact`, `/plan`, `/learn`, `/grill-me` slash commands.
+> Every optional module and official DLC (`theme-borealis`, `wallpaper-scene-engine`, `periodic-keyboard-3d`) installs and toggles independently — turn something off and it drops to **`0 B`** overhead.
+
+---
 
 <details>
-<summary><strong>Technical details: performance, security, telemetry & configuration (click to expand)</strong></summary>
+<summary><strong>Technical details: architecture, performance, security & telemetry (click to expand)</strong></summary>
 
-**Obsidian Prism (`v1.1.0`)** provides Classic (4 palettes) & Borealis (4×2 ceramic theme DLC) with a multi-theme cover gallery, the unified right-hand Prism Dock, host workbench & inline diff enhancements, a built-in side-pane browser and streaming multi-format file viewer, live quota telemetry, chain-of-thought translation, static/video/scene wallpapers, and 3 official DLC extensions with signature or SHA-256 verification for the Antigravity desktop client through a modular on-demand local plugin architecture — without altering host business logic or conflicting with external plugins:
+**Obsidian Prism (`v1.1.0`)** delivers Classic (4 palettes) & Borealis (4×2 ceramic theme DLC) with a multi-theme cover gallery, the unified right-hand Prism Dock, host workbench & inline diff enhancements, a built-in side-pane browser and streaming multi-format file viewer, live quota telemetry, chain-of-thought translation, static/video/scene wallpapers, and 3 official DLC extensions with signature or SHA-256 verification for the Antigravity desktop client through a modular on-demand local plugin architecture — without altering host business logic or conflicting with external plugins:
 
 - **Classic (4 Palettes), Borealis (4×2 Ceramic DLC) & Multi-Theme Cover Gallery**: Includes Classic dark palettes (**Obsidian Dark** & **Warm Charcoal**) and porcelain daylight presets (**Daylight Crystal** & **Warm Alabaster**) with automatic host light/dark tracking and `external` host palette passthrough, unified Smoked Obsidian faceted surfaces, 5 accent tones (Follow Model, Cobalt, Iris, Amber, and Graphite Monochrome `mono`), optional `Ch22` `prism`/`aura` user bubbles & `duotone` permission icons, 3 corner radius scales, 4 code monospace font stacks with ligature toggle, and ambient glow intensity controls — plus the official Ed25519 V2-signed [**Borealis** (`theme-borealis`)](https://github.com/RMvdesi/prism-borealis-console) 4×2 ceramic theme DLC (`terracotta`, `porcelain`, `lilac_mint`, `deep_night` × dark/light + 3D aurora orb) loaded via `Ch30 themePack`, managed inside the **Prism Dock → Theme Gallery** with living covers, in-gallery README previews, standalone recognition, and per-theme `themeAutoUpdate` (default on).
 - **300Hz Zero-Degradation Pipeline, 5-Step Ink Streaming & `0fps` Semantic Afterglow**: Achieves full `300.0 fps` mouse-sweep responsiveness without stripping frosted glass (`backdrop-filter`) or visual polish: eliminates interactive layout thrashing via scoped `WeakMap` visibility caching and `ResizeObserver`, expands top-level `:is()` selectors at load time (`230 → 0` `universal-via-:is` rules, `-85.93%` total universal rules), isolates `overview-panel` backdrop blur onto a static `::before` layer, uses linear-light `lmix()` + 3-channel TPDF shader dithering to eliminate 8-bit banding, renders streaming responses with `CSS.highlights` **5-step ink fade-in** (zero wrapper nodes, zero forced layout reflow across `34k+`-node sessions), caps steady-state background aurora to `~30fps` while allowing gentle low-frequency dual-harmonic `conv-aura` idle motion in foreground `balanced`/`quality`, and enters `0fps` deep sleep on blur or `performance` mode.
@@ -139,7 +146,7 @@ Obsidian Prism provides **standalone GUI/portable installers** (Windows / macOS 
 
 ### Option A: Standalone Installers & Managed AGY Dock Package (Recommended for Most Users)
 Download the latest release binary or plugin archive directly below (or browse all versions & Beta pre-releases on [**GitHub Releases**](https://github.com/RMvdesi/obsidian-prism/releases)):
-1. **Windows (`x64`)**: Download [**`obsidian-prism-installer.exe`**](https://github.com/RMvdesi/obsidian-prism/releases/latest/download/obsidian-prism-installer.exe) and run it. With zero external runtime dependencies (no system Node.js required), it deploys the complete local plugin to `~/.gemini/config/plugins/obsidian-prism`, reuses the bundled Antigravity runtime headlessly to activate the background daemon immediately, and registers background startup protection (re-run the same `.exe` anytime for a one-click clean uninstall).
+1. **Windows (`x64`)**: Download [**`obsidian-prism-installer.exe`**](https://github.com/RMvdesi/obsidian-prism/releases/latest/download/obsidian-prism-installer.exe) and run it. With zero external runtime dependencies (no system Node.js required), it deploys the complete local plugin to `~/.gemini/config/plugins/obsidian-prism`, reuses the bundled Antigravity runtime headlessly to activate the background daemon immediately, and runs with zero resident background watcher processes — ready on demand whenever Antigravity launches (re-run the same `.exe` anytime for a one-click clean uninstall).
    - *Using Kaspersky or strict endpoint AV?* Unsigned C# installers may trigger heuristic false positives — skip the `.exe` and use **Option B (Node CLI, zero binaries)** below!
 2. **macOS (`Apple Silicon & Intel Universal`)**: Download [**`Obsidian-Prism-macOS-universal.dmg`**](https://github.com/RMvdesi/obsidian-prism/releases/latest/download/Obsidian-Prism-macOS-universal.dmg), mount the disk image, drag `Obsidian Prism.app` into `/Applications`, and **double-click `Obsidian Prism.app` once** to complete local plugin deployment and `LaunchAgent` setup (the same app also provides one-click clean uninstall).
 3. **Linux (`Portable Archive`)**: Download [**`obsidian-prism-linux-portable.tar.gz`**](https://github.com/RMvdesi/obsidian-prism/releases/latest/download/obsidian-prism-linux-portable.tar.gz), extract it, and run `./install.sh` to deploy the local plugin and start the background daemon (requires Node.js >= 22; includes `./uninstall.sh` for clean removal).
@@ -190,7 +197,7 @@ Then click the top-right **Prism Dock** icon (or press `Alt+Shift+P`) to open th
   2. **One-Click Relaunch Recovery**: Whenever the daemon detects a running Antigravity instance launched without a local bridge port, it shows a **single non-repeating confirmation prompt** (at most once per host process lifetime) to gracefully close the current instance and relaunch with `--remote-debugging-port=0`; on macOS you can also launch via `open -a "/Applications/Antigravity.app" --args --remote-debugging-port=0`.
 - **Where should I share ideas, ask questions, or propose major features?**
   - **Questions, ideas, themes & wallpaper showcases**: Join [**GitHub Discussions**](https://github.com/RMvdesi/obsidian-prism/discussions).
-  - **Major features (`> 3` files) or new on-demand channels (`Ch18+`)**: Read [**Roadmap & Channel Registry (`docs/ROADMAP.md`)**](./docs/ROADMAP.md) and align via an Issue / RFC before coding.
+  - **Major features (`> 3` files) or new on-demand channels**: Read [**Roadmap & Channel Registry (`docs/ROADMAP.md`)**](./docs/ROADMAP.md) and align via an Issue / RFC before coding.
 
 <details>
 <summary><strong>CLI Utilities & Repository Structure (Click to expand)</strong></summary>
