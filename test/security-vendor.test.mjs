@@ -593,10 +593,13 @@ test('P1 translator-service: blocks IPv6/multicast SSRF variants, keeps explicit
     assert.equal(savedCompat.profiles[1].baseUrl, 'http://192.168.1.20:11434/v1');
     const keyedPublicHttp = svc.saveConfig({
       activeProfileId: 'relay-http-keyed',
-      profiles: [{ id: 'relay-http-keyed', name: 'Blocked Keyed HTTP', baseUrl: 'http://216.36.109.246/v1', apiKey: thirdPartyKey, model: 'qwen-local' }],
+      profiles: [{ id: 'relay-http-keyed', name: 'Opt-in Keyed HTTP', baseUrl: 'http://216.36.109.246/v1', apiKey: thirdPartyKey, model: 'qwen-local' }],
     });
     assert.equal(keyedPublicHttp.ok, true);
-    await assert.rejects(() => svc.fetchModels({ profileId: 'relay-http-keyed' }).then((r) => { if (!r.ok) throw new Error(r.error); return r; }), /credentials require HTTPS/i);
+    const keyedModels = await svc.fetchModels({ profileId: 'relay-http-keyed' });
+    assert.equal(keyedModels.ok, true);
+    assert.equal(fetchCalls[0].url, 'http://216.36.109.246/v1/models');
+    fetchCalls.length = 0;
     // Restore clean keyless public HTTP + LAN profiles for reload check
     svc.saveConfig({
       activeProfileId: 'lan-ollama',

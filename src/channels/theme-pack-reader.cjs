@@ -347,8 +347,10 @@ function tryReadVerifiedThemeDlc({ packId, themeId, dlcRoot, lifecycleBaseDir, t
     const rootStat = fs.lstatSync(dlcRoot);
     if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) return null;
     const dir = path.resolve(dlcRoot, packId);
+    const dirStat = fs.lstatSync(dir);
+    if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) return null;
     const realRoot = fs.realpathSync(dlcRoot);
-    if (path.relative(path.join(realRoot, packId), path.resolve(dir))) return null;
+    if (path.relative(path.join(realRoot, packId), fs.realpathSync(dir))) return null;
     return tryReadVerifiedThemeDir({
       packId, themeId, dir, expectedParent: dlcRoot, source: 'dlc', lifecycleBaseDir, trustedEd25519Pubkeys,
       selectAssetPaths, maxAssetBytes,

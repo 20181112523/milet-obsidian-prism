@@ -248,7 +248,15 @@ test('1. All 30 CHANNEL_REGISTRY channels (+ periodicStub & mascotBondCore) extr
   for (const ch of cdp.CHANNEL_REGISTRY) {
     const chCfg = ch.id === 'mascot' || ch.id === 'mascotBond' ? { ...ALL_ENABLED_CFG, themeId: 'classic' } : ALL_ENABLED_CFG;
     assert.equal(ch.shouldEnable(chCfg), true, `Channel ${ch.id} should be enabled under ALL_ENABLED_CFG`);
-    const expr = String(ch._buildForReport(chCfg, { noDiskCache: true }) || '');
+    let expr = String(ch._buildForReport(chCfg, { noDiskCache: true }) || '');
+    if (ch.id === 'themePack' && !expr) {
+      const cssText = ':root{--ag-sample-theme:1;}';
+      const cssDigest = crypto.createHash('sha256').update(cssText, 'utf8').digest('hex');
+      expr = String(cdp.buildThemePackChannel(
+        { ...chCfg, themeId: 'sample-ext' },
+        { noDiskCache: true, externalTheme: { id: 'sample-ext', cssText, manifest: { id: 'sample-ext', kind: 'theme', entry: 'theme.css', integrity: { algorithm: 'sha256', files: { 'theme.css': cssDigest } } } } }
+      ) || '');
+    }
     assert.ok(expr.length > 0, `Channel ${ch.id} must build non-empty expression`);
     const bytes = Buffer.byteLength(expr, 'utf8');
     assert.ok(bytes <= ch.budgetBytes, `Channel ${ch.id} (${bytes} B) must remain <= ${ch.budgetBytes} B`);

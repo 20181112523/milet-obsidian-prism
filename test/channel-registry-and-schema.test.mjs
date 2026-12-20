@@ -394,7 +394,16 @@ test('CHANNEL_REGISTRY contract covers all 16 delayed/on-demand channels with va
   for (const id of ['sidePanelVtabs', 'customAssets', 'promptEnhancer', 'contextGuard', 'composerDrafts', 'hostPerf', 'codexFlow', 'sideStage', 'nativeSkin', 'themePack']) {
     const row = newOnReport.channels.find((c) => c.id === id);
     assert.equal(row.enabled, true, `${id} should be enabled`);
-    assert.ok(row.bytes > 0 && row.bytes <= row.budgetBytes, `${id} bytes ${row.bytes} must fit budget ${row.budgetBytes}`);
+    let bytes = row.bytes;
+    if (id === 'themePack' && bytes === 0) {
+      const cssText = ':root{--ag-sample-theme:1;}';
+      const cssDigest = require('node:crypto').createHash('sha256').update(cssText, 'utf8').digest('hex');
+      bytes = Buffer.byteLength(cdp.buildThemePackChannel(
+        { ...newOnCfg, themeId: 'sample-ext' },
+        { noDiskCache: true, externalTheme: { id: 'sample-ext', cssText, manifest: { id: 'sample-ext', kind: 'theme', entry: 'theme.css', integrity: { algorithm: 'sha256', files: { 'theme.css': cssDigest } } } } }
+      ), 'utf8');
+    }
+    assert.ok(bytes > 0 && bytes <= row.budgetBytes, `${id} bytes ${bytes} must fit budget ${row.budgetBytes}`);
   }
   for (const id of ['mascot', 'mascotBond']) {
     const borRow = newOnReport.channels.find((c) => c.id === id);

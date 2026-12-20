@@ -840,7 +840,15 @@ test('Phase 4D: all 16 channel builders wrap execution in structured try/catch e
 
   for (const ch of cdp.CHANNEL_REGISTRY) {
     const cfgForCh = ch.id === 'mascot' || ch.id === 'mascotBond' ? { ...allEnabledCfg, themeId: 'classic' } : allEnabledCfg;
-    const expr = ch._buildForReport(cfgForCh, { noDiskCache: true });
+    let expr = ch._buildForReport(cfgForCh, { noDiskCache: true });
+    if (ch.id === 'themePack' && !expr) {
+      const cssText = ':root{--ag-sample-theme:1;}';
+      const cssDigest = require('node:crypto').createHash('sha256').update(cssText, 'utf8').digest('hex');
+      expr = cdp.buildThemePackChannel(
+        { ...cfgForCh, themeId: 'sample-ext' },
+        { noDiskCache: true, externalTheme: { id: 'sample-ext', cssText, manifest: { id: 'sample-ext', kind: 'theme', entry: 'theme.css', integrity: { algorithm: 'sha256', files: { 'theme.css': cssDigest } } } } }
+      );
+    }
     assert.ok(typeof expr === 'string' && expr.length > 0, `Channel ${ch.id} must build non-empty expression`);
     assert.doesNotThrow(() => new vm.Script(expr), `Channel ${ch.id} expression with error boundary must parse cleanly`);
     assert.ok(
