@@ -17,8 +17,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 - **Seamless Upgrade from `v1.0.9` or `v1.1.0-beta.1–beta.6`**: Running the `v1.1.1` installer, updater, or CLI over an existing installation preserves `config.json`, `custom.css`, `wallpapers/`, `project-partitions.json`, `composer-drafts`, mascot bond/codex progress, DLC packs, and telemetry ledgers losslessly. Modules still evolving (`Mascot` and optional `Chat Mode` in `sidebarStudio`) remain labeled **`Beta`** in Prism Dock.
   - **无损覆盖升级**：从 `v1.0.9` 或 `v1.1.0-beta.1–beta.6` 覆盖升级时，配置、自定义样式、壁纸、分区、草稿箱、桌宠等级与互动图鉴、DLC 扩展包与遥测账本 100% 无损保留；持续打磨中的 **`桌宠（Mascot）`** 与 **`Chat Mode（sidebarStudio）`** 继续标注 **`Beta`**。
-- **Zero-`.exe` CLI Alternative & AGY Dock Package**: For strict endpoint antivirus environments, deploy directly from source with zero binaries via `npm run install:plugin` (Node.js >= 22 required). Managed AGY Dock users can install the latest `rmvdesi.obsidian-prism-v1.1.1.zip` attached to this release.
-  - **免 `.exe` CLI 安装与 AGY Dock 插件包**：严格杀软环境下可直接跳过 `.exe`，执行 `npm run install:plugin` 纯净源码部署（零二进制、需 Node.js >= 22）；AGY Dock 托管用户可下载本版 Release 附件中的 `rmvdesi.obsidian-prism-v1.1.1.zip`。
+- **Zero-`.exe` CLI Alternative**: For strict endpoint antivirus environments, deploy directly from source with zero binaries via `npm run install:plugin` (Node.js >= 22 required).
+  - **免 `.exe` CLI 安装方式**：严格杀软环境下可直接跳过 `.exe`，执行 `npm run install:plugin` 纯净源码部署（零二进制、需 Node.js >= 22）。
 - **Official Theme & DLC Integrity**: Official DLCs (`theme-borealis`, `periodic-keyboard-3d`, `wallpaper-scene-engine`) use strict allowlisting and cryptographic verification (`sigVersion: 2` Ed25519 manifest signing for `theme-borealis`). Unsigned external theme packs remain strictly CSS-only with zero JavaScript execution.
   - **官方主题与扩展包校验**：三款官方扩展包均经严格白名单与完整性校验（`theme-borealis` 采用 Ed25519 V2 全清单签名）；未签名第三方主题严格限定为纯 CSS，禁止执行任何 JS。
 

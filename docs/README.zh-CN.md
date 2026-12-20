@@ -138,19 +138,18 @@
 
 ## 快速安装指南 (Quick Start)
 
-Obsidian Prism 提供 **「免环境图形安装包」**、**「AGY Dock 托管插件包」** 与 **「Node CLI / 源码部署」** 安装方式，原生兼容 **`Antigravity v2.33.0–v2.42.0`**（`Chrome/152`，自动维护启动入口 `--remote-debugging-port=0` 并在客户端在线更新后支持一键带参重开恢复），随时可无痕卸载还原：
+Obsidian Prism 提供 **「免环境图形安装包」** 与 **「Node CLI / 源码部署」** 安装方式，原生兼容 **`Antigravity v2.33.0–v2.42.0`**（`Chrome/152`，自动维护启动入口 `--remote-debugging-port=0` 并在客户端在线更新后支持一键带参重开恢复），随时可无痕卸载还原：
 
 > [!IMPORTANT]
 > **请自行运行安装器或终端命令，切勿让 Antigravity 宿主内的 AI 代理替你安装或重启它自己！**
 > 让正在对话中的宿主 AI 代理自行执行安装脚本或结束/重启 Antigravity 宿主进程，容易导致当前会话中断、丢失 `--remote-debugging-port=0` 或误把单次 `npm run inject` 当作完整安装。请由你本人直接运行 GUI 安装器或在外部终端粘贴执行 CLI 命令。
 
-### 方式一：独立安装包与 AGY Dock 插件包（推荐普通用户）
-点击下方直链下载对应系统安装包或插件归档（或前往 [**GitHub Releases**](https://github.com/RMvdesi/obsidian-prism/releases) 查看历史版本与 Beta 预发布版）：
+### 方式一：独立安装包（推荐普通用户）
+点击下方直链下载对应系统安装包（或前往 [**GitHub Releases**](https://github.com/RMvdesi/obsidian-prism/releases) 查看历史版本与 Beta 预发布版）：
 1. **Windows (`x64`)**：下载 [**`obsidian-prism-installer.exe`**](https://github.com/RMvdesi/obsidian-prism/releases/latest/download/obsidian-prism-installer.exe) 并双击运行，点击安装即可一键部署完整本地插件至 `~/.gemini/config/plugins/obsidian-prism`，自动复用 Antigravity 内置运行时无窗拉起后台守护服务（零后台常驻进程，随客户端按需无感就位）；再次运行同一程序可一键干净卸载还原。
    - *卡巴斯基等严格杀软误报提示*：未签名开源 `.exe` 可能触发启发式误报——建议直接改用下方 **方式二（免 `.exe` 纯 Node CLI 安装）**！
 2. **macOS (`Apple Silicon & Intel Universal`)**：下载 [**`Obsidian-Prism-macOS-universal.dmg`**](https://github.com/RMvdesi/obsidian-prism/releases/latest/download/Obsidian-Prism-macOS-universal.dmg)，挂载镜像并将 `Obsidian Prism.app` 拖入 `/Applications`，随后**双击运行一次 `Obsidian Prism.app`** 即可完成本地插件部署与 `LaunchAgent` 自启配置（同一应用亦提供一键卸载还原）。
 3. **Linux (`Portable Archive`)**：下载 [**`obsidian-prism-linux-portable.tar.gz`**](https://github.com/RMvdesi/obsidian-prism/releases/latest/download/obsidian-prism-linux-portable.tar.gz)，解压后在目录内执行 `./install.sh` 即可无损部署本地插件并拉起后台守护（需系统已安装 Node.js >= 22，随包附带 `./uninstall.sh` 一键卸载还原）。
-4. **AGY Dock 托管插件包**：前往 [**GitHub Releases（最新正式版）**](https://github.com/RMvdesi/obsidian-prism/releases/latest) 下载最新的 **`rmvdesi.obsidian-prism-v*.zip`**，适用于 AGY Dock 托管环境（通过 `--daemon` / `--stop` 隔离生命周期，不修改宿主快捷方式）。
 
 > **首次打开系统安全提示（未签名开源构建说明）**
 > - **Windows SmartScreen**：首次运行安装器若弹出「Windows 已保护你的电脑」，请点击 **「更多信息」→「仍要运行」**。Windows 官方发版产物计划由 [SignPath Foundation](https://signpath.org/)（[SignPath.io](https://signpath.io/)）提供免费开源代码签名，可复现 `@v3.2` 签名流水线已集成于 [`.github/workflows/release.yml`](../.github/workflows/release.yml)，待公开 CI 签名管道启用后于官方公开标签发版生效，详见 [**代码签名策略 (`CODE_SIGNING_POLICY.md`)**](./CODE_SIGNING_POLICY.md)。
@@ -212,7 +211,6 @@ npm run version:check          # 校验静态版本锚点与 CHANGELOG 格式
 npm test                       # 运行完整零依赖安全、性能与回归测试套件
 npm run build:installer        # 编译 Windows 独立安装器 (.exe)
 npm run build:macos            # 编译 macOS Universal 安装包 (.dmg)
-npm run build:agy-dock         # 构建 AGY Dock 官方托管插件包 (.zip)
 ```
 
 #### 仓库核心目录结构

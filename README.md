@@ -138,19 +138,18 @@ Multi-theme cover gallery · Classic & Borealis flagship themes · Codex-grade c
 
 ## Quick Start
 
-Obsidian Prism provides **standalone GUI/portable installers** (Windows / macOS / Linux), a **managed AGY Dock plugin package**, and **Node CLI / source-based native plugin deployment**, natively compatible with **`Antigravity v2.33.0–v2.42.0`** (`Chrome/152`, automatically maintaining `--remote-debugging-port=0` on launch shortcuts and offering one-click relaunch recovery after in-app updates):
+Obsidian Prism provides **standalone GUI/portable installers** (Windows / macOS / Linux) and **Node CLI / source-based native plugin deployment**, natively compatible with **`Antigravity v2.33.0–v2.42.0`** (`Chrome/152`, automatically maintaining `--remote-debugging-port=0` on launch shortcuts and offering one-click relaunch recovery after in-app updates):
 
 > [!IMPORTANT]
 > **Run the installer or terminal commands yourself — do NOT ask the host AI agent inside Antigravity to install or restart itself.**
 > Asking the IDE's own AI agent to run installers or kill/relaunch its host process mid-conversation can drop the active session or `--remote-debugging-port=0` bridge. Run the GUI installer or paste the Node CLI commands into your own terminal instead.
 
-### Option A: Standalone Installers & Managed AGY Dock Package (Recommended for Most Users)
-Download the latest release binary or plugin archive directly below (or browse all versions & Beta pre-releases on [**GitHub Releases**](https://github.com/RMvdesi/obsidian-prism/releases)):
+### Option A: Standalone Installers (Recommended for Most Users)
+Download the latest release installer directly below (or browse all versions & Beta pre-releases on [**GitHub Releases**](https://github.com/RMvdesi/obsidian-prism/releases)):
 1. **Windows (`x64`)**: Download [**`obsidian-prism-installer.exe`**](https://github.com/RMvdesi/obsidian-prism/releases/latest/download/obsidian-prism-installer.exe) and run it. With zero external runtime dependencies (no system Node.js required), it deploys the complete local plugin to `~/.gemini/config/plugins/obsidian-prism`, reuses the bundled Antigravity runtime headlessly to activate the background daemon immediately, and runs with zero resident background watcher processes — ready on demand whenever Antigravity launches (re-run the same `.exe` anytime for a one-click clean uninstall).
    - *Using Kaspersky or strict endpoint AV?* Unsigned C# installers may trigger heuristic false positives — skip the `.exe` and use **Option B (Node CLI, zero binaries)** below!
 2. **macOS (`Apple Silicon & Intel Universal`)**: Download [**`Obsidian-Prism-macOS-universal.dmg`**](https://github.com/RMvdesi/obsidian-prism/releases/latest/download/Obsidian-Prism-macOS-universal.dmg), mount the disk image, drag `Obsidian Prism.app` into `/Applications`, and **double-click `Obsidian Prism.app` once** to complete local plugin deployment and `LaunchAgent` setup (the same app also provides one-click clean uninstall).
 3. **Linux (`Portable Archive`)**: Download [**`obsidian-prism-linux-portable.tar.gz`**](https://github.com/RMvdesi/obsidian-prism/releases/latest/download/obsidian-prism-linux-portable.tar.gz), extract it, and run `./install.sh` to deploy the local plugin and start the background daemon (requires Node.js >= 22; includes `./uninstall.sh` for clean removal).
-4. **Managed AGY Dock Plugin Package**: Download the latest **`rmvdesi.obsidian-prism-v*.zip`** archive from [**GitHub Releases (Latest)**](https://github.com/RMvdesi/obsidian-prism/releases/latest) for managed AGY Dock environments (`--daemon` / `--stop` lifecycle isolation with zero host-shortcut modification).
 
 > **First-Launch OS Security Prompt (Open-Source Build Note)**
 > - **Windows SmartScreen**: Because the installer is currently built without a commercial EV code-signing certificate, if Windows shows *"Windows protected your PC"*, click **More info → Run anyway**. Free open-source code signing for official Windows release binaries is planned via [SignPath.io](https://signpath.io/) / [SignPath Foundation](https://signpath.org/); the reproducible `@v3.2` two-step/three-step signing workflow is integrated in [`.github/workflows/release.yml`](./.github/workflows/release.yml) and planned to take effect once enabled on public release tags (see [**Code Signing Policy (`CODE_SIGNING_POLICY.md`)**](./docs/CODE_SIGNING_POLICY.md)).
@@ -212,7 +211,6 @@ npm run version:check          # Verify all static version anchors & CHANGELOG h
 npm test                       # Run full zero-dependency security, bundle & regression test suite
 npm run build:installer        # Build standalone Windows installer (.exe)
 npm run build:macos            # Build standalone macOS Universal bundle (.dmg)
-npm run build:agy-dock         # Build managed AGY Dock plugin archive (.zip)
 ```
 
 #### Core Repository Layout
