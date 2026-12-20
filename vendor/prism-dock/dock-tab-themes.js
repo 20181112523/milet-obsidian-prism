@@ -4,7 +4,7 @@ const W0=typeof window!=='undefined'?window:G,C={gp:0,gv:0,ui:{}},gW=(x)=>x?.win
 const BM=Object.freeze({id:'borealis',name:'Borealis',builtin:!0,kind:'theme',capabilities:{palette:!1,lightPreset:!1,darkAura:!1,accentTone:!1,cornerStyle:!1,logoInk:1,supportsWallpaper:!1,supportsMascot:!1}});
 const gB=(x)=>gR(x,'bridges','__agPrismDockBridges'),tx=(x,k,fb)=>gB(x)?.tx?.(x,k,fb)??/* CH20_ELIDE_START */(x?.t?.(k,fb)||fb||k)/* CH20_ELIDE_END */;
 const gC=(x)=>gB(x)?.gCfg?.(x)??/* CH20_ELIDE_START */(x?.state?.config||x?.state||{})/* CH20_ELIDE_END */;
-const hasA=(x)=>{try{return Boolean(dEl(x)?.hasAttribute?.('data-astra-engine'));}catch{return!1;}};
+const hasA=(x)=>{const s=x?.state;return!!(dEl(x)?.hasAttribute?.('data-astra-engine')||s?.dlcState?.astraInstalled||s?.dlc?.astraInstalled||s?.config?.__astraInstalled);};
 const pt=(x,o)=>x?.patchConfig?Promise.resolve(x.patchConfig(o)).catch((e)=>(x.showHumanError?.(e||{code:'config_write_failed'}),null)):Promise.resolve(null);
 function render(ct,x){
   const K=gR(x,'uiKit','__agPrismDockUiKit');if(!ct||!x||!K)return;K.clr(ct);
@@ -28,15 +28,8 @@ function render(ct,x){
   const rH=dEl(x),MO=gW(x)?.MutationObserver;
   if(rH&&MO){let pa=hasA(x);const mo=new MO(()=>{if(hasA(x)!==pa){pa=!pa;x.refresh?.();}});try{mo.observe(rH,{attributes:!0,attributeFilter:['data-astra-engine']});x.onTabCleanup?.(()=>mo.disconnect());}catch{}}
   ct.appendChild(g1);
-  if(hasA(x)){
-    const kp=(p)=>/^(obsidian|warm|claude)$/.test(p)?p:'obsidian',a=(k)=>t('appAstra'+k);
-    ct.appendChild(M(x,'section',{class:'dock-group prism-card-featured','data-dock-section':'themes-astra-synergy','data-testid':'prism-astra-synergy-card'},[
-      M(x,'div',{class:'group-head'},[M(x,'h3',{class:'group-title',text:a('Title')}),M(x,'span',{class:'micro-badge',text:a('Badge'),'data-testid':'prism-astra-badge'})]),
-      K.toggleRow(x,{key:'astraSynergy',fieldId:'astraSynergy',title:a('Toggle'),desc:a('Desc'),checked:cfg.palette==='host',reset:!1,testId:'prism-astra-synergy-switch',attrs:{'data-testid':'prism-dock-ctrl-astraSynergy'},onChange:(nx)=>void pt(x,nx?{preAstraPalette:kp(cfg.palette||cfg.preAstraPalette),palette:'host'}:{palette:kp(cfg.preAstraPalette),preAstraPalette:''}).then((r)=>r!==null&&x.toast?.(a(nx?'EnabledToast':'DisabledToast'),'ok'))}),
-    ]));
-  }
 }
-const SR='themeId|0||appThemeId|theme pack borealis classic gallery;borealisHomePreset|3|borealis|appBorealisHomePreset|borealis preset terracotta porcelain lilac mint deep night ceramic;palette|2|classic|appPalette|classic obsidian warm host palette;darkAuraStyle|2|classic|appDarkAuraStyle|classic glow prism neon;darkAura|2|classic|appDarkAura|classic glow aura;lightPreset|2|classic|appLightPreset|classic crystal alabaster light paper;accentTone|2|classic|appAccentTone|classic cobalt iris amber mono accent;cornerStyle|2|classic|appCornerStyle|classic radius corner sharp soft;logoInk|2|classic|appLogoInk|classic logo ink accent;astraSynergy|1||appAstraTitle|ad astra external theme synergy host palette'.split(';');
+const SR='themeId|0||appThemeId|theme pack borealis classic gallery;borealisHomePreset|3|borealis|appBorealisHomePreset|borealis preset terracotta porcelain lilac mint deep night ceramic;palette|2|classic|appPalette|classic obsidian warm host palette;darkAuraStyle|2|classic|appDarkAuraStyle|classic glow prism neon;darkAura|2|classic|appDarkAura|classic glow aura;lightPreset|2|classic|appLightPreset|classic crystal alabaster light paper;accentTone|2|classic|appAccentTone|classic cobalt iris amber mono accent;cornerStyle|2|classic|appCornerStyle|classic radius corner sharp soft;logoInk|2|classic|appLogoInk|classic logo ink accent;astraSynergy|1|astra|appAstraTitle|ad astra external theme synergy host palette'.split(';');
 function getSearchItems(x){
   const s=[tx(x,'tabThemes'),tx(x,'appAstraTitle'),tx(x,'appThemeClassic','Classic Obsidian'),tx(x,'appThemeBorealis','Borealis')],c=gC(x);
   const ov=String(c.themeOverride||''),st=x?.state||{},lt=(ov==='light'||ov==='dark'?ov:(st.resolvedTheme||st.theme||dEl(x)?.getAttribute?.('data-ag-cs-theme')))==='light';

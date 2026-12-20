@@ -348,16 +348,26 @@ function appendDevLocalThemePacks(inst, opts = {}) {
   ];
 }
 
+const hasAstraPluginInstalled = (opts = {}) => {
+  try {
+    const homeDir = opts.homeDir || os.homedir();
+    const pluginsDir = path.join(opts.geminiConfigDir || path.join(path.resolve(homeDir), '.gemini', 'config'), 'plugins');
+    return ['ad-astra-studio', 'astra-theme-antigravity'].some((name) => {
+      try { const st = fs.lstatSync(path.join(pluginsDir, name)); return st.isDirectory() || st.isSymbolicLink(); } catch { return false; }
+    });
+  } catch { return false; }
+};
+
 export async function getDlcState(opts = {}) {
   if (opts.legacyDlcDir || opts.pluginDir) migrateLegacyDlcPacks(opts);
-  const show = opts.showDownloadableContent !== false, dlcDir = getDlcRootDir(opts);
+  const show = opts.showDownloadableContent !== false, dlcDir = getDlcRootDir(opts), astraInstalled = hasAstraPluginInstalled(opts);
   const inst = appendDevLocalThemePacks(appendStandaloneThemePacks(discoverDlcPacks(opts).packs, opts), opts);
-  if (!show) return { ok: true, offline: false, showDownloadableContent: false, remoteFetched: false, dlcDir, packs: inst, installed: inst };
+  if (!show) return { ok: true, offline: false, showDownloadableContent: false, remoteFetched: false, dlcDir, astraInstalled, packs: inst, installed: inst };
   try {
     const cat = await fetchRemoteCatalog(opts.manifestUrl || DLC_MANIFEST_URL, opts);
-    return { ok: true, offline: false, showDownloadableContent: true, remoteFetched: true, dlcDir, packs: mergeCatalogState(cat.packs, inst, BUILTIN_DLC_CATALOG), installed: inst };
+    return { ok: true, offline: false, showDownloadableContent: true, remoteFetched: true, dlcDir, astraInstalled, packs: mergeCatalogState(cat.packs, inst, BUILTIN_DLC_CATALOG), installed: inst };
   } catch {
-    return { ok: true, offline: true, showDownloadableContent: true, remoteFetched: false, dlcDir, packs: buildOfflineCatalogState(inst, BUILTIN_DLC_CATALOG), installed: inst };
+    return { ok: true, offline: true, showDownloadableContent: true, remoteFetched: false, dlcDir, astraInstalled, packs: buildOfflineCatalogState(inst, BUILTIN_DLC_CATALOG), installed: inst };
   }
 }
 

@@ -6,7 +6,14 @@
   const A = Array.isArray, S = String, Fn = (v) => typeof v === 'function', O = (v) => Boolean(v && typeof v === 'object' && !A(v));
   const POLL_MS = 250, STYLE_ID = 'ag-prism-theme-gallery-css';
   const _st = (fn, ms) => (G.setTimeout || setTimeout)(fn, ms), _ct = (id) => { try { (G.clearTimeout || clearTimeout)(id); } catch {} };
-
+  const hasAstra = (ctx) => { try { const s = ctx?.state; return Boolean((ctx?.doc || G.document)?.documentElement?.hasAttribute?.('data-astra-engine') || s?.dlcState?.astraInstalled || s?.dlc?.astraInstalled || s?.config?.__astraInstalled); } catch { return false; } };
+  const keepBasePalette = (p) => (/^(obsidian|warm|claude)$/.test(S(p || '')) ? S(p) : 'obsidian');
+  const getRm = (win) => {
+    const r = win?.__agPrismThemeReadme || G.__agPrismThemeReadme || null;
+    if (r && Fn(r.renderAstraCard)) return r;
+    if (typeof require === 'function') { try { return require('./dock-theme-readme.js'); } catch {} }
+    return null;
+  };
   const getCovers = (win) => {
     const c = win?.__agPrismThemeCovers || G.__agPrismThemeCovers || null;
     if (c && Fn(c.renderThemeCover)) return c;
@@ -61,7 +68,6 @@
       else if (s.textContent !== css) s.textContent = css;
     } catch {}
   };
-
   function elFactory(ctx) {
     const doc = ctx?.doc || G.document;
     return (tag, props = null, ...children) => {
@@ -81,25 +87,16 @@
       return node;
     };
   }
-
   function renderThemeGallery(ctx, hostEl, helpers = {}) {
     if (!ctx || !hostEl) return null;
     ensureGalleryStyle(ctx, hostEl);
     const el = elFactory(ctx), win = ctx.win || G.window || G, doc = ctx.doc || hostEl.ownerDocument || G.document;
     const covers = getCovers(win);
     const uiState = helpers.uiState || (helpers.uiState = {});
-    uiState.busyMap = uiState.busyMap || {};
-    uiState.uninstallingMap = uiState.uninstallingMap || {};
-    uiState.progressMap = uiState.progressMap || {};
-    uiState.errorMap = uiState.errorMap || {};
-    uiState.zipOpenMap = uiState.zipOpenMap || {};
-    uiState.zipValueMap = uiState.zipValueMap || {};
-    uiState.slotReqMap = uiState.slotReqMap || {};
-    uiState.slotErrMap = uiState.slotErrMap || {};
+    for (const k of ['busy','uninstalling','progress','error','zipOpen','zipValue','slotReq','slotErr']) uiState[k + 'Map'] = uiState[k + 'Map'] || {};
     const coverLoader = Fn(covers?.createCoverLoader) ? covers.createCoverLoader(ctx, win) : null;
     const pollTimers = new Map();
     let destroyed = false, activeSlotEl = null, activeSlotApi = null, slotReadyBound = false;
-
     const cleanupSlot = () => {
       if (activeSlotApi && Fn(activeSlotApi.unmount) && activeSlotEl) {
         try { activeSlotApi.unmount(activeSlotEl); } catch {}
@@ -119,7 +116,6 @@
         slotReadyBound = false;
       }
     };
-
     const dlcState = helpers.dlcState || ctx.state?.dlcState || {};
     const ep = Number(ctx.state?.dlcEpoch || 0);
     if (uiState.dlcEpoch !== ep) { uiState.dlcEpoch = ep; uiState.dlcFetched = false; }
@@ -139,36 +135,43 @@
     let isDark = resolveDark(ctx, cfg);
     let polarity = isDark ? 'dark' : 'light';
     const showDownload = dlcState.showDownloadableContent !== false && cfg.showDownloadableContent !== false;
-
-    // Collect installed + catalog theme packs (deduped by id)
     const themeMap = new Map();
     const rawPacks = [...(A(dlcState.installed) ? dlcState.installed : []), ...(A(dlcState.packs) ? dlcState.packs : [])];
     for (const p of rawPacks) {
       if (!p || p.kind !== 'theme' || !p.id || p.id === 'lithos-demo') continue;
       themeMap.set(p.id, { ...(themeMap.get(p.id) || null), ...p });
     }
-    if (!themeMap.has('theme-borealis')) {
-      themeMap.set('theme-borealis', {
-        id: 'theme-borealis', kind: 'theme', themeId: 'borealis', name: 'Borealis', version: '1.1.0',
-        installed: false, sizeBytes: 0, estimatedBytes: 6300000, removable: true,
-        repoUrl: covers?.DEFAULT_BOREALIS_REPO || 'https://github.com/RMvdesi/prism-borealis-console',
-        preview: ['#D46B43', '#23344D', '#5EC4A6', '#A98EF5'],
-      });
-    }
+    if (!themeMap.has('theme-borealis')) themeMap.set('theme-borealis', { id: 'theme-borealis', kind: 'theme', themeId: 'borealis', name: 'Borealis', version: '0.1.0-beta.1', installed: false, sizeBytes: 0, estimatedBytes: 6300000, removable: true, repoUrl: covers?.DEFAULT_BOREALIS_REPO || 'https://github.com/RMvdesi/prism-borealis-console', preview: ['#D46B43', '#23344D', '#5EC4A6', '#A98EF5'] });
     const findPackByThemeId = (tid) => {
       for (const p of themeMap.values()) {
         if (resolveThemeId(p) === tid || p.id === tid) return p;
       }
       return null;
     };
-
     const reqDetail = S(helpers.detailThemeId || ctx.state?.activeSubtab || '').trim().toLowerCase();
-    if (reqDetail && (reqDetail === 'classic' || Boolean(findPackByThemeId(reqDetail)))) {
+    const astraOn = hasAstra(ctx);
+    const isValidDetail = (tid) => tid === 'classic' || (tid === 'astra' && astraOn) || Boolean(findPackByThemeId(tid));
+    if (reqDetail && isValidDetail(reqDetail)) {
       if (uiState.detailThemeId !== reqDetail) uiState.detailThemeId = reqDetail;
     } else if (reqDetail === '' && uiState.detailThemeId) {
-      if (uiState.detailThemeId !== 'classic' && !findPackByThemeId(uiState.detailThemeId)) uiState.detailThemeId = '';
+      if (!isValidDetail(uiState.detailThemeId)) uiState.detailThemeId = '';
     }
-
+    if (uiState.detailThemeId === 'astra' && !astraOn) uiState.detailThemeId = '';
+    const toggleAstraSynergy = async () => {
+      if (!Fn(ctx.patchConfig)) return null;
+      const curCfg = ctx.state?.config || ctx.config || {};
+      const nextOn = curCfg.palette !== 'host';
+      const patch = nextOn
+        ? { preAstraPalette: keepBasePalette(curCfg.palette || curCfg.preAstraPalette), palette: 'host' }
+        : { palette: keepBasePalette(curCfg.preAstraPalette), preAstraPalette: '' };
+      const res = await Promise.resolve(ctx.patchConfig(patch)).catch(() => null);
+      if (res !== null) {
+        if (ctx.state?.config) Object.assign(ctx.state.config, patch);
+        ctx.toast?.(lt(ctx, nextOn ? 'astraEnabledToast' : 'astraDisabledToast'), 'ok');
+        redraw();
+      }
+      return res;
+    };
     const switchTheme = async (nextThemeId, extraEntries = null) => {
       if (!Fn(ctx.patchConfig)) return;
       const patch = extraEntries && O(extraEntries) ? { ...extraEntries, themeId: nextThemeId } : { themeId: nextThemeId };
@@ -187,7 +190,6 @@
       if (curTheme !== targetThemeId) return switchTheme(targetThemeId, entries);
       return Promise.resolve(ctx.patchConfig(entries));
     };
-
     const buildSlotCtx = (themeId) => ({
       ...ctx,
       config: cfg,
@@ -247,7 +249,6 @@
     }
     if (Fn(ctx.onCleanup)) ctx.onCleanup(unmountAll);
     else if (Fn(ctx.onTabCleanup)) ctx.onTabCleanup(unmountAll);
-
     const openDetail = (tid) => {
       uiState.detailThemeId = tid;
       uiState.slotErrMap[tid] = false;
@@ -261,7 +262,6 @@
       ctx.onSubtabChange?.('');
       redraw();
     };
-
     const startInstall = async (pack, mode = 'remote', zipPath = '') => {
       const pid = pack.id, tid = resolveThemeId(pack);
       if (uiState.busyMap[pid] || !Fn(ctx.callDock)) return;
@@ -307,7 +307,6 @@
         redraw();
       }
     };
-
     const runUninstall = async (pack) => {
       const pid = pack.id, tid = resolveThemeId(pack);
       const isCur = curTheme === tid || curTheme === pid;
@@ -347,17 +346,15 @@
       }
       await exec();
     };
-
     const redraw = () => {
       if (destroyed) return;
       if (Fn(helpers.onRerender)) { helpers.onRerender(); return; }
       renderInto(hostEl);
     };
-
     const stopEv = (ev) => { ev?.stopPropagation?.(); };
-    const hasStudioPoster = (tid, pack) => tid === 'classic' || tid === 'borealis' || Boolean(pack?.covers || pack?.hasCover);
+    const hasStudioPoster = (tid, pack) => tid === 'classic' || tid === 'borealis' || tid === 'astra' || Boolean(pack?.covers || pack?.hasCover);
     const mkCoverBox = (tid, coverOpts, pills, pack = null) => {
-      const tone = (tid === 'classic' || tid === 'borealis') ? `${tid}-${polarity}` : '';
+      const tone = (tid === 'classic' || tid === 'borealis' || tid === 'astra') ? `${tid}-${polarity}` : '';
       const box = el('div', {
         class: 'pd-theme-cover',
         'data-testid': `pd-theme-cover-${tid}`,
@@ -399,12 +396,9 @@
           el('div', { class: 'ctrl-desc', 'data-pack-progress-text': pid, text: progText(ctx, st) })
         ));
       }
-      const err = uiState.errorMap[pid];
-      if (err) {
-        const msg = O(err) ? [err.what, err.why, err.action].filter(Boolean).join(' ') : S(err);
-        extraNodes.push(el('div', { class: 'dock-dlc-error', role: 'alert', 'data-pack-error': pid },
-          el('div', { class: 'err-what', text: `${lt(ctx, 'errTitle')}: ${msg}` })
-        ));
+      if (uiState.errorMap[pid]) {
+        const err = uiState.errorMap[pid], msg = O(err) ? [err.what, err.why, err.action].filter(Boolean).join(' ') : S(err);
+        extraNodes.push(el('div', { class: 'dock-dlc-error', role: 'alert', 'data-pack-error': pid }, el('div', { class: 'err-what', text: `${lt(ctx, 'errTitle')}: ${msg}` })));
       }
       if (!installed && uiState.zipOpenMap[pid] && !busy) {
         const inp = el('input', { type: 'text', class: 'prism-input is-full', value: uiState.zipValueMap[pid] || '', placeholder: lt(ctx, 'zipPh'), 'data-theme-zip-input': pid, onClick: stopEv, onInput: (e) => { uiState.zipValueMap[pid] = S(e?.target?.value || ''); } });
@@ -412,11 +406,13 @@
       }
       return extraNodes;
     };
-
+    const fmtVer = (tid, ver) => (tid === 'borealis' || /-beta\b/i.test(S(ver || ''))) ? 'Beta' : (ver ? `v${ver}` : '');
+    const mkVerBadge = (tid, ver) => {
+      const txt = fmtVer(tid, ver);
+      return txt ? el('span', { class: `pd-theme-ver${txt === 'Beta' ? ' is-beta' : ''}`, text: txt }) : null;
+    };
     const renderListView = (wrap) => {
       wrap.appendChild(el('div', { class: 'pd-theme-sec-head' }, el('h4', { class: 'pd-theme-sec-title', text: `01 / ${lt(ctx, 'secTitle')}` })));
-
-      // 1) Classic Obsidian studio poster card
       const cActive = curTheme === 'classic';
       const cPills = [el('span', { class: 'pd-cover-pill', text: lt(ctx, 'builtinBadge') })];
       const cRight = cActive
@@ -434,8 +430,6 @@
       );
       bindCardNav(cCard, 'classic');
       wrap.appendChild(cCard);
-
-      // 2) Borealis & external theme poster cards (ALL clickable to enter detail & preview README even before installing!)
       for (const pack of themeMap.values()) {
         const pid = pack.id, tid = resolveThemeId(pack), src = S(pack.source || '');
         const isDevLocal = src === 'dev-local', isStandalone = src === 'standalone', canUninst = !isDevLocal && !isStandalone && pack.removable !== false;
@@ -444,14 +438,12 @@
         const busy = Boolean(uiState.busyMap[pid]);
         const szBytes = pack.sizeBytes || pack.estimatedBytes || 0;
         const szText = fmtSize(ctx, szBytes);
-
         const pills = [];
         if (isStandalone) pills.push(el('span', { class: 'pd-cover-pill is-ok', 'data-testid': 'pd-theme-standalone-badge', text: lt(ctx, 'standaloneBadge') }));
         else if (isDevLocal) pills.push(el('span', { class: 'pd-cover-pill', 'data-testid': 'pd-theme-dev-local-badge', text: lt(ctx, 'devLocalBadge') }));
         if (corrupted) pills.push(el('span', { class: 'pd-cover-pill is-danger', text: lt(ctx, 'corruptedBadge') }));
         else if (!installed && szBytes > 0) pills.push(el('span', { class: 'pd-cover-pill', text: szText }));
         else if (installed && !active && !isDevLocal && !isStandalone) pills.push(el('span', { class: 'pd-cover-pill', text: szBytes > 0 ? `${lt(ctx, 'installedBadge')} · ${szText}` : lt(ctx, 'installedBadge') }));
-
         const tagText = tid === 'borealis' ? lt(ctx, 'borealisTag') : (pack.tagline || lt(ctx, 'extTag'));
         const actNodes = [];
         const dis = busy ? { disabled: true } : null;
@@ -466,7 +458,6 @@
         } else {
           actNodes.push(el('button', { type: 'button', class: 'btn-primary', text: lt(ctx, 'enableBtn'), ...dis, 'data-theme-action': 'enable', onClick: (ev) => { stopEv(ev); void switchTheme(tid); } }));
         }
-
         const extraNodes = buildPackExtras(pack, installed, busy);
         const card = el('div', {
           class: `pd-theme-card is-clickable${active ? ' is-active' : ''}`,
@@ -480,7 +471,7 @@
             el('div', { class: 'pd-theme-meta' },
               el('div', { class: 'pd-theme-title-row' },
                 el('strong', { class: 'pd-theme-name', text: pack.name || pid }),
-                pack.version ? el('span', { class: 'pd-theme-ver', text: `v${pack.version}` }) : null
+                mkVerBadge(tid, pack.version)
               ),
               el('p', { class: 'pd-theme-tagline', text: tagText })
             ),
@@ -491,13 +482,15 @@
         bindCardNav(card, tid);
         wrap.appendChild(card);
       }
+      if (astraOn) {
+        const aCard = getRm(win)?.renderAstraCard?.(el, ctx, { synOn: cfg.palette === 'host', coverBox: mkCoverBox('astra', {}, [el('span', { class: 'pd-cover-pill is-ok', 'data-testid': 'prism-astra-badge', text: lt(ctx, 'astraExtBadge') })]), bindCardNav, lt, onToggle: () => void toggleAstraSynergy() });
+        if (aCard) wrap.appendChild(aCard);
+      }
     };
-
     const renderAutoUpdateSetting = () => {
       const K = ctx?.uiKit || G.__agPrismDockUiKit;
       const autoOn = cfg.themeAutoUpdate !== false;
       const card = el('section', { class: 'pd-theme-update-card', 'data-testid': 'pd-theme-auto-update-card' });
-
       if (Fn(K?.toggleRow)) {
         const row = K.toggleRow(ctx, {
           key: 'themeAutoUpdate',
@@ -527,7 +520,6 @@
       }
       return card;
     };
-
     const renderPackUpdate = (body, pack, isStandalone) => {
       if (isStandalone) {
         body.appendChild(el('p', { class: 'ctrl-desc', text: lt(ctx, 'standaloneHint'), 'data-testid': 'pd-theme-standalone-hint' }));
@@ -548,22 +540,22 @@
         ));
       }
     };
-
     const renderDetailView = (wrap, tid) => {
       const isClassic = tid === 'classic';
-      const pack = isClassic ? null : findPackByThemeId(tid);
-      const installed = isClassic || Boolean(pack && pack.installed === true);
+      const isAstra = tid === 'astra' && astraOn;
+      const pack = (isClassic || isAstra) ? null : findPackByThemeId(tid);
+      const installed = isClassic || isAstra || Boolean(pack && pack.installed === true);
       const corrupted = Boolean(pack && (pack.corrupted || pack.status === 'corrupted'));
       const src = S(pack?.source || '');
       const isDevLocal = src === 'dev-local', isStandalone = src === 'standalone';
       const canUninst = Boolean(pack && installed && !isDevLocal && !isStandalone && pack.removable !== false);
-      const isActive = isClassic ? curTheme === 'classic' : Boolean(pack && installed && !corrupted && (curTheme === tid || curTheme === pack.id));
+      const isActive = isClassic ? curTheme === 'classic' : isAstra ? cfg.palette === 'host' : Boolean(pack && installed && !corrupted && (curTheme === tid || curTheme === pack.id));
       const busy = Boolean(pack && uiState.busyMap[pack.id]);
-      const titleText = isClassic ? lt(ctx, 'classicName') : (pack?.name || tid);
+      const titleText = isClassic ? lt(ctx, 'classicName') : isAstra ? 'Ad Astra' : (pack?.name || tid);
       const dis = busy ? { disabled: true } : null;
-
       const actBtns = [];
-      if (!installed && pack) {
+      if (isAstra) {
+      } else if (!installed && pack) {
         if (showDownload) actBtns.push(el('button', { type: 'button', class: busy ? 'btn-primary is-loading' : 'btn-primary', text: lt(ctx, Boolean(uiState.errorMap[pack.id]) ? 'retryBtn' : 'downloadEnable'), ...dis, 'data-theme-action': 'download', 'data-testid': 'pd-theme-detail-download', onClick: () => void startInstall(pack, 'remote') }));
         actBtns.push(el('button', { type: 'button', class: 'btn-subtle', text: lt(ctx, 'importZip'), ...dis, 'data-theme-action': 'zip-toggle', 'data-testid': 'pd-theme-detail-zip', onClick: () => { uiState.zipOpenMap[pack.id] = !uiState.zipOpenMap[pack.id]; redraw(); } }));
       } else if (corrupted && pack) {
@@ -591,18 +583,18 @@
           }));
         }
       }
-
-      const statusBadge = isActive
-        ? el('span', { class: 'micro-badge is-ok', text: lt(ctx, 'activeBadge'), 'data-testid': 'pd-theme-detail-status' })
-        : (!installed
-          ? el('span', { class: 'micro-badge', text: lt(ctx, 'notInstalledBadge'), 'data-testid': 'pd-theme-detail-status' })
-          : el('span', { class: 'micro-badge', text: lt(ctx, 'previewBadge'), 'data-testid': 'pd-theme-detail-status' }));
+      const statusBadge = isAstra
+        ? el('span', { class: `micro-badge${isActive ? ' is-ok' : ''}`, text: lt(ctx, isActive ? 'astraOnBtn' : 'astraExtBadge'), 'data-testid': 'pd-theme-detail-status' })
+        : isActive
+          ? el('span', { class: 'micro-badge is-ok', text: lt(ctx, 'activeBadge'), 'data-testid': 'pd-theme-detail-status' })
+          : (!installed
+            ? el('span', { class: 'micro-badge', text: lt(ctx, 'notInstalledBadge'), 'data-testid': 'pd-theme-detail-status' })
+            : el('span', { class: 'micro-badge', text: lt(ctx, 'previewBadge'), 'data-testid': 'pd-theme-detail-status' }));
       const extraBadges = [];
       if (isStandalone) extraBadges.push(el('span', { class: 'micro-badge is-ok', text: lt(ctx, 'standaloneBadge'), 'data-testid': 'pd-theme-detail-standalone' }));
       if (!installed && pack && (pack.sizeBytes || pack.estimatedBytes)) {
         extraBadges.push(el('span', { class: 'micro-badge', text: fmtSize(ctx, pack.sizeBytes || pack.estimatedBytes) }));
       }
-
       const bar = el('div', { class: 'pd-detail-bar', 'data-testid': `pd-theme-detail-${tid}`, 'data-theme-detail-id': tid },
         el('div', { class: 'pd-detail-nav' },
           el('button', {
@@ -617,14 +609,13 @@
         el('div', { class: 'pd-detail-head' },
           el('div', { class: 'pd-detail-title-wrap' },
             el('h3', { class: 'pd-detail-title', text: titleText }),
-            pack?.version ? el('span', { class: 'pd-theme-ver', text: `v${pack.version}` }) : null,
+            pack ? mkVerBadge(tid, pack.version) : null,
             statusBadge,
             ...extraBadges
           )
         )
       );
       wrap.appendChild(bar);
-
       const body = el('div', { class: 'pd-detail-body' });
       if (isClassic) {
         covers?.renderClassicDetail?.(body, ctx, {
@@ -634,8 +625,9 @@
           colorsTitle: lt(ctx, 'colorsSec'),
           shapeTitle: lt(ctx, 'shapeSec'),
         });
+      } else if (isAstra) {
+        getRm(win)?.renderAstraDetail?.(body, el, ctx, { isActive, coverBox: mkCoverBox('astra', {}, []), lt, onToggle: () => void toggleAstraSynergy() });
       } else if (!installed && pack) {
-        // Uninstalled preview space: studio product hero + inline install feedback + editorial README highlights + GitHub repo link
         const extras = buildPackExtras(pack, false, busy);
         for (const n of extras) body.appendChild(n);
         const hero = el('div', { class: 'pd-detail-hero', 'data-testid': `pd-theme-detail-hero-${tid}` },
@@ -672,7 +664,6 @@
       }
       wrap.appendChild(body);
     };
-
     const renderInto = (container) => {
       isDark = resolveDark(ctx, cfg);
       polarity = isDark ? 'dark' : 'light';
@@ -689,7 +680,6 @@
       }
       container.appendChild(wrap);
     };
-
     const progPct = (p) => (p?.phase === 'done' || p?.phase === 'verifying' || p?.phase === 'extracting' ? 100 : p?.phase === 'downloading' ? Math.max(0, Math.min(100, +p.percent || 0)) : 0);
     const progText = (c, p) => {
       const ph = p?.phase || 'connecting';
@@ -707,11 +697,9 @@
       if (fill?.style) fill.style.width = `${progPct(st)}%`;
       if (txt) txt.textContent = progText(c, st);
     };
-
     renderInto(hostEl);
     return { unmount: unmountAll, rerender: redraw };
   }
-
   const api = { renderThemeGallery, resolveThemeId };
   if (typeof module === 'object' && module.exports) module.exports = api;
   G.__agPrismThemeGallery = api;

@@ -26,9 +26,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### English Summary
 
-#### Borealis Ceramic Theme DLC (`Ch30`) & Multi-Theme Cover Gallery
-- **Official Borealis `4×2` Ceramic Theme DLC ([`RMvdesi/prism-borealis-console`](https://github.com/RMvdesi/prism-borealis-console))**:
-  - Decoupled Borealis into a dedicated official theme repository loaded dynamically through `Ch30 themePack` using **Ed25519 V2 full-manifest signing** (`sigVersion: 2`) and manifest-declared entry ordering (`manifest.entry`).
+#### Borealis Ceramic Theme DLC (Beta · `Ch30`) & Multi-Theme Cover Gallery
+- **Official Borealis `4×2` Ceramic Theme DLC (Beta · [`RMvdesi/prism-borealis-console`](https://github.com/RMvdesi/prism-borealis-console))**:
+  - Decoupled Borealis into a dedicated official theme repository (labeled **`Beta`**, versioned independently of Prism core) loaded dynamically through `Ch30 themePack` using **Ed25519 V2 full-manifest signing** (`sigVersion: 2`) and manifest-declared entry ordering (`manifest.entry`).
   - Delivers `4×2` ceramic tonal palettes (dark & daylight), tactile surface elevation, crisp `Google Sans Flex` typography, subtle motion tiers, acoustic feedback, and clean `supportsMascot: false` / `supportsWallpaper: false` capability badges so Prism Dock automatically presents matching frosted-glass guidance overlays without altering saved mascot or wallpaper data.
 - **Multi-Theme Product Cover Gallery & Standalone Recognition**:
   - Rebuilt **Prism Dock → Themes** with dual-polarity studio product covers (loaded lazily via the read-only `cover-asset` CDP binding as `Blob` URLs with strict `revokeObjectURL` cleanup and `0fps` rest state with gentle `:hover` sheen), plus **0px rail alignment** across System, AI, Appearance, Workspace, and theme detail pages.
@@ -72,9 +72,9 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### 中文更新摘要
 
-#### Borealis 极光陶瓷主题官方 DLC（`Ch30`）与多主题产品封面画廊
-- **官方 Borealis `4×2` 陶瓷主题扩展包（[`RMvdesi/prism-borealis-console`](https://github.com/RMvdesi/prism-borealis-console)）**：
-  - 将 Borealis 正式解耦至独立官方仓库，经 `Ch30 themePack` 通过 **Ed25519 V2 全清单签名（`sigVersion: 2`）**与自描述 `manifest.entry` 顺序动态装配；提供深浅双极 `4×2` 陶瓷色阶、`Google Sans Flex` 排版、细腻动效分档与陶瓷轻音，并对齐 `supportsMascot: false` / `supportsWallpaper: false` 能力声明（切至该主题时 Dock 自动展示同源毛玻璃指引遮罩，不改动已存桌宠与壁纸配置）。
+#### Borealis 极光陶瓷主题官方 DLC（Beta · `Ch30`）与多主题产品封面画廊
+- **官方 Borealis `4×2` 陶瓷主题扩展包（Beta · [`RMvdesi/prism-borealis-console`](https://github.com/RMvdesi/prism-borealis-console)）**：
+  - 将 Borealis 正式解耦至独立官方仓库（UI 标注 **`Beta`**，独立于主程序版本号迭代），经 `Ch30 themePack` 通过 **Ed25519 V2 全清单签名（`sigVersion: 2`）**与自描述 `manifest.entry` 顺序动态装配；提供深浅双极 `4×2` 陶瓷色阶、`Google Sans Flex` 排版、细腻动效分档与陶瓷轻音，并对齐 `supportsMascot: false` / `supportsWallpaper: false` 能力声明（切至该主题时 Dock 自动展示同源毛玻璃指引遮罩，不改动已存桌宠与壁纸配置）。
 - **多主题产品封面画廊与独立版互认**：
   - 全面升级 **Prism Dock → 主题** 画廊为深浅双极产品图封面（经只读 `cover-asset` CDP 绑定按 `Blob URL` 加载并严格回收，平时静止 `0fps`、悬停轻浮泛光），同时实现系统/AI/外观/工作区/主题详情全页签 `0px` 外轨水平对齐。
   - 无论主题是否已安装，点击封面即可推入二级详情页**直接预览主题 README 亮点与仓库链接**；自动识别本机独立版目录（`~/.gemini/config/plugins/{borealis,prism-borealis-console}`，隐藏卸载钮防误删）；并提供全局**主题自动更新开关**（`themeAutoUpdate`，默认开启，装前复核状态，关闭后仅提示手动更新）。

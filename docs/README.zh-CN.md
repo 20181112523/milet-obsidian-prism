@@ -68,9 +68,9 @@
 | **白昼冷晶** | `lightPreset: "crystal"` | `#E8EEF6` | `#F4F7FB` | 冷调浅灰蓝侧栏与高明度工作区 |
 | **暖白画册** | `lightPreset: "alabaster"` | `#EBE6DC` | `#F6F4EE` | 暖白纸色背景，柔和对比度浅色配色 |
 
-### 2. Borealis 陶瓷主题包（官方 DLC）
+### 2. Borealis 陶瓷主题包（Beta · 官方 DLC）
 
-**Borealis（[`theme-borealis` · `RMvdesi/prism-borealis-console`](https://github.com/RMvdesi/prism-borealis-console)）** 是通过 `Ch30 themePack` 按需动态加载的官方 Ed25519 V2 签名陶瓷主题 DLC（默认使用经典主题时 `0 B` 载荷）。内置 **4×2 陶瓷预设**（`terracotta`、`porcelain`、`lilac_mint`、`deep_night` 四套色调 × 深浅双模式）、双层色阶表面与实时 **3D 极光球**（启用 Borealis 时会自动停用像素伙伴以保持克制纯粹的陶瓷观感）。
+**Borealis（Beta · [`theme-borealis` · `RMvdesi/prism-borealis-console`](https://github.com/RMvdesi/prism-borealis-console)）** 是通过 `Ch30 themePack` 按需动态加载的官方 Ed25519 V2 签名陶瓷主题 DLC（当前处于 **Beta** 阶段，独立于主程序版本号迭代；默认使用经典主题时 `0 B` 载荷）。内置 **4×2 陶瓷预设**（`terracotta`、`porcelain`、`lilac_mint`、`deep_night` 四套色调 × 深浅双模式）、双层色阶表面与实时 **3D 极光球**（启用 Borealis 时会自动停用像素伙伴以保持克制纯粹的陶瓷观感）。
 
 <p align="center">
   <img src="../assets/screenshots/borealis-showcase.webp" width="100%" alt="Borealis 陶瓷主题展示图" />

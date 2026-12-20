@@ -56,7 +56,7 @@ function renderModules(ct,ctx){
     const en=okI&&!slp&&rawEn,leg=okI&&(p.legacy===true||p.nonCanonical===true||p.updateAvailable===true||(id===WSE&&String(p.version||'')==='1.0.0'));
     const nm=p.name||(DN[id]?t(DN[id]):id),sz=b?.formatBytes?.(p.sizeBytes)||'',ds=t('dlcInstalling');
     const[bCl,bKy]=crp?[' is-danger','dlcStateCorrupted']:slp?[' is-sleeping','dlcStateSleeping']:okI&&!en?['','dlcStateInactive']:ins?[' is-ok','dock.sys.dlcInstalled']:['','dlcStateNotInstalled'];
-    const inf=dv('dock-dlc-top',[dv('dock-dlc-head',[sp('ctrl-label dock-dlc-title',nm+(p.version?` v${p.version}`:'')),dv('dock-mod-tags',[sp('micro-badge'+bCl,t(bKy)),sz?sp('micro-badge',sz):0])]),p.description?sp('ctrl-desc',p.description):0]);
+    const inf=dv('dock-dlc-top',[dv('dock-dlc-head',[sp('ctrl-label dock-dlc-title',nm+(id==='theme-borealis'||/-beta\b/i.test(String(p.version||''))?' · Beta':(p.version?` v${p.version}`:''))),dv('dock-mod-tags',[sp('micro-badge'+bCl,t(bKy)),sz?sp('micro-badge',sz):0])]),p.description?sp('ctrl-desc',p.description):0]);
     const eS=dv('dock-slot'),pr=dv('dock-dlc-progress',[sp('dock-muted',ds),dv('telemetry-bar-track',[dv('telemetry-bar-fill is-indeterminate')],{role:'progressbar','aria-label':ds})],{hidden:true,'aria-busy':'true'});
     const db=(l,a,fn,cl,ex)=>bt(l,a,fn,cl,{'data-dlc-id':id,...ex});
     const repPay={packId:id,repair:true,...(id===WSE&&!p.url&&p.localBridgeSupported?{localBridge:true,forceLocalReceipt:true}:{forceRemote:true})};

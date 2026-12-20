@@ -1640,6 +1640,7 @@ test('13. Wave 2 Dock Themes standalone tab: TABS/1-7 keybinds, keyToTab routing
   assert.equal(dock.getState().activeTab, 'themes', 'Shortcut key "2" must switch to standalone themes tab');
   assert.ok(shadow.querySelector('[data-testid="fake-borealis-slot"]'), 'themes tab must mount registered __agPrismThemeDockSlots.borealis');
   assert.equal(shadow.querySelector('[data-testid="prism-astra-synergy-card"]'), null, 'Ad Astra absent must render 0 card DOM');
+  assert.equal(shadow.querySelector('[data-testid="pd-theme-card-astra"]'), null, 'Ad Astra absent must render 0 gallery poster card');
   assert.deepEqual(slotEvents[0], ['mount', 'borealis', 'terracotta', false]);
 
   // Switch away to trigger unmount(slotEl)

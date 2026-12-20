@@ -68,9 +68,9 @@ Classic (4 palettes) & Borealis (4×2 ceramic DLC) · Multi-Theme Cover Gallery 
 | **Daylight Crystal** | `lightPreset: "crystal"` | `#E8EEF6` | `#F4F7FB` | Cool slate-blue sidebar paired with a bright workspace canvas |
 | **Warm Alabaster** | `lightPreset: "alabaster"` | `#EBE6DC` | `#F6F4EE` | Warm paper-tinted daylight palette with softer contrast |
 
-### 2. Borealis Ceramic Theme Pack (Official DLC)
+### 2. Borealis Ceramic Theme Pack (Beta · Official DLC)
 
-**Borealis ([`theme-borealis` · `RMvdesi/prism-borealis-console`](https://github.com/RMvdesi/prism-borealis-console))** is an official Ed25519 V2-signed ceramic theme DLC loaded on demand through `Ch30 themePack` (`0 B` when running Classic). It brings **4×2 ceramic presets** (`terracotta`, `porcelain`, `lilac_mint`, and `deep_night` in both dark and light modes), tonal dual-hill surfaces, and a live **3D aurora orb** (pixel companions automatically stay disabled while Borealis is active to preserve its calm ceramic aesthetic).
+**Borealis (Beta · [`theme-borealis` · `RMvdesi/prism-borealis-console`](https://github.com/RMvdesi/prism-borealis-console))** is an official Ed25519 V2-signed ceramic theme DLC (currently in **Beta**, versioned independently of Obsidian Prism core) loaded on demand through `Ch30 themePack` (`0 B` when running Classic). It brings **4×2 ceramic presets** (`terracotta`, `porcelain`, `lilac_mint`, and `deep_night` in both dark and light modes), tonal dual-hill surfaces, and a live **3D aurora orb** (pixel companions automatically stay disabled while Borealis is active to preserve its calm ceramic aesthetic).
 
 <p align="center">
   <img src="assets/screenshots/borealis-showcase.webp" width="100%" alt="Borealis ceramic theme showcase" />

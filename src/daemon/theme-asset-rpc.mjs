@@ -153,7 +153,7 @@ export function resolveCoverAssetPayload({ themeId, polarity = 'dark', rootDir, 
 
     let bytes = null;
     let source = 'builtin';
-    if (tid !== 'classic') {
+    if (tid !== 'classic' && tid !== 'astra') {
       const dOpts = dlcOpts && typeof dlcOpts === 'object' ? dlcOpts : {};
       const coverPaths = (manifest) => [
         manifest?.entry?.covers?.[pol] || manifest?.covers?.[pol],

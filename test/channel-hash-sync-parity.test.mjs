@@ -279,7 +279,7 @@ test('1. All 30 CHANNEL_REGISTRY channels (+ periodicStub & mascotBondCore) extr
   assert.ok(stubHash && stubHash !== crypto.createHash('sha256').update(stubExpr).digest('hex').slice(0, 16));
 
   const bondCoreMod = require(path.join(ROOT, 'src', 'channels', 'builders-mascot-bond.cjs'));
-  const bondCoreExpr = bondCoreMod.buildMascotBondCoreExpression(ALL_ENABLED_CFG, { noDiskCache: true });
+  const bondCoreExpr = bondCoreMod.buildMascotBondCoreExpression({ ...ALL_ENABLED_CFG, themeId: 'classic' }, { noDiskCache: true });
   const bondCoreHash = extractTargetCodeHash(bondCoreExpr);
   assert.match(bondCoreExpr, /^\/\*#h:[A-Za-z0-9._-]+\*\//, 'Ch10.5 mascotBondCore must carry canonical /*#h:<hash>*/ header');
   assert.ok(bondCoreHash && bondCoreHash !== crypto.createHash('sha256').update(bondCoreExpr).digest('hex').slice(0, 16));
@@ -305,7 +305,7 @@ test('1. All 30 CHANNEL_REGISTRY channels (+ periodicStub & mascotBondCore) extr
 
     const { sandbox, ctx, cleanup } = makeHostVmSandbox({
       __agPrism: {
-        getState: () => ({ cfg: { ...ALL_ENABLED_CFG } }),
+        getState: () => ({ cfg: id === 'mascot' || id === 'mascotBond' ? { ...ALL_ENABLED_CFG, themeId: 'classic' } : { ...ALL_ENABLED_CFG } }),
         sync() {},
         syncTelemetry() {},
         syncAbsorbed() {},

@@ -33,7 +33,7 @@ const OFFICIAL_THEME_PACK_META = Object.freeze({
     parentModule: 'appearance',
     themeId: 'borealis',
     name: 'Borealis',
-    version: '1.1.0',
+    version: '0.1.0-beta.1',
     minPrismVersion: '1.1.0-beta.5',
     license: 'GPL-3.0-only',
     repoUrl: 'https://github.com/RMvdesi/prism-borealis-console',

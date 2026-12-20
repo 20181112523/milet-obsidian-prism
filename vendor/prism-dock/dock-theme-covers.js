@@ -71,6 +71,14 @@
       bg0 = isL ? '#edd2bc' : '#2b1b15';
       bg1 = isL ? '#cf8d65' : '#140d0b';
       side = p.sh; card = p.sf; ac = p.ac; ink1 = p.i1; ink2 = p.i2;
+    } else if (tid === 'astra') {
+      bg0 = isL ? '#eef1f6' : '#0b101b';
+      bg1 = isL ? '#dde3ed' : '#151c2c';
+      side = isL ? '#e5e9f0' : '#0e1422';
+      card = isL ? '#f8f9fc' : '#192236';
+      ac = isL ? '#c8603a' : '#e08b4a';
+      ink1 = isL ? '#1d2433' : '#edf2fa';
+      ink2 = isL ? '#5f6b7e' : '#94a3b8';
     } else {
       const raw = A(opts.preview) ? opts.preview.filter(isHex) : [];
       ac = raw[0] || '#60a5fa';
@@ -104,6 +112,13 @@
     ];
     if (tid === 'borealis') {
       nodes.push(mks(doc, 'circle', { cx: 288, cy: 112, r: 30, fill: `url(#${idOrb})` }));
+    } else if (tid === 'astra') {
+      nodes.push(
+        mks(doc, 'rect', { x: 94, y: 14, width: 78, height: 3, fill: '#e07a3d' }),
+        mks(doc, 'rect', { x: 172, y: 14, width: 77, height: 3, fill: '#c84b31' }),
+        mks(doc, 'rect', { x: 249, y: 14, width: 77, height: 3, fill: '#3ca374' }),
+        mks(doc, 'ellipse', { cx: 222, cy: 84, rx: 84, ry: 30, fill: 'none', stroke: ac, 'stroke-width': 1.5, opacity: isL ? '0.52' : '0.68', transform: 'rotate(-12 222 84)' })
+      );
     } else {
       nodes.push(mks(doc, 'rect', { x: 126, y: 132, width: 168, height: 2.5, rx: 1.25, fill: ac, opacity: '0.82' }));
     }
@@ -233,12 +248,21 @@
       const tId = curO.testId || `prism-dock-ctrl-${k}`;
       const r = K.segmentRow(ctx, {
         key: k, title: tx(lk), value: val, defaultValue: k === 'palette' ? 'obsidian' : (os[0][0] || os[0].value),
-        options: os, onChange: (nx) => void patch({ [k]: nx }), ...curO,
+        options: os, ...(isAcc ? { segClass: 'seg-group is-row-5' } : null), onChange: (nx) => void patch({ [k]: nx }), ...curO,
         attrs: { 'data-testid': tId, ...(curO.attrs || null) },
       });
-      if (r && (k === 'palette' || k === 'lightPreset')) {
+      if (r && (k === 'palette' || k === 'lightPreset' || isAcc)) {
         const bs = r.querySelectorAll?.('button') || [];
-        for (const bt of bs) { const pv = bt.getAttribute?.('data-value'); if (pv) bt.setAttribute?.('data-testid', `prism-dock-${k}-${pv}`); }
+        for (const bt of bs) {
+          const pv = bt.getAttribute?.('data-value');
+          if (!pv) continue;
+          if (k === 'palette' || k === 'lightPreset') bt.setAttribute?.('data-testid', `prism-dock-${k}-${pv}`);
+          if (isAcc && ACCENT_DOTS[pv]) {
+            const dot = K.mk(ctx, 'span', { class: 'accent-dot', style: `background:${ACCENT_DOTS[pv]}`, 'aria-hidden': 'true' });
+            if (Fn(bt.insertBefore)) bt.insertBefore(dot, bt.firstChild || null);
+            else bt.appendChild?.(dot);
+          }
+        }
       }
       return r;
     };
@@ -299,6 +323,8 @@
     + '.pd-theme-cover[data-cover-tone="classic-light"]{background:#edf1f7}'
     + '.pd-theme-cover[data-cover-tone="borealis-dark"]{background:#221612}'
     + '.pd-theme-cover[data-cover-tone="borealis-light"]{background:#e6c2a6}'
+    + '.pd-theme-cover[data-cover-tone="astra-dark"]{background:#0b101b}'
+    + '.pd-theme-cover[data-cover-tone="astra-light"]{background:#eef1f6}'
     + '.pd-detail-hero .pd-theme-cover{height:166px;border-bottom:0}'
     + '.pd-cover-svg{position:absolute;inset:0;display:block;width:100%;height:100%;transition:opacity 180ms ease}'
     + '.pd-theme-cover.has-poster .pd-cover-svg{opacity:0;pointer-events:none}'
@@ -319,6 +345,7 @@
     + '.pd-theme-title-row{display:flex;align-items:baseline;gap:6px;min-width:0}'
     + '.pd-theme-name{font-size:13.5px;font-weight:620;line-height:1.3;color:var(--ink-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.pd-theme-ver{font-family:var(--font-mono);font-size:10.5px;color:var(--ink-muted);flex:none}'
+    + '.pd-theme-ver.is-beta{font-family:inherit;font-size:10px;font-weight:600;letter-spacing:.03em;padding:1px 6px;border-radius:999px;background:var(--recessed);color:var(--ink-secondary);border:1px solid var(--hairline)}'
     + '.pd-theme-tagline{margin:0;font-size:11.5px;line-height:1.4;color:var(--ink-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.pd-theme-act{display:inline-flex;align-items:center;gap:6px;flex:none}'
     + '.pd-theme-act>button{height:28px;padding:0 12px;border-radius:999px;font-size:11.5px;white-space:nowrap}'
@@ -367,7 +394,7 @@
   const KEYS = 'secTitle|classicName|classicTag|borealisTag|extTag|activeBadge|builtinBadge|installedBadge|notInstalledBadge|corruptedBadge|devLocalBadge|standaloneBadge|previewBadge|downloadEnable|enableBtn|enableThisBtn|backAll|importZip|zipPh|zipApply|uninstallBtn|repairBtn|forceUninst|uninstTitle|uninstActiveHint|confirmUninst|errTitle|retryBtn|phaseConn|phaseDown|phaseVer|phaseExt|offlineOnlyHint|loadingStudio|colorsSec|shapeSec|autoUpdateTitle|autoUpdateDesc|updateNowBtn|updateAvailHint|standaloneHint'.split('|');
   const ROWS = {
     'zh-CN': '主题画廊|Classic Obsidian|黑曜石光学与棱镜微光|温润陶瓷画室与四季极光|外部扩展主题包|已启用|内置|已安装|未安装|已损坏|本地开发|独立版来源|预览中|下载|启用|启用此主题|所有主题|离线 ZIP|输入主题 DLC ZIP 路径…|导入|卸载主题|修复|强制卸载|卸载主题扩展包|将先自动切回 Classic Obsidian，再清理缓存与 DLC 文件（{size}）。|确认卸载|主题包安装失败|重试|正在连接…|正在下载… {info}|正在校验签名…|正在解压启用…|已关闭在线下载，可从本地导入官方签名主题 ZIP。|正在加载主题专属画室…|色彩与光晕|形态与徽标|自动更新主题包|后台自动验签并热更新官方主题包；关闭后仅提示手动更新。|更新至 v{ver}|发现官方新版本 v{ver}|已识别本机独立版 Borealis 的主题包。如需移除，请在独立版中操作。',
-    'zh-TW': '主題畫廊|Classic Obsidian|黑曜石光學與稜鏡微光|溫潤陶瓷畫室與四季極光|外部擴充主題包|已啟用|內建|已安裝|未安裝|已損壞|本機開發|獨立版已接管|預覽中|下載|啟用|啟用此主題|所有主題|離線 ZIP|輸入主題 DLC ZIP 路徑…|匯入|移除主題|修復|強制移除|移除主題擴充包|將先自動切回 Classic Obsidian，再清理快取與 DLC 檔案（{size}）。|確認移除|主題包安裝失敗|重試|正在連線…|正在下載… {info}|正在驗證簽章…|正在解壓啟用…|已關閉線上下載，可從本機匯入官方簽章主題 ZIP。|正在載入主題專屬畫室…|色彩與光暈|形態與標誌|自動更新主題包|背景自動驗簽並熱更新官方主題包；關閉後僅提示手動更新。|更新至 v{ver}|發現官方新版本 v{ver}|已辨識本機獨立版 Borealis 的主題包。如需移除，請在獨立版中操作。',
+    'zh-TW': '主題畫廊|Classic Obsidian|黑曜石光學與棱鏡微光|溫潤陶瓷畫室與四季極光|外部擴充主題包|已啟用|內建|已安裝|未安裝|已損壞|本機開發|獨立版已接管|預覽中|下載|啟用|啟用此主題|所有主題|離線 ZIP|輸入主題 DLC ZIP 路徑…|匯入|移除主題|修復|強制移除|移除主題擴充包|將先自動切回 Classic Obsidian，再清理快取與 DLC 檔案（{size}）。|確認移除|主題包安裝失敗|重試|正在連線…|正在下載… {info}|正在驗證簽章…|正在解壓啟用…|已關閉線上下載，可從本機匯入官方簽章主題 ZIP。|正在載入主題專屬畫室…|色彩與光暈|形態與標誌|自動更新主題包|背景自動驗簽並熱更新官方主題包；關閉後僅提示手動更新。|更新至 v{ver}|發現官方新版本 v{ver}|已辨識本機獨立版 Borealis 的主題包。如需移除，請在獨立版中操作。',
     en: 'Theme Gallery|Classic Obsidian|Obsidian optics & subtle prism sheen|Warm ceramic studios & seasonal aurora|External theme pack|Active|Built-in|Installed|Not Installed|Corrupted|Dev Local|Standalone|Preview|Download|Enable|Enable Theme|All Themes|Import ZIP|Enter theme DLC ZIP path...|Import|Uninstall|Repair|Force Uninstall|Uninstall Theme Pack|Will switch back to Classic Obsidian first, then clear cache & DLC files ({size}).|Uninstall|Theme install failed|Retry|Connecting...|Downloading... {info}|Verifying signature...|Extracting...|Downloads disabled; import an official signed theme ZIP offline.|Loading theme studio...|Colors & Optics|Geometry & Mark|Auto-Update Theme Packs|Verify and hot-update official theme packs in background; turn off for manual updates.|Update to v{ver}|New official release v{ver} available|Theme pack detected in a local standalone Borealis installation. Remove it from the standalone edition.',
     ja: 'テーマギャラリー|Classic Obsidian|黒曜石の光学と繊細なプリズム光沢|温かなセラミック空間と四季のオーロラ|外部テーマパック|有効|内蔵|導入済み|未導入|破損|ローカル開発|独立版連携|プレビュー|取得|有効化|このテーマを有効化|すべてのテーマ|ZIP 読込|テーマ ZIP パスを入力…|読込|削除|修復|強制削除|テーマパックを削除|Classic Obsidian へ戻してからキャッシュと DLC を削除します（{size}）。|削除する|テーマ導入失敗|再試行|接続中…|ダウンロード中… {info}|署名を検証中…|展開中…|オンライン取得が無効です。署名済み ZIP を直接読み込めます。|テーマ設定を読み込み中…|色彩と光彩|造形とロゴ|テーマパックを自動更新|公式テーマの署名検証と更新を自動で実行。オフ時は手動通知のみ。|v{ver} に更新|公式新版 v{ver} が利用可能|ローカルの独立版 Borealis からテーマパックを検出しました。削除は独立版で行ってください。',
     ko: '테마 갤러리|Classic Obsidian|흑요석 광학과 은은한 프리즘 광채|따뜻한 세라믹 스튜디오와 사계 오로라|외부 테마 팩|활성|내장|설치됨|미설치|손상됨|로컬 개발|독립판 연동|미리보기|다운로드|활성화|이 테마 활성화|모든 테마|ZIP 가져오기|테마 DLC ZIP 경로 입력…|가져오기|제거|복구|강제 제거|테마 팩 제거|먼저 Classic Obsidian으로 전환한 뒤 캐시와 DLC를 삭제합니다({size}).|제거|테마 설치 실패|다시 시도|연결 중…|다운로드 중… {info}|서명 검증 중…|압축 해제 중…|온라인 다운로드가 꺼져 있습니다. 공식 서명된 ZIP을 가져오세요.|테마 스튜디오 불러오는 중…|색상 및 광학|형태 및 로고|테마 팩 자동 업데이트|공식 테마 서명 검증 및 자동 업데이트를 수행하며 끄면 수동 안내만 표시합니다.|v{ver}로 업데이트|새 공식 버전 v{ver} 출시|로컬 독립판 Borealis의 테마 팩을 감지했습니다. 독립판에서 제거하세요.',
@@ -389,7 +416,8 @@
   };
   const lt = (ctx, key, vars) => {
     const l = normLang(ctx?.state?.lang || ctx?.state?.config?.language);
-    let txt = (DICT[l] || DICT.en)[key] || DICT.en[key] || key;
+    let txt = (DICT[l] || DICT.en)[key] || DICT.en[key] || '';
+    if (!txt) { const rm = getReadme(ctx?.win || G.window || G); txt = (rm?.DICT?.[l] || rm?.DICT?.en)?.[key] || key; }
     if (vars) txt = txt.replace(/\{(\w+)\}/g, (_, k) => (vars[k] != null ? S(vars[k]) : ''));
     return txt;
   };

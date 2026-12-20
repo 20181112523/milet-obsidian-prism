@@ -444,15 +444,16 @@ test('5. 2B (#373): Conditional Ad Astra Synergy (0 DOM & 0 search when absent; 
     observe() {}
     disconnect() { disconnected = true; }
   }
+  const { resolveCoverAssetPayload } = await import('../src/daemon/theme-asset-rpc.mjs');
   const { doc, sandbox } = loadDockScripts([
-    ...I18N_FILES, 'dock-ui-kit.js', 'dock-tab-appearance.js', 'dock-tab-themes.js',
+    ...I18N_FILES, 'dock-bridges.js', 'dock-ui-kit.js', 'dock-theme-readme.js', 'dock-theme-covers.js', 'dock-theme-gallery.js', 'dock-tab-appearance.js', 'dock-tab-themes.js',
   ], { MutationObserver: FakeMutationObserver });
-  const appMod = sandbox.__agPrismDockModules.appearance;
   const themesMod = sandbox.__agPrismDockModules.themes;
   let refreshCount = 0;
   const ctx = {
     doc, win: sandbox, lang: 'en',
     state: {
+      activeSubtab: '',
       config: { palette: 'obsidian', preAstraPalette: '', accentTone: 'auto', ambientIntensity: 'normal', uiFontSize: 'normal', themeOverride: 'auto' },
       wallpaper: { enabled: false },
     },
@@ -463,20 +464,28 @@ test('5. 2B (#373): Conditional Ad Astra Synergy (0 DOM & 0 search when absent; 
     refresh: () => { refreshCount++; },
   };
 
-  // Case 1: Ad Astra absent -> 0 DOM, 0 search items
+  // Case 1: Ad Astra absent -> 0 DOM, 0 search items; Borealis displays Beta (never v1.1.0 / v0.1.0-beta.1)
   const hostOff = doc.createElement('div');
   themesMod.render(hostOff, ctx);
+  assert.equal(Boolean(byTestId(hostOff, 'pd-theme-card-astra')), false, 'Must render 0 Ad Astra poster card when data-astra-engine is absent');
   assert.equal(Boolean(byTestId(hostOff, 'prism-astra-synergy-card')), false, 'Must render 0 Ad Astra DOM when data-astra-engine is absent');
+  const brCard = byTestId(hostOff, 'pd-theme-card-borealis');
+  assert.ok(brCard, 'Borealis gallery card must render');
+  const brVer = findAll(brCard, (n) => n.classList?.contains('pd-theme-ver'))[0];
+  assert.equal(brVer?.textContent, 'Beta', 'Borealis gallery card must show Beta badge instead of numeric version');
   const searchOff = themesMod.getSearchItems(ctx);
   assert.equal(searchOff.some((s) => String(s.key || s.id).includes('astra')), false, 'Must emit 0 Ad Astra search items when absent');
 
-  // Verify single-row 5-dot accent & 4-col ambient still live in Appearance
-  const appOff = doc.createElement('div');
-  appMod.render(appOff, ctx);
-  const row5 = findAll(appOff, (n) => n.classList?.contains('is-row-5'));
-  const dots = findAll(appOff, (n) => n.classList?.contains('accent-dot'));
-  assert.equal(row5.length >= 1, true, 'accentTone must render .is-row-5 single-row container');
-  assert.equal(dots.length, 5, 'accentTone must render 5 compact micro-dot pills');
+  // Verify single-row 5-dot accent now lives inside Themes -> Classic detail view
+  const classicHost = doc.createElement('div');
+  ctx.state.activeSubtab = 'classic';
+  themesMod.render(classicHost, ctx);
+  const row5 = findAll(classicHost, (n) => n.classList?.contains('is-row-5'));
+  const dots = findAll(classicHost, (n) => n.classList?.contains('accent-dot'));
+  assert.equal(row5.length >= 1, true, 'accentTone must render .is-row-5 single-row container in themes -> classic');
+  assert.equal(dots.length, 5, 'accentTone must render 5 compact micro-dot pills in themes -> classic');
+  byTestId(classicHost, 'pd-theme-detail-back').click();
+  ctx.state.activeSubtab = '';
 
   // Late attribute mutation triggers refresh & cleanup disconnects observer
   doc.documentElement.setAttribute('data-astra-engine', 'on');
@@ -485,26 +494,47 @@ test('5. 2B (#373): Conditional Ad Astra Synergy (0 DOM & 0 search when absent; 
   for (const fn of cleanups) fn();
   assert.equal(disconnected, true, 'onTabCleanup must disconnect MutationObserver');
 
-  // Case 2: Ad Astra present -> mounts card in Themes tab (0 duplicate in Appearance), ON saves preAstraPalette & switches to host, OFF restores obsidian
+  // Case 2: Ad Astra present -> mounts 3rd studio poster card (0 download/uninstall), 1-click button toggles host <-> preAstraPalette, detail view holds switch + README + repo link
   const hostOn = doc.createElement('div');
   themesMod.render(hostOn, ctx);
-  const astraCard = byTestId(hostOn, 'prism-astra-synergy-card');
-  assert.ok(astraCard, 'Ad Astra synergy card must mount in Themes tab when data-astra-engine is present');
+  const astraPoster = byTestId(hostOn, 'pd-theme-card-astra');
+  assert.ok(astraPoster, 'Ad Astra poster card must mount in Themes gallery when data-astra-engine is present');
+  assert.equal(findAll(astraPoster, (n) => /^(download|uninstall)$/.test(n.getAttribute?.('data-theme-action') || '')).length, 0, 'Ad Astra card must expose no download/uninstall buttons');
   assert.equal(themesMod.getSearchItems(ctx).some((s) => String(s.key || s.id).includes('astra')), true, 'Themes search index must include Ad Astra when present');
 
-  const sw = byTestId(hostOn, 'prism-astra-synergy-switch');
-  assert.ok(sw, 'Ad Astra toggle switch must exist');
-  sw.click();
+  const quickBtn = byTestId(hostOn, 'pd-theme-astra-btn');
+  assert.ok(quickBtn, 'Ad Astra card must render one-click synergy toggle button');
+  quickBtn.click();
   await new Promise((r) => setTimeout(r, 15));
   assert.equal(ctx.state.config.palette, 'host', 'Turning Ad Astra synergy ON must set palette: host');
   assert.equal(ctx.state.config.preAstraPalette, 'obsidian', 'Turning Ad Astra synergy ON must save preAstraPalette');
 
-  // Re-render in ON state and toggle OFF
-  const hostOn2 = doc.createElement('div');
-  themesMod.render(hostOn2, ctx);
-  byTestId(hostOn2, 'prism-astra-synergy-switch').click();
+  // Open Ad Astra detail page and verify switch + README + GitHub repo link, then toggle OFF
+  const detailHost = doc.createElement('div');
+  ctx.state.activeSubtab = 'astra';
+  themesMod.render(detailHost, ctx);
+  assert.ok(byTestId(detailHost, 'prism-astra-synergy-card'), 'Ad Astra detail page must mount synergy card');
+  assert.equal(byTestId(detailHost, 'pd-theme-repo-link-astra')?.getAttribute('href'), 'https://github.com/Apollyonin/astra-theme-antigravity');
+  const sw = byTestId(detailHost, 'prism-astra-synergy-switch');
+  assert.ok(sw, 'Ad Astra toggle switch must exist in detail page');
+  sw.click();
   await new Promise((r) => setTimeout(r, 15));
   assert.equal(ctx.state.config.palette, 'obsidian', 'Turning Ad Astra synergy OFF must restore preAstraPalette');
+
+  // Verify real built-in Astra WebP cover assets resolve cleanly
+  const astraDark = resolveCoverAssetPayload({ themeId: 'astra', polarity: 'dark', rootDir: ROOT });
+  const astraLight = resolveCoverAssetPayload({ themeId: 'astra', polarity: 'light', rootDir: ROOT });
+  assert.equal(astraDark.ok && astraDark.source === 'builtin' && astraDark.bytes === 28864, true, 'astra-dark.webp must resolve via cover-asset RPC');
+  assert.equal(astraLight.ok && astraLight.source === 'builtin' && astraLight.bytes === 24428, true, 'astra-light.webp must resolve via cover-asset RPC');
+
+  // Case 3 (#942): Plugin-directory flag (dlcState.astraInstalled) exposes Ad Astra card even without app.asar data-astra-engine attr
+  byTestId(detailHost, 'pd-theme-detail-back').click();
+  doc.documentElement.removeAttribute('data-astra-engine');
+  const hostPluginOnly = doc.createElement('div');
+  const ctxPlugin = { ...ctx, state: { ...ctx.state, activeSubtab: '', dlcState: { astraInstalled: true, installed: [], packs: [] } } };
+  themesMod.render(hostPluginOnly, ctxPlugin);
+  assert.ok(byTestId(hostPluginOnly, 'pd-theme-card-astra'), 'dlcState.astraInstalled must render Ad Astra poster card without data-astra-engine');
+  assert.equal(themesMod.getSearchItems(ctxPlugin).some((s) => String(s.key || s.id).includes('astra')), true, 'dlcState.astraInstalled must expose Ad Astra search item');
 });
 
 test('6. Four Zeros monochrome Prism Dock CSS hygiene & token bridge', () => {
@@ -741,7 +771,8 @@ test('8. Phase C: dock-specimen CSS var wiring, dock-swiss host polarity pass-th
   for (const name of [
     ...I18N_FILES,
     'dock-bridges.js', 'dock-store.js', 'dock-ui-kit.js', 'dock-specimen.js',
-    'dock-tab-appearance.js', 'dock-tab-wallpaper-optics.js', 'dock-tab-wallpaper.js',
+    'dock-theme-readme.js', 'dock-theme-covers.js', 'dock-theme-gallery.js',
+    'dock-tab-appearance.js', 'dock-tab-themes.js', 'dock-tab-wallpaper-optics.js', 'dock-tab-wallpaper.js',
     'dock-host-trigger.js', 'dock-shell.js',
   ]) {
     const fp = path.join(DOCK_DIR, name);
@@ -757,13 +788,19 @@ test('8. Phase C: dock-specimen CSS var wiring, dock-swiss host polarity pass-th
   appOptFold.open = true;
   appTypeFold.open = true;
 
-  // Toggle darkAuraStyle inside appearance-optics -> patchConfig redraws, both folds must remain open
-  const neonBtn = findAll(appOptFold, (n) => n.getAttribute?.('data-testid') === 'prism-dock-darkAuraStyle-neon')[0];
-  assert.ok(neonBtn, 'darkAuraStyle neon pill must render inside appearance-optics');
-  neonBtn.click();
+  // Toggle visualAccents inside appearance-optics -> patchConfig redraws, both folds must remain open
+  const vaSw = findAll(appOptFold, (n) => n.getAttribute?.('data-testid') === 'prism-dock-ctrl-visualAccents')[0];
+  assert.ok(vaSw, 'visualAccents toggle must render inside appearance-optics');
+  vaSw.click();
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(shadow.querySelector('details[data-dock-fold="appearance-optics"]')?.open, true, 'appearance-optics fold must stay open after patchConfig rerender');
   assert.equal(shadow.querySelector('details[data-dock-fold="appearance-type"]')?.open, true, 'appearance-type fold must stay open after patchConfig rerender');
+
+  // Verify darkAuraStyle neon pill lives in themes -> classic
+  dock.switchTab('themes', 'classic');
+  const neonBtn = findAll(shadow, (n) => n.getAttribute?.('data-testid') === 'prism-dock-darkAuraStyle-neon')[0];
+  assert.ok(neonBtn, 'darkAuraStyle neon pill must render inside themes -> classic');
+  dock.switchTab('appearance');
 
   // Switch to wallpaper/optics, open wp-optics-adv, resolve async get-state -> wp-optics-adv must stay open
   dock.switchTab('wallpaper', 'optics');
@@ -777,8 +814,7 @@ test('8. Phase C: dock-specimen CSS var wiring, dock-swiss host polarity pass-th
   // Search jump for folded fields auto-expands ancestor <details>
   const searchInput = shadow.querySelector('.dock-search-input');
   for (const [query, key, expectedFold] of [
-    ['cornerStyle', 'cornerStyle', 'appearance-optics'],
-    ['ambientIntensity', 'ambientIntensity', 'appearance-optics'],
+    ['userBubbleStyle', 'userBubbleStyle', 'appearance-optics'],
     ['codeFont', 'codeFont', 'appearance-type'],
     ['wp.pauseOnBlur', 'wp.pauseOnBlur', 'wp-optics-adv'],
   ]) {
@@ -835,7 +871,8 @@ test('9. Prism Dock v3: zero blind-cycling kv-rows, weight synthesis, soft-bound
   const { doc, sandbox } = loadDockScripts([
     ...I18N_FILES,
     'dock-bridges.js', 'dock-store.js', 'dock-ui-kit.js', 'dock-specimen.js',
-    'dock-tab-appearance.js', 'dock-tab-wallpaper-optics.js', 'dock-tab-wallpaper.js',
+    'dock-theme-readme.js', 'dock-theme-covers.js', 'dock-theme-gallery.js',
+    'dock-tab-appearance.js', 'dock-tab-themes.js', 'dock-tab-wallpaper-optics.js', 'dock-tab-wallpaper.js',
     'dock-tab-ai-profiles.js', 'dock-tab-ai.js', 'dock-host-trigger.js', 'dock-shell.js',
   ], {
     matchMedia: (q) => ({ matches: q.includes('prefers-reduced-motion') ? reducedMotion : false }),
@@ -856,8 +893,10 @@ test('9. Prism Dock v3: zero blind-cycling kv-rows, weight synthesis, soft-bound
   assert.equal(host.getAttribute('data-motion'), 'ultra', 'Default host data-motion must be ultra');
   assert.equal(dockEl.getAttribute('data-motion'), 'ultra', 'Default .prism-dock data-motion must be ultra');
   assert.equal(findAll(sr, (n) => n.classList?.contains?.('swiss-kv-row')).length, 0, 'Appearance must emit 0 .swiss-kv-row blind cyclers');
+  dock.switchTab('themes', 'classic');
+  assert.equal(findAll(sr, (n) => n.classList?.contains?.('swiss-kv-row')).length, 0, 'Themes classic detail must emit 0 .swiss-kv-row blind cyclers');
   const auraBtns = findAll(sr, (n) => /^prism-dock-darkAura-(?:subtle|balanced|vivid)$/.test(n.getAttribute?.('data-testid') || ''));
-  assert.equal(auraBtns.length, 3, 'Appearance darkAura must render all 3 visible direct-click buttons');
+  assert.equal(auraBtns.length, 3, 'Themes classic detail darkAura must render all 3 visible direct-click buttons');
 
   dock.switchTab('wallpaper', 'optics');
   assert.equal(findAll(sr, (n) => n.classList?.contains?.('swiss-kv-row')).length, 0, 'Wallpaper optics must emit 0 .swiss-kv-row blind cyclers');
@@ -1038,7 +1077,8 @@ test('10. Cross-redraw segmented FLIP survives pCf full-tree replacement across 
   for (const name of [
     ...I18N_FILES,
     'dock-bridges.js', 'dock-store.js', 'dock-ui-kit.js', 'dock-specimen.js',
-    'dock-tab-appearance.js', 'dock-host-trigger.js', 'dock-shell.js',
+    'dock-theme-readme.js', 'dock-theme-covers.js', 'dock-theme-gallery.js',
+    'dock-tab-appearance.js', 'dock-tab-themes.js', 'dock-host-trigger.js', 'dock-shell.js',
   ]) {
     const fp = path.join(DOCK_DIR, name);
     vm.runInContext(fs.readFileSync(fp, 'utf8'), vm.createContext(sandbox), { filename: fp });
@@ -1063,7 +1103,8 @@ test('10. Cross-redraw segmented FLIP survives pCf full-tree replacement across 
   assert.equal(ultraAmbFlips[0].opts.easing, 'cubic-bezier(0.34, 1.32, 0.64, 1)');
   assert.ok(ultraAmbFlips[0].kf[0].transform.includes('translate3d(') && ultraAmbFlips[0].kf[0].transform.includes('scaleX('));
 
-  // 2) ultra: clicking accentTone follow -> cobalt across redraw
+  // 2) ultra: clicking accentTone follow -> cobalt across redraw (in themes -> classic)
+  dock.switchTab('themes', 'classic');
   animLog.length = 0;
   byTestId(sr, 'prism-dock-accentTone-cobalt').click();
   const ultraAccFlips = animLog.filter((a) => a.cls === 'swiss-flip-thumb');
@@ -1086,8 +1127,9 @@ test('10. Cross-redraw segmented FLIP survives pCf full-tree replacement across 
   // 5) off & prefers-reduced-motion: strictly 0 flips
   dock.sync({ motionLevel: 'off' });
   animLog.length = 0;
-  byTestId(sr, 'prism-dock-ambientIntensity-100').click();
   byTestId(sr, 'prism-dock-accentTone-follow').click();
+  dock.switchTab('appearance');
+  byTestId(sr, 'prism-dock-ambientIntensity-100').click();
   assert.equal(animLog.length, 0, 'motionLevel=off must fire strictly 0 animations');
 
   reducedMotion = true;
