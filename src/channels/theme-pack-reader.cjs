@@ -39,6 +39,10 @@ const OFFICIAL_THEME_PACK_META = Object.freeze({
     repoUrl: 'https://github.com/RMvdesi/prism-borealis-console',
     repository: 'https://github.com/RMvdesi/prism-borealis-console',
     covers: Object.freeze({ dark: 'covers/borealis-dark.webp', light: 'covers/borealis-light.webp' }),
+    coverUrls: Object.freeze({
+      dark: 'https://raw.githubusercontent.com/RMvdesi/prism-borealis-console/main/prism-dlc/covers/borealis-dark.webp',
+      light: 'https://raw.githubusercontent.com/RMvdesi/prism-borealis-console/main/prism-dlc/covers/borealis-light.webp',
+    }),
     highResource: true,
     estimatedBytes: 6_300_000,
     preview: Object.freeze(['#D46B43', '#23344D', '#D9CCE8', '#0D131D']),

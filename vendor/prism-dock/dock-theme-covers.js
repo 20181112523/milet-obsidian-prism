@@ -49,85 +49,39 @@
     return SAFE_REPO_RE.test(fallback) ? fallback : '';
   };
 
-  // Compact static vector fallback (0fps idle; used pre-poster-load, offline, or for third-party packs without WebP posters)
+  // Pure ambient studio tonal canvas (0fps idle, zero fake-window/orb doodles; yields immediately to WebP poster)
   function renderThemeCover(doc, opts = {}) {
     if (!doc || !Fn(doc.createElement)) return null;
     const tid = S(opts.themeId || 'classic').trim().toLowerCase();
     const isL = opts.isDark === false;
-    const idBg = uid('pd-fb-bg'), idOrb = uid('pd-fb-orb');
-    let bg0, bg1, side, card, ac, ink1, ink2;
+    const idBg = uid('pd-fb-bg');
+    let bg0, bg1;
     if (tid === 'classic') {
       const alab = isL && opts.lightPreset === 'alabaster';
       bg0 = isL ? (alab ? '#f4f0e8' : '#f1f5fb') : '#0d1017';
       bg1 = isL ? (alab ? '#ece6dc' : '#e7eef8') : '#151b28';
-      side = isL ? (alab ? '#e9e3d9' : '#e5ebf4') : '#0a0d13';
-      card = isL ? (alab ? '#fcfaf6' : '#ffffff') : '#19202e';
-      ac = '#60a5fa';
-      ink1 = isL ? '#1e293b' : '#f1f5f9';
-      ink2 = isL ? '#64748b' : '#94a3b8';
     } else if (tid === 'borealis') {
-      const pk = BR_PALS.dark[opts.borealisHomePreset] ? opts.borealisHomePreset : 'terracotta';
-      const p = (isL ? BR_PALS.light : BR_PALS.dark)[pk];
-      bg0 = isL ? '#edd2bc' : '#2b1b15';
-      bg1 = isL ? '#cf8d65' : '#140d0b';
-      side = p.sh; card = p.sf; ac = p.ac; ink1 = p.i1; ink2 = p.i2;
+      bg0 = isL ? '#edd2bc' : '#221612';
+      bg1 = isL ? '#dfc0a7' : '#140d0b';
     } else if (tid === 'astra') {
       bg0 = isL ? '#eef1f6' : '#0b101b';
       bg1 = isL ? '#dde3ed' : '#151c2c';
-      side = isL ? '#e5e9f0' : '#0e1422';
-      card = isL ? '#f8f9fc' : '#192236';
-      ac = isL ? '#c8603a' : '#e08b4a';
-      ink1 = isL ? '#1d2433' : '#edf2fa';
-      ink2 = isL ? '#5f6b7e' : '#94a3b8';
     } else {
       const raw = A(opts.preview) ? opts.preview.filter(isHex) : [];
-      ac = raw[0] || '#60a5fa';
       bg0 = isL ? '#edf1f7' : '#111622';
       bg1 = raw[1] || (isL ? '#e2e8f2' : '#1b2234');
-      side = isL ? '#e4eaf3' : '#0d111a';
-      card = isL ? '#ffffff' : '#1a202f';
-      ink1 = isL ? '#1e293b' : '#eef2f6';
-      ink2 = isL ? '#64748b' : '#94a3b8';
     }
     const defs = mks(doc, 'defs', null, [
       mks(doc, 'linearGradient', { id: idBg, x1: '0%', y1: '0%', x2: '100%', y2: '100%' }, [
         stop(doc, '0%', bg0, 1), stop(doc, '100%', bg1, 1),
       ]),
-      mks(doc, 'radialGradient', { id: idOrb, cx: '36%', cy: '32%', r: '66%' }, [
-        stop(doc, '0%', '#e0f2fe', 0.95), stop(doc, '55%', ac, 0.9), stop(doc, '100%', '#312e81', 0.95),
-      ]),
     ]);
-    const nodes = [
-      defs,
-      mks(doc, 'rect', { x: 0, y: 0, width: 340, height: 158, fill: `url(#${idBg})` }),
-      mks(doc, 'rect', { x: 14, y: 14, width: 72, height: 130, rx: 10, fill: side, opacity: '0.94' }),
-      mks(doc, 'rect', { x: 22, y: 34, width: 56, height: 15, rx: 7, fill: ac, opacity: isL ? '0.20' : '0.26' }),
-      mks(doc, 'rect', { x: 24, y: 58, width: 42, height: 3.2, rx: 1.6, fill: ink2, opacity: '0.38' }),
-      mks(doc, 'rect', { x: 24, y: 70, width: 36, height: 3.2, rx: 1.6, fill: ink2, opacity: '0.28' }),
-      mks(doc, 'rect', { x: 94, y: 14, width: 232, height: 130, rx: 12, fill: card, opacity: isL ? '0.95' : '0.84' }),
-      mks(doc, 'rect', { x: 198, y: 34, width: 112, height: 18, rx: 9, fill: ac, opacity: isL ? '0.18' : '0.24' }),
-      mks(doc, 'rect', { x: 110, y: 66, width: 132, height: 3.5, rx: 1.75, fill: ink1, opacity: '0.62' }),
-      mks(doc, 'rect', { x: 110, y: 75, width: 96, height: 3, rx: 1.5, fill: ink2, opacity: '0.40' }),
-      mks(doc, 'rect', { x: 110, y: 112, width: 200, height: 22, rx: 11, fill: side, opacity: '0.92' }),
-    ];
-    if (tid === 'borealis') {
-      nodes.push(mks(doc, 'circle', { cx: 288, cy: 112, r: 30, fill: `url(#${idOrb})` }));
-    } else if (tid === 'astra') {
-      nodes.push(
-        mks(doc, 'rect', { x: 94, y: 14, width: 78, height: 3, fill: '#e07a3d' }),
-        mks(doc, 'rect', { x: 172, y: 14, width: 77, height: 3, fill: '#c84b31' }),
-        mks(doc, 'rect', { x: 249, y: 14, width: 77, height: 3, fill: '#3ca374' }),
-        mks(doc, 'ellipse', { cx: 222, cy: 84, rx: 84, ry: 30, fill: 'none', stroke: ac, 'stroke-width': 1.5, opacity: isL ? '0.52' : '0.68', transform: 'rotate(-12 222 84)' })
-      );
-    } else {
-      nodes.push(mks(doc, 'rect', { x: 126, y: 132, width: 168, height: 2.5, rx: 1.25, fill: ac, opacity: '0.82' }));
-    }
     return mks(doc, 'svg', {
       class: `pd-cover-svg pd-cover-${tid}`,
       viewBox: '0 0 340 158',
       preserveAspectRatio: 'xMidYMid slice',
       'aria-hidden': 'true',
-    }, nodes);
+    }, [defs, mks(doc, 'rect', { x: 0, y: 0, width: 340, height: 158, fill: `url(#${idBg})` })]);
   }
 
   // Decode base64 cover payload into Blob URL and manage strict revokeObjectURL lifecycle
@@ -196,20 +150,24 @@
     const bindImage = (box, imgEl, themeId, polarity) => {
       if (!box || !imgEl) return;
       prunePolarity(polarity);
-      const apply = (u) => {
-        if (!u || dead || imgEl.isConnected === false) return;
+      const apply = (u, instant = false) => {
+        if (!u || dead) return;
         const onOk = () => {
           if (dead) return;
           imgEl.classList?.add?.('is-loaded');
           box.classList?.add?.('has-poster');
         };
+        if (instant) imgEl.classList?.add?.('is-instant');
         imgEl.addEventListener?.('load', onOk, { once: true });
         imgEl.setAttribute?.('src', u);
-        if (imgEl.complete && Number(imgEl.naturalWidth) > 0) onOk();
+        if (instant || (imgEl.complete && Number(imgEl.naturalWidth) > 0)) onOk();
       };
       const cached = urls.get(`${themeId}:${polarity}`);
-      if (cached) { apply(cached); return; }
-      void resolveUrl(themeId, polarity).then(apply);
+      if (cached) { apply(cached, true); return; }
+      void resolveUrl(themeId, polarity).then((u) => {
+        if (!u || dead || imgEl.isConnected === false) return;
+        apply(u, false);
+      });
     };
     return { bindImage, revokeAll, prunePolarity };
   }
@@ -330,6 +288,7 @@
     + '.pd-theme-cover.has-poster .pd-cover-svg{opacity:0;pointer-events:none}'
     + '.pd-cover-img{position:relative;z-index:1;display:block;width:100%;height:100%;object-fit:cover;object-position:center;opacity:0;transition:opacity 180ms ease,transform 320ms cubic-bezier(.22,1,.36,1)}'
     + '.pd-cover-img.is-loaded{opacity:1}'
+    + '.pd-cover-img.is-instant{opacity:1;transition:transform 320ms cubic-bezier(.22,1,.36,1)}'
     + '.pd-theme-card.is-clickable:hover .pd-cover-img.is-loaded{transform:scale(1.022)}'
     + '.pd-theme-cover::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(115deg,transparent 26%,rgba(255,255,255,.16) 50%,transparent 74%);opacity:0;transform:translateX(-105%);transition:transform 520ms cubic-bezier(.22,1,.36,1),opacity 220ms ease}'
     + ':host([data-theme="light"]) .pd-theme-cover::after{background:linear-gradient(115deg,transparent 26%,rgba(255,255,255,.32) 50%,transparent 74%)}'
@@ -354,6 +313,9 @@
     + '.pd-theme-active-chev{font-size:13px;line-height:1;opacity:.68;transition:transform 160ms ease}'
     + '.pd-theme-card.is-clickable:hover .pd-theme-active-chev{transform:translateX(2px);opacity:1}'
     + '.pd-theme-card-extra{display:flex;flex-direction:column;gap:8px;padding:0 13px 12px}'
+    + '.dock-dlc-error{padding:9px 11px;border-radius:10px;background:var(--danger-soft);border:1px solid color-mix(in srgb,var(--danger) 36%,transparent);color:var(--danger);font-size:11.5px;line-height:1.45;word-break:break-word}'
+    + '.dock-dlc-error .err-what{margin:0;font-weight:520}'
+    + '.pd-detail-actions>button:disabled{opacity:.48;cursor:not-allowed}'
     + '.pd-detail-bar{display:flex;flex-direction:column;gap:8px;padding:2px 0 8px;border-bottom:1px solid var(--hairline)}'
     + '.pd-detail-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}'
     + '.pd-detail-back{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px 0 8px;border-radius:999px;background:var(--group-bg);border:1px solid var(--hairline);box-shadow:var(--br-is,none);color:var(--ink-primary);font-size:12px;font-weight:550;cursor:pointer;white-space:nowrap;transition:background 140ms ease,border-color 140ms ease}'

@@ -1235,3 +1235,327 @@ test('10. Cross-redraw segmented FLIP survives pCf full-tree replacement across 
   mCtl2.dispose();
   dock2.remove();
 });
+
+test('11. DLC download reliability: 125s/30s RPC timeouts, non-destructive theme gallery polling, optimistic install, dlc-state retry & same-origin WSE/Modules guards', async () => {
+  // 1) dock-bridges.js RPC timeouts: dlc-install & dlc-import-zip -> 125000ms, dlc-state -> 30000ms
+  const recordedTimeouts = [];
+  const { sandbox: brSb } = loadDockScripts(['dock-bridges.js']);
+  const origSt = brSb.setTimeout;
+  brSb.setTimeout = (fn, ms) => { recordedTimeouts.push(ms); return origSt(fn, 10000); };
+  brSb.__agPrismDockCall = () => {};
+  const br = brSb.__agPrismDockBridges.ensureDockBridge(brSb);
+  void br.call('dlc-install', { packId: 'theme-borealis' });
+  void br.call('dlc-import-zip', { zipPath: 'C:/tmp/pack.zip' });
+  void br.call('dlc-state', {});
+  void br.call('get-state', {});
+  assert.deepEqual(recordedTimeouts, [125000, 125000, 30000, 15000], 'RPC timeouts must grant 125s to dlc-install/zip and 30s to dlc-state');
+  br.dispose();
+
+  // 1b) Hot-reinjecting dock-bridges.js must replace stale self-created 15s bridge (both legacy pre-tag & tagged __prismOwnRpc) while keeping external mock stubs intact
+  let legacyResolved = 0;
+  const legacyResFn = (id, payload) => { if (id === 99 && payload?.ok) { legacyResolved += 1; return true; } return false; };
+  const legacyBridge = { call: () => Promise.resolve({ ok: false, timeout: true, legacy: true }), resolve: legacyResFn, isOnline: () => true, dispose: () => {} };
+  brSb.__agPrismDockResolve = legacyResFn;
+  brSb.__agPrismDockBridge = legacyBridge;
+  // Simulate hot-reload of dock-bridges.js into the same live window
+  vm.runInContext(fs.readFileSync(path.join(DOCK_DIR, 'dock-bridges.js'), 'utf8'), brSb, { filename: 'dock-bridges-hotreload.js' });
+  recordedTimeouts.length = 0;
+  void brSb.__agPrismDockBridges.callDock('dlc-install', { packId: 'theme-borealis' }, brSb);
+  assert.notEqual(brSb.__agPrismDockBridge, legacyBridge, 'Hot-reloaded dock-bridges must overwrite stale legacy 15s __agPrismDockBridge');
+  assert.equal(brSb.__agPrismDockBridge.__prismOwnRpc, 1, 'New self-created bridge must be tagged with __prismOwnRpc=1');
+  assert.deepEqual(recordedTimeouts, [125000], 'After hot-reload over stale legacy bridge, callDock(dlc-install) must immediately use 125000ms');
+  assert.equal(brSb.__agPrismDockResolve(99, { ok: true }), true, 'Chained resolver must still settle prior in-flight RPC responses');
+  assert.equal(legacyResolved, 1);
+  // Second hot-reload over tagged __prismOwnRpc bridge also replaces cleanly
+  const prevTagged = brSb.__agPrismDockBridge;
+  vm.runInContext(fs.readFileSync(path.join(DOCK_DIR, 'dock-bridges.js'), 'utf8'), brSb, { filename: 'dock-bridges-hotreload-2.js' });
+  void brSb.__agPrismDockBridges.callDock('dlc-state', {}, brSb);
+  assert.notEqual(brSb.__agPrismDockBridge, prevTagged, 'Hot-reloaded dock-bridges must also overwrite tagged __prismOwnRpc bridge');
+  brSb.__agPrismDockBridge.dispose();
+  // External test/host mock stub (without __prismOwnRpc and without mkRpc signature) MUST be preserved!
+  let extCalled = 0;
+  const extStub = { call: async () => { extCalled += 1; return { ok: true, fromExt: true }; } };
+  brSb.__agPrismDockBridge = extStub;
+  vm.runInContext(fs.readFileSync(path.join(DOCK_DIR, 'dock-bridges.js'), 'utf8'), brSb, { filename: 'dock-bridges-ext.js' });
+  const extRes = await brSb.__agPrismDockBridges.callDock('get-state', {}, brSb);
+  assert.equal(brSb.__agPrismDockBridge, extStub, 'External non-own mock bridge must remain preserved across reload');
+  assert.equal(extCalled, 1);
+  assert.equal(extRes?.fromExt, true);
+  brSb.setTimeout = origSt;
+
+  // 2) dock-theme-gallery.js: live progress polling survives click redraw + tab switch resume + optimistic installed + error surfacing
+  const { doc, sandbox } = loadDockScripts(['dock-theme-readme.js', 'dock-theme-covers.js', 'dock-theme-gallery.js']);
+  assert.ok(sandbox.__agPrismThemeCovers.GAL_CSS.includes('.dock-dlc-error{'), 'GAL_CSS must style .dock-dlc-error');
+  const timers = new Map();
+  let nextTid = 1;
+  sandbox.setTimeout = (fn) => { const id = nextTid++; timers.set(id, fn); return id; };
+  sandbox.clearTimeout = (id) => { timers.delete(id); };
+  const flushTimers = async () => {
+    const fns = [...timers.values()];
+    timers.clear();
+    for (const fn of fns) await fn();
+  };
+
+  let resolveInstall = null;
+  let installStarted = false;
+  let pollStep = 0;
+  const pollResponses = [
+    { ok: true, phase: 'downloading', receivedBytes: 2400000, totalBytes: 4800000, percent: 50 },
+    { ok: true, phase: 'verifying', receivedBytes: 4800000, totalBytes: 4800000, percent: 100 },
+  ];
+  let externalRerenderCalls = 0;
+  let refreshCount = 0;
+  const humanErrors = [];
+  const state = {
+    lang: 'zh-CN',
+    dlcEpoch: 0,
+    dlcState: {
+      ok: true,
+      showDownloadableContent: true,
+      installed: [],
+      packs: [{ id: 'theme-borealis', kind: 'theme', themeId: 'borealis', name: 'Borealis', version: '0.1.0-beta.1', installed: false, sizeBytes: 4792704 }],
+    },
+    config: { language: 'zh-CN', themeId: 'classic', showDownloadableContent: true },
+  };
+  const uiState = {};
+  let activeApi = null;
+  let hostEl = doc.createElement('div');
+  const makeCtx = () => ({
+    doc, win: sandbox, state, config: state.config,
+    patchConfig: async (p) => { Object.assign(state.config, p); return { ok: true }; },
+    showHumanError: (e) => humanErrors.push(e),
+    toast: () => {},
+    refresh: () => {
+      refreshCount += 1;
+      // Verify optimistic installed state is ALREADY present when switchTheme triggers refresh (0 flash to "下载")
+      const brPack = (state.dlcState?.packs || []).find((p) => p?.id === 'theme-borealis');
+      assert.equal(brPack?.installed, true, 'Optimistic installed=true must be written to ctx.state.dlcState before switchTheme refresh');
+      activeApi?.unmount?.();
+      hostEl = doc.createElement('div');
+      activeApi = sandbox.__agPrismThemeGallery.renderThemeGallery(makeCtx(), hostEl, { uiState, onRerender: () => { externalRerenderCalls += 1; } });
+    },
+    callDock: (act) => {
+      if (act === 'dlc-install') { installStarted = true; return new Promise((r) => { resolveInstall = r; }); }
+      if (act === 'dlc-install-status') return Promise.resolve(installStarted ? (pollResponses[Math.min(pollStep++, pollResponses.length - 1)] || { ok: true, phase: 'idle' }) : { ok: true, phase: 'idle' });
+      if (act === 'dlc-state') return Promise.resolve({ ok: true, showDownloadableContent: true, installed: [{ id: 'theme-borealis', kind: 'theme', themeId: 'borealis', name: 'Borealis', version: '0.1.0-beta.1', installed: true, sizeBytes: 4792704 }], packs: [{ id: 'theme-borealis', kind: 'theme', themeId: 'borealis', name: 'Borealis', version: '0.1.0-beta.1', installed: true, sizeBytes: 4792704 }] });
+      return Promise.resolve({ ok: true });
+    },
+  });
+
+  // Wire onRerender to simulate dock-tab-themes.js destructive refresh if ever invoked
+  activeApi = sandbox.__agPrismThemeGallery.renderThemeGallery(makeCtx(), hostEl, {
+    uiState,
+    onRerender: () => { externalRerenderCalls += 1; activeApi?.unmount?.(); },
+  });
+  await new Promise((r) => setImmediate(r));
+
+  const dlBtn = findAll(hostEl, (n) => n.getAttribute?.('data-theme-action') === 'download')[0];
+  assert.ok(dlBtn, 'Uninstalled Borealis must show Download button');
+  dlBtn.click();
+  assert.equal(externalRerenderCalls, 0, 'startInstall redraw must render in-place without invoking destructive onRerender');
+
+  const busyBtn1 = findAll(hostEl, (n) => n.getAttribute?.('data-pack-btn') === 'theme-borealis')[0];
+  assert.ok(busyBtn1 && busyBtn1.disabled && busyBtn1.className.includes('is-loading'), 'Download button must be disabled & loading immediately');
+  assert.ok(busyBtn1.textContent.includes('正在连接'), `Busy button must show connecting phase, got: ${busyBtn1.textContent}`);
+  assert.ok(findAll(hostEl, (n) => n.getAttribute?.('data-pack-progress') === 'theme-borealis').length === 1, 'Progress bar must appear immediately');
+
+  // Tick 1: downloading 50% updates progress fill, progress text, AND button text live
+  await flushTimers();
+  const progTxt1 = findAll(hostEl, (n) => n.getAttribute?.('data-pack-progress-text') === 'theme-borealis')[0];
+  assert.ok(progTxt1?.textContent.includes('50%'), `Progress text must update to 50%, got: ${progTxt1?.textContent}`);
+  assert.ok(busyBtn1.textContent.includes('50%'), `Button text must tick live to 50%, got: ${busyBtn1.textContent}`);
+
+  // Simulate user switching away from Themes tab and returning mid-download -> poll auto-resumes into new host!
+  activeApi.unmount();
+  const hostEl2 = doc.createElement('div');
+  activeApi = sandbox.__agPrismThemeGallery.renderThemeGallery(makeCtx(), hostEl2, { uiState });
+  const resumedBtn = findAll(hostEl2, (n) => n.getAttribute?.('data-pack-btn') === 'theme-borealis')[0];
+  assert.ok(resumedBtn && resumedBtn.disabled, 'Returning to Themes tab mid-download must preserve disabled busy button');
+  await flushTimers();
+  assert.ok(resumedBtn.textContent.includes('校验签名'), `Resumed poll must update button to verifying phase, got: ${resumedBtn.textContent}`);
+
+  // Complete install -> optimistic state immediately marks Borealis active with 0 flash back to Download
+  resolveInstall({ ok: true, sizeBytes: 4792704 });
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.ok(refreshCount >= 1, 'Successful install must switch theme and refresh');
+  assert.equal(state.config.themeId, 'borealis');
+  assert.ok(findAll(hostEl, (n) => n.getAttribute?.('data-testid') === 'pd-theme-active-borealis').length === 1, 'Borealis must render Active badge immediately after install');
+  activeApi.unmount();
+
+  // 3) dlc-state failure must NOT lock uiState.dlcFetched=true, active Borealis must NOT show Download before first dlc-state, and install failure must show error + call showHumanError
+  const st2 = { lang: 'zh-CN', dlcEpoch: 0, dlcState: null, config: { language: 'zh-CN', themeId: 'borealis', showDownloadableContent: true } };
+  const ui2 = {};
+  let dlcCalls = 0;
+  const host2 = doc.createElement('div');
+  const api2 = sandbox.__agPrismThemeGallery.renderThemeGallery({
+    doc, win: sandbox, state: st2, config: st2.config,
+    showHumanError: (e) => humanErrors.push(e),
+    toast: () => {},
+    callDock: async (act) => {
+      if (act === 'dlc-state') { dlcCalls += 1; return dlcCalls === 1 ? { ok: false, timeout: true, error: 'rpc_timeout' } : { ok: true, showDownloadableContent: true, installed: [], packs: [{ id: 'theme-borealis', kind: 'theme', themeId: 'borealis', name: 'Borealis', version: '0.1.0-beta.1', installed: false }] }; }
+      if (act === 'dlc-install') return { ok: false, code: 'dlc_download_failed', humanError: { what: '下载失败', why: '网络超时', action: '点击重试' } };
+      return { ok: true, phase: 'idle' };
+    },
+  }, host2, { uiState: ui2 });
+  assert.equal(findAll(host2, (n) => n.getAttribute?.('data-theme-action') === 'download').length, 0, 'Active Borealis must not flash Download before first authoritative dlc-state');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(ui2.dlcFetched, false, 'Failed dlc-state must NOT lock uiState.dlcFetched=true');
+  api2.unmount();
+
+  // Retry mount succeeds dlc-state -> now shows Download, clicking triggers error card + showHumanError
+  st2.config.themeId = 'classic';
+  const host3 = doc.createElement('div');
+  const api3 = sandbox.__agPrismThemeGallery.renderThemeGallery({
+    doc, win: sandbox, state: st2, config: st2.config,
+    showHumanError: (e) => humanErrors.push(e),
+    toast: () => {},
+    callDock: async (act) => {
+      if (act === 'dlc-state') { dlcCalls += 1; return { ok: true, showDownloadableContent: true, installed: [], packs: [{ id: 'theme-borealis', kind: 'theme', themeId: 'borealis', name: 'Borealis', version: '0.1.0-beta.1', installed: false }] }; }
+      if (act === 'dlc-install') return { ok: false, code: 'dlc_download_failed', humanError: { what: '下载失败', why: '网络超时', action: '点击重试' } };
+      return { ok: true, phase: 'idle' };
+    },
+  }, host3, { uiState: ui2 });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(ui2.dlcFetched, true, 'Successful dlc-state retry must set uiState.dlcFetched=true');
+  const dlBtn3 = findAll(host3, (n) => n.getAttribute?.('data-theme-action') === 'download')[0];
+  assert.ok(dlBtn3, 'Uninstalled Borealis after retry must show Download');
+  dlBtn3.click();
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.ok(findAll(host3, (n) => n.getAttribute?.('data-pack-error') === 'theme-borealis').length === 1, 'Failed dlc-install must render .dock-dlc-error alert');
+  assert.ok(humanErrors.some((e) => e?.code === 'dlc_download_failed'), 'Failed dlc-install must notify showHumanError (never swallow errors)');
+  api3.unmount();
+
+  // 4) Cold re-open while backend is already downloading -> auto-detects dlc-install-status & refreshes dlc-state upon idle
+  let probeTicks = 0;
+  let coldRefetchCount = 0;
+  const coldState = {
+    lang: 'zh-CN', dlcEpoch: 0,
+    dlcState: { ok: true, showDownloadableContent: true, installed: [], packs: [{ id: 'theme-borealis', kind: 'theme', themeId: 'borealis', name: 'Borealis', version: '0.1.0-beta.1', installed: false }] },
+    config: { language: 'zh-CN', themeId: 'classic', showDownloadableContent: true },
+  };
+  const coldHost = doc.createElement('div');
+  const coldApi = sandbox.__agPrismThemeGallery.renderThemeGallery({
+    doc, win: sandbox, state: coldState, config: coldState.config, toast: () => {},
+    callDock: async (act) => {
+      if (act === 'dlc-install-status') return ++probeTicks === 1 ? { ok: true, phase: 'downloading', receivedBytes: 3200000, totalBytes: 4800000, percent: 67 } : { ok: true, phase: 'idle' };
+      if (act === 'dlc-state') { coldRefetchCount += 1; return { ok: true, showDownloadableContent: true, installed: [{ id: 'theme-borealis', kind: 'theme', themeId: 'borealis', name: 'Borealis', version: '0.1.0-beta.1', installed: true }], packs: [{ id: 'theme-borealis', kind: 'theme', themeId: 'borealis', name: 'Borealis', version: '0.1.0-beta.1', installed: true }] }; }
+      return { ok: true };
+    },
+  }, coldHost, { uiState: {} });
+  await new Promise((r) => setImmediate(r));
+  const autoBtn = findAll(coldHost, (n) => n.getAttribute?.('data-pack-btn') === 'theme-borealis')[0];
+  assert.ok(autoBtn && autoBtn.disabled && autoBtn.textContent.includes('67%'), `Cold re-open must resume in-flight 67% download, got: ${autoBtn?.textContent}`);
+  await flushTimers();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(coldRefetchCount, 1, 'Finishing resumed backend download must auto-refresh dlc-state');
+  assert.ok(findAll(coldHost, (n) => n.getAttribute?.('data-theme-action') === 'enable').length === 1, 'Finished resumed download must flip Borealis card to Enable');
+  coldApi.unmount();
+
+  // 5) Same-origin guard in dock-wp-gallery.js: dlc-state { ok: false } must NOT wipe dlcOk=true
+  const { doc: wDoc, sandbox: wSb } = loadDockScripts([...I18N_FILES, 'dock-bridges.js', 'dock-wp-gallery.js']);
+  const wpUi = { dlcOk: true, dlcStatus: 'ready', dlcChk: false, ep: 0, steamItems: [], subtab: 'gallery' };
+  const wpHost = wDoc.createElement('div');
+  const wpBr = {
+    state: wpUi,
+    mk: (c, tag, attrs, kids) => { const el = wDoc.createElement(tag); if (attrs?.text) el.textContent = String(attrs.text); if (attrs?.class) el.className = String(attrs.class); if (attrs?.['data-testid']) el.setAttribute('data-testid', attrs['data-testid']); for (const k of Array.isArray(kids) ? kids : []) if (k) el.appendChild(k); return el; },
+    tx: (c, k, fb) => fb || k,
+    clearNode: (n) => { while (n.firstChild) n.removeChild(n.firstChild); },
+    getWp: () => ({ wp: {}, cfg: {} }),
+    getSlotCfg: () => ({}),
+    resolveSlotKey: () => 'dark',
+    normPath: (p) => String(p || ''),
+    buildThumbUrl: () => '',
+    callWp: async () => ({ ok: true }),
+    onDlcStateChanged: () => {},
+  };
+  wSb.__agPrismDockWpGallery.renderGallery(wpHost, {
+    doc: wDoc, win: wSb, lang: 'zh-CN', state: { open: true, activeTab: 'wallpaper', config: {} },
+    callDock: async (act) => (act === 'dlc-state' ? { ok: false, timeout: true, error: 'rpc_timeout' } : { ok: true }),
+  }, wpBr);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(wpUi.dlcOk, true, 'dock-wp-gallery sDlc must preserve dlcOk=true when dlc-state fails/times out');
+  assert.equal(wpUi.dlcChk, false, 'dock-wp-gallery sDlc must not lock dlcChk=true on failed dlc-state');
+  wSb.__agPrismDockWpGallery.disposeActive('test-cleanup');
+
+  // 6) Same-origin guard in dock-tab-system-modules.js: failed dlc-state keeps cached installed DLC status instead of wiping
+  const { doc: mDoc, sandbox: mSb } = loadDockScripts([...I18N_FILES, 'dock-bridges.js', 'dock-ui-kit.js', 'dock-tab-system-modules.js']);
+  const mHost = mDoc.createElement('div');
+  const mState = { lang: 'zh-CN', activeSubtab: 'modules', config: { language: 'zh-CN', showDownloadableContent: true }, dlcState: { ok: true, installed: [{ id: 'theme-borealis', kind: 'theme', name: 'Borealis', version: '0.1.0-beta.1', installed: true, enabled: true }], packs: [{ id: 'theme-borealis', kind: 'theme', name: 'Borealis', version: '0.1.0-beta.1', installed: true, enabled: true }] } };
+  mSb.__agPrismDockSystemModules.renderModules(mHost, {
+    doc: mDoc, win: mSb, lang: 'zh-CN', state: mState,
+    bridges: mSb.__agPrismDockBridges, uiKit: mSb.__agPrismDockUiKit,
+    t: mkT(mSb, 'zh-CN'), toast: () => {},
+    callDock: async (act) => (act === 'modules-catalog' ? { ok: true, modules: [{ id: 'wallpaper', enabled: true, attachedDlcs: [] }] } : act === 'dlc-state' ? { ok: false, timeout: true, error: 'rpc_timeout' } : { ok: true }),
+  });
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  const brNode = findAll(mHost, (n) => n.getAttribute?.('data-dlc-id') === 'theme-borealis' && n.className?.includes('dock-dlc-node'))[0];
+  assert.ok(brNode, 'System Modules must preserve fallback/cached theme-borealis node when dlc-state times out');
+  assert.equal(findAll(brNode, (n) => n.getAttribute?.('data-dock-action') === 'dlc-install').length, 0, 'Installed theme-borealis must NOT regress to Install button on dlc-state timeout');
+
+  // 7) #1013 true-cover offscreen cache hit + zero fake-window/orb SVG doodle + uninstalled Borealis README/repo preview
+  const { doc: cDoc, sandbox: cSb } = loadDockScripts(['dock-theme-readme.js', 'dock-theme-covers.js', 'dock-theme-gallery.js']);
+  const origCE = cDoc.createElement.bind(cDoc);
+  // Emulate real Chromium isConnected: false until appended into an attached container!
+  const attachConn = (n) => {
+    if (!n || n.__agConnPatched) return n;
+    n.__agConnPatched = true;
+    const origAp = n.appendChild?.bind(n);
+    Object.defineProperty(n, 'isConnected', { get() { let p = n; while (p) { if (p === cDoc.body || p === rootHost) return true; p = p.parentNode; } return false; }, configurable: true });
+    if (origAp) n.appendChild = (ch) => { const r = origAp(ch); if (ch) ch.parentNode = n; return r; };
+    return n;
+  };
+  const rootHost = attachConn(origCE('div'));
+  cDoc.createElement = (tg) => attachConn(origCE(tg));
+  let blobSeq = 0;
+  cSb.URL = { createObjectURL: () => `blob:cover-${++blobSeq}`, revokeObjectURL: () => {} };
+  cSb.Blob = class FakeBlob { constructor(parts, opts) { this.parts = parts; this.type = opts?.type; } };
+  cSb.atob = (s) => Buffer.from(s, 'base64').toString('binary');
+  const fakeWebpB64 = Buffer.from('RIFF\x10\x00\x00\x00WEBPVP8 ').toString('base64');
+  let coverRpcCount = 0;
+  const cState = {
+    lang: 'zh-CN', dlcEpoch: 0,
+    dlcState: { ok: true, showDownloadableContent: true, installed: [], packs: [{ id: 'theme-borealis', kind: 'theme', themeId: 'borealis', name: 'Borealis', version: '0.1.0-beta.1', installed: false }] },
+    config: { language: 'zh-CN', themeId: 'classic', showDownloadableContent: true },
+  };
+  const cUi = {};
+  const cApi = cSb.__agPrismThemeGallery.renderThemeGallery({
+    doc: cDoc, win: cSb, state: cState, config: cState.config, toast: () => {},
+    callDock: async (act, payload) => {
+      if (act === 'cover-asset') { coverRpcCount += 1; return { ok: true, base64: fakeWebpB64, mimeType: 'image/webp', themeId: payload?.themeId }; }
+      if (act === 'dlc-install-status') return { ok: true, phase: 'idle' };
+      return { ok: true };
+    },
+  }, rootHost, { uiState: cUi });
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  const brPoster1 = findAll(rootHost, (n) => n.getAttribute?.('data-testid') === 'pd-theme-poster-borealis')[0];
+  assert.ok(brPoster1?.getAttribute('src')?.startsWith('blob:cover-'), 'First render must bind real Blob cover URL for uninstalled Borealis');
+  // Also directly verify createCoverLoader cached hit works even on an offscreen (isConnected=false) node!
+  const directLoader = cSb.__agPrismThemeCovers.createCoverLoader({ callDock: async () => ({ ok: true, base64: fakeWebpB64, mimeType: 'image/webp' }) }, cSb);
+  const offBox1 = origCE('div'), offImg1 = origCE('img');
+  rootHost.appendChild(offBox1); offBox1.appendChild(offImg1);
+  directLoader.bindImage(offBox1, offImg1, 'borealis', 'dark');
+  await new Promise((r) => setImmediate(r));
+  const offBox2 = origCE('div'), offImg2 = origCE('img'); // Detached: isConnected === false!
+  offBox2.appendChild(offImg2);
+  assert.equal(offImg2.isConnected, false, 'Simulated offscreen img must have isConnected === false');
+  directLoader.bindImage(offBox2, offImg2, 'borealis', 'dark');
+  assert.ok(offImg2.getAttribute('src')?.startsWith('blob:cover-'), 'Cached cover hit must NEVER drop offscreen img when isConnected === false');
+  assert.ok(offImg2.className.includes('is-loaded') && offImg2.className.includes('is-instant'), 'Cached cover hit must mount synchronously with is-loaded + is-instant (0ms zero flicker)');
+  assert.ok(offBox2.className.includes('has-poster'), 'Cached cover hit must mark box has-poster synchronously');
+  directLoader.revokeAll();
+  // Trigger in-place redraw (click Borealis card into detail view) -> hits cached blob URL with 0 extra cover RPC & shows README + GitHub repo link
+  const prevCoverCalls = coverRpcCount;
+  findAll(rootHost, (n) => n.getAttribute?.('data-testid') === 'pd-theme-card-borealis')[0].click();
+  const detailPoster = findAll(rootHost, (n) => n.getAttribute?.('data-testid') === 'pd-theme-poster-borealis')[0];
+  assert.ok(detailPoster?.getAttribute('src')?.startsWith('blob:cover-'), 'Detail view in-place redraw must keep real Blob cover URL synchronously');
+  assert.ok(detailPoster.className.includes('is-loaded') && detailPoster.className.includes('is-instant'), 'Detail view cached cover must mount with 0ms flicker');
+  assert.equal(coverRpcCount, prevCoverCalls, 'In-place redraw must reuse cached Blob cover without re-RPC');
+  assert.ok(findAll(rootHost, (n) => n.getAttribute?.('data-testid') === 'pd-theme-readme-borealis').length === 1, 'Uninstalled Borealis detail must render README overview card');
+  const repoLink = findAll(rootHost, (n) => n.getAttribute?.('data-testid') === 'pd-theme-repo-link-borealis')[0];
+  assert.equal(repoLink?.getAttribute('href'), 'https://github.com/RMvdesi/prism-borealis-console', 'Uninstalled Borealis detail must expose official GitHub repo link');
+  cApi.unmount();
+});

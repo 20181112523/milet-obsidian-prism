@@ -3,12 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { DEFAULT_ROOT_DIR, THEME_ASSET_MAX_PAYLOAD_BYTES } from './constants.mjs';
-import { formatJsonArgForEval } from './fs-atomic.mjs';
+import { assertNotSymlinkSync, formatJsonArgForEval } from './fs-atomic.mjs';
 import fsSafe from '../utils/fs-safe.cjs';
-import { verifyDlcPackage } from './dlc-manager-service.mjs';
+import { getDefaultDlcBaseDir, verifyDlcPackage } from './dlc-manager-service.mjs';
+import { UA, cancelRes, readResWithLimit, safeTrustedFetch } from '../dlc/dlc-zip.mjs';
 
 const require = createRequire(import.meta.url);
-const { readVerifiedThemePackFiles, resolvePackIdFromThemeId } = require('../channels/theme-pack-reader.cjs');
+const { OFFICIAL_THEME_PACK_META, readVerifiedThemePackFiles, resolvePackIdFromThemeId } = require('../channels/theme-pack-reader.cjs');
 
 const THEME_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const ASSET_EXTENSIONS = new Set(['.webp', '.png', '.woff2', '.glsl']);
@@ -145,6 +146,72 @@ export function resolveThemeAssetPayload(input = {}) {
 }
 
 const MAX_COVER_BYTES = 2 * 1024 * 1024;
+const DEFAULT_COVER_TIMEOUT_MS = 8_000;
+const INFLIGHT_COVER_FETCHES = new Map();
+
+function isValidWebpBuffer(buf) {
+  return Buffer.isBuffer(buf)
+    && buf.byteLength >= 12
+    && buf.byteLength <= MAX_COVER_BYTES
+    && buf.toString('ascii', 0, 4) === 'RIFF'
+    && buf.toString('ascii', 8, 12) === 'WEBP';
+}
+
+function resolveCoverCacheDir(dOpts = {}) {
+  if (dOpts.disableCoverCache === true) return '';
+  if (typeof dOpts.coverCacheDir === 'string' && dOpts.coverCacheDir.trim()) return path.resolve(dOpts.coverCacheDir.trim());
+  const base = typeof dOpts.baseDir === 'string' && dOpts.baseDir.trim()
+    ? path.resolve(dOpts.baseDir.trim())
+    : (typeof dOpts.dlcDir === 'string' && dOpts.dlcDir.trim()
+      ? path.dirname(path.resolve(dOpts.dlcDir.trim()))
+      : getDefaultDlcBaseDir());
+  return base ? path.join(base, 'cover-cache') : '';
+}
+
+function resolveRemoteCoverUrl(tid, pol, remoteCoverUrl, dOpts = {}) {
+  if (typeof remoteCoverUrl === 'string' && remoteCoverUrl.trim()) return remoteCoverUrl.trim();
+  const explicit = dOpts.coverUrls?.[pol];
+  if (typeof explicit === 'string' && explicit.trim()) return explicit.trim();
+  const packId = resolvePackIdFromThemeId(tid);
+  const meta = (packId && OFFICIAL_THEME_PACK_META[packId]) || OFFICIAL_THEME_PACK_META[tid] || null;
+  const metaUrl = meta?.coverUrls?.[pol];
+  return typeof metaUrl === 'string' ? metaUrl.trim() : '';
+}
+
+function writeCoverCacheAtomic(cacheDir, fileName, buf) {
+  if (!cacheDir || !isValidWebpBuffer(buf)) return false;
+  let fd = null;
+  let tmp = '';
+  try {
+    const resolvedDir = path.resolve(cacheDir);
+    const parentDir = path.dirname(resolvedDir);
+    if (fs.existsSync(parentDir)) assertNotSymlinkSync(parentDir, 'cover cache parent', { allowTrustedGeminiJunction: true });
+    if (fs.existsSync(resolvedDir)) {
+      const st = assertNotSymlinkSync(resolvedDir, 'cover cache dir', { allowTrustedGeminiJunction: true });
+      if (!st.isDirectory()) return false;
+    } else {
+      fs.mkdirSync(resolvedDir, { recursive: true, mode: 0o700 });
+      const created = assertNotSymlinkSync(resolvedDir, 'cover cache dir', { allowTrustedGeminiJunction: true });
+      if (!created.isDirectory()) return false;
+    }
+    const target = path.join(resolvedDir, fileName);
+    if (fs.existsSync(target)) assertNotSymlinkSync(target, 'cover cache file');
+    tmp = path.join(resolvedDir, `.${fileName}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
+    fd = fs.openSync(tmp, 'wx', 0o600);
+    fs.writeFileSync(fd, buf);
+    fs.closeSync(fd);
+    fd = null;
+    if (fs.existsSync(target)) assertNotSymlinkSync(target, 'cover cache file');
+    fs.renameSync(tmp, target);
+    tmp = '';
+    return true;
+  } catch {
+    if (fd !== null) { try { fs.closeSync(fd); } catch {} }
+    if (tmp) { try { fs.unlinkSync(tmp); } catch {} }
+    return false;
+  }
+}
+
 export function resolveCoverAssetPayload({ themeId, polarity = 'dark', rootDir, gitRepoDir, dlcOpts } = {}) {
   try {
     const tid = typeof themeId === 'string' ? themeId.trim().toLowerCase() : '';
@@ -213,6 +280,60 @@ export function resolveCoverAssetPayload({ themeId, polarity = 'dark', rootDir, 
       bytes: bytes.byteLength,
       base64: bytes.toString('base64'),
     };
+  } catch {
+    return { ok: false, error: 'cover_unavailable' };
+  }
+}
+
+export async function resolveCoverAssetPayloadAsync({ themeId, polarity = 'dark', rootDir, gitRepoDir, dlcOpts, remoteCoverUrl = '' } = {}) {
+  try {
+    const tid = typeof themeId === 'string' ? themeId.trim().toLowerCase() : '';
+    const pol = polarity === 'light' ? 'light' : (polarity === 'dark' ? 'dark' : '');
+    if (!THEME_ID_RE.test(tid) || !pol) return { ok: false, error: 'invalid_cover_request' };
+
+    const local = resolveCoverAssetPayload({ themeId: tid, polarity: pol, rootDir, gitRepoDir, dlcOpts });
+    if (local.ok) return local;
+
+    const dOpts = dlcOpts && typeof dlcOpts === 'object' ? dlcOpts : {};
+    const cacheDir = resolveCoverCacheDir(dOpts);
+    const cacheFile = `${tid}-${pol}.webp`;
+    if (cacheDir && fs.existsSync(cacheDir)) {
+      try {
+        const cached = readRegularFile(cacheDir, cacheFile, MAX_COVER_BYTES);
+        if (isValidWebpBuffer(cached)) {
+          return { ok: true, themeId: tid, polarity: pol, source: 'cache', mimeType: 'image/webp', bytes: cached.byteLength, base64: cached.toString('base64') };
+        }
+      } catch {}
+    }
+
+    if (dOpts.allowRemoteCover === false) return { ok: false, error: 'cover_unavailable' };
+    const url = resolveRemoteCoverUrl(tid, pol, remoteCoverUrl, dOpts);
+    if (!url) return { ok: false, error: 'cover_unavailable' };
+
+    const inflightKey = `${tid}|${pol}|${url}|${cacheDir || 'nocache'}`;
+    if (INFLIGHT_COVER_FETCHES.has(inflightKey)) return await INFLIGHT_COVER_FETCHES.get(inflightKey);
+
+    const job = (async () => {
+      try {
+        const timeoutMs = Math.max(500, Number(dOpts.coverTimeoutMs) || DEFAULT_COVER_TIMEOUT_MS);
+        const res = await safeTrustedFetch(url, {
+          ...dOpts,
+          timeoutMs,
+          headers: { Accept: 'image/webp, image/*;q=0.8', 'User-Agent': UA },
+        });
+        if (!res.ok) { await cancelRes(res); return { ok: false, error: 'cover_unavailable' }; }
+        const buf = await readResWithLimit(res, MAX_COVER_BYTES);
+        if (!isValidWebpBuffer(buf)) return { ok: false, error: 'cover_invalid_format' };
+        writeCoverCacheAtomic(cacheDir, cacheFile, buf);
+        return { ok: true, themeId: tid, polarity: pol, source: 'remote', mimeType: 'image/webp', bytes: buf.byteLength, base64: buf.toString('base64') };
+      } catch {
+        return { ok: false, error: 'cover_unavailable' };
+      } finally {
+        INFLIGHT_COVER_FETCHES.delete(inflightKey);
+      }
+    })();
+    INFLIGHT_COVER_FETCHES.set(inflightKey, job);
+    return await job;
   } catch {
     return { ok: false, error: 'cover_unavailable' };
   }

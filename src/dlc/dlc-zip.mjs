@@ -11,6 +11,8 @@ export { MAX_DLC_FILE_COUNT, MAX_DLC_UNCOMPRESSED_BYTES } from './dlc-paradigm.m
 export const UA = 'Obsidian-Prism-DlcManager';
 export const MAX_DLC_ZIP_BYTES = 64 * 1024 * 1024;
 export const MAX_DLC_MANIFEST_BYTES = 512 * 1024;
+export const DEFAULT_DLC_MANIFEST_TIMEOUT_MS = 6_000;
+export const DEFAULT_DLC_ZIP_TIMEOUT_MS = 90_000;
 export const MAX_REDIRECTS = 5;
 
 export const BLOCKED_DLC_EXTENSIONS = Object.freeze([
@@ -243,7 +245,11 @@ export async function safeTrustedFetch(rawUrl, opts = {}, rc = 0) {
         }));
   const fetchFn = hasCustomFetch ? opts.fetchFn : proxyFetch;
   if (typeof fetchFn !== 'function') throw new Error('fetch_unavailable');
-  const sig = opts.signal || (typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(Math.max(500, Number(opts.timeoutMs) || 15_000)) : undefined);
+  const timeoutMs = Math.max(500, Number(opts.timeoutMs) || 15_000);
+  const timeoutSig = typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(timeoutMs) : undefined;
+  const sig = opts.signal && timeoutSig && typeof AbortSignal?.any === 'function'
+    ? AbortSignal.any([opts.signal, timeoutSig])
+    : (opts.signal || timeoutSig);
   const proxyInfo = !hasCustomFetch && typeof proxyFetch.resolveProxyForUrl === 'function'
     ? await proxyFetch.resolveProxyForUrl(rawUrl, sig)
     : null;

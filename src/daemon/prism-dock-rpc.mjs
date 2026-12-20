@@ -9,7 +9,7 @@ import { createWeBridgeService } from './wallpaper-we-bridge.mjs';
 import { executeSceneDlcInstall, executeSceneDlcUninstall, resolveDlcContextOptions } from './wallpaper-runtime-lifecycle.mjs';
 import { annotateDlcState, handleDockActions, withDockHumanError } from './prism-dock-actions.mjs';
 import { handleCustomCssSettingAction } from './custom-css-loader.mjs';
-import { resolveCoverAssetPayload } from './theme-asset-rpc.mjs';
+import { resolveCoverAssetPayloadAsync } from './theme-asset-rpc.mjs';
 import { getPendingThemeUpdates } from './theme-auto-updater.mjs';
 import { CHANNEL_STATIC_SPECS, MODULE_OVERHEAD_DEFINITIONS, resolveDockBaseDir, refreshLlmCacheFromLegacy, REFRESH_DOCK_AI, buildRefreshLegacyAiExpr } from './prism-dock-legacy-sync.mjs';
 export { refreshLlmCacheFromLegacy, REFRESH_DOCK_AI };
@@ -311,7 +311,7 @@ async function dispatchPrismDockAction(act, payload, ctx, baseDir, configDir) {
       return await openAuxDockBundle(ctx, buildThemeGalleryBundleExpression({ rootDir: baseDir }), { prefix: 'theme_gallery', readyKey: 'hasThemeGallery' });
     case 'cover-asset': {
       const dlcCtx = resolveDlcContextOptions(ctx, baseDir);
-      return resolveCoverAssetPayload({
+      return await resolveCoverAssetPayloadAsync({
         themeId: payload.themeId ?? payload.id,
         polarity: payload.polarity,
         rootDir: baseDir,

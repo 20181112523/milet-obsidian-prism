@@ -26,7 +26,7 @@ import {
 import { buildOfflineCatalogState, calcDirSizeSafe, mergeCatalogState, readPackMetaLocal } from './dlc-state.mjs';
 import { BOREALIS_THEME_MANIFEST, cloneBorealisThemeManifest } from './theme-builtins.mjs';
 import {
-  UA, MAX_DLC_ZIP_BYTES, MAX_DLC_MANIFEST_BYTES,
+  UA, MAX_DLC_ZIP_BYTES, MAX_DLC_MANIFEST_BYTES, DEFAULT_DLC_MANIFEST_TIMEOUT_MS, DEFAULT_DLC_ZIP_TIMEOUT_MS,
   cancelRes, getHeaderVal, isTrustedDlcUrl, validateZipEntryPath, parseSafeZipBuffer, readResWithLimit, safeTrustedFetch,
 } from './dlc-zip.mjs';
 
@@ -299,7 +299,8 @@ export function installLocalEngineDlc(packId = WALLPAPER_SCENE_ENGINE_PACK.id, o
 }
 
 async function fetchRemoteCatalog(manifestUrl, opts = {}) {
-  const res = await safeTrustedFetch(manifestUrl, { ...opts, headers: { Accept: 'application/json', 'User-Agent': UA } });
+  const timeoutMs = Math.max(500, Number(opts.manifestTimeoutMs ?? opts.timeoutMs) || DEFAULT_DLC_MANIFEST_TIMEOUT_MS);
+  const res = await safeTrustedFetch(manifestUrl, { ...opts, timeoutMs, headers: { Accept: 'application/json', 'User-Agent': UA } });
   if (!res.ok) { await cancelRes(res); throw new Error(`manifest_http_${res.status}`); }
   const parsed = JSON.parse((await readResWithLimit(res, MAX_DLC_MANIFEST_BYTES)).toString('utf8').replace(/^\uFEFF/, ''));
   if (!isObj(parsed) || !Array.isArray(parsed.packs)) throw new Error('invalid_remote_manifest');
@@ -406,7 +407,12 @@ async function installFromRemote(packId, opts = {}) {
     if (job.canAutoApply?.() === false) return fail('theme_auto_update_disabled');
     upd('connecting', 0, tot, 0);
     if (!pm) {
-      try { pm = (await fetchRemoteCatalog(opts.manifestUrl || DLC_MANIFEST_URL, { ...opts, signal: sig })).packs.find((p) => strT(p?.id) === id) || null; } catch (err) {
+      try {
+        const catTimeoutMs = Number(opts.manifestTimeoutMs) > 0
+          ? opts.manifestTimeoutMs
+          : (Number(opts.timeoutMs) > 0 ? Math.min(Number(opts.timeoutMs), DEFAULT_DLC_MANIFEST_TIMEOUT_MS) : DEFAULT_DLC_MANIFEST_TIMEOUT_MS);
+        pm = (await fetchRemoteCatalog(opts.manifestUrl || DLC_MANIFEST_URL, { ...opts, timeoutMs: catTimeoutMs, signal: sig })).packs.find((p) => strT(p?.id) === id) || null;
+      } catch (err) {
         return abt(can() ? 'install_cancelled' : String(err?.message || 'manifest_fetch_failed'), { catalogUnavailable: !can() });
       }
     }
@@ -418,7 +424,8 @@ async function installFromRemote(packId, opts = {}) {
     if (!SHA256_HEX_RE.test(exp)) return abt('missing_pack_sha256');
     let zBuf;
     try {
-      const res = await safeTrustedFetch(u, { ...opts, signal: sig, headers: { Accept: 'application/zip, application/octet-stream', 'User-Agent': UA } });
+      const zipTimeoutMs = Math.max(500, Number(opts.timeoutMs) || DEFAULT_DLC_ZIP_TIMEOUT_MS);
+      const res = await safeTrustedFetch(u, { ...opts, timeoutMs: zipTimeoutMs, signal: sig, headers: { Accept: 'application/zip, application/octet-stream', 'User-Agent': UA } });
       if (!res.ok) { await cancelRes(res); return abt(`pack_http_${res.status}`); }
       const hl = Number(getHeaderVal(res.headers, 'content-length'));
       if (Number.isFinite(hl) && hl > 0) tot = hl;
@@ -489,7 +496,7 @@ export async function installPack(packId, opts = {}) {
   return runSerializedPackOp(key, async () => {
     if (cancelled()) return fail('install_cancelled');
     if (opts.zipPath !== undefined) return importOfflineZip(opts.zipPath, { ...installOpts, [INTERNAL_PACK_OP]: true });
-    const timeout = AbortSignal.timeout(Math.max(500, Number(opts.timeoutMs) || 15_000));
+    const timeout = AbortSignal.timeout(Math.max(500, Number(opts.timeoutMs) || DEFAULT_DLC_ZIP_TIMEOUT_MS));
     const remote = await installFromRemote(id, { ...installOpts, [INTERNAL_PACK_OP]: true, signal: opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout });
     if (remote.ok) return remote;
     if (cancelled()) return fail('install_cancelled');

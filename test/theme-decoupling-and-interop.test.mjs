@@ -8,7 +8,8 @@ import { createRequire } from 'node:module';
 import { isTrustedDlcUrl } from '../src/dlc/dlc-zip.mjs';
 import { buildDlcIntegritySignPayload } from '../src/config/dlc-trust-roots.cjs';
 import { verifyInstalledPackDir } from '../src/dlc/dlc-integrity.mjs';
-import { resolveCoverAssetPayload } from '../src/daemon/theme-asset-rpc.mjs';
+import { resolveCoverAssetPayload, resolveCoverAssetPayloadAsync } from '../src/daemon/theme-asset-rpc.mjs';
+import { executePrismDockAction } from '../src/daemon/prism-dock-rpc.mjs';
 import { checkAndAutoUpdateThemes, getPendingThemeUpdates } from '../src/daemon/theme-auto-updater.mjs';
 import { startPrismMasterSignal, readActivePrismMasterSignal, readSharedBorealisConfig } from '../src/daemon/theme-interop.mjs';
 import { getDlcState } from '../src/dlc/dlc-manager.mjs';
@@ -16,7 +17,7 @@ import { mergeCatalogState } from '../src/dlc/dlc-state.mjs';
 
 const require = createRequire(import.meta.url);
 const { buildThemePackChannel } = require('../src/channels/builders-ch30.cjs');
-const { compareSemverCore, readVerifiedThemePackFiles, discoverStandaloneThemePacks } = require('../src/channels/theme-pack-reader.cjs');
+const { OFFICIAL_THEME_PACK_META, compareSemverCore, readVerifiedThemePackFiles, discoverStandaloneThemePacks } = require('../src/channels/theme-pack-reader.cjs');
 const { buildThemeSlotBundleExpression } = require('../src/channels/prism-dock-gallery-bundle.cjs');
 const { DEFAULT_CONFIG } = require('../src/config/schema.cjs');
 
@@ -434,4 +435,125 @@ test('theme SemVer 2.0 prerelease ordering governs dlc-state updateAvailable, th
   });
   assert.deepEqual(rNoDowngrade.updated, []);
   assert.equal(upgraded.length, 2);
+});
+
+test('resolveCoverAssetPayloadAsync fetches remote WebP covers with atomic cover-cache, dedupe, and strict validation', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-remote-cover-'));
+  try {
+    const emptyRoot = path.join(tmp, 'root');
+    const baseDir = path.join(tmp, 'sidecar');
+    const dlcDir = path.join(baseDir, 'dlc');
+    fs.mkdirSync(emptyRoot, { recursive: true });
+    fs.mkdirSync(dlcDir, { recursive: true });
+
+    const borealisMeta = OFFICIAL_THEME_PACK_META['theme-borealis'];
+    const darkUrl = borealisMeta.coverUrls.dark;
+    const lightUrl = borealisMeta.coverUrls.light;
+    assert.equal(darkUrl, 'https://raw.githubusercontent.com/RMvdesi/prism-borealis-console/main/prism-dlc/covers/borealis-dark.webp');
+    assert.equal(lightUrl, 'https://raw.githubusercontent.com/RMvdesi/prism-borealis-console/main/prism-dlc/covers/borealis-light.webp');
+    assert.equal(isTrustedDlcUrl(darkUrl), true);
+    assert.equal(isTrustedDlcUrl(lightUrl), true);
+
+    // Uninstalled Borealis returns built-in true WebP posters immediately with 0 network calls
+    for (const pol of ['dark', 'light']) {
+      const diskBytes = fs.readFileSync(path.resolve('assets', 'covers', `borealis-${pol}.webp`));
+      const syncCover = resolveCoverAssetPayload({ themeId: 'borealis', polarity: pol, dlcOpts: { baseDir, dlcDir } });
+      assert.equal(syncCover.ok, true);
+      assert.equal(syncCover.source, 'builtin');
+      assert.equal(syncCover.mimeType, 'image/webp');
+      assert.deepEqual(Buffer.from(syncCover.base64, 'base64'), diskBytes);
+
+      const rpcCover = await executePrismDockAction(
+        'cover-asset',
+        { themeId: 'borealis', polarity: pol },
+        { baseDir: path.resolve('.'), sidecarDataDir: baseDir, dlcOpts: { baseDir, dlcDir, fetchFn: () => assert.fail('builtin cover must not hit network') } },
+      );
+      assert.equal(rpcCover.ok, true);
+      assert.equal(rpcCover.source, 'builtin');
+      assert.equal(rpcCover.mimeType, 'image/webp');
+      assert.deepEqual(Buffer.from(rpcCover.base64, 'base64'), diskBytes);
+    }
+
+    const fakeWebp = Buffer.from('RIFF\x24\x00\x00\x00WEBPVP8 0123456789abcdef', 'binary');
+    let fetchCount = 0;
+    const okFetch = async (url) => {
+      fetchCount += 1;
+      await new Promise((r) => setTimeout(r, 15));
+      assert.equal(url, darkUrl);
+      return new Response(fakeWebp, { status: 200, headers: { 'content-type': 'image/webp' } });
+    };
+
+    // Concurrent calls for uninstalled theme share 1 fetch and populate cover-cache atomically
+    const [r1, r2] = await Promise.all([
+      resolveCoverAssetPayloadAsync({
+        themeId: 'aurora',
+        polarity: 'dark',
+        rootDir: emptyRoot,
+        gitRepoDir: emptyRoot,
+        dlcOpts: { baseDir, dlcDir, coverUrls: { dark: darkUrl, light: lightUrl }, fetchFn: okFetch, skipDnsLookup: true },
+      }),
+      resolveCoverAssetPayloadAsync({
+        themeId: 'aurora',
+        polarity: 'dark',
+        rootDir: emptyRoot,
+        gitRepoDir: emptyRoot,
+        dlcOpts: { baseDir, dlcDir, coverUrls: { dark: darkUrl, light: lightUrl }, fetchFn: okFetch, skipDnsLookup: true },
+      }),
+    ]);
+    assert.equal(fetchCount, 1);
+    assert.equal(r1.ok, true);
+    assert.equal(r1.source, 'remote');
+    assert.equal(r1.mimeType, 'image/webp');
+    assert.deepEqual(Buffer.from(r1.base64, 'base64'), fakeWebp);
+    assert.equal(r2.ok, true);
+    assert.equal(r2.source, 'remote');
+    const cachedPath = path.join(baseDir, 'cover-cache', 'aurora-dark.webp');
+    assert.deepEqual(fs.readFileSync(cachedPath), fakeWebp);
+
+    // Offline follow-up serves directly from cover-cache via executePrismDockAction('cover-asset')
+    const cachedRes = await executePrismDockAction(
+      'cover-asset',
+      { themeId: 'aurora', polarity: 'dark' },
+      { baseDir: emptyRoot, sidecarDataDir: baseDir, dlcOpts: { baseDir, dlcDir, fetchFn: () => { throw new Error('offline'); }, skipDnsLookup: true } },
+    );
+    assert.equal(cachedRes.ok, true);
+    assert.equal(cachedRes.source, 'cache');
+    assert.deepEqual(Buffer.from(cachedRes.base64, 'base64'), fakeWebp);
+
+    // Poisoned/corrupt cache file is ignored and safely replaced by valid remote WebP
+    fs.writeFileSync(cachedPath, Buffer.from('not-a-webp'));
+    const repaired = await resolveCoverAssetPayloadAsync({
+      themeId: 'aurora',
+      polarity: 'dark',
+      rootDir: emptyRoot,
+      gitRepoDir: emptyRoot,
+      dlcOpts: { baseDir, dlcDir, coverUrls: { dark: darkUrl }, fetchFn: okFetch, skipDnsLookup: true },
+    });
+    assert.equal(repaired.ok, true);
+    assert.equal(repaired.source, 'remote');
+    assert.deepEqual(fs.readFileSync(cachedPath), fakeWebp);
+
+    // Reject untrusted URL, non-WebP payload, HTTP 404, and >2 MiB payload without writing cache
+    const cacheDir = path.join(baseDir, 'cover-cache');
+    const badCases = [
+      { id: 'bad-url', url: 'https://evil.example.com/borealis-dark.webp', fetchFn: async () => new Response(fakeWebp, { status: 200 }), expectErr: 'cover_unavailable' },
+      { id: 'bad-magic', url: darkUrl, fetchFn: async () => new Response(Buffer.from('<html>nope</html>'), { status: 200 }), expectErr: 'cover_invalid_format' },
+      { id: 'bad-404', url: darkUrl, fetchFn: async () => new Response('missing', { status: 404 }), expectErr: 'cover_unavailable' },
+      { id: 'bad-big', url: darkUrl, fetchFn: async () => new Response(Buffer.concat([fakeWebp, Buffer.alloc(2 * 1024 * 1024)]), { status: 200 }), expectErr: 'cover_unavailable' },
+    ];
+    for (const c of badCases) {
+      const bad = await resolveCoverAssetPayloadAsync({
+        themeId: c.id,
+        polarity: 'light',
+        rootDir: emptyRoot,
+        gitRepoDir: emptyRoot,
+        dlcOpts: { baseDir, dlcDir, coverUrls: { light: c.url }, fetchFn: c.fetchFn, skipDnsLookup: true },
+      });
+      assert.equal(bad.ok, false, c.id);
+      assert.equal(bad.error, c.expectErr, c.id);
+      assert.equal(fs.existsSync(path.join(cacheDir, `${c.id}-light.webp`)), false, `${c.id} must not write cache`);
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });

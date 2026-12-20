@@ -6127,6 +6127,9 @@ test('Dock Gallery Brief: two-tier .dock-dlc-node + v1.1.0, breathing cover card
   assert.equal(thHost.textContent.includes('Material You ceramic theme pack'), false, 'Gallery card must not dump 3-line English technical description');
   const lightClassicSvg = sandbox.__agPrismThemeCovers.renderThemeCover(doc, { themeId: 'classic', isDark: false, lightPreset: 'crystal' });
   assert.ok(lightClassicSvg.querySelector('stop[stop-color="#f1f5fb"]'), 'Light-mode Classic cover must render bright crystal paper canvas');
+  const borealisBackdrop = sandbox.__agPrismThemeCovers.renderThemeCover(doc, { themeId: 'borealis', isDark: true });
+  assert.equal(borealisBackdrop.querySelector('circle'), null, 'Ambient cover backdrop must have zero fake blue-sphere circles');
+  assert.equal(borealisBackdrop.querySelectorAll('rect').length, 1, 'Ambient cover backdrop must only contain the single gradient rect (zero fake sidebar/window doodles)');
 
   // Click unactive Classic cover -> slides into Classic detail WITHOUT changing active Borealis theme
   thHost.querySelector('[data-testid="pd-theme-card-classic"]').click();
