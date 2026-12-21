@@ -12,6 +12,7 @@ import { handleCustomCssSettingAction } from './custom-css-loader.mjs';
 import { resolveCoverAssetPayloadAsync } from './theme-asset-rpc.mjs';
 import { getPendingThemeUpdates } from './theme-auto-updater.mjs';
 import { exportConversationMarkdown } from './conversation-export.mjs';
+import { inspectWorkspacesGit, listRecentCommits } from './git-context.mjs';
 import { CHANNEL_STATIC_SPECS, MODULE_OVERHEAD_DEFINITIONS, resolveDockBaseDir, refreshLlmCacheFromLegacy, REFRESH_DOCK_AI, buildRefreshLegacyAiExpr } from './prism-dock-legacy-sync.mjs';
 export { refreshLlmCacheFromLegacy, REFRESH_DOCK_AI };
 const require = createRequire(import.meta.url);
@@ -346,6 +347,13 @@ async function dispatchPrismDockAction(act, payload, ctx, baseDir, configDir) {
         includeThinking: payload.includeThinking === true,
         title: typeof payload.title === 'string' ? payload.title : '',
       });
+    }
+    case 'git-context': {
+      const paths = Array.isArray(payload.workspacePaths) ? payload.workspacePaths : (payload.workspacePath ? [payload.workspacePath] : []);
+      return inspectWorkspacesGit(paths, { force: payload.force === true });
+    }
+    case 'git-log': {
+      return listRecentCommits(String(payload.workspacePath || '').trim(), { limit: payload.limit });
     }
     default: return { ok: false, error: 'Unknown Prism Dock action' };
   }

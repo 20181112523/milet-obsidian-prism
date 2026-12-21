@@ -157,6 +157,7 @@ const CONFIG_SCHEMA = {
   sidebarFolderDrop: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'on', coerceBoolToOnOff: true, dockOnly: true }),
   composerPasteCollapse: Object.freeze({ type: 'enum', values: Object.freeze(['off', '300', '500', '1000', '2000', '5000']), default: 'off', dockOnly: true }),
   conversationExport: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'on', coerceBoolToOnOff: true, dockOnly: true }),
+  composerGitBar: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'off', coerceBoolToOnOff: true, dockOnly: true }),
   projectPartitions: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'off', coerceBoolToOnOff: true }),
   smoothCaret: Object.freeze({ type: 'boolean', default: true, stringBoolMode: 'notOff' }),
   scrollBottomMotion: Object.freeze({ type: 'enum', values: Object.freeze(['smooth', 'instant']), default: 'smooth' }),

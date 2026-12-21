@@ -852,6 +852,7 @@ safe(() => wMod('__agPrismFontCustomizer')?.applyCustomFonts?.(cfg, D));
 safe(() => wMod('__agPrismCssMgr')?.sync?.(cfg));
 safe(() => wMod('__agPrismNativeSkin')?.sync?.(cfg));
 safe(() => wMod('__agPrismConversationExport')?.sync?.(cfg));
+safe(() => wMod('__agPrismComposerGitBar')?.sync?.(cfg));
 syncSnowEnh();
 syncAbsorbedModules(forceAbsorbed);
 tA(html, 'data-ag-prism-thought-view', tvOn, tv);

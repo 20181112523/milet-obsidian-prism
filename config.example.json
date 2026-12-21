@@ -38,6 +38,7 @@
   "sidebarFolderDrop": "on",
   "composerPasteCollapse": "off",
   "conversationExport": "on",
+  "composerGitBar": "off",
   "projectPartitions": "off",
   "smoothCaret": true,
   "scrollBottomMotion": "smooth",

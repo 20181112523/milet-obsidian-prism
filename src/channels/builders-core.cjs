@@ -469,6 +469,7 @@ ${CHANNEL_OMNI_SIDEBAR_HOST_GUARD}
     const candidates = [
       'src/runtime/host-ls-bridge.js',
       'src/runtime/annotation-basket.js',
+      'src/runtime/composer-git-bar.js',
       'vendor/inline-diff/inline-diff-i18n.js',
       'vendor/inline-diff/inline-diff-styles.js',
       'vendor/inline-diff/inline-diff-syntax.js',
@@ -511,7 +512,7 @@ ${CHANNEL_OMNI_SIDEBAR_HOST_GUARD}
 
   function shouldEnableInlineDiff(config = null) {
     const cfg = config && typeof config === 'object' ? reconcileConfigAliases(config) : readConfig();
-    return cfg?.inlineDiff !== 'off' && cfg?.inlineDiff !== false;
+    return (cfg?.inlineDiff !== 'off' && cfg?.inlineDiff !== false) || cfg?.composerGitBar === 'on' || cfg?.composerGitBar === true;
   }
 
   // 第六通道独立注入（Inline Diff 展开预览 + 样式与右键菜单）：与 Channel 1 解耦，缺文件或 inlineDiff='off' 时安全返回 ''（0 B 零注入），支持 codeHash 幂等跳过与热重载

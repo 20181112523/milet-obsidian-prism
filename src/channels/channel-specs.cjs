@@ -121,10 +121,11 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
   }),
   defineSpec({
     id: 'inlineDiff', cacheFormat: 'minCode', channelNumber: 6, order: 60, tier: 'core', topLevelPack: true,
-    label: 'Inline Diff Preview', configKeys: ['inlineDiff'],
+    label: 'Inline Diff Preview', configKeys: ['inlineDiff', 'composerGitBar'],
     files: [
       'src/runtime/host-ls-bridge.js',
       'src/runtime/annotation-basket.js',
+      'src/runtime/composer-git-bar.js',
       'vendor/inline-diff/inline-diff-i18n.js',
       'vendor/inline-diff/inline-diff-styles.js',
       'vendor/inline-diff/inline-diff-syntax.js',
@@ -133,14 +134,14 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     ],
     mountGlobal: '__agPrismInlineDiff', bindingConst: 'INLINE_DIFF_BINDING',
     probeHashKey: '', respectSkippedByLiveCfg: true, tracksSkippedNonHost: true, budgetBytes: 112 * 1024,
-    probeExpr: 'hasInlineDiff: Boolean(window.__agPrismInlineDiff && !window.__agPrismInlineDiff.getDebugState?.()?.destroyed)',
+    probeExpr: 'hasInlineDiff: Boolean(window.__agPrismInlineDiff && !window.__agPrismInlineDiff.getDebugState?.()?.destroyed && window.__agPrismComposerGitBar)',
     fieldOverrides: {
       sigField: 'lastInlineDiffHash', scriptSigField: 'lastInlineDiffScriptHash',
       skippedField: 'inlineDiffSkipped', bindingAddedField: 'inlineDiffBindingAdded',
       probeHashField: '', cdpShouldFn: 'shouldEnableInlineDiff', cdpBuildFn: 'buildInlineDiffInjectExpression', cdpRemoveConst: 'INLINE_DIFF_REMOVE_EXPRESSION',
     },
-    defaultShouldEnable: (cfg) => cfg?.inlineDiff !== 'off' && cfg?.inlineDiff !== false,
-    cfgSig: (cfg) => (cfg?.inlineDiff === 'off' || cfg?.inlineDiff === false ? 'off' : 'on'),
+    defaultShouldEnable: (c) => (c?.inlineDiff !== 'off' && c?.inlineDiff !== false) || c?.composerGitBar === 'on',
+    cfgSig: (c) => (c?.inlineDiff === 'off' || c?.inlineDiff === false) && c?.composerGitBar !== 'on' ? 'off' : (c?.composerGitBar === 'on' ? 'on:g' : 'on'),
   }),
   defineSpec({
     id: 'wallpaper', cacheFormat: 'clientAndUi', channelNumber: 7, order: 70, tier: 'studio', topLevelPack: true,
