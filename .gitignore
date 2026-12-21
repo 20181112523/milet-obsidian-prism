@@ -40,3 +40,8 @@ docs/audit/
 *.bak
 *.swp
 .idea
+.claude
+.workbuddy
+.gitnexus
+CLAUDE.md
+AGENTS.md
