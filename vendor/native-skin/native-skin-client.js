@@ -43,6 +43,14 @@
     let corner = normCorner(opts.cornerStyle);
     let dead = false;
     let styleEl = null;
+    const sbMachMod = win?.__agPrismSidebarMachineLabel || G.__agPrismSidebarMachineLabel || null;
+    const sbMachCtl = isFn(sbMachMod?.createSidebarMachineLabelController)
+      ? sbMachMod.createSidebarMachineLabelController({ win, doc, sidebarMachineLabel: opts.sidebarMachineLabel })
+      : null;
+    const sbDropMod = win?.__agPrismSidebarFolderDrop || G.__agPrismSidebarFolderDrop || null;
+    const sbDropCtl = isFn(sbDropMod?.createSidebarFolderDropController)
+      ? sbDropMod.createSidebarFolderDropController({ win, doc, sidebarFolderDrop: opts.sidebarFolderDrop })
+      : null;
 
     const getStyleId = () => opts.styleId || win?.__agPrismNativeSkinStyleId || G.__agPrismNativeSkinStyleId || DEFAULT_STYLE_ID;
     const getCss = () => opts.css || win?.__agPrismNativeSkinCss || G.__agPrismNativeSkinCss || '';
@@ -106,6 +114,8 @@
       }
       if (enabled) mountStyle();
       else unmountStyle();
+      try { sbMachCtl?.sync?.(nextCfg); } catch {}
+      try { sbDropCtl?.sync?.(nextCfg); } catch {}
     }
 
     function destroy() {
@@ -113,6 +123,8 @@
       dead = true;
       enabled = false;
       unmountStyle();
+      try { sbMachCtl?.destroy?.(); } catch {}
+      try { sbDropCtl?.destroy?.(); } catch {}
     }
 
     if (doc && enabled) mountStyle();

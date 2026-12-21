@@ -549,13 +549,18 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
   }),
   defineSpec({
     id: 'nativeSkin', channelNumber: 29, order: 290, tier: 'runtime', topLevelPack: true,
-    label: 'Native Zone Theme Skin', configKeys: ['nativeSkin', 'palette', 'themeOverride', 'lightPreset', 'accentTone', 'cornerStyle'],
-    files: ['vendor/native-skin/native-skin-styles.js', 'vendor/native-skin/native-skin-client.js'],
+    label: 'Native Zone Theme Skin', configKeys: ['nativeSkin', 'palette', 'themeOverride', 'lightPreset', 'accentTone', 'cornerStyle', 'sidebarMachineLabel', 'sidebarFolderDrop'],
+    files: ['src/runtime/sidebar-machine-label.js', 'src/runtime/sidebar-folder-drop.js', 'vendor/native-skin/native-skin-styles.js', 'vendor/native-skin/native-skin-client.js'],
     mountGlobal: '__agPrismNativeSkin', respectSkippedByLiveCfg: true, tracksSkippedNonHost: true, budgetBytes: 48 * 1024,
     probeLines: stdProbe('hasNativeSkin', 'nativeSkinCodeHash', '__agPrismNativeSkin', "!$g.getDebugState?.()?.destroyed && $g.getStatus?.()?.status !== 'destroyed'"),
     fieldOverrides: { skippedField: 'nativeSkinSkipped', cdpShouldFn: 'shouldEnableNativeSkin', cdpBuildFn: 'buildNativeSkinChannel', cdpRemoveConst: 'NATIVE_SKIN_REMOVE_EXPRESSION' },
-    defaultShouldEnable: (cfg) => cfg?.nativeSkin !== 'off' && cfg?.nativeSkin !== false,
-    cfgSig: (cfg) => (cfg?.nativeSkin === 'off' || cfg?.nativeSkin === false ? 'off' : `on:${String(cfg?.palette || 'obsidian')}:${String(cfg?.themeOverride || 'auto')}:${String(cfg?.lightPreset || 'crystal')}:${String(cfg?.accentTone || 'follow')}:${String(cfg?.cornerStyle || 'balanced')}`),
+    defaultShouldEnable: (cfg) => (cfg?.nativeSkin !== 'off' && cfg?.nativeSkin !== false) || cfg?.sidebarMachineLabel === 'icon' || cfg?.sidebarMachineLabel === 'hide' || (cfg?.sidebarFolderDrop !== 'off' && cfg?.sidebarFolderDrop !== false),
+    cfgSig: (cfg) => {
+      const sbMach = cfg?.sidebarMachineLabel === 'icon' || cfg?.sidebarMachineLabel === 'hide' ? cfg.sidebarMachineLabel : 'full';
+      const sbDrop = cfg?.sidebarFolderDrop === 'off' || cfg?.sidebarFolderDrop === false ? 'off' : 'on';
+      const nsOn = cfg?.nativeSkin !== 'off' && cfg?.nativeSkin !== false;
+      return !nsOn && sbMach === 'full' && sbDrop === 'off' ? 'off' : `${nsOn ? 'on' : 'off'}:${sbMach}:${sbDrop}:${String(cfg?.palette || 'obsidian')}:${String(cfg?.themeOverride || 'auto')}:${String(cfg?.lightPreset || 'crystal')}:${String(cfg?.accentTone || 'follow')}:${String(cfg?.cornerStyle || 'balanced')}`;
+    },
   }),
   ...THEME_PACK_SPECS,
 ]);

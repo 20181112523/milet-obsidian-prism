@@ -86,10 +86,12 @@ const CHANNEL_DEFS = Object.freeze({
     factoryKey: '__agPrismNativeSkinFactory',
     pendingKey: '__agPrismNativeSkinPending',
     files: Object.freeze([
+      'src/runtime/sidebar-machine-label.js',
+      'src/runtime/sidebar-folder-drop.js',
       'vendor/native-skin/native-skin-styles.js',
       'vendor/native-skin/native-skin-client.js',
     ]),
-    configKeys: Object.freeze(['nativeSkin', 'palette', 'themeOverride', 'lightPreset', 'accentTone', 'cornerStyle']),
+    configKeys: Object.freeze(['nativeSkin', 'palette', 'themeOverride', 'lightPreset', 'accentTone', 'cornerStyle', 'sidebarMachineLabel', 'sidebarFolderDrop']),
     cleanupSnippet: NATIVE_SKIN_CLEANUP_SNIPPET,
     pickCfg: (cfg) => ({
       nativeSkin: cfg.nativeSkin === 'off' || cfg.nativeSkin === false ? 'off' : 'on',
@@ -98,6 +100,8 @@ const CHANNEL_DEFS = Object.freeze({
       lightPreset: String(cfg.lightPreset || 'crystal'),
       accentTone: String(cfg.accentTone || 'follow'),
       cornerStyle: String(cfg.cornerStyle || 'balanced'),
+      sidebarMachineLabel: cfg.sidebarMachineLabel === 'icon' || cfg.sidebarMachineLabel === 'hide' ? cfg.sidebarMachineLabel : 'full',
+      sidebarFolderDrop: cfg.sidebarFolderDrop === 'off' || cfg.sidebarFolderDrop === false ? 'off' : 'on',
     }),
   }),
 });
@@ -106,6 +110,7 @@ const wrapCache = new Map();
 
 function shouldEnableKey(cfg, key) {
   if (!cfg || typeof cfg !== 'object') return true;
+  if (key === 'nativeSkin' && (cfg.sidebarMachineLabel === 'icon' || cfg.sidebarMachineLabel === 'hide' || (cfg.sidebarFolderDrop !== 'off' && cfg.sidebarFolderDrop !== false))) return true;
   return cfg[key] !== 'off' && cfg[key] !== false;
 }
 
@@ -115,7 +120,7 @@ function getMinifiedWrapper(def) {
   const tpl = `(() => {
   try {
 ${CHANNEL_MAIN_FRAME_HOST_GUARD}
-    const isChannelOn = (c) => !c || (c[${JSON.stringify(def.enableKey)}] !== 'off' && c[${JSON.stringify(def.enableKey)}] !== false);
+    const isChannelOn = (c) => !c || (c[${JSON.stringify(def.enableKey)}] !== 'off' && c[${JSON.stringify(def.enableKey)}] !== false) || (${JSON.stringify(def.id)} === 'nativeSkin' && (c.sidebarMachineLabel === 'icon' || c.sidebarMachineLabel === 'hide' || (c.sidebarFolderDrop !== 'off' && c.sidebarFolderDrop !== false)));
     const cleanupChannel = () => {${def.cleanupSnippet}};
     const getLiveCfg = () => {
       try {
