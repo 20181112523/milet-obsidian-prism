@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { assertNotSymlinkSync, hasSymlinkSegment, isDarwinSystemRootSymlink, writeFileAtomicSync } from './fs-atomic.mjs';
-import { createSnapshot, diffSnapshot, listSnapshots, restoreSnapshot } from './config-snapshot-service.mjs';
+import { createSnapshot, deleteSnapshot, diffSnapshot, listSnapshots, restoreSnapshot } from './config-snapshot-service.mjs';
 
 const require = createRequire(import.meta.url);
 const {
@@ -176,6 +176,15 @@ export async function handleSnapshotAndResetAction(action, payload, env, hooks =
     case 'snapshot-diff':
       if (!input.id) return { ok: false, code: 'snapshot_id_required' };
       return { ok: true, diff: diffSnapshot(baseDir, input.id, env.readConfig()) };
+    case 'snapshot-delete': {
+      if (!input.id) return { ok: false, code: 'snapshot_id_required' };
+      try {
+        const result = deleteSnapshot(baseDir, input.id);
+        return { ok: true, id: result.id };
+      } catch (err) {
+        return { ok: false, code: 'snapshot_not_found', error: err?.message || 'snapshot_delete_failed' };
+      }
+    }
     case 'snapshot-restore': {
       if (!input.id) return { ok: false, code: 'snapshot_id_required' };
       const prevCfg = env.readConfig();

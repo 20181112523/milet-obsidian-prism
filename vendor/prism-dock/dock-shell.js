@@ -144,9 +144,9 @@ function createDockShell(io={}){
   rail=el('nav',{class:'dock-rail',role:'tablist'},topG,botG,tip);rBtns.clear();
   for(const id of TABS){const b=bt('rail-btn',{role:'tab','data-tab':id,onClick:()=>{hTip();swT(id);},...tipEv(()=>b,()=>tabLbl(id))}),g=ic(id,17);g&&b.appendChild(g);rBtns.set(id,b);topG.appendChild(b);}
   addB=bt('rail-btn is-add-btn',{'data-dock-action':'add-modules',onClick:()=>{hTip();swT('system','modules');},...tipEv(()=>addB,()=>t('railAddTooltip'))});{const g=ic('plus',16);g&&addB.appendChild(g);}botG.appendChild(addB);
-  dock=el('aside',{class:`prism-dock ${CL}`,'data-active-tab':S[AT],role:'complementary'},hd,main,rail);ht.bindResize?.(dock);
   modL=el('div',{class:'dock-modal-layer',hidden:!0});tstL=el('div',{class:'dock-toast-layer','aria-live':'polite'});
-  for(const n of[scrim,dock,modL,tstL])sr.appendChild(n);mCtl=ok(()=>gf('__agPrismDockSpecimen',W)?.bindDockMotion?.({dock,main,rail,win:W,doc:D,getMotion:effM}))||0;mnt=1;chr();
+  dock=el('aside',{class:`prism-dock ${CL}`,'data-active-tab':S[AT],role:'complementary'},hd,main,rail,modL);ht.bindResize?.(dock);
+  for(const n of[scrim,dock,tstL])sr.appendChild(n);mCtl=ok(()=>gf('__agPrismDockSpecimen',W)?.bindDockMotion?.({dock,main,rail,win:W,doc:D,getMotion:effM}))||0;mnt=1;chr();
  };
  const onKey=(e)=>{
   if(dead||!e||e.isComposing||e.keyCode===229)return;

@@ -288,3 +288,15 @@ export function restoreSnapshot(baseDir, id) {
     path: cfgPath,
   };
 }
+
+/** 安全删除指定配置快照文件。 */
+export function deleteSnapshot(baseDir, id) {
+  const root = resolveBaseDir(baseDir);
+  const filePath = resolveSnapshotFilePath(root, id);
+  const st = assertNotSymlinkSync(filePath, 'snapshot file');
+  if (!st || !st.isFile()) {
+    throw new Error(`Snapshot not found: ${id}`);
+  }
+  fs.unlinkSync(filePath);
+  return { ok: true, id };
+}
