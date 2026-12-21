@@ -51,6 +51,10 @@
     const sbDropCtl = isFn(sbDropMod?.createSidebarFolderDropController)
       ? sbDropMod.createSidebarFolderDropController({ win, doc, sidebarFolderDrop: opts.sidebarFolderDrop })
       : null;
+    const pasteColMod = win?.__agPrismComposerPasteCollapse || G.__agPrismComposerPasteCollapse || null;
+    const pasteColCtl = isFn(pasteColMod?.createComposerPasteCollapseController)
+      ? pasteColMod.createComposerPasteCollapseController({ win, doc, composerPasteCollapse: opts.composerPasteCollapse })
+      : null;
 
     const getStyleId = () => opts.styleId || win?.__agPrismNativeSkinStyleId || G.__agPrismNativeSkinStyleId || DEFAULT_STYLE_ID;
     const getCss = () => opts.css || win?.__agPrismNativeSkinCss || G.__agPrismNativeSkinCss || '';
@@ -116,6 +120,7 @@
       else unmountStyle();
       try { sbMachCtl?.sync?.(nextCfg); } catch {}
       try { sbDropCtl?.sync?.(nextCfg); } catch {}
+      try { pasteColCtl?.sync?.(nextCfg); } catch {}
     }
 
     function destroy() {
@@ -125,6 +130,7 @@
       unmountStyle();
       try { sbMachCtl?.destroy?.(); } catch {}
       try { sbDropCtl?.destroy?.(); } catch {}
+      try { pasteColCtl?.destroy?.(); } catch {}
     }
 
     if (doc && enabled) mountStyle();

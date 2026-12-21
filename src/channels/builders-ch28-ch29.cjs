@@ -88,10 +88,11 @@ const CHANNEL_DEFS = Object.freeze({
     files: Object.freeze([
       'src/runtime/sidebar-machine-label.js',
       'src/runtime/sidebar-folder-drop.js',
+      'src/runtime/composer-paste-collapse.js',
       'vendor/native-skin/native-skin-styles.js',
       'vendor/native-skin/native-skin-client.js',
     ]),
-    configKeys: Object.freeze(['nativeSkin', 'palette', 'themeOverride', 'lightPreset', 'accentTone', 'cornerStyle', 'sidebarMachineLabel', 'sidebarFolderDrop']),
+    configKeys: Object.freeze(['nativeSkin', 'palette', 'themeOverride', 'lightPreset', 'accentTone', 'cornerStyle', 'sidebarMachineLabel', 'sidebarFolderDrop', 'composerPasteCollapse']),
     cleanupSnippet: NATIVE_SKIN_CLEANUP_SNIPPET,
     pickCfg: (cfg) => ({
       nativeSkin: cfg.nativeSkin === 'off' || cfg.nativeSkin === false ? 'off' : 'on',
@@ -102,6 +103,7 @@ const CHANNEL_DEFS = Object.freeze({
       cornerStyle: String(cfg.cornerStyle || 'balanced'),
       sidebarMachineLabel: cfg.sidebarMachineLabel === 'icon' || cfg.sidebarMachineLabel === 'hide' ? cfg.sidebarMachineLabel : 'full',
       sidebarFolderDrop: cfg.sidebarFolderDrop === 'off' || cfg.sidebarFolderDrop === false ? 'off' : 'on',
+      composerPasteCollapse: /^(300|500|1000|2000|5000)$/.test(cfg.composerPasteCollapse) ? cfg.composerPasteCollapse : 'off',
     }),
   }),
 });
@@ -110,7 +112,7 @@ const wrapCache = new Map();
 
 function shouldEnableKey(cfg, key) {
   if (!cfg || typeof cfg !== 'object') return true;
-  if (key === 'nativeSkin' && (cfg.sidebarMachineLabel === 'icon' || cfg.sidebarMachineLabel === 'hide' || (cfg.sidebarFolderDrop !== 'off' && cfg.sidebarFolderDrop !== false))) return true;
+  if (key === 'nativeSkin' && (cfg.sidebarMachineLabel === 'icon' || cfg.sidebarMachineLabel === 'hide' || (cfg.sidebarFolderDrop !== 'off' && cfg.sidebarFolderDrop !== false) || /^(300|500|1000|2000|5000)$/.test(cfg.composerPasteCollapse))) return true;
   return cfg[key] !== 'off' && cfg[key] !== false;
 }
 
@@ -120,7 +122,7 @@ function getMinifiedWrapper(def) {
   const tpl = `(() => {
   try {
 ${CHANNEL_MAIN_FRAME_HOST_GUARD}
-    const isChannelOn = (c) => !c || (c[${JSON.stringify(def.enableKey)}] !== 'off' && c[${JSON.stringify(def.enableKey)}] !== false) || (${JSON.stringify(def.id)} === 'nativeSkin' && (c.sidebarMachineLabel === 'icon' || c.sidebarMachineLabel === 'hide' || (c.sidebarFolderDrop !== 'off' && c.sidebarFolderDrop !== false)));
+    const isChannelOn = (c) => !c || (c[${JSON.stringify(def.enableKey)}] !== 'off' && c[${JSON.stringify(def.enableKey)}] !== false) || (${JSON.stringify(def.id)} === 'nativeSkin' && (c.sidebarMachineLabel === 'icon' || c.sidebarMachineLabel === 'hide' || (c.sidebarFolderDrop !== 'off' && c.sidebarFolderDrop !== false) || /^(300|500|1000|2000|5000)$/.test(c.composerPasteCollapse)));
     const cleanupChannel = () => {${def.cleanupSnippet}};
     const getLiveCfg = () => {
       try {

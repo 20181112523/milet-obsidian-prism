@@ -36,6 +36,8 @@
   "sidebarNavFold": "off",
   "sidebarMachineLabel": "full",
   "sidebarFolderDrop": "on",
+  "composerPasteCollapse": "off",
+  "conversationExport": "on",
   "projectPartitions": "off",
   "smoothCaret": true,
   "scrollBottomMotion": "smooth",

@@ -19,8 +19,8 @@ const { THEME_PACK_SPECS } = require('./channel-specs-theme-pack.cjs');
 const CHANNEL_STATIC_SPECS = Object.freeze([
   defineSpec({
     id: 'omni', cacheFormat: 'minCode', channelNumber: 2, order: 20, tier: 'core', topLevelPack: true,
-    label: 'Omni File Viewer', configKeys: ['omniModule', 'linkTarget'],
-    files: ['vendor/omni-viewer/omni-url-path.js', 'vendor/omni-viewer/omni-aux-overlay.js', 'vendor/omni-viewer/omni-artifact-polish.js', 'vendor/omni-viewer/omni-client.js'], mountGlobal: '__agPrismOmni', bindingConst: 'OMNI_BINDING',
+    label: 'Omni File Viewer', configKeys: ['omniModule', 'linkTarget', 'conversationExport'],
+    files: ['vendor/omni-viewer/omni-url-path.js', 'vendor/omni-viewer/omni-aux-overlay.js', 'vendor/omni-viewer/omni-artifact-polish.js', 'src/runtime/conversation-export.js', 'vendor/omni-viewer/omni-client.js'], mountGlobal: '__agPrismOmni', bindingConst: 'OMNI_BINDING',
     probeHashKey: '', probeExtraKeys: ['hasOmniBridge', 'hasOmniServerMeta'], hashMode: 'none', budgetBytes: 120 * 1024,
     probeLines: [
       "hasOmniBridge: Boolean(window.__agPrismOmniBridge && typeof window.__agPrismOmniBridge.call === 'function')",
@@ -534,8 +534,8 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
       cdpBuildFn: 'buildCodexFlowChannel',
       cdpRemoveConst: 'CODEX_FLOW_REMOVE_EXPRESSION',
     },
-    defaultShouldEnable: (cfg) => cfg?.codexFlow !== 'off' && cfg?.codexFlow !== false,
-    cfgSig: (cfg) => (cfg?.codexFlow === 'off' || cfg?.codexFlow === false ? 'off' : `on:${resolveChannelLocaleSig(cfg)}:${String(cfg?.motionLevel || 'ultra')}:${String(cfg?.performanceMode || 'balanced')}`),
+    defaultShouldEnable: (c) => c?.codexFlow !== 'off' && c?.codexFlow !== false,
+    cfgSig: (c) => (c?.codexFlow === 'off' || c?.codexFlow === false ? 'off' : `on:${resolveChannelLocaleSig(c)}:${c?.motionLevel || 'ultra'}:${c?.performanceMode || 'balanced'}`),
   }),
   defineSpec({
     id: 'sideStage', channelNumber: 28, order: 280, tier: 'runtime', topLevelPack: true,
@@ -544,35 +544,29 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     mountGlobal: '__agPrismSideStage', bindingConst: 'VISUAL_CAPTURE_BINDING', respectSkippedByLiveCfg: true, tracksSkippedNonHost: true, budgetBytes: 80 * 1024,
     probeLines: stdProbe('hasSideStage', 'sideStageCodeHash', '__agPrismSideStage', "!$g.getDebugState?.()?.destroyed && $g.getStatus?.()?.status !== 'destroyed'"),
     fieldOverrides: { skippedField: 'sideStageSkipped', bindingAddedField: 'sideStageBindingAdded', cdpShouldFn: 'shouldEnableSideStage', cdpBuildFn: 'buildSideStageChannel', cdpRemoveConst: 'SIDE_STAGE_REMOVE_EXPRESSION' },
-    defaultShouldEnable: (cfg) => cfg?.sideStage !== 'off' && cfg?.sideStage !== false,
-    cfgSig: (cfg) => (cfg?.sideStage === 'off' || cfg?.sideStage === false ? 'off' : `on:${cfg?.sideStageMiniPod === 'on' || cfg?.sideStageMiniPod === true ? 1 : 0}:${resolveChannelLocaleSig(cfg)}:${String(cfg?.motionLevel || 'ultra')}`),
+    defaultShouldEnable: (c) => c?.sideStage !== 'off' && c?.sideStage !== false,
+    cfgSig: (c) => (c?.sideStage === 'off' || c?.sideStage === false ? 'off' : `on:${c?.sideStageMiniPod === 'on' || c?.sideStageMiniPod === true ? 1 : 0}:${resolveChannelLocaleSig(c)}:${c?.motionLevel || 'ultra'}`),
   }),
   defineSpec({
     id: 'nativeSkin', channelNumber: 29, order: 290, tier: 'runtime', topLevelPack: true,
-    label: 'Native Zone Theme Skin', configKeys: ['nativeSkin', 'palette', 'themeOverride', 'lightPreset', 'accentTone', 'cornerStyle', 'sidebarMachineLabel', 'sidebarFolderDrop'],
-    files: ['src/runtime/sidebar-machine-label.js', 'src/runtime/sidebar-folder-drop.js', 'vendor/native-skin/native-skin-styles.js', 'vendor/native-skin/native-skin-client.js'],
+    label: 'Native Zone Theme Skin', configKeys: ['nativeSkin', 'palette', 'themeOverride', 'lightPreset', 'accentTone', 'cornerStyle', 'sidebarMachineLabel', 'sidebarFolderDrop', 'composerPasteCollapse'],
+    files: ['src/runtime/sidebar-machine-label.js', 'src/runtime/sidebar-folder-drop.js', 'src/runtime/composer-paste-collapse.js', 'vendor/native-skin/native-skin-styles.js', 'vendor/native-skin/native-skin-client.js'],
     mountGlobal: '__agPrismNativeSkin', respectSkippedByLiveCfg: true, tracksSkippedNonHost: true, budgetBytes: 48 * 1024,
     probeLines: stdProbe('hasNativeSkin', 'nativeSkinCodeHash', '__agPrismNativeSkin', "!$g.getDebugState?.()?.destroyed && $g.getStatus?.()?.status !== 'destroyed'"),
     fieldOverrides: { skippedField: 'nativeSkinSkipped', cdpShouldFn: 'shouldEnableNativeSkin', cdpBuildFn: 'buildNativeSkinChannel', cdpRemoveConst: 'NATIVE_SKIN_REMOVE_EXPRESSION' },
-    defaultShouldEnable: (cfg) => (cfg?.nativeSkin !== 'off' && cfg?.nativeSkin !== false) || cfg?.sidebarMachineLabel === 'icon' || cfg?.sidebarMachineLabel === 'hide' || (cfg?.sidebarFolderDrop !== 'off' && cfg?.sidebarFolderDrop !== false),
-    cfgSig: (cfg) => {
-      const sbMach = cfg?.sidebarMachineLabel === 'icon' || cfg?.sidebarMachineLabel === 'hide' ? cfg.sidebarMachineLabel : 'full';
-      const sbDrop = cfg?.sidebarFolderDrop === 'off' || cfg?.sidebarFolderDrop === false ? 'off' : 'on';
-      const nsOn = cfg?.nativeSkin !== 'off' && cfg?.nativeSkin !== false;
-      return !nsOn && sbMach === 'full' && sbDrop === 'off' ? 'off' : `${nsOn ? 'on' : 'off'}:${sbMach}:${sbDrop}:${String(cfg?.palette || 'obsidian')}:${String(cfg?.themeOverride || 'auto')}:${String(cfg?.lightPreset || 'crystal')}:${String(cfg?.accentTone || 'follow')}:${String(cfg?.cornerStyle || 'balanced')}`;
+    defaultShouldEnable: (c) => (c?.nativeSkin !== 'off' && c?.nativeSkin !== false) || /^(icon|hide)$/.test(c?.sidebarMachineLabel) || (c?.sidebarFolderDrop !== 'off' && c?.sidebarFolderDrop !== false) || /^(300|500|1000|2000|5000)$/.test(c?.composerPasteCollapse),
+    cfgSig: (c) => {
+      const m = /^(icon|hide)$/.test(c?.sidebarMachineLabel) ? c.sidebarMachineLabel : 'full', d = c?.sidebarFolderDrop === 'off' || c?.sidebarFolderDrop === false ? 'off' : 'on', p = /^(300|500|1000|2000|5000)$/.test(c?.composerPasteCollapse) ? c.composerPasteCollapse : 'off', n = c?.nativeSkin !== 'off' && c?.nativeSkin !== false;
+      return !n && m === 'full' && d === 'off' && p === 'off' ? 'off' : `${n ? 'on' : 'off'}:${m}:${d}:${p}:${c?.palette || 'obsidian'}:${c?.themeOverride || 'auto'}:${c?.lightPreset || 'crystal'}:${c?.accentTone || 'follow'}:${c?.cornerStyle || 'balanced'}`;
     },
   }),
   ...THEME_PACK_SPECS,
 ]);
 
-// 从唯一真相源自动派生：磁盘缓存键清单、缓存格式映射、Runtime 下沉通道 ID 清单
+// 派生：磁盘缓存键、缓存格式、Runtime 通道清单
 const CHANNEL_CACHE_NAMES = Object.freeze(CHANNEL_STATIC_SPECS.map((s) => s.cacheKey));
-const CHANNEL_CACHE_FORMAT_MAP = Object.freeze(
-  Object.fromEntries(CHANNEL_STATIC_SPECS.map((s) => [s.cacheKey, s.cacheFormat]))
-);
-const RUNTIME_TIER_CHANNEL_IDS = Object.freeze(
-  CHANNEL_STATIC_SPECS.filter((s) => s.tier === 'runtime').map((s) => s.id)
-);
+const CHANNEL_CACHE_FORMAT_MAP = Object.freeze(Object.fromEntries(CHANNEL_STATIC_SPECS.map((s) => [s.cacheKey, s.cacheFormat])));
+const RUNTIME_TIER_CHANNEL_IDS = Object.freeze(CHANNEL_STATIC_SPECS.filter((s) => s.tier === 'runtime').map((s) => s.id));
 
 module.exports = {
   WALLPAPER_L0_CANDIDATE_FILES,

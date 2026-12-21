@@ -11,6 +11,7 @@ import { annotateDlcState, handleDockActions, withDockHumanError } from './prism
 import { handleCustomCssSettingAction } from './custom-css-loader.mjs';
 import { resolveCoverAssetPayloadAsync } from './theme-asset-rpc.mjs';
 import { getPendingThemeUpdates } from './theme-auto-updater.mjs';
+import { exportConversationMarkdown } from './conversation-export.mjs';
 import { CHANNEL_STATIC_SPECS, MODULE_OVERHEAD_DEFINITIONS, resolveDockBaseDir, refreshLlmCacheFromLegacy, REFRESH_DOCK_AI, buildRefreshLegacyAiExpr } from './prism-dock-legacy-sync.mjs';
 export { refreshLlmCacheFromLegacy, REFRESH_DOCK_AI };
 const require = createRequire(import.meta.url);
@@ -338,6 +339,13 @@ async function dispatchPrismDockAction(act, payload, ctx, baseDir, configDir) {
     case 'dock-i18n-pack': {
       const dictRoot = fs.existsSync(path.join(baseDir, 'vendor', 'prism-dock', 'dock-i18n-cjk.js')) ? baseDir : REPO_ROOT_DIR;
       return extractDockI18nDict(dictRoot, payload.lang ?? payload.locale ?? '');
+    }
+    case 'export-markdown': {
+      return exportConversationMarkdown(String(payload.conversationId || '').trim(), {
+        includeTools: payload.includeTools === true,
+        includeThinking: payload.includeThinking === true,
+        title: typeof payload.title === 'string' ? payload.title : '',
+      });
     }
     default: return { ok: false, error: 'Unknown Prism Dock action' };
   }

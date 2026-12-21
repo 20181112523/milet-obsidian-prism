@@ -58,6 +58,7 @@ function createCoreChannelBuilders({ rootDir, pluginVersion, readConfig, bundleC
     const urlPathPath = path.join(rootDir, 'vendor', 'omni-viewer', 'omni-url-path.js');
     const auxOverlayPath = path.join(rootDir, 'vendor', 'omni-viewer', 'omni-aux-overlay.js');
     const polishPath = path.join(rootDir, 'vendor', 'omni-viewer', 'omni-artifact-polish.js');
+    const convExpPath = path.join(rootDir, 'src', 'runtime', 'conversation-export.js');
     const omniPath = path.join(rootDir, 'vendor', 'omni-viewer', 'omni-client.js');
     if (!fs.existsSync(omniPath)) {
       return { minCode: '', codeHash: '' };
@@ -66,6 +67,7 @@ function createCoreChannelBuilders({ rootDir, pluginVersion, readConfig, bundleC
       ...(fs.existsSync(urlPathPath) ? [{ rel: 'vendor/omni-viewer/omni-url-path.js', fullPath: urlPathPath }] : []),
       ...(fs.existsSync(auxOverlayPath) ? [{ rel: 'vendor/omni-viewer/omni-aux-overlay.js', fullPath: auxOverlayPath }] : []),
       ...(fs.existsSync(polishPath) ? [{ rel: 'vendor/omni-viewer/omni-artifact-polish.js', fullPath: polishPath }] : []),
+      ...(fs.existsSync(convExpPath) ? [{ rel: 'src/runtime/conversation-export.js', fullPath: convExpPath }] : []),
       { rel: 'vendor/omni-viewer/omni-client.js', fullPath: omniPath },
     ];
     const sig = fileEntries.map((f) => `${f.rel}:${getFileSig(f.fullPath)}`).join('|');
