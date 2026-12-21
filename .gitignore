@@ -39,3 +39,4 @@ tools/wgc-scene-bridge/obj/
 docs/audit/
 *.bak
 *.swp
+.idea
