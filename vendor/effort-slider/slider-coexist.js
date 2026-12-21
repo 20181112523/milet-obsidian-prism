@@ -159,7 +159,10 @@
     if (typeof BaseMO !== 'function') return null;
     return function TMO(cb) {
       const subId = 'effort-slider-' + ++tmoSeq;
-      let tm = null, closeTm = null, lastAt = 0, q = [], disc = false, wasOpen = false, unBus = null;
+      let tm = null, closeTm = null, postTm = null, rafId = 0, lastAt = 0, q = [], disc = false, wasOpen = false, unBus = null;
+      const winRef = doc?.defaultView;
+      const reqRaf = typeof winRef?.requestAnimationFrame === 'function' ? winRef.requestAnimationFrame.bind(winRef) : null;
+      const canRaf = typeof winRef?.cancelAnimationFrame === 'function' ? winRef.cancelAnimationFrame.bind(winRef) : null;
       const obsTrigs = new Set();
       const syncTrig = () => {
         if (disc) return;
@@ -172,6 +175,7 @@
       };
       const flush = (fSync) => {
         tm = null;
+        if (rafId && canRaf) { try { canRaf(rafId); } catch {} rafId = 0; }
         if (disc) return;
         const batch = q;
         q = [];
@@ -186,8 +190,15 @@
         stats.executedScans += 1;
         syncBilingualDom(doc);
         cb(batch, wrap);
-        markOwnedNoTr(doc);
-        syncTrig();
+        if (postTm === null) {
+          postTm = setTimeout(() => {
+            postTm = null;
+            if (disc) return;
+            markOwnedNoTr(doc);
+            syncTrig();
+          }, 0);
+          postTm?.unref?.();
+        }
         if (closed) {
           if (closeTm !== null) clearTimeout(closeTm);
           closeTm = setTimeout(() => { closeTm = null; if (!disc) flush(true); }, 48);
@@ -216,8 +227,12 @@
         }
         if (closed || subAdded || (open && !wasOpen) || (el >= wMs && tm === null)) {
           if (tm !== null) { clearTimeout(tm); tm = null; }
-          flush(true);
-        } else if (tm === null) {
+          if (open && reqRaf) {
+            if (!rafId) rafId = reqRaf(() => { rafId = 0; flush(true); });
+          } else {
+            flush(true);
+          }
+        } else if (tm === null && !rafId) {
           tm = setTimeout(() => flush(true), Math.max(16, wMs - el));
           tm?.unref?.();
         }
@@ -255,6 +270,8 @@
           disc = true;
           if (tm !== null) { clearTimeout(tm); tm = null; }
           if (closeTm !== null) { clearTimeout(closeTm); closeTm = null; }
+          if (postTm !== null) { clearTimeout(postTm); postTm = null; }
+          if (rafId && canRaf) { try { canRaf(rafId); } catch {} rafId = 0; }
           if (unBus) { try { unBus(); } catch {} unBus = null; }
           obsTrigs.clear();
           q = [];
