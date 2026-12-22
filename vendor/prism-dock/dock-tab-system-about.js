@@ -34,13 +34,21 @@ function renderAbout(ct,ctx,H0){
     const bodyEl=mk(d,'div','dock-modal-stack','',0,[mk(d,'p','',t(ctx,'dock.sys.uninstallWarn')),mk(d,'label','dock-check-row','',0,[purgeCb,mk(d,'span','',t(ctx,'sysUninstPurge'))])]);
     ctx?.openModal?ctx.openModal({title:t(ctx,'dock.sys.uninstallPlugin'),body:t(ctx,'dock.sys.uninstallWarn'),content:bodyEl,confirmText:t(ctx,'dock.sys.uninstallConfirm'),cancelText:t(ctx,'dock.common.cancel'),danger:true,onConfirm:go}):void go();
   });
-  ct.appendChild(mk(d,'section','dock-card','',{'data-dock-section':'about-version','data-field-id':'about-version'},[
-    mk(d,'div','dock-row','',0,[mk(d,'h3','dock-card-title',t(ctx,'dock.sys.aboutTitle')),mk(d,'span','dock-badge','v'+String(ver).replace(/^v/i,''))]),
-    mk(d,'div','dock-row','',{'data-ag-prism-managed-hide':'update'},[uS,mk(d,'div','dock-btn-row','',0,[ck,ap])]),
-    mk(d,'div','dock-row','',{'data-field-id':'host-bridge-open-settings'},[mk(d,'span','dock-row-label',t(ctx,'dock.sys.hostSettings')),nb]),
-    mk(d,'div','dock-ack-box','',{'data-dock-section':'acknowledgements','data-field-id':'acknowledgements'},[mk(d,'div','dock-section-sub',t(ctx,'dock.sys.ackTitle')),mk(d,'p','dock-muted','Obsidian Prism (GPL-3.0-only) · RMvdesi/prism-periodic-console (GPL-3.0)')]),
-    mk(d,'div','dock-footer-quiet','',{'data-ag-prism-managed-hide':'uninstall'},[ub]),
-  ]));
+  const folds=(st&&(st.sysFolds||(st.sysFolds={})))||{},hl=String(st?.highlightSection||'').trim(),io=Boolean(folds.about||/^(?:about-version|acknowledgements|host-bridge-open-settings)$/.test(hl));
+  const dt=mk(d,'details','prism-fold swiss-drawer dock-sys-drawer','',{'data-dock-section':'about-version','data-field-id':'about-version','data-dock-fold':'sys-about','data-testid':'prism-sys-fold-about',...(io?{open:''}:null)},[
+    mk(d,'summary','prism-fold-summary','',0,[
+      mk(d,'span','swiss-drawer-title','',0,[mk(d,'span','swiss-idx-num','05'),mk(d,'span','','/ '+t(ctx,'dock.sys.aboutTitle'))]),
+      mk(d,'span','swiss-drawer-right','',0,[mk(d,'span','dock-badge','v'+String(ver).replace(/^v/i,'')),mk(d,'span','prism-fold-chevron','\u25be',{'aria-hidden':'true'})]),
+    ]),
+    mk(d,'div','prism-fold-body','',0,[
+      mk(d,'div','dock-row','',{'data-ag-prism-managed-hide':'update'},[uS,mk(d,'div','dock-btn-row','',0,[ck,ap])]),
+      mk(d,'div','dock-row','',{'data-field-id':'host-bridge-open-settings'},[mk(d,'span','dock-row-label',t(ctx,'dock.sys.hostSettings')),nb]),
+      mk(d,'div','dock-ack-box','',{'data-dock-section':'acknowledgements','data-field-id':'acknowledgements'},[mk(d,'div','dock-section-sub',t(ctx,'dock.sys.ackTitle')),mk(d,'p','dock-muted','Obsidian Prism (GPL-3.0-only) · RMvdesi/prism-periodic-console (GPL-3.0)')]),
+      mk(d,'div','dock-footer-quiet','',{'data-ag-prism-managed-hide':'uninstall'},[ub]),
+    ]),
+  ]);
+  dt.open=io;dt.addEventListener?.('toggle',()=>{folds.about=Boolean(dt.open);});
+  ct.appendChild(dt);
   void cr(ctx,'update-status',{version:ver,channel:st?.config?.updateChannel==='beta'?'beta':'stable'}).then((r)=>{if(ct.__agAboutSeq!==reqSeq||!r||r.ok===false)return;const hasU=Boolean(r.hasUpdate||r.hasUpdates||r.updateAvailable);ap.disabled=!hasU;if(hasU){ap.removeAttribute?.('disabled');uS.textContent=t(ctx,'dock.sys.updateAvailable')+(r.latestVersion?`: v${r.latestVersion}`:'');}else ap.setAttribute?.('disabled','');}).catch(()=>{});
 }
 const ASRCH='sys-about|about-version|about-version|aboutTitle|version credits gpl|;sys-check-update|about-version|about-version|checkUpdate|update upgrade|update;sys-host-settings|about-version|host-bridge-open-settings|hostSettings|host settings native|;sys-acknowledgements|acknowledgements|acknowledgements|ackTitle|credits license gpl acknowledgements|;sys-uninstall|about-version|about-version|uninstallPlugin|uninstall remove|uninstall'.split(';');

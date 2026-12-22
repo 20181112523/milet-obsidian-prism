@@ -35,12 +35,22 @@ function renderGen(ph,d,ctx,st,stale){
   lS.value=curL;
 
   const fl=s('proxyFollowSystem'),dl=s('proxyDirect'),pb=sp('dock-badge',fl),pM=(x)=>x==='direct'||x==='custom'?x:'auto',setPb=(m,u)=>{pb.textContent=m==='custom'&&u?u:m==='direct'?dl:fl;};
-  let pDrt=0,pSv=0;
+  const gc=st._sysGenCache||(st._sysGenCache={}),folds=st.sysFolds||(st.sysFolds={}),hl=String(st.highlightSection||'').trim();
+  const mkFold=(fk,num,tit,rC,body,ex,hlRe)=>{
+    const io=Boolean(folds[fk]||(hlRe&&hlRe.test(hl)));
+    const dt=E('details',{class:'prism-fold swiss-drawer dock-sys-drawer',...ex,'data-dock-fold':'sys-'+fk,'data-testid':'prism-sys-fold-'+fk,...(io?{open:''}:null)},[
+      E('summary','prism-fold-summary',[E('span','swiss-drawer-title',[E('span','swiss-idx-num',num),sp('','/ '+tit)]),E('span','swiss-drawer-right',[rC||0,E('span',{class:'prism-fold-chevron','aria-hidden':'true',text:'\u25be'})])]),
+      dv('prism-fold-body',body),
+    ]);
+    dt.open=io;dt.addEventListener?.('toggle',()=>{folds[fk]=Boolean(dt.open);});return dt;
+  };
+  let pDrt=0,pSv=0,stDrawer=null;
   const pm=E('select',{class:'prism-select dock-input','data-dock-field':'proxyMode',on:{change:()=>{pDrt=1;}}},opt([['auto',fl],['direct',dl],['custom',s('proxyCustom')]]));
   const pu=E('input',{class:'dock-input',type:'text','data-dock-field':'proxyUrl',placeholder:'http://127.0.0.1:7890',on:{input:()=>{pDrt=1;},change:()=>{pDrt=1;}}});
-  const ps=bt(cm('save'),'proxy-save',()=>{const m=pm.value||'auto',u=String(pu.value||'').trim();pDrt=1;pSv=1;ps.disabled=!0;void dk('proxy-save',{proxyMode:m,customProxyUrl:u}).then((r)=>{pSv=0;ps.disabled=!1;if(r&&r.ok!==!1){const nm=pM(r.proxyMode||m),nu=r.customProxyUrl!==void 0?String(r.customProxyUrl||'').trim():u;pm.value=nm;pu.value=nu;setPb(nm,nu);say(s('proxySaved'),'ok');}else shE(r||{code:BO});},(e)=>{pSv=0;ps.disabled=!1;shE(e||{code:BO});});});
+  if(gc.proxy){pm.value=gc.proxy.m;pu.value=gc.proxy.u;setPb(gc.proxy.m,gc.proxy.u);}
+  const ps=bt(cm('save'),'proxy-save',()=>{const m=pm.value||'auto',u=String(pu.value||'').trim();pDrt=1;pSv=1;ps.disabled=!0;void dk('proxy-save',{proxyMode:m,customProxyUrl:u}).then((r)=>{pSv=0;ps.disabled=!1;if(r&&r.ok!==!1){const nm=pM(r.proxyMode||m),nu=r.customProxyUrl!==void 0?String(r.customProxyUrl||'').trim():u;gc.proxy={m:nm,u:nu};pm.value=nm;pu.value=nu;setPb(nm,nu);say(s('proxySaved'),'ok');}else shE(r||{code:BO});},(e)=>{pSv=0;ps.disabled=!1;shE(e||{code:BO});});});
   const onG=()=>!stale()&&st.activeSubtab==='general';
-  void dk('proxy-get',{}).then((r)=>{const ae=ctx?.shadow?.activeElement||d.activeElement;if(!onG()||pDrt||pSv||ae===pu||ae===pm||!r||r.ok===!1)return;const tc=r.config||r,m=pM(tc.proxyMode),u=String(tc.customProxyUrl||'').trim();pm.value=m;pu.value=u;setPb(m,u);}).catch(()=>{});
+  void dk('proxy-get',{}).then((r)=>{const ae=ctx?.shadow?.activeElement||d.activeElement;if(!onG()||pDrt||pSv||ae===pu||ae===pm||!r||r.ok===!1)return;const tc=r.config||r,m=pM(tc.proxyMode),u=String(tc.customProxyUrl||'').trim();gc.proxy={m,u};pm.value=m;pu.value=u;setPb(m,u);}).catch(()=>{});
 
   const rstSw=(r,on)=>{const w=r?.querySelector?.('[role="switch"]');if(w){w.setAttribute('aria-checked',on?'true':'false');w.classList?.toggle?.('is-on',!!on);}};
   const setArc=(nx)=>ctx?.patchConfig||/* CH20_ELIDE_START */ctx?.setSetting/* CH20_ELIDE_END */?void setC('autoArchiveOnExit',nx):void rp('storage-auto-exit',{autoArchiveOnExit:nx});
@@ -54,7 +64,7 @@ function renderGen(ph,d,ctx,st,stale){
       if(!r._e&&r?.ok&&!r.watcherRequired&&r.scheduled!==false){say(T('sysArchiveStarted'),'ok');return true;}
       let out=r._e?(r._e?.humanError||r._e?.code?r._e:{code:BO}):(r&&typeof r==='object'?r:{code:UE});
       if(!r._e&&!out.humanError?.what){const rc=(out.reason||'')+'|'+(out.code||''),isW=out.watcherRequired||/watcher_required_win32_sidecar/i.test(rc),isU=/watcher_handoff_unclaimed/i.test(rc),isB=/host_busy/i.test(rc),msg=String(out.error||out.message||'').trim();if(isW||isU||isB||(msg&&!out.offline&&out.code!==BO))out={...out,humanError:{code:isW?'watcher_required_win32_sidecar':isU?'watcher_handoff_unclaimed':isB?'host_busy':(out.code||UE),what:T('er.gen.w'),why:msg||(isW?'Watcher required':isU?'Watcher unclaimed':'Host busy'),action:T('er.gen.a')}};}
-      if(/host_busy|watcher_required_win32_sidecar|watcher_handoff_unclaimed|archive_spawn_failed|spawn_failed/i.test(String(out.humanError?.code||out.code||''))){if(!stFold.open){stFold.open=!0;stFold.setAttribute?.('open','');!detLoaded&&loadDet();}}
+      if(/host_busy|watcher_required_win32_sidecar|watcher_handoff_unclaimed|archive_spawn_failed|spawn_failed/i.test(String(out.humanError?.code||out.code||''))){if(stDrawer&&!stDrawer.open){stDrawer.open=!0;stDrawer.setAttribute?.('open','');folds.storage=!0;}if(!stFold.open){stFold.open=!0;stFold.setAttribute?.('open','');!detLoaded&&loadDet();}}
       cls?.(true);shE(out);return true;
     }});
   },'',{'data-testid':'prism-sys-archive-now','data-field-id':AR});
@@ -62,13 +72,16 @@ function renderGen(ph,d,ctx,st,stale){
 
   // Language Server & Storage Health + GOMEMLIMIT + Restore Archive + Storage Detail Workbench
   const fmtMb=(v)=>{const n=Number(v)||0;return n>=1024?`${(n/1024).toFixed(2)} GB`:`${Math.round(n)} MB`;};
+  const stSum=sp('',T('sysHealthProbe'));
   const hBadge=sp('dock-badge',T('sysHealthProbe'));hBadge.setAttribute?.('data-testid','prism-sys-storage-health-badge');
   const lastArcTag=sp('micro-badge is-warn',T('sysLastArchiveFail')),lastArcTs=sp('dock-muted dock-mono',''),lastArcMsg=mu(''),lastArcBlk=E('p','dock-muted dock-mono','');
   const lastArcEl=dv('dock-notice-soft',[dv('dock-row-info',[dv('dock-row',[lastArcTag,lastArcTs]),lastArcMsg,lastArcBlk])],{'data-testid':'prism-sys-last-archive-error',role:'status',hidden:true});
   const applyHealth=(r)=>{
     if(!r||r.ok===false||r.offline)return;
-    const sum=T('sysHealthSum',{total:fmtMb(r.totalMb),main:r.mainCount||0,sub:r.subagentCount||0,subMb:fmtMb(r.subagentMb)});
+    gc.health=r;
+    const tot=fmtMb(r.totalMb),sum=T('sysHealthSum',{total:tot,main:r.mainCount||0,sub:r.subagentCount||0,subMb:fmtMb(r.subagentMb)});
     const mem=Number(r.lsMemoryMb)>0?` · ${T('sysLsMem',{mem:fmtMb(r.lsMemoryMb)})}`:'';
+    stSum.textContent=tot;
     hBadge.textContent=sum+mem;
     hBadge.classList?.toggle?.('is-warn',Boolean(r.warn));
     const lr=r.lastArchiveResult;
@@ -78,12 +91,13 @@ function renderGen(ph,d,ctx,st,stale){
     }else lastArcEl.hidden=!0;
   };
   const loadHealth=(force)=>{
-    hRef.disabled=true;
+    if(force||!gc.health)hRef.disabled=true;
     void rp('storage-health',{lang:curL,...(force?{force:true}:null)}).then((r)=>{
       if(!onG())return;hRef.disabled=!1;applyHealth(r);
     }).catch(()=>{if(!stale())hRef.disabled=false;});
   };
   const hRef=bt(T('sysRefresh'),'storage-health-refresh',()=>loadHealth(true),'',{'data-testid':'prism-sys-storage-refresh'});
+  if(gc.health)applyHealth(gc.health);
   loadHealth();
 
   const gmBadge=sp('dock-badge',T('sysGoMemUnset'));gmBadge.setAttribute?.('data-testid','prism-sys-gomemlimit-badge');
@@ -93,6 +107,7 @@ function renderGen(ph,d,ctx,st,stale){
   const applyGm=(r)=>{
     if(!r||r.offline)return;
     if(r.ok===false){shE(r);return;}
+    gc.gm=r;
     const val=r.appliedValue||(r.configured?r.currentValue:'');
     if(val){gmBadge.textContent=T('sysGoMemApplied',{val});if(gmVals.includes(val))gmSel.value=val;}
     else gmBadge.textContent=T('sysGoMemUnset');
@@ -100,6 +115,7 @@ function renderGen(ph,d,ctx,st,stale){
   const runGm=(act,pay,btn)=>{btn.disabled=true;void rp(act,pay||{}).then((r)=>{if(stale())return;btn.disabled=false;applyGm(r);if(r&&r.ok!==false&&act!=='gomemlimit-status')say(T('statusSaved'),'ok');}).catch((e)=>{if(!stale()){btn.disabled=false;shE(e);}});};
   const gmAp=bt(T('sysGoMemApply'),'gomemlimit-set',()=>runGm('gomemlimit-set',{value:gmSel.value},gmAp),'dock-btn-primary',{'data-testid':'prism-sys-gomemlimit-apply'});
   const gmCl=bt(T('sysGoMemClear'),'gomemlimit-clear',()=>runGm('gomemlimit-clear',{},gmCl),'',{'data-testid':'prism-sys-gomemlimit-clear'});
+  if(gc.gm)applyGm(gc.gm);
   void rp('gomemlimit-status',{}).then((r)=>{onG()&&applyGm(r);}).catch(()=>{});
 
   const cpOk=(r,k0)=>{const cp=r.clipPath||r[k0]||'';if(cp)try{navigator?.clipboard?.writeText?.(cp)?.catch?.(()=>{});}catch{}say(r.chipText||T('sysScriptReady'),'ok');};
@@ -174,11 +190,19 @@ function renderGen(ph,d,ctx,st,stale){
     om({title:s('previewRestoreTitle'),content:dv(MD,[dv('dock-muted',snM(sn)),dv('dock-diff-box',ls.length?ls.map((ln)=>dv('dock-diff-line dock-mono',ln)):[mu(s('diffNoChanges'))])]),confirmText:s('restoreConfirm'),onConfirm:()=>cfmDk('snapshot-restore',{id:sn.id},s('restoredToast'))});
   });
   const openDel=(sn)=>om({title:snD,content:dv(MD,[E('p','',T('snapDelConfirm')),dv('dock-muted',snM(sn))]),confirmText:snD,danger:!0,onConfirm:()=>snRun('snapshot-delete',{id:sn.id},T('snapDeleted'))});
-  const rfSnap=()=>void dk('snapshot-list',{}).then((r)=>{
-    if(!onG())return;clr(sl,ctx);const ls=Array.isArray(r?.snapshots)?r.snapshots.slice(0,5):[];
-    snC.textContent=`${ls.length}/5`;
+  const snapKey=(ls)=>ls.map((x)=>`${x?.id||''}|${x?.reason||''}|${x?.createdAt||x?.timestampMs||''}`).join('\n');
+  const renderSnaps=(ls)=>{
+    clr(sl,ctx);snC.textContent=`${ls.length}/5`;
     if(!ls.length)return sl.appendChild(mu(s('noSnapshots')));
     for(const sn of ls)sl.appendChild(dv('dock-row dock-snapshot-row',[dv('dock-row-info',[sp('dock-row-label',sn.reason||'manual'),sp('dock-muted',fTs(sn.createdAt,sn.timestampMs))]),dv('dock-btn-row',[bt(s('previewRestore'),'snapshot-diff',()=>openDiff(sn),'',{[SI]:sn.id}),bt(snD,'snapshot-delete',()=>openDel(sn),DG,{[SI]:sn.id})])],{[SI]:sn.id}));
+  };
+  let lastSnapK='';
+  if(Array.isArray(gc.snaps)){renderSnaps(gc.snaps);lastSnapK=snapKey(gc.snaps);}
+  else sl.appendChild(mu(s('noSnapshots')));
+  const rfSnap=()=>void dk('snapshot-list',{}).then((r)=>{
+    if(!onG())return;const ls=Array.isArray(r?.snapshots)?r.snapshots.slice(0,5):[],k0=snapKey(ls);
+    gc.snaps=ls;
+    if(k0!==lastSnapK||!sl.childNodes?.length){renderSnaps(ls);lastSnapK=k0;}
   }).catch(()=>{});
   const cs=bt(snT,'snapshot-create',()=>{
     const nm=E('input',{class:'dock-input',type:'text',maxlength:'40',placeholder:T('snapNamePh')});
@@ -203,16 +227,18 @@ function renderGen(ph,d,ctx,st,stale){
   });
   const rs=bt(s('resetDefaults'),'config-reset',()=>om({title:T('sysResetTitle'),content:dv(MD,[E('p','',T('sysResetProtectLead')),E('ul','dock-reset-keep-list','Ai Wp Dlc Mascot'.split(' ').map((x)=>E('li','',T('sysResetKeep'+x))))]),confirmText:s('resetConfirm'),danger:true,onConfirm:()=>cfmDk('config-reset',{},s('resetDone'))}),DG);
 
-  const piV=Number(cfg.pollIntervalMs)||2500,pR=k?.resetButton?.(ux,{key:'pollIntervalMs',value:piV,defaultValue:2500,onReset:()=>{pi.value='2500';void setC('pollIntervalMs',2500);}});
-  const pi=E('input',{class:'dock-input dock-input-sm',type:'number',min:'500',max:'60000',step:'100',value:String(piV),'data-dock-setting':'pollIntervalMs',on:{change:()=>{const n=Math.round(+pi.value),cl=Number.isFinite(n)?Math.max(500,Math.min(60000,n)):2500;pi.value=String(cl);if(pR){const m=cl!==2500;pR.hidden=!m;pR.classList?.toggle?.('is-modified',m);}void setC('pollIntervalMs',cl);}}});
+  const piV=Number(cfg.pollIntervalMs)||2500,piLb=sp('',`${piV}ms`),pR=k?.resetButton?.(ux,{key:'pollIntervalMs',value:piV,defaultValue:2500,onReset:()=>{pi.value='2500';piLb.textContent='2500ms';void setC('pollIntervalMs',2500);}});
+  const pi=E('input',{class:'dock-input dock-input-sm',type:'number',min:'500',max:'60000',step:'100',value:String(piV),'data-dock-setting':'pollIntervalMs',on:{change:()=>{const n=Math.round(+pi.value),cl=Number.isFinite(n)?Math.max(500,Math.min(60000,n)):2500;pi.value=String(cl);piLb.textContent=`${cl}ms`;if(pR){const m=cl!==2500;pR.hidden=!m;pR.classList?.toggle?.('is-modified',m);}void setC('pollIntervalMs',cl);}}});
+  const langLb=String((LANGS.find(([v])=>v===curL)||LANGS[0])[1]).replace(/\s*\([^)]+\)\s*$/,'');
+  stDrawer=mkFold('storage','03',s('storageTitle'),stSum,[healthRow,aaRow,sgRow,dv('dock-btn-row',[an,rsArch,od]),goMemRow,stFold,dv('dock-row dock-snap-head',[dv('dock-inline-group',[sp('dock-row-title',s('snapshotsTitle')),snC]),cs]),sl,dv('dock-btn-row dock-cfg-ops',[ex,im,rs])],{'data-dock-section':'storage-snapshots'},/^(?:storage-snapshots|storageHealth|goMemLimit|restoreArchive|storageWorkbench|autoArchiveOnExit|storageGuard|archive-and-restart|open-archive-dir)$/);
   const ah=dv('dock-slot');sm('About','about')?.renderAbout?.(ah,ctx);
 
   for(const n of[
     sc('host-appearance-shortcut',0,[dv('dock-row is-stacked',[dv('dock-row-info',[sp('dock-card-title',T('appNativeAppearBtn')),E('p','ctrl-desc',T('appNativeAppearDesc'))]),dv('dock-btn-row',[mkHb(T('appNativeAppearBtn'),'host-bridge-open-appearance','prism-sys-open-native-appearance','dock-btn-primary'),mkHb(T('dock.ai.openNativeSettings'),'host-bridge-open-settings','prism-sys-open-native-settings')])])],{id:'host-appearance-shortcut','data-field-id':'host-appearance-shortcut'}),
-    sc('language',s('langTitle'),[rw(s('language'),lS,'language'),seg('hostLocalization','hostLoc',cfg.hostLocalization||'auto',[['auto',cm('auto')],['on',cm('on')],['off',cm('off')]],'auto',{disabled:!locOk,desc:(()=>{const tpH=T('tpSwitchHint'),x=tpH&&tpH!=='tpSwitchHint'?tpH:'';return!locOk?[T('sysHostLocHint'),x].filter(Boolean).join(' · '):x;})()})]),
-    sc('network-proxy',0,[E('details','dock-fold',[E('summary','dock-fold-summary',[sp('dock-card-title',s('proxyTitle')),pb]),dv('dock-fold-body',[dv('dock-inline-group',[pm,pu,ps])])])],{id:'sys-proxy-section','data-field-id':'sys-proxy-section'}),
-    sc('storage-snapshots',s('storageTitle'),[healthRow,aaRow,sgRow,dv('dock-btn-row',[an,rsArch,od]),goMemRow,stFold,dv('dock-row dock-snap-head',[dv('dock-inline-group',[sp('dock-row-title',s('snapshotsTitle')),snC]),cs]),sl,dv('dock-btn-row dock-cfg-ops',[ex,im,rs])]),
-    sc('engine-advanced',0,[E('details','dock-fold',[E('summary','dock-fold-summary',s('advTitle')),dv('dock-fold-body',[tog('hostPerf','hostPerf',cfg.hostPerf!=='off'&&cfg.hostPerf!==false,'on',(nx)=>void setC('hostPerf',nx?'on':'off'),0,{desc:s('hostPerfDesc')}),tog('autoPromptCdpRelaunch','autoPromptRelaunch',cfg.autoPromptCdpRelaunch!==false&&cfg.autoPromptCdpRelaunch!=='off',true,(nx)=>void setC('autoPromptCdpRelaunch',Boolean(nx)),0,{desc:s('autoPromptRelaunchDesc')}),rw(s('pollInterval'),pR?dv('dock-inline-group',[pi,pR]):pi,'pollIntervalMs'),dv('dock-managed-update',[tog('autoUpdate','autoUpdate',cfg.autoUpdate==='on'||cfg.autoUpdate===true,'off',(nx)=>void setC('autoUpdate',nx?'on':'off')),seg('updateChannel','updateChannel',cfg.updateChannel==='beta'?'beta':'stable',[['stable',s('channelStable')],['beta',s('channelBeta')]],'stable')],{'data-ag-prism-managed-hide':'update'})])])]),
+    mkFold('language','01',s('langTitle'),sp('',langLb),[rw(s('language'),lS,'language'),seg('hostLocalization','hostLoc',cfg.hostLocalization||'auto',[['auto',cm('auto')],['on',cm('on')],['off',cm('off')]],'auto',{disabled:!locOk,desc:(()=>{const tpH=T('tpSwitchHint'),x=tpH&&tpH!=='tpSwitchHint'?tpH:'';return!locOk?[T('sysHostLocHint'),x].filter(Boolean).join(' · '):x;})()})],{'data-dock-section':'language'},/^(?:language|hostLocalization)$/),
+    mkFold('proxy','02',s('proxyTitle'),pb,[dv('dock-inline-group',[pm,pu,ps])],{id:'sys-proxy-section','data-dock-section':'network-proxy','data-field-id':'sys-proxy-section'},/^(?:network-proxy|sys-proxy-section|proxy)$/),
+    stDrawer,
+    mkFold('advanced','04',s('advTitle'),piLb,[tog('hostPerf','hostPerf',cfg.hostPerf!=='off'&&cfg.hostPerf!==false,'on',(nx)=>void setC('hostPerf',nx?'on':'off'),0,{desc:s('hostPerfDesc')}),tog('autoPromptCdpRelaunch','autoPromptRelaunch',cfg.autoPromptCdpRelaunch!==false&&cfg.autoPromptCdpRelaunch!=='off',true,(nx)=>void setC('autoPromptCdpRelaunch',Boolean(nx)),0,{desc:s('autoPromptRelaunchDesc')}),rw(s('pollInterval'),pR?dv('dock-inline-group',[pi,pR]):pi,'pollIntervalMs'),dv('dock-managed-update',[tog('autoUpdate','autoUpdate',cfg.autoUpdate==='on'||cfg.autoUpdate===true,'off',(nx)=>void setC('autoUpdate',nx?'on':'off')),seg('updateChannel','updateChannel',cfg.updateChannel==='beta'?'beta':'stable',[['stable',s('channelStable')],['beta',s('channelBeta')]],'stable')],{'data-ag-prism-managed-hide':'update'})],{'data-dock-section':'engine-advanced'},/^(?:engine-advanced|hostPerf|autoPromptCdpRelaunch|pollIntervalMs|autoUpdate|updateChannel)$/),
     ah,
   ])ph.appendChild(n);
 }

@@ -312,9 +312,11 @@ test('host-bridge-open-appearance navigates to Appearance tab and probe/toggle r
   // 1) Execute buildOpenAppearanceSettingsExpression in VM: clicking native settings creates dialog + Appearance nav
   const doc = createMockDoc();
   let appearanceClicked = 0;
+  const callOrder = [];
   const openBtn = doc.createElement('button');
   openBtn.setAttribute('data-testid', 'settings-button');
   openBtn._onClick = () => {
+    callOrder.push('click-settings');
     setTimeout(() => {
       const dlg = doc.createElement('div');
       dlg.setAttribute('role', 'dialog');
@@ -325,7 +327,14 @@ test('host-bridge-open-appearance navigates to Appearance tab and probe/toggle r
     }, 20);
   };
   const expr = bridge.buildOpenAppearanceSettingsExpression();
-  const sandbox = { window: {}, globalThis: null, document: doc, setTimeout, Promise, Date };
+  const sandbox = {
+    window: {
+      __agPrismDock: {
+        close: (opts) => callOrder.push(`close-dock:${JSON.stringify(opts)}`),
+      },
+    },
+    globalThis: null, document: doc, setTimeout, Promise, Date,
+  };
   sandbox.globalThis = sandbox;
   const navRes = await vm.runInNewContext(expr, sandbox);
   assert.equal(navRes.ok, true);
@@ -333,6 +342,7 @@ test('host-bridge-open-appearance navigates to Appearance tab and probe/toggle r
   assert.equal(navRes.tab, 'Appearance');
   assert.equal(navRes.selector, '[data-testid="settings-nav-item-Appearance"]');
   assert.equal(appearanceClicked, 1);
+  assert.deepEqual(callOrder, ['close-dock:{"restoreFocus":false}', 'click-settings']);
 
   // 2) RPC routing: host-bridge-open-appearance passes awaitPromise=true, and probe/toggle mark migrated_to_appearance
   let sawAwaitPromise = false;

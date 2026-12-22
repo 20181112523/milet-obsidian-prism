@@ -145,6 +145,26 @@
       ['pulse-outside', tr(x, '外光晕脉冲', 'Outer Pulse')],
     ];
     const pctStep = (v) => String(Math.max(25, Math.min(200, Math.round(Number(v) / 25) * 25)));
+    const dial = (key, title, curVal) => {
+      let row = null;
+      const fmt = (v) => `${v}%`;
+      const syncPct = (el, v) => el?.style?.setProperty?.('--range-pct', `${(((Math.max(25, Math.min(200, Number(v) || 100)) - 25) / 175) * 100).toFixed(1)}%`);
+      const initVal = Number(curVal) || 100;
+      row = K.sliderRow(x, {
+        key, title, min: 25, max: 200, step: 25, value: initVal, defaultValue: 100,
+        format: fmt, rowClass: 'ctrl-row prism-slider-row',
+        onInput: (v, re) => syncPct(re, v),
+        onCommit: (v, re) => { syncPct(re, v); void pt(x, { [key]: pctStep(v) }); },
+        onReset: (dv) => {
+          const re = row?.querySelector?.('.prism-range'), ve = row?.querySelector?.('.prism-slider-val');
+          if (re) { re.value = String(dv); syncPct(re, dv); }
+          if (ve) ve.textContent = fmt(dv);
+          void pt(x, { [key]: pctStep(dv) });
+        },
+      });
+      syncPct(row?.querySelector?.('.prism-range'), initVal);
+      return row;
+    };
 
     let sbPalRow = null;
     const cPalRow = paletteRow(K, x, {
@@ -160,16 +180,8 @@
 
     const cSub = sub('composer', !cOn, [
       cPalRow,
-      K.sliderRow(x, {
-        key: 'ptComposerBeamSpeed', title: tr(x, '旋转速度', 'Speed'),
-        min: 25, max: 200, step: 25, value: Number(cfg.ptComposerBeamSpeed) || 100,
-        format: (v) => `${v}%`, onCommit: (v) => void pt(x, { ptComposerBeamSpeed: pctStep(v) }),
-      }),
-      K.sliderRow(x, {
-        key: 'ptComposerBeamThickness', title: tr(x, '流光粗细', 'Thickness'),
-        min: 25, max: 200, step: 25, value: Number(cfg.ptComposerBeamThickness) || 100,
-        format: (v) => `${v}%`, onCommit: (v) => void pt(x, { ptComposerBeamThickness: pctStep(v) }),
-      }),
+      dial('ptComposerBeamSpeed', tr(x, '旋转速度', 'Speed'), cfg.ptComposerBeamSpeed),
+      dial('ptComposerBeamThickness', tr(x, '流光粗细', 'Thickness'), cfg.ptComposerBeamThickness),
     ]);
 
     const cCard = K.section(x, {
@@ -201,11 +213,7 @@
         options: sbStyleOpts, onChange: (v) => void pt(x, { ptSidebarBeamStyle: v }),
       }),
       sbPalRow,
-      K.sliderRow(x, {
-        key: 'ptSidebarBeamSpeed', title: tr(x, '动画速度', 'Speed'),
-        min: 25, max: 200, step: 25, value: Number(cfg.ptSidebarBeamSpeed) || 100,
-        format: (v) => `${v}%`, onCommit: (v) => void pt(x, { ptSidebarBeamSpeed: pctStep(v) }),
-      }),
+      dial('ptSidebarBeamSpeed', tr(x, '动画速度', 'Speed'), cfg.ptSidebarBeamSpeed),
       K.toggleRow(x, {
         key: 'ptSidebarHideSpinner', title: tr(x, '隐藏原生转圈图标', 'Hide native spinner'),
         desc: tr(x, '运行中会话亮起流光时隐藏原本的转圈图标，避免视觉重复。', 'Hides the native loading spinner on rows that already show the beam.'),

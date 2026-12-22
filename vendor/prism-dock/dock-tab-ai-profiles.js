@@ -114,22 +114,22 @@ function mkEd(d,c,ex0,o={}){
   disp=()=>{cl=1;try{uG?.();}catch{}if(uT){try{uT();}catch{}uT=0;}if(cpT){clearTimeout(cpT);cpT=0;}};
   if(!o.inModal&&Fn(c?.onTabCleanup))uT=c.onTabCleanup(disp);
   const cls=()=>{disp();o.onClose?.();};
-  const dBr=/* CH20_ELIDE_START */dv('dock-dirty-confirm-bar',[E('span','dock-dirty-confirm-text',T('dirtyLeaveDesc')),dv('dock-btn-row',[B('dock-btn-sm dock-btn-primary',T('aiSaveAndLeave'),{'data-dock-action':'dirty-save-leave'},()=>{void doS();}),B('dock-btn-sm dock-btn-danger',T('dirtyLeaveDiscard'),{'data-dock-action':'dirty-discard-leave'},cls),B('dock-btn-sm',T('dirtyLeaveStay'),{'data-dock-action':'dirty-stay'},()=>sDB(0))])],{role:'alert','data-testid':'prism-ai-modal-dirty-confirm',hidden:true})/* CH20_ELIDE_END */;
-  const askC=()=>{if(!isD())return cls();/* CH20_ELIDE_START */if(o.inModal)return sDB(1);/* CH20_ELIDE_END */;if(Fn(c?.openModal))mkDirtyModal(c,cls,doS);else cls();};
+  const dBr=dv('dock-dirty-confirm-bar',[E('span','dock-dirty-confirm-text',T('dirtyLeaveDesc')),dv('dock-btn-row',[B('dock-btn-sm dock-btn-primary',T('aiSaveAndLeave'),{'data-dock-action':'dirty-save-leave'},()=>{void doS();}),B('dock-btn-sm dock-btn-danger',T('dirtyLeaveDiscard'),{'data-dock-action':'dirty-discard-leave'},cls),B('dock-btn-sm',T('dirtyLeaveStay'),{'data-dock-action':'dirty-stay'},()=>sDB(0))])],{role:'alert','data-testid':'prism-ai-modal-dirty-confirm',hidden:true});
+  const askC=()=>{if(!isD())return cls();if(o.inModal)return sDB(1);if(Fn(c?.openModal))mkDirtyModal(c,cls,doS);else cls();};
   const fm=dv('dock-form dock-profile-editor',[
-    dBr,dv('dock-unsaved-bar',[E('strong','',T(ed?'dock.ai.editProfile':'dock.ai.addProfileModal')),uB]),
+    dBr,dv('dock-unsaved-bar',[o.inModal?0:E('strong','',T(ed?'dock.ai.editProfile':'dock.ai.addProfileModal')),uB]),
     F(T('dock.ai.protocol'),pS),F(T('dock.ai.profileName'),nI),F(T('dock.ai.baseUrl'),uI),htRow,
     F(T('dock.ai.apiKey'),dv('dock-key-ergo',[kI,dv('dock-btn-row',[kM,eyB,cpB])]),ed?T('dock.ai.leaveBlankKeep'):''),
     F(T('dock.ai.defaultModel'),dv('dock-model-row',[dv('dock-inline-group',[mI,fBtn]),mBx])),
     F(T('aiSavedModels'),mListI),
     F(T('dock.ai.timeoutMs'),tI),E('label','dock-check-row','',0,[pxC,E('span','',T('dock.ai.useProxy'))]),E('label','dock-check-row','',{'data-testid':'prism-ai-private-ip-row'},[prC,E('span','',T('aiAllowPrivateIp')==='aiAllowPrivateIp'?'允许内网 / 私有 IP（企业内网域名）':T('aiAllowPrivateIp'))]),
-    eH,o.hideFooter?/* CH20_ELIDE_START */dv('dock-btn-row',[tBtn])/* CH20_ELIDE_END */:dv('dock-modal-actions',[tBtn,cnB,svB]),
+    eH,o.hideFooter?dv('dock-btn-row',[tBtn]):dv('dock-modal-actions',[tBtn,cnB,svB]),
   ],{'data-testid':'prism-ai-profile-editor',onKeydown:(e)=>{if(!e||e.isComposing||e.keyCode===229)return;if((e.ctrlKey||e.metaKey)&&S(e.key||'').toLowerCase()==='s'){e.preventDefault?.();e.stopPropagation?.();void doS();}else if(e.key==='Escape'||e.code==='Escape'){e.preventDefault?.();e.stopPropagation?.();askC();}}});
   return{el:fm,profileId:ex?.id||'',isDirty:isD,save:doS,requestClose:askC,dispose:disp};
 }
 
 function openProfileModal(c,ex,onSv,extra){
-  return /* CH20_ELIDE_START */(()=>{const d=gD(extra?.container,c);if(!d)return null;let h=0;const ed=mkEd(d,c,ex,{hideFooter:true,inModal:true,onSaved:onSv,onClose:()=>{try{h?.close?.();}catch{}}});if(Fn(c?.openModal))return(h=c.openModal({title:tx(c,ex?.id?'dock.ai.editProfile':'dock.ai.addProfileModal'),content:ed.el,body:ed.el,onBeforeClose:()=>{if(ed.isDirty()){ed.requestClose();return false;}return true;},actions:[{label:tx(c,'dock.common.cancel'),onClick:(cl)=>{if(ed.isDirty())ed.requestClose();else{ed.dispose();cl?.();}}},{label:tx(c,'aiValidateSave'),primary:true,onClick:async(cl)=>{const ok=await ed.save();if(ok)cl?.();return ok;}}],onClose:()=>ed.dispose()}));(extra?.container||d.body)?.appendChild?.(ed.el);return{close:()=>{ed.dispose();ed.el.remove?.();}};})()/* CH20_ELIDE_END */;
+  return (()=>{const d=gD(extra?.container,c);if(!d)return null;let h=0;const ed=mkEd(d,c,ex,{hideFooter:true,inModal:true,onSaved:onSv,onClose:()=>{try{h?.close?.();}catch{}}});if(Fn(c?.openModal))return(h=c.openModal({title:tx(c,ex?.id?'dock.ai.editProfile':'dock.ai.addProfileModal'),content:ed.el,body:ed.el,onBeforeClose:()=>{if(ed.isDirty()){ed.requestClose();return false;}return true;},actions:[{label:tx(c,'dock.common.cancel'),onClick:(cl)=>{if(ed.isDirty())ed.requestClose();else{ed.dispose();cl?.();}}},{label:tx(c,'aiValidateSave'),primary:true,onClick:async(cl)=>{const ok=await ed.save();if(ok)cl?.();return ok;}}],onClose:()=>ed.dispose()}));(extra?.container||d.body)?.appendChild?.(ed.el);return{close:()=>{ed.dispose();ed.el.remove?.();}};})();
 }
 
 function renderProfilesGroup(ct,c,lS,opts){
@@ -149,11 +149,11 @@ function renderProfilesGroup(ct,c,lS,opts){
   }
   const mnt=(p,ov)=>{if(Fn(ct.__agAiEditorDispose))try{ct.__agAiEditorDispose();}catch{}ct.__agAiEditor=ct.__agAiEditorDispose=0;cln(eH);const ed=mkEd(d,c,p,{onSaved:ov||onSv,onClose:()=>{cln(eH);ct.__agAiEditor=ct.__agAiEditorDispose=0;}});ct.__agAiEditor=ed;ct.__agAiEditorDispose=ed.dispose;eH.appendChild(ed.el);try{ed.el.scrollIntoView?.({behavior:'smooth',block:'nearest'});}catch{}return ed;};
   const opEd=(p,ov)=>{
+    if(Fn(c?.openModal))return openProfileModal(c,p,ov||onSv,{container:o.modalContainer||ct});
     const cr=ct.__agAiEditor;
     if(cr&&Fn(cr.isDirty)&&cr.isDirty()){
       const go=()=>Fn(ct.__agOpenInlineEditor)&&ct.__agOpenInlineEditor!==opEd?ct.__agOpenInlineEditor(p,ov):mnt(p,ov);
       const disc=()=>{try{cr.dispose?.();}catch{}go();};
-      if(Fn(c?.openModal)){mkDirtyModal(c,disc,async()=>{const ok=await cr.save();if(ok)go();return ok;});return cr;}
       /* CH20_ELIDE_START */if(Fn(c?.checkDirtyLeave)){c.checkDirtyLeave(disc);return cr;}/* CH20_ELIDE_END */
     }
     return mnt(p,ov);

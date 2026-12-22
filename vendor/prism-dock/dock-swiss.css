@@ -163,7 +163,11 @@
 
 /* Structural wrapper sections stay transparent so inner entity cards hold the sole surface */
 .dock-tab-ai .dock-card, .dock-tab-system :is([data-dock-section="modules-standalone"],[data-dock-section="modules-suite"],[data-dock-section="modules-beta"],[data-dock-section="dlc-extras"]) { margin:0; padding:14px 16px 15px; border:0; border-bottom:1px solid var(--swiss-seam); border-radius:0; background:0 0; box-shadow:none; gap:11px; }
-.dock-tab-ai .dock-card[data-dock-section="ai-bindings-section"] { border-bottom:0; padding-bottom:6px; }
+.dock-tab-ai .dock-card[data-dock-section="ai-bindings-section"] { border-bottom:0; padding:14px 0 0; gap:0; }
+.dock-tab-ai .dock-card[data-dock-section="ai-bindings-section"] > .dock-card-title { padding:0 16px 10px; }
+.dock-tab-ai .dock-card[data-dock-section="ai-bindings-section"] > .dock-card-body { gap:0; border-top:1px solid var(--swiss-seam); }
+.dock-ai-drawer .swiss-drawer-right { max-width:none; overflow:visible; }
+.dock-ai-drawer > .prism-fold-body > .dock-binding-box:first-child { border-top:0; padding-top:0; margin-top:0; }
 .dock-tab-ai .dock-card-body { gap:10px; }
 
 /* Typography 3-Tier Reading Ladder */
@@ -203,7 +207,7 @@
 .prism-select option { background:var(--dock-solid); color:var(--ink-primary); }
 
 /* Collapsible Swiss Drawers: Soft-Bound Inset Body & scaleY(-1) Chevron */
-.dock-group + .prism-fold.swiss-drawer { margin-top:12px; border-top:1px solid var(--swiss-seam); }
+.dock-group + .prism-fold.swiss-drawer, .dock-card + .prism-fold.swiss-drawer { margin-top:12px; border-top:1px solid var(--swiss-seam); }
 .prism-fold.swiss-drawer { background:0 0; border:0; border-bottom:1px solid var(--swiss-seam); border-radius:0; padding:0; }
 .prism-fold.swiss-drawer > .prism-fold-summary { padding:13px 16px; font-size:12.5px; font-weight:500; color:var(--ink-secondary); transition:background-color var(--sw-df) ease,color var(--sw-df) ease; }
 .prism-fold.swiss-drawer > .prism-fold-summary:hover { background:var(--swiss-qpill-hover); color:var(--ink-primary); }

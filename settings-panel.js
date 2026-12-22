@@ -42,7 +42,7 @@ const mountBridge = (ctx = {}) => {
   if (!ge(CID) && d.head) Object.assign(mk('style', d.head), { id: CID, textContent: CSS });
   const l = resolveLocale(ctx.lang || ctx.getLang?.() || ctx.settings?.language), [ds, ct] = L10N[l] || L10N.en;
   if (s && s.getAttribute?.(BR) !== '1') s.__agMascotStageApi?.dispose?.(), s.remove?.(), s = null;
-  if (!s) { s = mk('section'); s.id = SEC; ['data-ag-owned', 'data-ag-no-i18n', BR].forEach(k => s.setAttribute(k, '1')); const x = mk('div', s); mk('b', x).textContent = 'Obsidian Prism'; s._p = mk('p', x); const b = mk('button', s); b.type = 'button'; b.setAttribute('data-ag-prism-open-dock-btn', '1'); b.addEventListener?.('click', e => { e?.stopPropagation?.(); if (s.closest?.('[role="dialog"]')) setTimeout(() => openSettings('appearance'), 0); else openSettings('appearance'); }); s._b = b; }
+  if (!s) { s = mk('section'); s.id = SEC; ['data-ag-owned', 'data-ag-no-i18n', BR].forEach(k => s.setAttribute(k, '1')); const x = mk('div', s); mk('b', x).textContent = 'Milet Obsidian Prism'; s._p = mk('p', x); const b = mk('button', s); b.type = 'button'; b.setAttribute('data-ag-prism-open-dock-btn', '1'); b.addEventListener?.('click', e => { e?.stopPropagation?.(); if (s.closest?.('[role="dialog"]')) setTimeout(() => openSettings('appearance'), 0); else openSettings('appearance'); }); s._b = b; }
   s.setAttribute('data-ag-locale', l); const p = s._p || s.querySelector?.('p'), b = s._b || s.querySelector?.('button'); if (p) p.textContent = ds; if (b) b.textContent = ct;
   if (s.parentNode !== h) a?.nextSibling ? h.insertBefore(s, a.nextSibling) : h.appendChild(s);
   return { mounted: !0, locale: l };

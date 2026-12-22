@@ -3464,9 +3464,11 @@ test('28. Redteam P1-2..P1-6 frontend regressions: AI draft retention & autoFetc
     const aiState = { lang: 'zh-CN', config: { ...aiWin.__agPrismDockStore.DEFAULT_CONFIG, language: 'zh-CN' } };
     const aiToasts = [];
     const aiErrs = [];
+    const aiOrder = [];
     let aiBridgeResp = { ok: false, navigated: false, openedSettings: true, reason: 'appearance_nav_missing', fallbackToNative: true };
     const aiHost = aiDoc.createElement('div');
     aiDoc.body.appendChild(aiHost);
+    aiWin.__agPrismDock = { close: (opts) => aiOrder.push(`close-dock:${JSON.stringify(opts)}`) };
     aiWin.__agPrismDockModules.ai.render(aiHost, {
       doc: aiDoc, win: aiWin, lang: 'zh-CN',
       uiKit: aiWin.__agPrismDockUiKit, bridges: aiBridges, store: aiWin.__agPrismDockStore,
@@ -3476,7 +3478,10 @@ test('28. Redteam P1-2..P1-6 frontend regressions: AI draft retention & autoFetc
       showHumanError: (e) => aiErrs.push(e),
       callDock: async (action) => {
         if (action === 'host-bridge-probe') return { ok: true, status: 'migrated_to_appearance', targetTab: 'Appearance' };
-        if (action === 'host-bridge-open-appearance') return aiBridgeResp;
+        if (action === 'host-bridge-open-appearance') {
+          aiOrder.push('call-open-appearance');
+          return aiBridgeResp;
+        }
         return { ok: true, profiles: [], bindings: {} };
       },
     });
@@ -3485,6 +3490,7 @@ test('28. Redteam P1-2..P1-6 frontend regressions: AI draft retention & autoFetc
     assert.ok(aiNavBtn, 'P1-A: AI migrated bridge button must render');
     aiNavBtn.click();
     await new Promise((r) => setTimeout(r, 15));
+    assert.deepEqual(aiOrder, ['close-dock:{"restoreFocus":false}', 'call-open-appearance'], 'AI rBMig must close Prism Dock before calling host-bridge-open-appearance');
     assert.ok(aiToasts.length >= 1 && aiToasts.some((x) => x.tone === 'info'), 'P1-A: AI rBMig must show info toast when navigated=false & openedSettings=true');
     assert.equal(aiErrs.length, 0, 'P1-A: AI rBMig must not invoke showHumanError when openedSettings=true');
 

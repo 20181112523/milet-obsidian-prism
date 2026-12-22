@@ -485,7 +485,7 @@
 .dock-profile-badges { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
 .dock-profile-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .dock-toast-layer {
-  position: fixed; left: 50%; bottom: 20px; transform: translate3d(-50%, 0, 0); z-index: 10050;
+  position: absolute; left: 12px; right: calc(var(--rail-width) + 12px); bottom: 16px; z-index: 30;
   display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
 }
 .dock-unsup-stage { position: relative; flex: 1 1 auto; min-height: 320px; width: 100%; overflow: hidden; display: flex; flex-direction: column; }
