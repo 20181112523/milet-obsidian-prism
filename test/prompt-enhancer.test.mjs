@@ -1600,7 +1600,7 @@ test('Wave 4-B: positionSuite batches all layout reads BEFORE any DOM/style writ
   assert.ok(firstWrite > lastRead, `All reads (last@${lastRead}) must precede all writes (first@${firstWrite}): ${JSON.stringify(ops)}`);
   assert.equal(hostDisp, '', 'Host display must be un-hidden');
   assert.equal(suite.dockMode, 'top', 'Narrow right gap must dock to top');
-  assert.equal(earLeft, '108px', 'Top tab must clear holiday-frost-dismiss-button accurately');
+  assert.equal(earLeft, '', 'Top-right magnetic hub stays CSS-anchored without inline left writes');
   suite.unmount();
 });
 

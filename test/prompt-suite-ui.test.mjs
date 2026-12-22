@@ -210,9 +210,10 @@ test('1. Zero panel on mount, Shadow :host z:1 < snow z:2, dual-mode right vs to
   dom.editor.remove();
   dom.rootBox.appendChild(snow); dom.rootBox.appendChild(dismissBtn); dom.rootBox.appendChild(dom.editor);
 
-  eq(/:host,\.ag-pe-root\{[^}]*z-index:1\b/.test(pePanel.EAR_CSS), true);
-  eq(pePanel.EAR_CSS.includes('left:100%'), true);
-  eq(pePanel.EAR_CSS.includes('bottom:16px'), true);
+  eq(/:host,\.ag-pe-root\{[^}]*z-index:6\b/.test(pePanel.EAR_CSS), true);
+  eq(pePanel.EAR_CSS.includes('top:7px;right:8px'), true);
+  eq(pePanel.EAR_CSS.includes('[data-pe-mag="docked"] .ag-pe-ear-wrap'), true);
+  eq(pePanel.EAR_CSS.includes('right:0;'), true);
   eq(pePanel.EAR_CSS.includes('.ag-pe-more'), false);
   eq(pePanel.EAR_CSS.includes('[data-pe-has-draft="0"]'), true);
 
@@ -222,6 +223,8 @@ test('1. Zero panel on mount, Shadow :host z:1 < snow z:2, dual-mode right vs to
   eq(dom.rootBox.style.position, 'relative');
   eq(tid(sr, 'panel'), null); eq(tid(dom.doc, 'panel'), null);
   eq(tid(sr, 'more'), null);
+  eq(Boolean(tid(sr, 'hub-menu')), true);
+  eq(host.getAttribute('data-pe-mag'), 'open');
   eq(host.getAttribute('data-pe-dock'), 'right');
   eq(host.getAttribute('data-pe-has-draft'), '0');
   eq(earBtn.getAttribute('data-pe-has-draft'), '0');
@@ -256,7 +259,7 @@ test('1. Zero panel on mount, Shadow :host z:1 < snow z:2, dual-mode right vs to
   rt.sync();
   eq(host.getAttribute('data-pe-theme'), 'light'); eq(dbg(rt).peTheme, 'light');
 
-  // Overview sibling overlaps (<40px clearance) -> automatic top dock avoiding frost dismiss button (+8px)
+  // Overview sibling overlaps (<40px clearance) -> automatic top dock while keeping hub CSS-anchored top-right
   const ov = dom.makeEl('div');
   ov.className = 'overview-panel-host-sibling';
   ov._rect = { left: 460, right: 900, width: 440, height: 700 };
@@ -264,17 +267,17 @@ test('1. Zero panel on mount, Shadow :host z:1 < snow z:2, dual-mode right vs to
   rt.sync();
   eq(host.getAttribute('data-pe-dock'), 'top'); eq(dbg(rt).peDock, 'top');
   const earWrap = tid(sr, 'ear');
-  eq(earWrap.style.left, '108px');
+  eq(earWrap.style.left || '', '');
   eq(ROList[0].els.has(dismissBtn), true);
   eq(ROList[0].els.has(ov), true);
 
-  // Hiding or removing frost button falls back to left: 10px
+  // Hiding or removing frost button keeps CSS-anchored top-right hub clean
   dismissBtn.hidden = true; dismissBtn.click(); await tick();
-  eq(earWrap.style.left, '10px');
+  eq(earWrap.style.left || '', '');
   dismissBtn.hidden = false; rt.sync();
-  eq(earWrap.style.left, '108px');
+  eq(earWrap.style.left || '', '');
   dismissBtn.remove(); rt.sync();
-  eq(earWrap.style.left, '10px');
+  eq(earWrap.style.left || '', '');
 
   // Removing overview & wide window -> returns to right dock; narrow window -> top dock
   ov.remove(); rt.sync();
@@ -282,7 +285,7 @@ test('1. Zero panel on mount, Shadow :host z:1 < snow z:2, dual-mode right vs to
   dom.win.innerWidth = 460;
   ROList[0].cb(); await tick();
   eq(host.getAttribute('data-pe-dock'), 'top');
-  eq(earWrap.style.left, '10px');
+  eq(earWrap.style.left || '', '');
 
   rt.destroy();
   eq(dom.rootBox.style.position, ''); eq(ROList[0].disconnected, true);
@@ -866,9 +869,9 @@ test('8. E2E Ch11 Gemini Web follow-up cards + Ch23 one-click enhance & undo loo
 });
 
 test('9. Sidebar split-wall anti-clipping: safeRight/safeLeft across split ancestors, undo placement & live menu clamp', async () => {
-  eq(pePanel.EAR_CSS.includes('[data-pe-dock="right"][data-pe-undo-pos="above"]'), true);
-  eq(pePanel.EAR_CSS.includes('bottom:calc(100% + 6px)'), true);
-  eq(pePanel.EAR_CSS.includes('[data-pe-dock="top"] .ag-pe-ear-wrap'), true);
+  eq(pePanel.EAR_CSS.includes('top:7px;right:8px'), true);
+  eq(pePanel.EAR_CSS.includes('bottom:calc(100% + 8px)'), true);
+  eq(pePanel.EAR_CSS.includes('[data-pe-mag="docked"] .ag-pe-ear-wrap'), true);
 
   const ROList = [];
   const dom = createSuiteDom({ initialText: 'split pane prompt', shadow: true, innerWidth: 1920, innerHeight: 1080 });
@@ -902,72 +905,71 @@ test('9. Sidebar split-wall anti-clipping: safeRight/safeLeft across split ances
   eq(ROList[0].els.has(splitPane), true);
   eq(ROList[0].els.has(dom.conv), true);
 
-  // Scenario A (rightGap = 16 < 44): top dock aligned with frost dismiss button, inline undo, menu clamped to [safeLeft+8, safeRight-8]
+  // Scenario A (rightGap = 16 < 44): top dock metadata, CSS-anchored hub, menu clamped to [safeLeft+8, safeRight-8]
   eq(host.getAttribute('data-pe-dock'), 'top');
   eq(dbg(rt).peDock, 'top');
   eq(host.getAttribute('data-pe-undo-pos'), 'inline');
-  eq(earWrap.style.top, '-32px');
-  eq(earWrap.style.left, '108px');
+  eq(earWrap.style.top || '', '');
+  eq(earWrap.style.left || '', '');
 
-  // Enhance to surface undo pill in inline top dock
+  // Enhance to surface undo pill in inline top-right magnetic hub
   earBtn.click(); await tick();
   replyLast(dom, calls, 'enhance', { ok: true, enhanced: 'Enhanced in sidebar split' });
   await tick();
   eq(undoBtn.hidden, false);
   eq(host.getAttribute('data-pe-undo-pos'), 'inline');
 
-  // Open menu via right-click contextmenu (toggleMenu triggers live positionTo clamping)
-  earBtn.dispatchEvent({ type: 'contextmenu' });
+  // Open menu via hub-menu button (toggleMenu triggers live positionTo clamping)
+  tid(sr, 'hub-menu').click();
   eq(menu.hidden, false);
-  eq(menu.style.bottom, 'calc(100% + 16px)');
+  eq(menu.style.bottom, 'calc(100% + 8px)');
   eq(menu.style.right, 'auto');
   eq(menu.style.top, 'auto');
   const menuLeftA = Number.parseInt(menu.style.left, 10);
   ok(menuLeftA >= -12, `menuLeftA ${menuLeftA} >= -12`);
   ok(menuLeftA + 168 <= 376, `menuLeftA ${menuLeftA} + 168 <= 376`);
 
-  // Edge check in Scenario A: frost dismiss button far right still clamps tabLeft & menu inside [safeLeft+8, safeRight-8]
+  // Edge check in Scenario A: frost dismiss button far right still keeps menu inside [safeLeft+8, safeRight-8]
   dismissBtn._rect = { left: 260, right: 340, width: 80, height: 24, top: 668 };
   ROList[0].cb(); await tick();
-  const clampedTabLeft = Number.parseInt(earWrap.style.left, 10);
-  ok(20 + clampedTabLeft + 64 <= 404 - 8, `tabLeft ${clampedTabLeft} must fit inside safeRight - 8`);
+  eq(earWrap.style.left || '', '');
   const clampedMenuLeftA = Number.parseInt(menu.style.left, 10);
   ok(clampedMenuLeftA >= -12 && clampedMenuLeftA + 168 <= 376, `clamped menuLeftA ${clampedMenuLeftA} stays inside safe bounds`);
 
-  // Scenario B (rightGap = 60, i.e. 44 <= 60 < 118): right dock, undo above ear, menu flips left-upward above composer
+  // Scenario B (rightGap = 60, i.e. 44 <= 60 < 118): right dock, undo above ear, menu anchored above top-right
   splitPane._rect = { left: 0, right: 448, width: 448, height: 900, top: 0 };
   dom.conv._rect = { left: 0, right: 448, width: 448, height: 900, top: 0 };
   ROList[0].cb(); await tick();
   eq(host.getAttribute('data-pe-dock'), 'right');
   eq(host.getAttribute('data-pe-undo-pos'), 'above');
-  eq(earWrap.style.left, '');
-  eq(earWrap.style.top, '');
+  eq(earWrap.style.left || '', '');
+  eq(earWrap.style.top || '', '');
   eq(menu.style.bottom, 'calc(100% + 8px)');
   eq(menu.style.right, 'auto');
   eq(menu.style.top, 'auto');
   const maxMenuLeftB = 448 - 8 - 20 - 168;
   const menuLeftB = Number.parseInt(menu.style.left, 10);
   ok(menuLeftB >= -12 && menuLeftB <= maxMenuLeftB, `menuLeftB ${menuLeftB} <= ${maxMenuLeftB}`);
-  eq(menu.style.left, '200px');
+  eq(menu.style.left, '192px');
 
-  // Closing & reopening via contextmenu (openMenu) in Scenario B immediately applies left-upward flip
+  // Closing & reopening via contextmenu (openMenu) in Scenario B keeps menu clamped above top-right
   dom.doc.dispatchEvent({ type: 'keydown', key: 'Escape' });
   eq(menu.hidden, true);
   earBtn.dispatchEvent({ type: 'contextmenu' });
   eq(menu.hidden, false);
   eq(menu.style.bottom, 'calc(100% + 8px)');
-  eq(menu.style.left, '200px');
+  eq(menu.style.left, '192px');
 
-  // Scenario C (rightGap = 240 >= 118, right + 6 + 168 <= safeRight - 8): right dock, undo on side, menu expands right
+  // Scenario C (rightGap = 240 >= 118): right dock, undo on side, menu anchored above top-right inside composer
   splitPane._rect = { left: 0, right: 628, width: 628, height: 900, top: 0 };
   dom.conv._rect = { left: 0, right: 628, width: 628, height: 900, top: 0 };
   ROList[0].cb(); await tick();
   eq(host.getAttribute('data-pe-dock'), 'right');
   eq(host.getAttribute('data-pe-undo-pos'), 'side');
-  eq(menu.style.left, '');
-  eq(menu.style.right, '');
-  eq(menu.style.bottom, '');
-  eq(menu.style.top, '');
+  eq(menu.style.left, '192px');
+  eq(menu.style.right, 'auto');
+  eq(menu.style.bottom, 'calc(100% + 8px)');
+  eq(menu.style.top, 'auto');
 
   // Right-hand split pane bounds safeLeft > 0: clamp menu strictly inside [safeLeft+8, safeRight-8]
   splitPane._rect = { left: 1000, right: 1404, width: 404, height: 900, top: 0 };
@@ -1060,6 +1062,82 @@ test('10. Default 3-turn context, empty fallback, and Ch11-aligned clean subtree
   }
   rt.destroy();
   eq(dom.win.listenerBalance, 0);
+});
+
+test('11. Top-right magnetic composer hub: 3s auto-dock, wake/lock, extensible registerTool slot & clean destroy', async () => {
+  const dom = createSuiteDom({ initialText: 'hub draft', shadow: true });
+  const { rt, calls } = createRuntime(dom);
+  const host = hostOf(dom), sr = host.shadowRoot, earWrap = tid(sr, 'ear'), hubMenu = tid(sr, 'hub-menu');
+  const origSetTimeout = globalThis.setTimeout;
+  const scheduled = [];
+  let timerSeq = 1;
+  globalThis.setTimeout = (fn, ms) => {
+    if (ms === 3000) {
+      const id = timerSeq++;
+      scheduled.push({ id, fn, ms, cleared: false });
+      return { _id: id, unref() {} };
+    }
+    return origSetTimeout(fn, ms);
+  };
+  const origClearTimeout = globalThis.clearTimeout;
+  globalThis.clearTimeout = (h) => {
+    if (h && h._id) {
+      const e = scheduled.find((x) => x.id === h._id);
+      if (e) e.cleared = true;
+      return;
+    }
+    return origClearTimeout(h);
+  };
+  try {
+    // 1) Initial mount starts open, leaving/unfocusing arms 3000ms magnetic auto-dock
+    eq(host.getAttribute('data-pe-mag'), 'open');
+    earWrap.dispatchEvent({ type: 'pointerleave' });
+    eq(scheduled.length, 1);
+    scheduled[0].fn();
+    eq(host.getAttribute('data-pe-mag'), 'docked');
+    eq(earWrap.getAttribute('data-pe-mag'), 'docked');
+
+    // 2) Hover wakes back to open; leave re-arms 3s timer
+    earWrap.dispatchEvent({ type: 'pointerenter' });
+    eq(host.getAttribute('data-pe-mag'), 'open');
+    earWrap.dispatchEvent({ type: 'pointerleave' });
+    eq(scheduled.length, 2);
+
+    // 3) Menu open locks hub open (no new dock timer armed while menu open)
+    hubMenu.click();
+    eq(tid(sr, 'menu').hidden, false);
+    eq(host.getAttribute('data-pe-mag'), 'open');
+    earWrap.dispatchEvent({ type: 'pointerleave' });
+    eq(scheduled.length, 2);
+    dom.doc.dispatchEvent({ type: 'keydown', key: 'Escape' });
+    eq(tid(sr, 'menu').hidden, true);
+
+    // 4) Extensible composer hub slot: registerTool / click / listTools / unregister
+    const hub = globalThis.__agPrismComposerHub;
+    eq(typeof hub?.registerTool, 'function');
+    let clicked = 0;
+    const unreg = hub.registerTool({ id: 'demo-tool', label: 'Demo', title: 'Demo Tool', order: 10, onClick: () => { clicked += 1; } });
+    eq(hub.listTools().some((t) => t.id === 'demo-tool'), true);
+    const toolBtn = sr.querySelector('[data-testid="prism-composer-hub-tool-demo-tool"]');
+    ok(toolBtn, 'registered tool button should render inside hub');
+    toolBtn.click();
+    eq(clicked, 1);
+    unreg();
+    eq(sr.querySelector('[data-testid="prism-composer-hub-tool-demo-tool"]'), null);
+    eq(hub.listTools().some((t) => t.id === 'demo-tool'), false);
+
+    // 5) Enhancing locks hub open while running
+    tid(sr, 'btn').click(); await tick();
+    eq(host.getAttribute('data-pe-mag'), 'open');
+    replyLast(dom, calls, 'enhance', { ok: false, error: 'cancel_test' });
+    await tick();
+
+    rt.destroy();
+    eq(dom.win.listenerBalance, 0);
+  } finally {
+    globalThis.setTimeout = origSetTimeout;
+    globalThis.clearTimeout = origClearTimeout;
+  }
 });
 
 function docTextBlock(dom, tag, txt) {
