@@ -226,10 +226,10 @@ test('module-lifecycle-service prevents core lockout, preserves user media/API k
     assert.equal(JSON.parse(fs.readFileSync(llmPath, 'utf8')).profiles[0].apiKey, 'sk-live-keep', 'API key must stay intact unless clearApiKeys=true');
     assert.equal(JSON.parse(fs.readFileSync(suggCfgPath, 'utf8')).enabled, false);
 
-    // Snapshots must have been created automatically before disables & never contain apiKey
+    // Disabling modules must NOT auto-create config snapshots (manual snapshots only)
     const snaps = listSnapshots(dir);
-    assert.ok(snaps.length >= 3);
-    assert.ok(snaps.some((s) => s.reason === 'disable:ai'));
+    assert.equal(snaps.length, 0, 'disableModule must not auto-create config snapshots');
+    assert.equal(aiKeepKeyRes.snapshotId, null);
 
     // 5) Enable modules back -> restores remembered sub-toggles & strips from hiddenDockTabs
     const mascotEn = enableModule(dir, 'mascot', aiKeepKeyRes.config);

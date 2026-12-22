@@ -16,7 +16,6 @@ const {
 } = require('../config/schema.cjs');
 const { isTrustedWindowsGeminiRootJunction } = require('../utils/fs-safe.cjs');
 
-const RESET_SNAPSHOTS = new Map();
 const SENSITIVE_KEY = /(?:key|token|secret|password|auth)/i;
 export const isObject = (value) => Boolean(value && typeof value === 'object' && !Array.isArray(value));
 
@@ -80,22 +79,9 @@ export function safeConfig(cfg) {
   );
 }
 
-export function beforeResetSnapshot(env, cfg) {
-  const scrubbed = safeConfig(cfg);
-  const previous = RESET_SNAPSHOTS.get(env.baseDir);
-  RESET_SNAPSHOTS.delete(env.baseDir);
-  if (
-    previous && Date.now() - previous.timestampMs < 20000 &&
-    JSON.stringify(previous.config) === JSON.stringify(scrubbed) &&
-    listSnapshots(env.baseDir).some(({ id }) => id === previous.id)
-  ) return previous;
-  return createSnapshot(env.baseDir, 'before-reset', scrubbed);
-}
-
 export async function resetPreferences(env, keys, resetWidth = false, hooks = {}) {
   const { writeConfig, syncFeaturesAndAiAfterConfigWrite, dismissStorageGuardIfDisabled } = hooks;
   const current = env.readConfig();
-  const snapshot = beforeResetSnapshot(env, current);
   const isFreshV2 = Number(current?.configVersion) >= 2;
   const baseDefaults = isFreshV2 ? createFreshInstallConfig() : DEFAULT_CONFIG;
   const patch = Object.fromEntries(keys.map((key) => [key, baseDefaults[key]]));
@@ -118,7 +104,7 @@ export async function resetPreferences(env, keys, resetWidth = false, hooks = {}
     await dismissStorageGuardIfDisabled(env.ctx, current, syncedCfg);
   }
   return {
-    ok: true, snapshotId: snapshot.id, appliedKeys: keys, rejectedKeys: [],
+    ok: true, snapshotId: null, appliedKeys: keys, rejectedKeys: [],
     config: safeConfig(syncedCfg), refreshed: await env.refresh(),
   };
 }
@@ -165,12 +151,6 @@ export async function handleSnapshotAndResetAction(action, payload, env, hooks =
       const reason = typeof input.reason === 'string' ? input.reason : 'manual';
       const current = env.readConfig();
       const snapshot = createSnapshot(baseDir, reason, reason === 'before-reset' ? safeConfig(current) : current);
-      if (reason === 'before-reset') {
-        RESET_SNAPSHOTS.set(baseDir, snapshot);
-        setTimeout(() => {
-          if (RESET_SNAPSHOTS.get(baseDir) === snapshot) RESET_SNAPSHOTS.delete(baseDir);
-        }, 20000).unref();
-      }
       return { ok: true, id: snapshot.id, snapshot };
     }
     case 'snapshot-diff':

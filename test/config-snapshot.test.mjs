@@ -10,6 +10,7 @@ import {
   listSnapshots,
 } from '../src/daemon/config-snapshot-service.mjs';
 import { handleSnapshotAndResetAction } from '../src/daemon/prism-dock-reset.mjs';
+import { disableModule } from '../src/daemon/module-lifecycle-service.mjs';
 
 function makeTmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'prism-snap-test-'));
@@ -68,6 +69,36 @@ test('prism-dock-reset: snapshot-create with custom reason and snapshot-delete R
     const notFound = await handleSnapshotAndResetAction('snapshot-delete', { id: created.id }, env);
     assert.equal(notFound.ok, false);
     assert.equal(notFound.code, 'snapshot_not_found');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('disableModule and config-reset create 0 automatic snapshots while manual snapshot-create still works', async () => {
+  const dir = makeTmpDir();
+  try {
+    let cfg = { palette: 'obsidian', hiddenDockTabs: '', features: { wallpaper: true, mascot: true, ai: true } };
+    const env = { baseDir: dir, readConfig: () => cfg, refresh: async () => true };
+
+    const disAi = disableModule(dir, 'ai', cfg);
+    assert.equal(disAi.ok, true);
+    assert.equal(disAi.snapshotId, null);
+    cfg = disAi.config;
+
+    const disWp = disableModule(dir, 'wallpaper', cfg);
+    assert.equal(disWp.ok, true);
+    assert.equal(disWp.snapshotId, null);
+    cfg = disWp.config;
+
+    const resetRes = await handleSnapshotAndResetAction('config-reset', {}, env);
+    assert.equal(resetRes.ok, true);
+    assert.equal(resetRes.snapshotId, null);
+    assert.equal(listSnapshots(dir).length, 0, 'Automatic actions must create 0 snapshots');
+
+    const manual = await handleSnapshotAndResetAction('snapshot-create', { reason: '手动备份' }, env);
+    assert.equal(manual.ok, true);
+    assert.equal(listSnapshots(dir).length, 1);
+    assert.equal(listSnapshots(dir)[0].reason, '手动备份');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

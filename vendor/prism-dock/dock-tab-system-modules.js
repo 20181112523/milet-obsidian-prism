@@ -22,16 +22,18 @@ function renderModules(ct,ctx){
   const er=(e,cb)=>ctx?.showHumanError?ctx.showHumanError(e,cb?{onRetry:cb}:{}):b?.showHumanError?.(e,{ctx,onRetry:cb});
   const bt=(l,a,fn,cl,at)=>E('button',{type:'button',class:(cl||'btn-subtle')+' dock-btn-sm',text:l,'data-dock-action':a,...at,...(fn?{on:{click:fn}}:null)});
   const seq=(Number(ct.__agDockSysModSeq)||0)+1;ct.__agDockSysModSeq=seq;
-  const st=(ctx&&ctx.state)||{},stale=()=>ct.__agDockSysModSeq!==seq||(st.activeSubtab&&st.activeSubtab!=='modules');
+  const st=(ctx&&ctx.state)||{},wasConn=ct.isConnected!==false,stale=()=>ct.__agDockSysModSeq!==seq||(wasConn&&ct.isConnected===false)||(st.activeSubtab&&st.activeSubtab!=='modules');
   const cacheKey=(ctx&&ctx.state&&typeof ctx.state==='object')?ctx.state:ct;
+  const syncModCfg=(cr,c)=>{if(!cr||!isA(cr.modules)||!c||typeof c!=='object')return cr;const hasH='hiddenDockTabs'in c,f=c.features&&typeof c.features==='object'?c.features:null,hid=hasH?new Set(S0(c.hiddenDockTabs||'').split(',').map((x)=>x.trim()).filter(Boolean)):null;let ch=0;const ms=cr.modules.map((m)=>{if(!m||!PR.has(m.id)||!(hasH||(f&&m.id in f)))return m;const en=(hasH?!hid.has(m.id):true)&&(f&&m.id in f?f[m.id]!==false:true);if(!!m.enabled===en)return m;ch=1;return{...m,enabled:en};});return ch?{...cr,modules:ms}:cr;};
+  const patchCache=(cfgNext,modId,enVal)=>{const cur=CACHE.get(cacheKey);if(!cur?.cr||!isA(cur.cr.modules))return;let nx=cfgNext?syncModCfg(cur.cr,cfgNext):cur.cr;if(modId&&typeof enVal==='boolean'){const ms=nx.modules.map((m)=>m?.id===modId?{...m,enabled:enVal}:m);nx={...nx,modules:ms};}CACHE.set(cacheKey,{cr:nx,dr:cur.dr});};
   let pend=S0(st._pendingFocus||st.highlightSection||'').trim();
   clr(ct);const cfg=st.config||st.cfg||{};let showDlc=cfg.showDownloadableContent!==false;
   const curLang=()=>S0(st.lang||ctx?.lang||cfg.language||cfg.lang||'');
   const mLbl=(id)=>M[id]?t(M[id][0]):id;
   const pulse=(el,fSel)=>{const cl=el?.classList;if(!cl||cl.contains('prism-shuttle-pulse')||cl.contains('is-highlighted'))return 0;try{el.scrollIntoView?.({behavior:'smooth',block:'center'});}catch{}cl.add('prism-shuttle-pulse');const tid=setTimeout(()=>cl.remove('prism-shuttle-pulse'),1800);ctx?.onTabCleanup?.(()=>clearTimeout(tid));if(fSel)try{el.querySelector?.(fSel)?.focus?.();}catch{}return 1;};
   const showE=(slot,e,rty)=>{slot.appendChild(k?.createHumanErrorCard?k.createHumanErrorCard(e,(id)=>{if(id==='retry'||id==='retry-uninstall')rty?.();else if(id==='import-zip')pulse(ct.querySelector?.('#dlc-offline-import'),'input');else b?.runHumanErrorAction?.(id,{ctx,onRetry:rty});},ctx,{onDismiss:()=>clr(slot)}):/* CH20_ELIDE_START */E('div',{class:'dock-human-error',text:t('er.gen.w'),role:'alert'})/* CH20_ELIDE_END */);er(e,rty);};
-  const okReload=(r,msg,tn='ok')=>{ctx?.toast?.(msg,tn);ctx?.refresh?.(r?.config?{config:r.config}:{});void load();};
-  const callB=(btn,act,pay,okF,erF,pr,pId)=>{const lb0=btn.textContent,di=t('dlcInstalling'),set=(v)=>{btn.disabled=v;btn.classList?.toggle?.('is-loading',v);if(pr)pr[0].hidden=!v;btn.textContent=v&&act[4]==='i'?di:lb0;};set(true);let pt=0,on=1;const clrP=()=>{on=0;clearTimeout(pt);},fin=(r,isE)=>{clrP();if(!stale()){set(false);!isE&&r?.ok?okF(r):erF(r);}};if(pId){ctx?.onTabCleanup?.(clrP);const pl=async()=>{if(!on||stale())return;try{const ps=await dk('dlc-install-status',{id:pId,packId:pId});if(on&&!stale()&&ps?.ok!==false&&ps?.phase&&ps.phase!=='idle'){const pc=ps.phase==='downloading'?Math.max(0,Math.min(100,Math.round(+ps.percent||0))):/^[ved]/.test(ps.phase)?100:0,x=pc?`${di} ${pc}%`:di;pr[2].classList?.remove?.('is-indeterminate');if(pr[2].style)pr[2].style.width=pc+'%';pr[1].textContent=btn.textContent=x;}}catch{}if(on&&!stale())pt=setTimeout(pl,250);};pt=setTimeout(pl,250);}void dk(act,pay).then(fin,(e)=>fin(e,1));};
+  const okReload=(r,msg,tn='ok',ex)=>{patchCache(r?.config,ex?.modId,ex?.en);ctx?.toast?.(msg,ex?.toastOpts||tn);if(!(wasConn&&ct.isConnected===false))ctx?.refresh?.(r?.config?{config:r.config}:{});if(!stale())void load();};
+  const callB=(btn,act,pay,okF,erF,pr,pId)=>{const lb0=btn.textContent,di=t('dlcInstalling'),set=(v)=>{btn.disabled=v;btn.classList?.toggle?.('is-loading',v);if(pr)pr[0].hidden=!v;btn.textContent=v&&act[4]==='i'?di:lb0;};set(true);let pt=0,on=1;const clrP=()=>{on=0;clearTimeout(pt);},fin=(r,isE)=>{clrP();const dead=stale();if(!dead)set(false);if(!isE&&r?.ok){if(!dead||st.activeSubtab==='modules')okF(r);}else if(!dead)erF(r);};if(pId){ctx?.onTabCleanup?.(clrP);const pl=async()=>{if(!on||stale())return;try{const ps=await dk('dlc-install-status',{id:pId,packId:pId});if(on&&!stale()&&ps?.ok!==false&&ps?.phase&&ps.phase!=='idle'){const pc=ps.phase==='downloading'?Math.max(0,Math.min(100,Math.round(+ps.percent||0))):/^[ved]/.test(ps.phase)?100:0,x=pc?`${di} ${pc}%`:di;pr[2].classList?.remove?.('is-indeterminate');if(pr[2].style)pr[2].style.width=pc+'%';pr[1].textContent=btn.textContent=x;}}catch{}if(on&&!stale())pt=setTimeout(pl,250);};pt=setTimeout(pl,250);}void dk(act,pay).then(fin,(e)=>fin(e,1));};
 
   const dlcRow=k?.toggleRow?k.toggleRow(ux,{title:t('sysShowDlcToggle'),desc:t('sysShowDlcToggleHint'),checked:showDlc,reset:false,rowClass:'dock-row',labelWrapClass:'dock-row-info',labelClass:'dock-row-label',switchClass:'dock-switch',testId:'prism-sys-show-dlc-switch',onChange:(nx)=>{showDlc=nx;if(ctx?.patchConfig)ctx.patchConfig({showDownloadableContent:nx},{rerender:false});else try{cfg.showDownloadableContent=nx;}catch{}const c=CACHE.get(cacheKey);if(c?.cr&&isA(c.cr.modules)){clr(tree);paint(c.cr,c.dr);hasData=true;lastFp=fpOf(c.cr,c.dr,showDlc,curLang(),thCap(ctx).sig);}void load();}}):/* CH20_ELIDE_START */E('div','dock-row')/* CH20_ELIDE_END */;
   dlcRow?.querySelector?.('[role="switch"]')?.setAttribute?.('data-dock-setting','showDownloadableContent');
@@ -89,11 +91,12 @@ function renderModules(ct,ctx){
     const sw=E('button',{class:'dock-switch'+(mEn?' is-on':''),type:'button',role:'switch','aria-checked':mEn?'true':'false','aria-label':lbl,'data-dock-action':'module-toggle','data-module-id':m.id,on:{click:(ev)=>{
       ev?.stopPropagation?.();const nx=sw.getAttribute('aria-checked')!=='true';sw.disabled=true;
       if(!nx){
-        const o={moduleId:m.id,moduleLabel:lbl,fallbackTab:'system',onAfterDisable:rl,onAfterUndo:rl};
+        const o={moduleId:m.id,moduleLabel:lbl,fallbackTab:'system',onAfterDisable:(r)=>{patchCache(r?.config,m.id,false);rl();},onAfterUndo:(u)=>{patchCache(u?.config,m.id,true);rl();}};
         void Promise.resolve(ctx?.disableModuleWithUndo?ctx.disableModuleWithUndo(o):b?.disableModuleWithUndo?.({ctx,...o})).finally(()=>{if(!stale())sw.disabled=false;});
         return;
       }
-      callB(sw,'module-enable',{moduleId:m.id},(r)=>{sw.setAttribute('aria-checked','true');sw.classList?.add?.('is-on');okReload(r,`${lbl}: ${t('dock.common.enabled')}`);},(e)=>er(e||{code:'unknown_error'}));
+      const ex=PR.has(m.id)?{modId:m.id,en:true,toastOpts:typeof ctx?.switchTab==='function'?{tone:'ok',durationMs:5000,actions:[{label:lbl,primary:true,onClick:()=>ctx.switchTab(m.id,'',{force:true})}]}:'ok'}:undefined;
+      callB(sw,'module-enable',{moduleId:m.id},(r)=>{if(!stale()){sw.setAttribute('aria-checked','true');sw.classList?.add?.('is-on');}okReload(r,`${lbl}: ${t('dock.common.enabled')}`,'ok',ex);},(e)=>er(e||{code:'unknown_error'}));
     }}});
     const vis=(m.attachedDlcs||[]).map((x)=>{const ex=dm.get(x.id);return ex?{...ex,...x,sizeBytes:x.sizeBytes||ex.sizeBytes||0}:x;}).filter((x)=>x.installed||showDlc);
     const tipBt=tip?E('button',{type:'button',class:'dock-help-tip',text:'?','aria-label':tip,'data-tip':tip,title:tip,on:{click:(ev)=>{ev?.stopPropagation?.();}}}):0;
@@ -137,20 +140,30 @@ function renderModules(ct,ctx){
   let hasData=false,lastFp='',loadSeq=0;
   const cached=CACHE.get(cacheKey);
   if(cached?.cr&&isA(cached.cr.modules)){
-    paint(cached.cr,cached.dr);hasData=true;lastFp=fpOf(cached.cr,cached.dr,showDlc,curLang(),thCap(ctx).sig);
+    const syncCr=syncModCfg(cached.cr,cfg);if(syncCr!==cached.cr)CACHE.set(cacheKey,{cr:syncCr,dr:cached.dr});
+    paint(syncCr,cached.dr);hasData=true;lastFp=fpOf(syncCr,cached.dr,showDlc,curLang(),thCap(ctx).sig);
   }else tree.appendChild(E('p','dock-muted',s('loadingModules')));
   async function load(){
     const lSeq=++loadSeq;
-    const[cr,dr]=await Promise.all([dk('modules-catalog',{}).catch((e)=>({ok:false,code:BO,error:S0(e?.message||e||'')})),dk('dlc-state',{showDownloadableContent:showDlc}).catch(()=>({}))]);
+    const catP=dk('modules-catalog',{}).catch((e)=>({ok:false,code:BO,error:S0(e?.message||e||'')}));
+    const dlcP=dk('dlc-state',{showDownloadableContent:showDlc}).catch(()=>({}));
+    const cr=await catP;
     if(stale()||lSeq!==loadSeq)return;
     if(!cr||cr.ok===false||!isA(cr.modules)){
       if(!hasData){clr(tree);tree.appendChild(k?.loadErrCard?k.loadErrCard(ctx,cr||{code:BO},load,'prism-sys-modules-load-error','prism-sys-modules-retry'):/* CH20_ELIDE_START */E('div',{class:'dock-human-error',text:t('er.gen.w'),role:'alert'})/* CH20_ELIDE_END */);}
       return;
     }
-    const useDr=dr&&dr.ok!==false&&(isA(dr.packs)||isA(dr.installed))?dr:(CACHE.get(cacheKey)?.dr||st.dlcState||{});
-    CACHE.set(cacheKey,{cr,dr:useDr});
-    const nxFp=fpOf(cr,useDr,showDlc,curLang(),thCap(ctx).sig);
-    if(!hasData||nxFp!==lastFp){clr(tree);paint(cr,useDr);hasData=true;lastFp=nxFp;}else applyFocus();
+    const baseDr=CACHE.get(cacheKey)?.dr||st.dlcState||{};
+    CACHE.set(cacheKey,{cr,dr:baseDr});
+    const fp1=fpOf(cr,baseDr,showDlc,curLang(),thCap(ctx).sig);
+    if(!hasData||fp1!==lastFp){clr(tree);paint(cr,baseDr);hasData=true;lastFp=fp1;}else applyFocus();
+    const dr=await dlcP;
+    if(stale()||lSeq!==loadSeq)return;
+    if(dr&&dr.ok!==false&&(isA(dr.packs)||isA(dr.installed))){
+      CACHE.set(cacheKey,{cr,dr});
+      const fp2=fpOf(cr,dr,showDlc,curLang(),thCap(ctx).sig);
+      if(fp2!==lastFp){clr(tree);paint(cr,dr);hasData=true;lastFp=fp2;}
+    }
   }
   void load();
 }

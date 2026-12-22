@@ -4,7 +4,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import schema from '../config/schema.cjs';
 import { assertNotSymlinkSync as noSym, hasSymlinkSegment as hasSymSeg, isPathWithinRoot as inRoot, writeFileAtomicSync as writeAtomic } from './fs-atomic.mjs';
-import { MODULE_MEMORY_FILENAME as MEM_FILE, createSnapshot } from './config-snapshot-service.mjs';
+import { MODULE_MEMORY_FILENAME as MEM_FILE } from './config-snapshot-service.mjs';
 import { resolveThemeIdFromPackId } from '../channels/theme-pack-reader.cjs';
 import { DLC_PARADIGM_REGISTRY } from '../dlc/dlc-paradigm.mjs';
 import {
@@ -386,11 +386,11 @@ function pauseLlmBindings(b, paused) {
   }
 }
 
-/** 停用指定专享模块：先落盘快照与记忆，再关停开关、写入 hiddenDockTabs 并按选项隔离清理缓存/密钥。 */
+/** 停用指定专享模块：记录模块记忆与撤回令牌，关停开关、写入 hiddenDockTabs 并按选项隔离清理缓存/密钥（不自动创建配置快照）。 */
 export function disableModule(baseDir, moduleId, currentCfg = null, opts = {}) {
   const id = assertModuleId(moduleId);
   const { root, configDir, snapDir, memPath } = resolveDirs(baseDir, opts);
-  const cfg = readMainCfg(root, currentCfg), snapshot = createSnapshot(root, `disable:${id}`, cfg);
+  const cfg = readMainCfg(root, currentCfg);
   const mem = readMem(root, snapDir, memPath);
   const nextCfg = { ...cfg }, remCfg = {}, remSide = {}, writes = [];
   const roots = getRoots(configDir, root, opts), emb = EMBEDDED_MODULES[id];
@@ -458,7 +458,7 @@ export function disableModule(baseDir, moduleId, currentCfg = null, opts = {}) {
   if (clearKeys) clearThoughtCache(roots, opts);
   const clearedCaches = opts?.clearCache === true ? clearCaches(id, root, configDir) : [];
   return {
-    ok: true, moduleId: id, config: nextCfg, snapshotId: snapshot.id,
+    ok: true, moduleId: id, config: nextCfg, snapshotId: null,
     memory: { ...mem.modules[id], ...cacheStats }, undoToken: undo.token,
     cacheCleared: opts?.clearCache === true, clearedCaches, ...cacheStats,
     apiKeysCleared: scrubbed || keyWrites.length > 0 || Boolean(txOpts.beforeWrites),

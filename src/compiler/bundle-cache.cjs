@@ -491,8 +491,9 @@ function createBundleCache({
     };
     const buildBootCfgJson = (codeHash) => {
       const uiSlice = getUiSlice();
+      const ch1Cfg = Object.fromEntries(Object.entries(config).filter(([k]) => !/^pt[A-Z]/.test(k)));
       return JSON.stringify({
-        ...config,
+        ...ch1Cfg,
         ...(uiSlice ? { __uiSlice: uiSlice } : {}),
         binding: SETTING_BINDING,
         codeHash,

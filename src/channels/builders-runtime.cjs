@@ -362,7 +362,14 @@ if((needDomMarkerOnReady||!document.documentElement)&&typeof document.addEventLi
     const { minRuntime, codeHash } = readCompiledContextMenuAssets(resolvedOpts);
     if (!minRuntime || !codeHash) return '';
 
-    const bootCfgJson = serializeJsonForEval(cfg);
+    const ctxBootCfg = {
+      contextMenu: cfg.contextMenu,
+      codexFlow: cfg.codexFlow,
+      language: cfg.language,
+      lang: cfg.lang,
+      motionLevel: cfg.motionLevel,
+    };
+    const bootCfgJson = serializeJsonForEval(ctxBootCfg);
     const hashJson = serializeJsonForEval(codeHash);
 
     return tagChannelExpressionHash(`(() => {

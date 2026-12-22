@@ -756,7 +756,12 @@ test('Dock localizes three-part failures and snapshots preferences without readi
   }
   const result = await executePrismDockAction('config-reset', {}, ctx);
   assert.equal(result.config.palette, 'obsidian');
-  assert.equal(fs.readFileSync(path.join(baseDir, 'backups', 'snapshots', result.snapshotId + '.json'), 'utf8').includes('protected-secret'), false);
+  assert.equal(result.snapshotId, null);
+  assert.deepEqual(
+    fs.readdirSync(path.join(baseDir, 'backups', 'snapshots')).filter((f) => f.startsWith('snap-')),
+    [],
+    'config-reset must not auto-create snapshots',
+  );
   for (const asset of assets) assert.equal(fs.readFileSync(path.join(baseDir, asset), 'utf8'), 'personal asset');
 });
 

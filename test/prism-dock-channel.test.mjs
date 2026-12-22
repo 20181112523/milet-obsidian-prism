@@ -252,18 +252,18 @@ function createDockTestEnv() {
   return { doc, sandbox, toolbar, overviewBtn, auxSplit, settingPatches, dockCalls, advanceTimersBy };
 }
 
-test('1. Ch20 prismDock registration, compiled budget (<= 294,912 B), and PRISM_DOCK_REMOVE_EXPRESSION cleanup', () => {
+test('1. Ch20 prismDock registration, compiled budget (<= 319,488 B), and PRISM_DOCK_REMOVE_EXPRESSION cleanup', () => {
   const ch = cdp.findChannel('prismDock');
   assert.ok(ch, 'cdp.findChannel("prismDock") must exist');
   assert.equal(ch.channelNumber, 20);
-  assert.equal(ch.budgetBytes, 294912);
+  assert.equal(ch.budgetBytes, 319488);
   assert.equal(typeof cdp.buildPrismDockExpression, 'function');
 
   const expr = cdp.buildPrismDockExpression(cdp.DEFAULT_CONFIG, { noDiskCache: true });
   assert.equal(typeof expr, 'string');
   const bytes = Buffer.byteLength(expr, 'utf8');
   assert.ok(bytes > 0, 'buildPrismDockExpression must return a non-empty payload');
-  assert.ok(bytes <= 294912, `Ch20 compiled payload ${bytes} B must stay <= 294,912 B`);
+  assert.ok(bytes <= 319488, `Ch20 compiled payload ${bytes} B must stay <= 319,488 B`);
 
   assert.equal(typeof cdp.PRISM_DOCK_REMOVE_EXPRESSION, 'string');
   const { doc } = createSettingsMiniDom();
@@ -1498,7 +1498,7 @@ test('11. Wave 3B-1: auto locale keeps [en, zh-CN, sys] and Ch20 hot-reload pres
     { noDiskCache: true, detectSystemUiLocale: () => 'en' }
   );
   const zhExpr = cdp.buildPrismDockExpression({ ...cdp.DEFAULT_CONFIG, language: 'zh-CN' }, { noDiskCache: true });
-  assert.ok(autoExprEn.length <= 294912, `auto Ch20 bundle (${autoExprEn.length}) must stay within 294,912 B budget`);
+  assert.ok(autoExprEn.length <= 319488, `auto Ch20 bundle (${autoExprEn.length}) must stay within 319,488 B budget`);
 
   const { doc } = createSettingsMiniDom();
   doc.title = 'Antigravity';

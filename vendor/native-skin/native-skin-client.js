@@ -55,6 +55,18 @@
     const pasteColCtl = isFn(pasteColMod?.createComposerPasteCollapseController)
       ? pasteColMod.createComposerPasteCollapseController({ win, doc, composerPasteCollapse: opts.composerPasteCollapse })
       : null;
+    const ptBeamMod = win?.__agPrismPtWorkingBeam || G.__agPrismPtWorkingBeam || null;
+    const ptBeamCtl = isFn(ptBeamMod?.createPtWorkingBeamController)
+      ? ptBeamMod.createPtWorkingBeamController({ win, doc, ptComposerBeam: opts.ptComposerBeam, ptComposerBeamPalette: opts.ptComposerBeamPalette, ptComposerBeamSpeed: opts.ptComposerBeamSpeed, ptComposerBeamThickness: opts.ptComposerBeamThickness })
+      : null;
+    const ptSbBeamMod = win?.__agPrismPtSidebarBeam || G.__agPrismPtSidebarBeam || null;
+    const ptSbBeamCtl = isFn(ptSbBeamMod?.createPtSidebarBeamController)
+      ? ptSbBeamMod.createPtSidebarBeamController({ win, doc, ptSidebarBeam: opts.ptSidebarBeam, ptSidebarBeamStyle: opts.ptSidebarBeamStyle, ptSidebarBeamPalette: opts.ptSidebarBeamPalette, ptComposerBeamPalette: opts.ptComposerBeamPalette, ptSidebarBeamSpeed: opts.ptSidebarBeamSpeed, ptSidebarHideSpinner: opts.ptSidebarHideSpinner })
+      : null;
+    const ptOrbMod = win?.__agPrismPtProgressOrb || G.__agPrismPtProgressOrb || null;
+    const ptOrbCtl = isFn(ptOrbMod?.createPtProgressOrbController)
+      ? ptOrbMod.createPtProgressOrbController({ win, doc, ptProgressOrb: opts.ptProgressOrb })
+      : null;
 
     const getStyleId = () => opts.styleId || win?.__agPrismNativeSkinStyleId || G.__agPrismNativeSkinStyleId || DEFAULT_STYLE_ID;
     const getCss = () => opts.css || win?.__agPrismNativeSkinCss || G.__agPrismNativeSkinCss || '';
@@ -121,6 +133,9 @@
       try { sbMachCtl?.sync?.(nextCfg); } catch {}
       try { sbDropCtl?.sync?.(nextCfg); } catch {}
       try { pasteColCtl?.sync?.(nextCfg); } catch {}
+      try { ptBeamCtl?.sync?.(nextCfg); } catch {}
+      try { ptSbBeamCtl?.sync?.(nextCfg); } catch {}
+      try { ptOrbCtl?.sync?.(nextCfg); } catch {}
     }
 
     function destroy() {
@@ -131,6 +146,9 @@
       try { sbMachCtl?.destroy?.(); } catch {}
       try { sbDropCtl?.destroy?.(); } catch {}
       try { pasteColCtl?.destroy?.(); } catch {}
+      try { ptBeamCtl?.destroy?.(); } catch {}
+      try { ptSbBeamCtl?.destroy?.(); } catch {}
+      try { ptOrbCtl?.destroy?.(); } catch {}
     }
 
     if (doc && enabled) mountStyle();

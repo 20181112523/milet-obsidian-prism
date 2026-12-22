@@ -33,14 +33,21 @@ const SIDE_STAGE_CLEANUP_SNIPPET = `
 const NATIVE_SKIN_CLEANUP_SNIPPET = `
       try { ((typeof window !== 'undefined' && window.__agPrismNativeSkinPending) || globalThis.__agPrismNativeSkinPending)?.(); } catch {}
       try { ((typeof window !== 'undefined' && window.__agPrismNativeSkin) || globalThis.__agPrismNativeSkin)?.destroy?.(); } catch {}
+      try { ((typeof window !== 'undefined' && window.__agPrismPtWorkingBeam) || globalThis.__agPrismPtWorkingBeam)?.destroy?.(); } catch {}
+      try { ((typeof window !== 'undefined' && window.__agPrismPtSidebarBeam) || globalThis.__agPrismPtSidebarBeam)?.destroy?.(); } catch {}
+      try { ((typeof window !== 'undefined' && window.__agPrismPtProgressOrb) || globalThis.__agPrismPtProgressOrb)?.destroy?.(); } catch {}
       try { document.getElementById?.('ag-prism-native-skin-css')?.remove?.(); } catch {}
       try { document.getElementById?.('ag-prism-native-skin-style')?.remove?.(); } catch {}
-      try { document.querySelectorAll?.('[data-ag-prism-native-skin-owned="1"]')?.forEach?.((n) => n.remove?.()); } catch {}
+      try { document.getElementById?.('milet-pt-working-beam-css')?.remove?.(); } catch {}
+      try { document.getElementById?.('milet-pt-sidebar-beam-css')?.remove?.(); } catch {}
+      try { document.getElementById?.('milet-pt-orb-css')?.remove?.(); } catch {}
+      try { document.querySelectorAll?.('[data-ag-prism-native-skin-owned="1"],[data-milet-pt-beam],[data-milet-sb-layer],[data-milet-pt-orb]')?.forEach?.((n) => n.remove?.()); } catch {}
       try {
         const de = document.documentElement;
-        if (de) for (const a of ['data-ag-prism-native-skin', 'data-ag-ns-palette', 'data-ag-ns-accent', 'data-ag-ns-corner']) de.removeAttribute?.(a);
+        if (de) for (const a of ['data-ag-prism-native-skin', 'data-ag-ns-palette', 'data-ag-ns-accent', 'data-ag-ns-corner', 'data-milet-sb-style', 'data-milet-sb-palette', 'data-milet-sb-hide-spinner']) de.removeAttribute?.(a);
+        de?.style?.removeProperty?.('--milet-sb-beam-speed');
       } catch {}
-      for (const k of ['__agPrismNativeSkin', '__agPrismNativeSkinFactory', '__agPrismNativeSkinPending', '__agPrismNativeSkinStyles', '__agPrismNativeSkinCss']) {
+      for (const k of ['__agPrismNativeSkin', '__agPrismNativeSkinFactory', '__agPrismNativeSkinPending', '__agPrismNativeSkinStyles', '__agPrismNativeSkinCss', '__agPrismPtWorkingBeam', '__agPrismPtSidebarBeam', '__agPrismPtProgressOrb']) {
         try { if (typeof window !== 'undefined') delete window[k]; } catch {}
         try { delete globalThis[k]; } catch {}
       }`;
@@ -89,10 +96,13 @@ const CHANNEL_DEFS = Object.freeze({
       'src/runtime/sidebar-machine-label.js',
       'src/runtime/sidebar-folder-drop.js',
       'src/runtime/composer-paste-collapse.js',
+      'src/runtime/pt-working-beam.js',
+      'src/runtime/pt-sidebar-beam.js',
+      'src/runtime/pt-progress-orb.js',
       'vendor/native-skin/native-skin-styles.js',
       'vendor/native-skin/native-skin-client.js',
     ]),
-    configKeys: Object.freeze(['nativeSkin', 'palette', 'themeOverride', 'lightPreset', 'accentTone', 'cornerStyle', 'sidebarMachineLabel', 'sidebarFolderDrop', 'composerPasteCollapse']),
+    configKeys: Object.freeze(['nativeSkin', 'palette', 'themeOverride', 'lightPreset', 'accentTone', 'cornerStyle', 'sidebarMachineLabel', 'sidebarFolderDrop', 'composerPasteCollapse', 'ptComposerBeam', 'ptComposerBeamPalette', 'ptComposerBeamSpeed', 'ptComposerBeamThickness', 'ptSidebarBeam', 'ptSidebarBeamStyle', 'ptSidebarBeamPalette', 'ptSidebarBeamSpeed', 'ptSidebarHideSpinner', 'ptProgressOrb']),
     cleanupSnippet: NATIVE_SKIN_CLEANUP_SNIPPET,
     pickCfg: (cfg) => ({
       nativeSkin: cfg.nativeSkin === 'off' || cfg.nativeSkin === false ? 'off' : 'on',
@@ -104,6 +114,16 @@ const CHANNEL_DEFS = Object.freeze({
       sidebarMachineLabel: cfg.sidebarMachineLabel === 'icon' || cfg.sidebarMachineLabel === 'hide' ? cfg.sidebarMachineLabel : 'full',
       sidebarFolderDrop: cfg.sidebarFolderDrop === 'off' || cfg.sidebarFolderDrop === false ? 'off' : 'on',
       composerPasteCollapse: /^(300|500|1000|2000|5000)$/.test(cfg.composerPasteCollapse) ? cfg.composerPasteCollapse : 'off',
+      ptComposerBeam: cfg.ptComposerBeam === 'on' || cfg.ptComposerBeam === true ? 'on' : 'off',
+      ptComposerBeamPalette: String(cfg.ptComposerBeamPalette || 'gemini'),
+      ptComposerBeamSpeed: String(cfg.ptComposerBeamSpeed || '100'),
+      ptComposerBeamThickness: String(cfg.ptComposerBeamThickness || '100'),
+      ptSidebarBeam: cfg.ptSidebarBeam === 'on' || cfg.ptSidebarBeam === true ? 'on' : 'off',
+      ptSidebarBeamStyle: String(cfg.ptSidebarBeamStyle || 'sweep'),
+      ptSidebarBeamPalette: String(cfg.ptSidebarBeamPalette || 'sync'),
+      ptSidebarBeamSpeed: String(cfg.ptSidebarBeamSpeed || '100'),
+      ptSidebarHideSpinner: cfg.ptSidebarHideSpinner === 'on' || cfg.ptSidebarHideSpinner === true ? 'on' : 'off',
+      ptProgressOrb: cfg.ptProgressOrb === 'on' || cfg.ptProgressOrb === true ? 'on' : 'off',
     }),
   }),
 });
@@ -112,7 +132,7 @@ const wrapCache = new Map();
 
 function shouldEnableKey(cfg, key) {
   if (!cfg || typeof cfg !== 'object') return true;
-  if (key === 'nativeSkin' && (cfg.sidebarMachineLabel === 'icon' || cfg.sidebarMachineLabel === 'hide' || (cfg.sidebarFolderDrop !== 'off' && cfg.sidebarFolderDrop !== false) || /^(300|500|1000|2000|5000)$/.test(cfg.composerPasteCollapse))) return true;
+  if (key === 'nativeSkin' && (cfg.sidebarMachineLabel === 'icon' || cfg.sidebarMachineLabel === 'hide' || (cfg.sidebarFolderDrop !== 'off' && cfg.sidebarFolderDrop !== false) || /^(300|500|1000|2000|5000)$/.test(cfg.composerPasteCollapse) || cfg.ptComposerBeam === 'on' || cfg.ptComposerBeam === true || cfg.ptSidebarBeam === 'on' || cfg.ptSidebarBeam === true || cfg.ptProgressOrb === 'on' || cfg.ptProgressOrb === true)) return true;
   return cfg[key] !== 'off' && cfg[key] !== false;
 }
 
@@ -122,7 +142,7 @@ function getMinifiedWrapper(def) {
   const tpl = `(() => {
   try {
 ${CHANNEL_MAIN_FRAME_HOST_GUARD}
-    const isChannelOn = (c) => !c || (c[${JSON.stringify(def.enableKey)}] !== 'off' && c[${JSON.stringify(def.enableKey)}] !== false) || (${JSON.stringify(def.id)} === 'nativeSkin' && (c.sidebarMachineLabel === 'icon' || c.sidebarMachineLabel === 'hide' || (c.sidebarFolderDrop !== 'off' && c.sidebarFolderDrop !== false) || /^(300|500|1000|2000|5000)$/.test(c.composerPasteCollapse)));
+    const isChannelOn = (c) => !c || (c[${JSON.stringify(def.enableKey)}] !== 'off' && c[${JSON.stringify(def.enableKey)}] !== false) || (${JSON.stringify(def.id)} === 'nativeSkin' && (c.sidebarMachineLabel === 'icon' || c.sidebarMachineLabel === 'hide' || (c.sidebarFolderDrop !== 'off' && c.sidebarFolderDrop !== false) || /^(300|500|1000|2000|5000)$/.test(c.composerPasteCollapse) || c.ptComposerBeam === 'on' || c.ptComposerBeam === true || c.ptSidebarBeam === 'on' || c.ptSidebarBeam === true || c.ptProgressOrb === 'on' || c.ptProgressOrb === true));
     const cleanupChannel = () => {${def.cleanupSnippet}};
     const getLiveCfg = () => {
       try {

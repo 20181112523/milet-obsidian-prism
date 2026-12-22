@@ -535,7 +535,8 @@ ${CHANNEL_OMNI_SIDEBAR_HOST_GUARD}
       return '';
     }
 
-    const bootCfgJson = serializeJsonForEval(cfg);
+    const diffCfg = Object.fromEntries(Object.entries(cfg).filter(([k]) => !/^pt[A-Z]/.test(k)));
+    const bootCfgJson = serializeJsonForEval(diffCfg);
     const hashJson = serializeJsonForEval(codeHash);
 
     return tagChannelExpressionHash(`(() => {

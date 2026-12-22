@@ -93,5 +93,15 @@
   "codexFlow": "on",
   "sideStage": "on",
   "sideStageMiniPod": "off",
-  "nativeSkin": "on"
+  "nativeSkin": "on",
+  "ptComposerBeam": "off",
+  "ptComposerBeamPalette": "gemini",
+  "ptComposerBeamSpeed": "100",
+  "ptComposerBeamThickness": "100",
+  "ptSidebarBeam": "off",
+  "ptSidebarBeamStyle": "sweep",
+  "ptSidebarBeamPalette": "sync",
+  "ptSidebarBeamSpeed": "100",
+  "ptSidebarHideSpinner": "off",
+  "ptProgressOrb": "off"
 }

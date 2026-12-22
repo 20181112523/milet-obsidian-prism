@@ -183,7 +183,7 @@ const PRISM_DOCK_JS_FILES = Object.freeze([
   ...DOCK_I18N_REL_FILES,
   ...[
     'dock-bridges.js', 'dock-store.js', 'dock-ui-kit.js', 'dock-specimen.js', 'dock-tab-appearance.js', 'dock-tab-themes.js', 'dock-tab-wallpaper-optics.js',
-    'dock-tab-wallpaper.js', 'dock-tab-workspace.js', 'dock-tab-mascot.js', 'dock-tab-ai-profiles.js', 'dock-tab-ai.js',
+    'dock-tab-wallpaper.js', 'dock-tab-workspace.js', 'dock-tab-beams.js', 'dock-tab-mascot.js', 'dock-tab-ai-profiles.js', 'dock-tab-ai.js',
     'dock-tab-system-modules.js', 'dock-tab-system-about.js', 'dock-tab-system.js',
   ].map(dockPath),
   'src/runtime/theme-toggle.js',

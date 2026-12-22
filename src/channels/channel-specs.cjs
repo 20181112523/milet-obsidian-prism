@@ -13,6 +13,7 @@ const {
   gExpr,
   stdProbe,
 } = require('./channel-specs-assets.cjs');
+const { CH28_CH29_SPECS } = require('./channel-specs-ch28-ch29.cjs');
 const { THEME_PACK_SPECS } = require('./channel-specs-theme-pack.cjs');
 
 // 静态元数据清单（全部 26 条延迟/按需通道 Ch2~Ch26 唯一真相源）
@@ -422,6 +423,7 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
       'vendor/prism-dock/dock-tab-wallpaper-optics.js',
       'vendor/prism-dock/dock-tab-wallpaper.js',
       'vendor/prism-dock/dock-tab-workspace.js',
+      'vendor/prism-dock/dock-tab-beams.js',
       'vendor/prism-dock/dock-tab-mascot.js',
       'vendor/prism-dock/dock-tab-ai-profiles.js',
       'vendor/prism-dock/dock-tab-ai.js',
@@ -432,7 +434,7 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
       'vendor/prism-dock/dock-host-trigger.js',
     ],
     mountGlobal: '__agPrismDock', bindingConst: 'PRISM_DOCK_BINDING',
-    tracksSkippedNonHost: true, budgetBytes: 288 * 1024,
+    tracksSkippedNonHost: true, budgetBytes: 312 * 1024,
     probeLines: [
       'hasPrismDock: Boolean(window.__agPrismDock && !window.__agPrismDock.getState?.()?.destroyed)',
       "prismDockCodeHash: String((window.__agPrismDock || globalThis.__agPrismDock)?.__prismCodeHash || '')",
@@ -538,29 +540,7 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     defaultShouldEnable: (c) => c?.codexFlow !== 'off' && c?.codexFlow !== false,
     cfgSig: (c) => (c?.codexFlow === 'off' || c?.codexFlow === false ? 'off' : `on:${resolveChannelLocaleSig(c)}:${c?.motionLevel || 'ultra'}:${c?.performanceMode || 'balanced'}`),
   }),
-  defineSpec({
-    id: 'sideStage', channelNumber: 28, order: 280, tier: 'runtime', topLevelPack: true,
-    label: 'Side Stage Fullscreen', configKeys: ['sideStage', 'sideStageMiniPod', 'language', 'motionLevel', 'performanceMode'],
-    files: ['src/runtime/host-ls-bridge.js', 'src/runtime/annotation-basket.js', 'vendor/side-stage/side-stage-i18n.js', 'vendor/side-stage/side-stage-styles.js', 'vendor/side-stage/side-stage-capture.js', 'vendor/side-stage/side-stage-client.js'],
-    mountGlobal: '__agPrismSideStage', bindingConst: 'VISUAL_CAPTURE_BINDING', respectSkippedByLiveCfg: true, tracksSkippedNonHost: true, budgetBytes: 80 * 1024,
-    probeLines: stdProbe('hasSideStage', 'sideStageCodeHash', '__agPrismSideStage', "!$g.getDebugState?.()?.destroyed && $g.getStatus?.()?.status !== 'destroyed'"),
-    fieldOverrides: { skippedField: 'sideStageSkipped', bindingAddedField: 'sideStageBindingAdded', cdpShouldFn: 'shouldEnableSideStage', cdpBuildFn: 'buildSideStageChannel', cdpRemoveConst: 'SIDE_STAGE_REMOVE_EXPRESSION' },
-    defaultShouldEnable: (c) => c?.sideStage !== 'off' && c?.sideStage !== false,
-    cfgSig: (c) => (c?.sideStage === 'off' || c?.sideStage === false ? 'off' : `on:${c?.sideStageMiniPod === 'on' || c?.sideStageMiniPod === true ? 1 : 0}:${resolveChannelLocaleSig(c)}:${c?.motionLevel || 'ultra'}`),
-  }),
-  defineSpec({
-    id: 'nativeSkin', channelNumber: 29, order: 290, tier: 'runtime', topLevelPack: true,
-    label: 'Native Zone Theme Skin', configKeys: ['nativeSkin', 'palette', 'themeOverride', 'lightPreset', 'accentTone', 'cornerStyle', 'sidebarMachineLabel', 'sidebarFolderDrop', 'composerPasteCollapse'],
-    files: ['src/runtime/sidebar-machine-label.js', 'src/runtime/sidebar-folder-drop.js', 'src/runtime/composer-paste-collapse.js', 'vendor/native-skin/native-skin-styles.js', 'vendor/native-skin/native-skin-client.js'],
-    mountGlobal: '__agPrismNativeSkin', respectSkippedByLiveCfg: true, tracksSkippedNonHost: true, budgetBytes: 48 * 1024,
-    probeLines: stdProbe('hasNativeSkin', 'nativeSkinCodeHash', '__agPrismNativeSkin', "!$g.getDebugState?.()?.destroyed && $g.getStatus?.()?.status !== 'destroyed'"),
-    fieldOverrides: { skippedField: 'nativeSkinSkipped', cdpShouldFn: 'shouldEnableNativeSkin', cdpBuildFn: 'buildNativeSkinChannel', cdpRemoveConst: 'NATIVE_SKIN_REMOVE_EXPRESSION' },
-    defaultShouldEnable: (c) => (c?.nativeSkin !== 'off' && c?.nativeSkin !== false) || /^(icon|hide)$/.test(c?.sidebarMachineLabel) || (c?.sidebarFolderDrop !== 'off' && c?.sidebarFolderDrop !== false) || /^(300|500|1000|2000|5000)$/.test(c?.composerPasteCollapse),
-    cfgSig: (c) => {
-      const m = /^(icon|hide)$/.test(c?.sidebarMachineLabel) ? c.sidebarMachineLabel : 'full', d = c?.sidebarFolderDrop === 'off' || c?.sidebarFolderDrop === false ? 'off' : 'on', p = /^(300|500|1000|2000|5000)$/.test(c?.composerPasteCollapse) ? c.composerPasteCollapse : 'off', n = c?.nativeSkin !== 'off' && c?.nativeSkin !== false;
-      return !n && m === 'full' && d === 'off' && p === 'off' ? 'off' : `${n ? 'on' : 'off'}:${m}:${d}:${p}:${c?.palette || 'obsidian'}:${c?.themeOverride || 'auto'}:${c?.lightPreset || 'crystal'}:${c?.accentTone || 'follow'}:${c?.cornerStyle || 'balanced'}`;
-    },
-  }),
+  ...CH28_CH29_SPECS,
   ...THEME_PACK_SPECS,
 ]);
 

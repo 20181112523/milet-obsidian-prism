@@ -216,6 +216,16 @@ const CONFIG_SCHEMA = {
   sideStage: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'on', coerceBoolToOnOff: true, dockOnly: true }),
   sideStageMiniPod: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'off', coerceBoolToOnOff: true, dockOnly: true }),
   nativeSkin: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'on', coerceBoolToOnOff: true, dockOnly: true }),
+  ptComposerBeam: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'off', coerceBoolToOnOff: true, dockOnly: true }),
+  ptComposerBeamPalette: Object.freeze({ type: 'enum', values: Object.freeze(['gemini', 'aurora', 'colorful', 'neon', 'accent']), default: 'gemini', dockOnly: true }),
+  ptComposerBeamSpeed: Object.freeze({ type: 'enum', values: Object.freeze(['25', '50', '75', '100', '125', '150', '175', '200']), default: '100', dockOnly: true }),
+  ptComposerBeamThickness: Object.freeze({ type: 'enum', values: Object.freeze(['25', '50', '75', '100', '125', '150', '175', '200']), default: '100', dockOnly: true }),
+  ptSidebarBeam: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'off', coerceBoolToOnOff: true, dockOnly: true }),
+  ptSidebarBeamStyle: Object.freeze({ type: 'enum', values: Object.freeze(['sweep', 'pulse-inner', 'pulse-outside']), default: 'sweep', dockOnly: true }),
+  ptSidebarBeamPalette: Object.freeze({ type: 'enum', values: Object.freeze(['sync', 'gemini', 'aurora', 'colorful', 'neon', 'accent']), default: 'sync', dockOnly: true }),
+  ptSidebarBeamSpeed: Object.freeze({ type: 'enum', values: Object.freeze(['25', '50', '75', '100', '125', '150', '175', '200']), default: '100', dockOnly: true }),
+  ptSidebarHideSpinner: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'off', coerceBoolToOnOff: true, dockOnly: true }),
+  ptProgressOrb: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'off', coerceBoolToOnOff: true, dockOnly: true }),
 };
 Object.defineProperty(CONFIG_SCHEMA, 'features', {
   value: Object.freeze({ type: 'object', optional: true, inValidators: false, customValidate: validateFeaturesConfig }),
