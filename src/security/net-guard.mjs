@@ -44,6 +44,14 @@ export function isPrivateOrLoopbackIpv4(a, b, c, d) {
   return false;
 }
 
+export function isAllowedPrivateLanIp(rawIp) {
+  const s = String(rawIp || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const v4 = parseIpv4Octets(s.startsWith('::ffff:') ? s.slice(7) : s);
+  if (!v4) return /^f[cd][0-9a-f]{2}:/.test(s);
+  const [a, b] = v4;
+  return !isBlockedCloudOrUnspecifiedIpv4(...v4) && (a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127));
+}
+
 // #437: profile-only HTTP exception. Never infer LAN permission from DNS,
 // the proxy setting or a service-wide default. Permit HTTP port 80 or an allowed application port.
 export function isLanModelEndpoint(url, allowInsecureHttp) {
@@ -465,6 +473,10 @@ export async function verifyOutboundUrlSafety(urlStr, opts = {}) {
           `Detected Fake-IP (198.18.0.0/15) without an active proxy or detected TUN adapter: ` +
           `for pure TUN / Fake-IP mode, switch Proxy Mode to Custom with your proxy port or add "${host}" to fake-ip-filter.`
         );
+      }
+      if (opts.allowPrivateIp && isAllowedPrivateLanIp(ip)) {
+        publicAddresses.push(ip);
+        continue;
       }
       throw new Error(`Blocked DNS-resolved private/loopback/metadata IP for ${host} (SSRF / DNS Rebinding protection)`);
     }

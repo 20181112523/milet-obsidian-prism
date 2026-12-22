@@ -6,6 +6,7 @@ import { resolveConfiguredProxy, resolveConfiguredProxyMode } from '../../src/da
 import { BLOCKED_AI_PORTS, isBlockedSsrfHost, isClashFakeIp, isExplicitLoopbackHost, isLanModelEndpoint, isPrivateOrReservedIp, isRemoteInsecureHttpWithCredentials, REMOTE_HTTP_CREDENTIALS_ERROR, verifyOutboundUrlSafety } from '../../src/security/net-guard.mjs';
 import { fetchPinnedDirect, fetchViaProxy } from '../../sidecars/daemon/proxy-fetch-transport.mjs';
 import { MAX_ENHANCED_CHARS, buildChatReq, clampMs, inferProto, mkErr, normUrl, redactAll } from './enhancer-helpers.mjs';
+import { extractOpenAiResponsesSseEvent } from '../../src/daemon/llm-provider-protocols.mjs';
 
 export { MAX_ENHANCED_CHARS };
 export const MAX_SSE_RAW_BYTES = 512 * 1024;
@@ -14,8 +15,8 @@ export const MAX_SSE_EVENT_BYTES = 128 * 1024;
 
 const NET_ERROR_CODES = new Set(['ECONNREFUSED', 'ENOTFOUND', 'ECONNRESET', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH', 'EPIPE', 'ERR_NETWORK', 'proxy_error', 'network_unreachable']);
 const ANTHROPIC_IGNORE_EVENTS = new Set(['ping', 'message_start', 'content_block_start', 'content_block_stop', 'message_delta']);
-const NORMAL_FINISH_REASONS = new Set(['stop', 'end_turn', 'stop_sequence', 'tool_calls', 'function_call', 'STOP']);
-const TRUNCATED_FINISH_REASONS = new Set(['length', 'max_tokens', 'MAX_TOKENS']);
+const NORMAL_FINISH_REASONS = new Set(['stop', 'end_turn', 'stop_sequence', 'tool_calls', 'function_call', 'STOP', 'completed']);
+const TRUNCATED_FINISH_REASONS = new Set(['length', 'max_tokens', 'MAX_TOKENS', 'max_output_tokens']);
 const SAFETY_FINISH_REASONS = new Set(['content_filter', 'refusal', 'SAFETY', 'RECITATION', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII']);
 
 function normStreamProto(protocol, baseUrl = '') {
@@ -55,6 +56,10 @@ export function extractSseDelta(protocol, eventName, jsonObj) {
     const errMsg = jsonObj?.error?.message || (typeof jsonObj?.error === 'string' ? jsonObj.error : '') || jsonObj?.message || 'Upstream stream error';
     throw mkErr(String(errMsg), { code: 'provider_error', status: Number(jsonObj?.error?.code) || 0 });
   }
+  if (proto === 'openai-responses') {
+    const res = extractOpenAiResponsesSseEvent(ev, jsonObj);
+    return res.done ? { text: res.fallbackText || '', done: true } : { text: res.text, done: false };
+  }
   if (proto === 'anthropic') {
     const kind = ev || String(jsonObj?.type || '').trim().toLowerCase();
     if (kind === 'message_stop' || jsonObj?.type === 'message_stop') return { text: '', done: true };
@@ -77,6 +82,14 @@ export function extractSseDelta(protocol, eventName, jsonObj) {
 
 function extractSseFinishReason(proto, jsonObj) {
   if (!jsonObj || typeof jsonObj !== 'object') return { finishReason: '', promptBlocked: '' };
+  if (proto === 'openai-responses') {
+    const kind = String(jsonObj?.type || '').trim().toLowerCase();
+    if (kind === 'response.completed') {
+      const resp = jsonObj?.response || jsonObj;
+      return { finishReason: String(resp?.incomplete_details?.reason || resp?.status || 'stop').trim(), promptBlocked: '' };
+    }
+    return { finishReason: '', promptBlocked: '' };
+  }
   if (proto === 'anthropic') return { finishReason: String(jsonObj?.delta?.stop_reason ?? jsonObj?.message?.stop_reason ?? jsonObj?.stop_reason ?? '').trim(), promptBlocked: '' };
   if (proto === 'gemini') return { finishReason: String(jsonObj?.candidates?.[0]?.finishReason ?? jsonObj?.candidates?.[0]?.finish_reason ?? '').trim(), promptBlocked: String(jsonObj?.promptFeedback?.blockReason || '').trim() };
   return { finishReason: String(jsonObj?.choices?.[0]?.finish_reason ?? '').trim(), promptBlocked: '' };
@@ -223,7 +236,7 @@ export async function streamEnhancementRequest(options = {}) {
       const { text: deltaText, done } = extractSseDelta(proto, ev, obj);
       const { finishReason: fr, promptBlocked } = extractSseFinishReason(proto, obj);
       if (fr) finishReason = fr;
-      if (deltaText) {
+      if (deltaText && !(proto === 'openai-responses' && done && acc.length > 0)) {
         const remaining = charCap - acc.length;
         if (remaining <= 0) { truncated = true; streamDone = true; return true; }
         const piece = deltaText.length > remaining ? deltaText.slice(0, remaining) : deltaText;

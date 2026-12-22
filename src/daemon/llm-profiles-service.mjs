@@ -28,10 +28,11 @@ import {
   captureFileSnapshot, fileStamp, LEGACY_SUGGESTER_FILENAME, LEGACY_THOUGHT_FILENAME,
   matchesDiskSnapshot, runLegacyPersistTransaction, syncFromLegacyFiles,
 } from './llm-legacy-sync.mjs';
+import { normalizeModelsList, VALID_LLM_PROTOCOLS } from './llm-provider-protocols.mjs';
 
 export const DEFAULT_LLM_PROFILES_FILENAME = 'llm-profiles.json';
 export { LEGACY_SUGGESTER_FILENAME, LEGACY_THOUGHT_FILENAME, maskApiKey, redactProfileSecrets };
-export const VALID_PROTOCOLS = Object.freeze(['openai-compat', 'gemini', 'anthropic']);
+export const VALID_PROTOCOLS = VALID_LLM_PROTOCOLS;
 export const VALID_THOUGHT_MODES = Object.freeze(['off', 'machine', 'llm']);
 export const BINDING_KEYS = Object.freeze(['thought', 'suggester', 'promptEnhancer']);
 
@@ -152,11 +153,11 @@ function parseProfileEndpoint(text, allowInsecureHttp, apiKey) {
   return parsed;
 }
 
-function assertStaticProfileSafety(url, allowHttp) {
+function assertStaticProfileSafety(url, allowHttp, allowPrivateIp = false) {
   const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
   const port = Number(url.port || (url.protocol === 'https:' ? 443 : 80));
   if (BLOCKED_AI_PORTS.has(port) || isBlockedSsrfHost(hostname)
-    || (!isExplicitLoopbackHost(hostname) && net.isIP(hostname) && isPrivateOrReservedIp(hostname) && !isLanModelEndpoint(url, allowHttp))) {
+    || (!isExplicitLoopbackHost(hostname) && net.isIP(hostname) && isPrivateOrReservedIp(hostname) && !allowPrivateIp && !isLanModelEndpoint(url, allowHttp))) {
     throw new Error('Blocked endpoint (SSRF protection)');
   }
 }
@@ -164,16 +165,21 @@ function assertStaticProfileSafety(url, allowHttp) {
 function normalizeProfileRecord(raw, index = 0, fallbackUseProxy = true) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const baseUrl = normalizeBaseUrl(src.baseUrl);
+  const rawDefaultModel = cleanProfileInput(src.defaultModel ?? src.model).slice(0, 140);
+  const models = normalizeModelsList(src.models, rawDefaultModel);
+  const defaultModel = rawDefaultModel || models[0] || '';
   return {
     id: sanitizeProfileId(src.id, `prof_${index + 1}`),
     name: cleanProfileInput(src.name).slice(0, 64) || `Profile ${index + 1}`,
     protocol: inferProtocol(src.protocol, baseUrl),
     baseUrl,
     apiKey: typeof src.apiKey === 'string' ? cleanProfileInput(src.apiKey) : '',
-    defaultModel: cleanProfileInput(src.defaultModel ?? src.model).slice(0, 140),
+    defaultModel,
+    models,
     timeoutMs: clampTimeoutMs(src.timeoutMs, DEFAULT_TIMEOUT_MS),
     useProxy: typeof src.useProxy === 'boolean' ? src.useProxy : Boolean(fallbackUseProxy),
     allowInsecureHttp: Boolean(src.allowInsecureHttp),
+    allowPrivateIp: Boolean(src.allowPrivateIp),
     enabled: src.enabled !== false,
     lastUsedAt: Number(src.lastUsedAt) || 0,
     updatedAt: Number(src.updatedAt) || 0,
@@ -270,7 +276,7 @@ export async function validateOutboundProfileUrl(rawUrl, opts = {}) {
     );
   }
   const safety = await verifyOutboundUrlSafety(parsed.toString(), {
-    allowPrivateIp: isLanModelEndpoint(parsed, opts.allowInsecureHttp),
+    allowPrivateIp: Boolean(opts.allowPrivateIp) || isLanModelEndpoint(parsed, opts.allowInsecureHttp),
     dnsLookup: opts.dnsLookup,
     skipDnsLookup: opts.skipDnsLookup,
     allowUnresolvedForProxy: opts.allowUnresolvedForProxy,
@@ -451,8 +457,10 @@ export class LlmProfilesService {
     return {
       id: p.id, name: p.name, protocol: p.protocol, baseUrl: p.baseUrl,
       apiKey: maskApiKey(p.apiKey), hasApiKey: Boolean(p.apiKey),
-      defaultModel: p.defaultModel, timeoutMs: p.timeoutMs, useProxy: Boolean(p.useProxy),
-      allowInsecureHttp: Boolean(p.allowInsecureHttp), enabled: p.enabled !== false,
+      defaultModel: p.defaultModel,
+      models: Array.isArray(p.models) ? [...p.models] : (p.defaultModel ? [p.defaultModel] : []),
+      timeoutMs: p.timeoutMs, useProxy: Boolean(p.useProxy),
+      allowInsecureHttp: Boolean(p.allowInsecureHttp), allowPrivateIp: Boolean(p.allowPrivateIp), enabled: p.enabled !== false,
       lastUsedAt: p.lastUsedAt, updatedAt: p.updatedAt,
       usedBy: BINDING_KEYS.filter((k) => bindings[k] && bindings[k].profileId === p.id),
       ...(p.legacyOrigin ? { legacyOrigin: p.legacyOrigin } : {}),
@@ -490,6 +498,7 @@ export class LlmProfilesService {
     }
 
     const allowInsecureHttp = typeof draft.allowInsecureHttp === 'boolean' ? draft.allowInsecureHttp : Boolean(existing?.allowInsecureHttp);
+    const allowPrivateIp = typeof draft.allowPrivateIp === 'boolean' ? draft.allowPrivateIp : Boolean(existing?.allowPrivateIp);
     if (requiresKeyReentryOnOriginChange(draft, existing)) {
       return { ok: false, code: 'ai_reenter_key_for_new_url', error: 'Re-enter API key when changing endpoint URL' };
     }
@@ -497,7 +506,7 @@ export class LlmProfilesService {
     let nextBaseUrl;
     try {
       nextBaseUrl = draft.baseUrl !== undefined ? normalizeBaseUrl(draft.baseUrl) : existing?.baseUrl || '';
-      if (nextBaseUrl) assertStaticProfileSafety(parseProfileEndpoint(nextBaseUrl, allowInsecureHttp, apiKey), allowInsecureHttp);
+      if (nextBaseUrl) assertStaticProfileSafety(parseProfileEndpoint(nextBaseUrl, allowInsecureHttp, apiKey), allowInsecureHttp, allowPrivateIp);
     } catch (err) {
       if (err?.reason === 'insecure_http_blocked') return { ok: false, code: err.reason, reason: err.reason, error: err.message };
       if (err?.reason === 'http_requires_opt_in') return { ok: false, code: 'invalid_url', reason: err.reason, error: err.message };
@@ -506,16 +515,20 @@ export class LlmProfilesService {
     }
 
     const rawModel = draft.defaultModel !== undefined ? draft.defaultModel : draft.model;
+    const rawDefaultModel = cleanProfileInput(rawModel ?? existing?.defaultModel).slice(0, 140);
+    const models = normalizeModelsList(draft.models !== undefined ? draft.models : existing?.models, rawDefaultModel);
     const nextRecord = {
       id: existing ? existing.id : sanitizeProfileId(rawId),
       name: cleanProfileInput(draft.name ?? existing?.name).slice(0, 64) || `Profile ${store.profiles.length + 1}`,
       protocol: inferProtocol(protocol ?? existing?.protocol, nextBaseUrl),
       baseUrl: nextBaseUrl,
       apiKey,
-      defaultModel: cleanProfileInput(rawModel ?? existing?.defaultModel).slice(0, 140),
+      defaultModel: rawDefaultModel || models[0] || '',
+      models,
       timeoutMs: draft.timeoutMs !== undefined ? clampTimeoutMs(draft.timeoutMs, DEFAULT_TIMEOUT_MS) : existing ? existing.timeoutMs : DEFAULT_TIMEOUT_MS,
       useProxy: typeof draft.useProxy === 'boolean' ? draft.useProxy : existing ? existing.useProxy : true,
       allowInsecureHttp,
+      allowPrivateIp,
       enabled: existing?.enabled !== false,
       ...(existing?.legacyOrigin ? { legacyOrigin: existing.legacyOrigin, legacyProfileId: existing.legacyProfileId } : {}),
       lastUsedAt: Date.now(),
@@ -617,6 +630,8 @@ export class LlmProfilesService {
         useProxy: profileIdOrDraft.useProxy ?? existing?.useProxy ?? true,
         allowInsecureHttp: typeof profileIdOrDraft.allowInsecureHttp === 'boolean'
           ? profileIdOrDraft.allowInsecureHttp : Boolean(existing?.allowInsecureHttp),
+        allowPrivateIp: typeof profileIdOrDraft.allowPrivateIp === 'boolean'
+          ? profileIdOrDraft.allowPrivateIp : Boolean(existing?.allowPrivateIp),
       },
     };
   }
@@ -628,6 +643,7 @@ export class LlmProfilesService {
     const secrets = this._collectAllSecrets(target.apiKey);
     if (!target.baseUrl) return { ok: false, code: 'invalid_url', error: 'Base URL is required', latencyMs: 0 };
     const allowInsecureHttp = Boolean(target.allowInsecureHttp);
+    const allowPrivateIp = Boolean(target.allowPrivateIp);
 
     let probe, safety;
     try {
@@ -654,7 +670,7 @@ export class LlmProfilesService {
         dnsLookup: opts.dnsLookup || this._dnsLookup || undefined,
         signal: controller.signal,
       };
-      const useProxy = target.useProxy && !isLanModelEndpoint(probe.url, allowInsecureHttp);
+      const useProxy = target.useProxy && !allowPrivateIp && !isLanModelEndpoint(probe.url, allowInsecureHttp);
       const activeProxy = !customFetch && !opts.requestImpl && useProxy
         ? await resolveConfiguredProxy(probe.url, proxyOpts)
         : null;
@@ -674,6 +690,7 @@ export class LlmProfilesService {
           networkInterfacesFn: opts.networkInterfacesFn || this._networkInterfacesFn || undefined,
           platform: opts.platform,
           allowInsecureHttp,
+          allowPrivateIp,
           signal: controller.signal,
         });
       } catch (err) {
@@ -710,7 +727,7 @@ export class LlmProfilesService {
       let activeProbeUrl = probe.url;
       let res = await sendProbeOnce(activeProbeUrl);
       const normBase = normalizeBaseUrl(target.baseUrl);
-      const isBareOpenAi = probe.protocol === 'openai-compat' && !/\/models$/i.test(normBase) && (() => {
+      const isBareOpenAi = (probe.protocol === 'openai-compat' || probe.protocol === 'openai-responses') && !/\/models$/i.test(normBase) && (() => {
         try { return new URL(normBase).pathname.replace(/\/+$/, '') === ''; } catch { return false; }
       })();
       if (res.status === 404 && isBareOpenAi) {

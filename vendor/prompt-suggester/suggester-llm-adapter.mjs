@@ -61,7 +61,9 @@ function sanitizePublicProfile(profile, san, cfg, binding) {
   return {
     id: String(profile?.id || ''), name: String(src.name ?? profile?.id ?? ''), baseUrl, protocol: inferProto(src.protocol, baseUrl),
     model: resolveSuggesterModelForProfile({ id: profile?.id, model: src.model, defaultModel: src.defaultModel }, cfg, binding),
-    defaultModel: String(src.defaultModel ?? src.model ?? ''), enabled: src.enabled !== false, useProxy: src.useProxy !== false,
+    defaultModel: String(src.defaultModel ?? src.model ?? ''),
+    models: Array.isArray(src.models) ? [...src.models] : (src.defaultModel || src.model ? [String(src.defaultModel ?? src.model)] : []),
+    enabled: src.enabled !== false, useProxy: src.useProxy !== false,
     allowInsecureHttp: Boolean(src.allowInsecureHttp), timeoutMs: Number(src.timeoutMs) || 15000,
     hasApiKey: Boolean(san?.hasApiKey ?? rawKey), keylessAllowed: Boolean(san?.keylessAllowed ?? isKeylessAllowedEndpoint(baseUrl)),
     maskedKey: san?.maskedKey || (san?.apiKey && isMaskedKey(san.apiKey) ? san.apiKey : '') || maskApiKey(rawKey),

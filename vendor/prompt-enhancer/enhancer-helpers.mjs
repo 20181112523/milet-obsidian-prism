@@ -5,6 +5,7 @@ import https from 'node:https';
 import net from 'node:net';
 import zlib from 'node:zlib';
 import { applyProviderCompatHeaders, cleanProfileInput, maskApiKey, redactProfileSecrets } from '../../src/daemon/llm-profiles-ops.mjs';
+import { buildOpenAiResponsesBody, extractOpenAiResponsesResult, resolveOpenAiResponsesUrl } from '../../src/daemon/llm-provider-protocols.mjs';
 import { assertNoSymlink, createPinnedLookup, normalizePinnedAddresses } from '../../src/security/net-guard.mjs';
 import { redactProxySecrets } from '../../sidecars/daemon/proxy-fetch.mjs';
 import { sanitizeSecretText } from '../../sidecars/daemon/redact.mjs';
@@ -18,7 +19,7 @@ export const MAX_RESPONSE_BYTES = 256 * 1024;
 
 export const CTRL_RE = /[\r\n\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 export const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-export const PROTOS = new Set(['openai-compat', 'anthropic', 'gemini']);
+export const PROTOS = new Set(['openai-compat', 'openai-responses', 'anthropic', 'gemini']);
 export const OAI_R_RE = /(?:^|[/:])o[134](?:[-_.]|$)|(?:^|[/:_-])gpt-5(?=$|[-_.a-z])/i;
 export const EXT_R_RE = /deepseek[-_.]?(?:reasoner|r1)(?:$|[-_.a-z0-9])|gemini[-_.a-z0-9]*thinking|(?:^|[/:_-])qwq(?:$|[-_.a-z0-9])|(?:^|[/:_-])(?:thinking|reasoner)(?:$|[-_.\d])/i;
 export const INCOMPAT_RE = /temperature|top_p|topp|presence_penalty|frequency_penalty|max_tokens|max_completion_tokens|maxoutputtokens|thinking|enable_thinking|chat_template_kwargs|reasoning_effort|unknown\s+parameter|unrecognized|unsupported|unexpected\s+field|不支持关闭思考|始终思考|未知参数|不支持的参数|非法参数/i;
@@ -183,7 +184,8 @@ export function extractAssistantResult(body, protocol = '') {
   if (typeof d === 'string') { try { d = JSON.parse(d); } catch { return empty; } }
   if (!d || typeof d !== 'object') return empty;
   let proto = String(protocol || '').trim().toLowerCase();
-  if (!PROTOS.has(proto)) proto = Array.isArray(d.candidates) ? 'gemini' : (Array.isArray(d.content) && !Array.isArray(d.choices)) ? 'anthropic' : 'openai-compat';
+  if (!PROTOS.has(proto)) proto = Array.isArray(d.candidates) ? 'gemini' : (Array.isArray(d.content) && !Array.isArray(d.choices)) ? 'anthropic' : Array.isArray(d.output) ? 'openai-responses' : 'openai-compat';
+  if (proto === 'openai-responses') return extractOpenAiResponsesResult(d);
   if (proto === 'anthropic') {
     const text = (Array.isArray(d.content) ? d.content : []).filter((b) => b && (b.type === 'text' || (b.type === undefined && typeof b.text === 'string'))).map((b) => b.text || '').join('');
     const fr = String(d.stop_reason || ''), blk = fr === 'refusal';
@@ -451,6 +453,11 @@ export function buildChatReq({ baseUrl, apiKey = '', protocol = 'openai-compat',
     const body = stripRejectedParams({ ...(systemPrompt && { systemInstruction: { parts: [{ text: systemPrompt }] } }), contents: msgs.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })), ...(Object.keys(gc).length && { generationConfig: gc }) }, b, model);
     return { protocol: proto, headers: h, url: /\/models\/[^/]+:generateContent$/i.test(b) ? b : `${/\/v\d+(?:alpha|beta)?$/i.test(b) ? b : `${b}/v1beta`}/models/${encodeURIComponent(gemId)}:generateContent`, body };
   }
+  if (proto === 'openai-responses') {
+    if (apiKey) h.Authorization = `Bearer ${apiKey}`;
+    const body = stripRejectedParams(buildOpenAiResponsesBody({ model, systemPrompt, messages: msgs, temperature, maxTokens, stream: false, isReasoning: reason }), b, model);
+    return { protocol: proto, headers: h, url: resolveOpenAiResponsesUrl(b), body };
+  }
   if (apiKey) h.Authorization = `Bearer ${apiKey}`;
   const body = { model, stream: false, messages: systemPrompt ? [{ role: 'system', content: systemPrompt }, ...msgs] : msgs };
   const noThink = buildNoThinkingParams(model, b);
@@ -490,6 +497,10 @@ export function adaptBody(body, proto, errText, extraKeys = []) {
     if (/maxoutputtokens|max_output_tokens/i.test(e) || gen) del(nx.generationConfig, 'maxOutputTokens');
     if (/topk|top_k/i.test(e) || gen) del(nx.generationConfig, 'topK');
     if (!Object.keys(nx.generationConfig).length) del(nx, 'generationConfig');
+  }
+  if (proto === 'openai-responses') {
+    if (/max_output_tokens|maxoutputtokens/i.test(e) || gen) del(nx, 'max_output_tokens');
+    if (/temperature/i.test(e) || gen) del(nx, 'temperature');
   }
   if (proto === 'openai-compat') {
     if (/\b(?:system|developer|role)\b/i.test(e) && Array.isArray(nx.messages)) {

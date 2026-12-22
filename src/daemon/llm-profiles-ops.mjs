@@ -384,6 +384,7 @@ function connectionUnchanged(prev, next) {
     && prev.apiKey === next.apiKey
     && Boolean(prev.useProxy) === Boolean(next.useProxy)
     && Boolean(prev.allowInsecureHttp) === Boolean(next.allowInsecureHttp)
+    && Boolean(prev.allowPrivateIp) === Boolean(next.allowPrivateIp)
   );
 }
 
