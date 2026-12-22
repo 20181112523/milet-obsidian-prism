@@ -56,7 +56,7 @@ function pathsEqual(a, b, platform = process.platform) {
 }
 
 function getDefaultPluginTargetDir() {
-  return path.join(os.homedir(), ".gemini", "config", "plugins", "obsidian-prism");
+  return path.join(os.homedir(), ".gemini", "config", "plugins", "milet-obsidian-prism");
 }
 
 function getLegacyTempPluginDir(targetDir = getDefaultPluginTargetDir(), platform = process.platform) {
@@ -392,9 +392,10 @@ function atomicWriteFileSync(filePath, content, options = {}) {
   }
 }
 
-function syncHostPluginRegistry(configDir, enable) {
+function syncHostPluginRegistry(configDir, enable, pluginId = "milet-obsidian-prism") {
   if (!configDir) return false;
   const hostConfigPath = path.join(configDir, "config.json");
+  const safePluginId = String(pluginId || "milet-obsidian-prism").trim() || "milet-obsidian-prism";
   try {
     assertNotSymbolicLink(configDir, "host config directory");
     assertNotSymbolicLink(hostConfigPath, "host config.json");
@@ -410,8 +411,8 @@ function syncHostPluginRegistry(configDir, enable) {
         }
       }
       hostObj.plugins = hostObj.plugins && typeof hostObj.plugins === "object" && !Array.isArray(hostObj.plugins) ? hostObj.plugins : {};
-      const prevEntry = hostObj.plugins["obsidian-prism"];
-      hostObj.plugins["obsidian-prism"] =
+      const prevEntry = hostObj.plugins[safePluginId];
+      hostObj.plugins[safePluginId] =
         prevEntry && typeof prevEntry === "object" && !Array.isArray(prevEntry)
           ? { ...prevEntry, enabled: true }
           : { enabled: true };
@@ -1609,8 +1610,8 @@ async function installPlugin(opts = {}) {
     } catch {}
   }
 
-  // Ensure ~/.gemini/config/config.json (including 0-byte empty file) registers `obsidian-prism` cleanly
-  const registrySynced = syncHostPluginRegistry(hostConfigDir, true);
+  // Ensure ~/.gemini/config/config.json (including 0-byte empty file) registers the plugin cleanly
+  const registrySynced = syncHostPluginRegistry(hostConfigDir, true, path.basename(targetDir) || "milet-obsidian-prism");
 
   const effectivePlatform = opts.platformOverride || process.platform;
   const isDefaultTarget = pathsEqual(targetDir, getDefaultPluginTargetDir(), effectivePlatform);

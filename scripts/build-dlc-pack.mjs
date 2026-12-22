@@ -551,7 +551,7 @@ export function buildWallpaperSceneEngineZip({
   fs.writeFileSync(zipPath, zip);
   const tag = String(releaseTag || '').trim() || `v${packVersion}`;
   const resolvedUrl = String(url || '').trim()
-    || `https://github.com/RMvdesi/obsidian-prism/releases/download/${encodeURIComponent(tag)}/${zipName}`;
+    || `https://github.com/20181112523/milet-obsidian-prism/releases/download/${encodeURIComponent(tag)}/${zipName}`;
   const summary = {
     id: ENGINE_PACK_ID,
     kind: manifest.kind,

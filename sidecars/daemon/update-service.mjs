@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import { createProxyFetch, redactProxySecrets } from './proxy-fetch.mjs';
 import { stageAndSpawnLinuxUpgrade } from '../../src/daemon/linux-release-updater.mjs';
 
-export const GITHUB_REPO = 'RMvdesi/obsidian-prism';
+export const GITHUB_REPO = '20181112523/milet-obsidian-prism';
 export const LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 export const RELEASES_LIST_API = `https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=15`;
 export const RELEASES_PAGE_URL = `https://github.com/${GITHUB_REPO}/releases`;

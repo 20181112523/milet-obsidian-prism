@@ -332,22 +332,22 @@ test('UpdateService transparently routes checkForUpdates & 6MB binary download v
   // Mock target HTTPS origin (serves GitHub API, 302 redirect, and 6MB binary)
   let redirectToEvil = false;
   const originServer = https.createServer({ key: tlsPair.key, cert: tlsPair.cert }, (req, res) => {
-    if (req.url === '/repos/RMvdesi/obsidian-prism/releases/latest') {
+    if (req.url === '/repos/20181112523/milet-obsidian-prism/releases/latest') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
         tag_name: 'v9.9.9',
         draft: false,
         prerelease: false,
-        html_url: 'https://github.com/RMvdesi/obsidian-prism/releases/tag/v9.9.9',
+        html_url: 'https://github.com/20181112523/milet-obsidian-prism/releases/tag/v9.9.9',
         assets: [{
           name: 'obsidian-prism-installer.exe',
-          browser_download_url: 'https://github.com/RMvdesi/obsidian-prism/releases/download/v9.9.9/obsidian-prism-installer.exe',
+          browser_download_url: 'https://github.com/20181112523/milet-obsidian-prism/releases/download/v9.9.9/obsidian-prism-installer.exe',
           digest: `sha256:${payloadSha256}`,
         }],
       }));
       return;
     }
-    if (req.url === '/RMvdesi/obsidian-prism/releases/download/v9.9.9/obsidian-prism-installer.exe') {
+    if (req.url === '/20181112523/milet-obsidian-prism/releases/download/v9.9.9/obsidian-prism-installer.exe') {
       res.writeHead(302, {
         Location: redirectToEvil
           ? 'https://evil.example.com/malicious.exe'
