@@ -128,7 +128,7 @@ export async function streamEnhancementRequest(options = {}) {
   } = options;
 
   const secrets = [...(Array.isArray(rawSecrets) ? rawSecrets : [rawSecrets]), profile?.apiKey].filter(Boolean);
-  const allowInsecureHttp = Boolean(profile?.allowInsecureHttp), proto = normStreamProto(protocol, url);
+  const allowInsecureHttp = Boolean(profile?.allowInsecureHttp), allowPrivateIp = Boolean(profile?.allowPrivateIp), proto = normStreamProto(protocol, url);
   const charCap = resolveCap(maxChars, MAX_ENHANCED_CHARS), rawCap = resolveCap(maxRawBytes, MAX_SSE_RAW_BYTES);
   const lineCap = resolveCap(maxLineBytes, MAX_SSE_LINE_BYTES), eventCap = resolveCap(maxEventBytes, MAX_SSE_EVENT_BYTES);
 
@@ -154,8 +154,8 @@ export async function streamEnhancementRequest(options = {}) {
     if (isRemoteInsecureHttpWithCredentials(u, profile?.apiKey, init?.headers, allowInsecureHttp)) {
       return failBlocked('insecure_http_blocked', REMOTE_HTTP_CREDENTIALS_ERROR, 'insecure_http_blocked', { fields: { reason: 'insecure_http_blocked' } });
     }
-    await validator(u.toString(), { skipDnsLookup: true, allowInsecureHttp });
-    await verifyOutboundUrlSafety(u.toString(), { skipDnsLookup: true, allowPrivateIp: isLanModelEndpoint(u, allowInsecureHttp) });
+    await validator(u.toString(), { skipDnsLookup: true, allowInsecureHttp, allowPrivateIp });
+    await verifyOutboundUrlSafety(u.toString(), { skipDnsLookup: true, allowPrivateIp: allowPrivateIp || isLanModelEndpoint(u, allowInsecureHttp) });
     cleanUrl = u.toString();
   } catch (err) {
     return failBlocked(err?.reason === 'http_requires_opt_in' ? 'invalid_url' : 'ssrf_blocked', redactAll(err?.message || String(err), secrets, explicitProxy));
@@ -183,7 +183,7 @@ export async function streamEnhancementRequest(options = {}) {
     error, detail: extra.detail || error, ...(resStatus && extra.withStatus ? { status: resStatus } : {}), latencyMs: msElapsed(),
   });
   try {
-    const hasCustomTransport = typeof transport === 'function' || typeof fetchImpl === 'function', useProxy = profile?.useProxy !== false && !isLanModelEndpoint(cleanUrl, allowInsecureHttp);
+    const hasCustomTransport = typeof transport === 'function' || typeof fetchImpl === 'function', useProxy = profile?.useProxy !== false && !allowPrivateIp && !isLanModelEndpoint(cleanUrl, allowInsecureHttp);
     const pOpts = { configDir: configDir || undefined, legacyConfigDir: legacyConfigDir || undefined, proxyResolver: proxyResolver || undefined, proxyFetch: proxyFetch || undefined, dnsLookup: dnsLookup || undefined, signal: ctl.signal, env: env ?? undefined, platform: platform ?? undefined, execFileAsyncFn: execFileAsyncFn ?? undefined, tlsOptions };
     if (!proxyInfo && !hasCustomTransport && useProxy) proxyInfo = await resolveConfiguredProxy(cleanUrl, pOpts);
     const effectiveProxyMode = !useProxy ? 'direct' : await resolveConfiguredProxyMode(pOpts);
@@ -194,7 +194,7 @@ export async function streamEnhancementRequest(options = {}) {
 
     let pinnedIp = String(explicitPinnedIp || '').trim().replace(/^\[|\]$/g, ''), pinnedAddresses = Array.isArray(explicitPinnedAddresses) ? explicitPinnedAddresses : null, allowTunFakeIp = Boolean(explicitTunFakeIp);
     if (!pinnedIp && (!hasCustomTransport || typeof dnsLookup === 'function' || typeof validateUrlFn === 'function')) {
-      const safety = await validator(cleanUrl, { dnsLookup: dnsLookup || undefined, skipDnsLookup: Boolean(skipDnsLookup), allowUnresolvedForProxy: Boolean(proxyInfo), proxyMode: effectiveProxyMode, networkInterfacesFn: networkInterfacesFn || undefined, platform: platform ?? undefined, allowInsecureHttp });
+      const safety = await validator(cleanUrl, { dnsLookup: dnsLookup || undefined, skipDnsLookup: Boolean(skipDnsLookup), allowUnresolvedForProxy: Boolean(proxyInfo), proxyMode: effectiveProxyMode, networkInterfacesFn: networkInterfacesFn || undefined, platform: platform ?? undefined, allowInsecureHttp, allowPrivateIp });
       const addrs = (Array.isArray(safety?.resolvedAddresses) ? safety.resolvedAddresses : []).map((a) => String(a || '').trim().replace(/^\[|\]$/g, '')).filter(Boolean);
       pinnedAddresses = proxyInfo ? addrs.filter((a) => !isClashFakeIp(a)) : addrs;
       pinnedIp = pinnedAddresses[0] || '';
@@ -209,7 +209,7 @@ export async function streamEnhancementRequest(options = {}) {
       : typeof fetchImpl === 'function' ? await fetchImpl(cleanUrl, reqInit)
       : proxyInfo ? await fetchViaProxy(cleanUrl, reqInit, proxyInfo, { pinnedIp, allowInsecureHttp, allowPrivateIp: false, unresolvedForProxy: true, dnsLookup: dnsLookup || undefined, tlsOptions })
       : opaqueProxy ? await proxyFetch(cleanUrl, reqInit)
-      : await fetchPinnedDirect(cleanUrl, reqInit, pinnedIp, { allowInsecureHttp, allowPrivateIp: pinnedIp === host && isLanModelEndpoint(cleanUrl, allowInsecureHttp), allowTunFakeIp, tlsOptions, pinnedAddresses });
+      : await fetchPinnedDirect(cleanUrl, reqInit, pinnedIp, { allowInsecureHttp, allowPrivateIp: allowPrivateIp || (pinnedIp === host && isLanModelEndpoint(cleanUrl, allowInsecureHttp)), allowTunFakeIp, tlsOptions, pinnedAddresses });
 
     resStatus = Number(res?.status || 0);
     if (resStatus >= 300 && resStatus < 400) {

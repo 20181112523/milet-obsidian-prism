@@ -87,13 +87,13 @@ async function resolveBackend(source, rawProfiles = [], allKeys = [], { cfg = {}
     profileName: String(picked?.profile?.name || '').trim(), model: picked?.model || '',
     profiles: rawProfiles.map((p) => sanitizePublicProfile(p, sanList.find((s) => s?.id === p.id), cfg, binding)),
     baseUrl: String(creds.baseUrl || '').trim(), apiKey: String(creds.apiKey || '').trim(), protocol: String(creds.protocol || inferProto(picked?.profile?.protocol, creds.baseUrl)),
-    useProxy: creds.useProxy !== false, allowInsecureHttp: Boolean(creds.allowInsecureHttp), timeoutMs: Number(picked?.profile?.timeoutMs) || 15000, allApiKeys: uniqKeys(allKeys, creds.apiKey),
+    useProxy: creds.useProxy !== false, allowInsecureHttp: Boolean(creds.allowInsecureHttp), allowPrivateIp: Boolean(creds.allowPrivateIp), timeoutMs: Number(picked?.profile?.timeoutMs) || 15000, allApiKeys: uniqKeys(allKeys, creds.apiKey),
   };
 }
 
 export async function inspectSuggesterBackend(svc, cfg, readDiskFn = null) {
   const hasDisk = ['_profilesConfigDir', '_legacyConfigDir'].some((d) => fs.existsSync(path.join(svc[d], 'llm-profiles.json')));
-  const checkUrl = (p) => validateOutboundProfileUrl(normUrl(p.baseUrl), { skipDnsLookup: true, allowInsecureHttp: Boolean(p.allowInsecureHttp) })
+  const checkUrl = (p) => validateOutboundProfileUrl(normUrl(p.baseUrl), { skipDnsLookup: true, allowInsecureHttp: Boolean(p.allowInsecureHttp), allowPrivateIp: Boolean(p.allowPrivateIp) })
     .then(() => ({ ...p, baseUrlError: '' }), (e) => ({ ...p, baseUrlError: e.message }));
   if (svc._explicitLlmProfiles || (!svc._explicitTranslator && hasDisk)) {
     const llmSvc = svc._ensureLlmProfilesService(createLlmProfilesService), store = llmSvc.loadStore(), list = (store?.profiles || []).filter(Boolean);
@@ -123,7 +123,7 @@ export async function inspectSuggesterBackend(svc, cfg, readDiskFn = null) {
 
 async function sendSuggesterOutbound(svc, targetUrl, init, profile, opts = {}) {
   const timeoutMs = clampMs(opts.timeoutMs ?? profile?.timeoutMs ?? 15000, 15000), secrets = opts.secrets || [profile?.apiKey].filter(Boolean);
-  const allowHttp = Boolean(profile?.allowInsecureHttp), ctl = new AbortController(), ext = opts.signal || init?.signal || null;
+  const allowHttp = Boolean(profile?.allowInsecureHttp), allowPrivateIp = Boolean(profile?.allowPrivateIp), ctl = new AbortController(), ext = opts.signal || init?.signal || null;
   const onExt = () => ctl.abort(ext?.reason || mkErr('Aborted', { name: 'AbortError' }));
   if (ext) ext.aborted ? onExt() : ext.addEventListener('abort', onExt, { once: true });
   const timer = setTimeout(() => ctl.abort(mkErr(`Timeout ${timeoutMs}ms`, { name: 'TimeoutError' })), timeoutMs);
@@ -134,11 +134,11 @@ async function sendSuggesterOutbound(svc, targetUrl, init, profile, opts = {}) {
   try {
     const cleanUrl = normUrl(targetUrl), insecure = checkRemoteInsecureHttp(cleanUrl, profile?.apiKey, init?.headers, allowHttp);
     if (insecure) return insecure;
-    const host = hostOfUrl(cleanUrl), useProxy = profile?.useProxy !== false && !isLanModelEndpoint(cleanUrl, allowHttp), proxOpts = { configDir, legacyConfigDir, dnsLookup, signal: ctl.signal, maxResponseBytes: MAX_BYTES };
+    const host = hostOfUrl(cleanUrl), useProxy = profile?.useProxy !== false && !allowPrivateIp && !isLanModelEndpoint(cleanUrl, allowHttp), proxOpts = { configDir, legacyConfigDir, dnsLookup, signal: ctl.signal, maxResponseBytes: MAX_BYTES };
     proxy = !fetchFn && useProxy ? await resolveConfiguredProxy(cleanUrl, proxOpts) : null;
     if (proxy && (isExplicitLoopbackHost(host) || (net.isIP(host) && isPrivateOrReservedIp(host)))) return blockRes('ssrf_blocked', 'Blocked proxy target (SSRF)');
     const skipDns = Boolean(fetchFn && !dnsLookup), proxyMode = !useProxy ? 'direct' : await resolveConfiguredProxyMode(proxOpts);
-    const safety = await validateOutboundProfileUrl(cleanUrl, { dnsLookup, skipDnsLookup: skipDns, allowUnresolvedForProxy: Boolean(proxy), proxyMode, allowInsecureHttp: allowHttp }).catch((e) => { throw Object.assign(e, { _pre: true }); });
+    const safety = await validateOutboundProfileUrl(cleanUrl, { dnsLookup, skipDnsLookup: skipDns, allowUnresolvedForProxy: Boolean(proxy), proxyMode, allowInsecureHttp: allowHttp, allowPrivateIp }).catch((e) => { throw Object.assign(e, { _pre: true }); });
     const addrs = safety?.resolvedAddresses || [], pinList = proxy ? addrs.filter((ip) => !isClashFakeIp(ip)) : addrs, pin = pinList[0]?.trim()?.replace(/^\[|\]$/g, '') || '', fam = net.isIP(pin);
     if (!fetchFn && !proxy && !fam && !skipDns) return blockRes('ssrf_blocked', 'No validated IP', 'network_error');
     const reqInit = { ...init, redirect: 'error', signal: ctl.signal };
@@ -184,15 +184,16 @@ async function sendSuggesterChat(svc, params, profile, opts = {}) {
 
 async function prepareTarget(svc, payload = {}) {
   const ai = await svc._inspectAiBackend(), pid = cleanProfileInput(payload?.copyKeyFromId || payload?.activeProfileId || payload?.profileId || ai.selectedProfileId || '');
-  const deps = { fetchImpl: svc._fetchImpl, dnsLookup: svc._dnsLookup }, trOpts = { profileId: pid, baseUrl: payload?.baseUrl, apiKey: payload?.apiKey, protocol: payload?.protocol, ...(typeof payload?.allowInsecureHttp === 'boolean' && { allowInsecureHttp: payload.allowInsecureHttp }) };
+  const deps = { fetchImpl: svc._fetchImpl, dnsLookup: svc._dnsLookup }, trOpts = { profileId: pid, baseUrl: payload?.baseUrl, apiKey: payload?.apiKey, protocol: payload?.protocol, ...(typeof payload?.allowInsecureHttp === 'boolean' && { allowInsecureHttp: payload.allowInsecureHttp }), ...(typeof payload?.allowPrivateIp === 'boolean' && { allowPrivateIp: payload.allowPrivateIp }) };
   let ctx;
   if (ai.source === 'translator' && ai.tr) {
     const creds = ai.tr._resolveEffectiveCredentials?.(trOpts) || ai;
     const allowHttp = typeof payload?.allowInsecureHttp === 'boolean' ? payload.allowInsecureHttp : Boolean(creds.allowInsecureHttp);
-    ctx = { ai, pid, trOpts, target: { ...creds, baseUrl: payload?.baseUrl ?? creds.baseUrl, apiKey: payload?.apiKey ?? creds.apiKey, allowInsecureHttp: allowHttp }, deps };
+    const allowPrivate = typeof payload?.allowPrivateIp === 'boolean' ? payload.allowPrivateIp : Boolean(creds.allowPrivateIp);
+    ctx = { ai, pid, trOpts, target: { ...creds, baseUrl: payload?.baseUrl ?? creds.baseUrl, apiKey: payload?.apiKey ?? creds.apiKey, allowInsecureHttp: allowHttp, allowPrivateIp: allowPrivate }, deps };
   } else {
     const llmSvc = ai.llmSvc || svc._ensureLlmProfilesService(createLlmProfilesService);
-    const draft = ai.source === 'legacy-file' ? { baseUrl: ai.baseUrl, apiKey: ai.apiKey, protocol: ai.protocol, allowInsecureHttp: ai.allowInsecureHttp, useProxy: ai.useProxy, ...payload } : { ...(pid && { profileId: pid }), ...payload };
+    const draft = ai.source === 'legacy-file' ? { baseUrl: ai.baseUrl, apiKey: ai.apiKey, protocol: ai.protocol, allowInsecureHttp: ai.allowInsecureHttp, allowPrivateIp: ai.allowPrivateIp, useProxy: ai.useProxy, ...payload } : { ...(pid && { profileId: pid }), ...payload };
     const resolved = llmSvc._resolveTestTarget(draft, llmSvc.loadStore());
     if (resolved.error) return { fail: { ok: false, code: resolved.code, errorCode: resolved.code === 'profile_not_found' ? 'no_profile' : 'provider_error', error: resolved.error, latencyMs: 0 } };
     ctx = { ai, llmSvc, draft, pid, trOpts, target: resolved.target, deps };
@@ -240,11 +241,11 @@ export async function requestSuggesterCompletion(svc, ai, { systemPrompt = '', c
   const mapFail = (res, fb) => ({ ok: false, cancelled: res.cancelled, ...(res.blocked && { blocked: true, code: res.code }), errorCode: res.errorCode || classifySuggesterError(res), reason: res.reason, error: redactAll(res.error || fb, secretKeys) });
   if (tr?.requestChatCompletion) {
     const trMessages = systemPrompt ? [{ role: 'system', content: systemPrompt }, ...(Array.isArray(chatMessages) ? chatMessages : [])] : chatMessages;
-    const comp = await tr.requestChatCompletion({ ...reqArgs, messages: trMessages, signal, timeoutMs: 0, maxResponseBytes: MAX_BYTES, proxyOverride: useProxy === false ? { proxyMode: 'direct' } : null, ...(ai.allowInsecureHttp === true && { allowInsecureHttp: true }) });
+    const comp = await tr.requestChatCompletion({ ...reqArgs, messages: trMessages, signal, timeoutMs: 0, maxResponseBytes: MAX_BYTES, proxyOverride: useProxy === false ? { proxyMode: 'direct' } : null, ...(ai.allowInsecureHttp === true && { allowInsecureHttp: true }), ...(ai.allowPrivateIp === true && { allowPrivateIp: true }) });
     return comp.ok ? { ok: true, text: comp.text || '' } : mapFail(comp, `HTTP ${comp.status || 0}`);
   }
   const hostSvc = tr?._request ? { ...svc, _fetchImpl: tr._request.bind(tr) } : svc;
-  const { res, protocol } = await sendSuggesterChat(hostSvc, reqArgs, tr?._request ? { ...ai, allowInsecureHttp: Boolean(ai.allowInsecureHttp) } : ai, { secrets: secretKeys, signal, timeoutMs });
+  const { res, protocol } = await sendSuggesterChat(hostSvc, reqArgs, { ...ai, allowInsecureHttp: Boolean(ai.allowInsecureHttp), allowPrivateIp: Boolean(ai.allowPrivateIp) }, { secrets: secretKeys, signal, timeoutMs });
   if (!res.ok) return mapFail(res, 'Suggestion request failed');
   try { return { ok: true, text: extractAssistantResult(JSON.parse(res.text), protocol).text || '' }; } catch { return { ok: false, errorCode: 'provider_error', error: 'Invalid JSON response' }; }
 }

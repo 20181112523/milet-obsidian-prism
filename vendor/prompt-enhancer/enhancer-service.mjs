@@ -171,7 +171,7 @@ export class PromptEnhancerService {
   }
 
   async _prepareOutboundTarget(targetUrl, profile, opts = {}) {
-    const secrets = opts.secrets || this._secrets(profile?.apiKey), allowHttp = Boolean(profile?.allowInsecureHttp);
+    const secrets = opts.secrets || this._secrets(profile?.apiKey), allowHttp = Boolean(profile?.allowInsecureHttp), allowPrivateIp = Boolean(profile?.allowPrivateIp);
     const blk = (code, error, ex) => ({ ok: false, blocked: true, code, error, latencyMs: 0, ...ex });
     const blkErr = (e, pxy = null, netFb = false) => {
       const safe = redactAll(e?.message || String(e), secrets, pxy);
@@ -186,8 +186,8 @@ export class PromptEnhancerService {
       if (isRemoteInsecureHttpWithCredentials(u, profile?.apiKey, opts.headers, allowHttp)) {
         return blk('insecure_http_blocked', REMOTE_HTTP_CREDENTIALS_ERROR, { reason: 'insecure_http_blocked' });
       }
-      await validateOutboundProfileUrl(u.toString(), { skipDnsLookup: true, allowInsecureHttp: allowHttp });
-      await verifyOutboundUrlSafety(u.toString(), { skipDnsLookup: true, allowPrivateIp: isLanModelEndpoint(u, allowHttp) });
+      await validateOutboundProfileUrl(u.toString(), { skipDnsLookup: true, allowInsecureHttp: allowHttp, allowPrivateIp });
+      await verifyOutboundUrlSafety(u.toString(), { skipDnsLookup: true, allowPrivateIp: allowPrivateIp || isLanModelEndpoint(u, allowHttp) });
       cleanUrl = u.toString();
     } catch (e) { return blkErr(e); }
 
@@ -210,7 +210,7 @@ export class PromptEnhancerService {
       tlsOptions: opts.tlsOptions,
       maxResponseBytes: maxBytes,
     };
-    const useProxy = profile?.useProxy !== false && !isLanModelEndpoint(cleanUrl, allowHttp);
+    const useProxy = profile?.useProxy !== false && !allowPrivateIp && !isLanModelEndpoint(cleanUrl, allowHttp);
     const proxy = !customFetch && !customReq && !customTransport && useProxy ? await resolveConfiguredProxy(cleanUrl, pOpts) : null;
     const effectiveProxyMode = !useProxy ? 'direct' : await resolveConfiguredProxyMode(pOpts);
     const opaque = !customFetch && !customReq && !customTransport && useProxy && this._proxyFetch && typeof this._proxyFetch.resolveProxyForUrl !== 'function';
@@ -229,6 +229,7 @@ export class PromptEnhancerService {
         networkInterfacesFn: opts.networkInterfacesFn || this._networkInterfacesFn || undefined,
         platform: opts.platform ?? this._platform ?? undefined,
         allowInsecureHttp: allowHttp,
+        allowPrivateIp,
       });
     } catch (e) {
       const out = blkErr(e, proxy, true);
@@ -243,7 +244,7 @@ export class PromptEnhancerService {
       this._log('outbound-blocked', 'Blocked outbound request: no validated IP for DNS pinning', secrets);
       return blk('ssrf_blocked', 'Blocked outbound request: no validated IP for DNS pinning');
     }
-    return { ok: true, cleanUrl, host, proxy, opaque, ip, addrs, fam, safety, pOpts, secrets, allowHttp, timeoutMs, maxBytes, customFetch, customReq, skipDnsLookup: skipDns };
+    return { ok: true, cleanUrl, host, proxy, opaque, ip, addrs, fam, safety, pOpts, secrets, allowHttp, allowPrivateIp, timeoutMs, maxBytes, customFetch, customReq, skipDnsLookup: skipDns };
   }
 
   async _sendOutbound(targetUrl, init, profile, opts = {}) {

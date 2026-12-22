@@ -2096,3 +2096,48 @@ test('Issue #525: anchorSig stability, SKIP_SEL/EXCLUDED_PANE_SEL completeness, 
 
   sg.destroy();
 });
+
+test('Suggester propagates profile.allowPrivateIp for intranet DNS-resolved endpoints', async () => {
+  const { createLlmProfilesService } = await import('../src/daemon/llm-profiles-service.mjs');
+  const mkSvc = async (allowPrivateIp) => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-sg-priv-'));
+    const llmSvc = createLlmProfilesService({ configDir: tmpDir });
+    const prof = llmSvc.saveProfile({
+      name: 'Intranet Corp',
+      protocol: 'openai-compat',
+      baseUrl: 'https://intranet.corp.local/v1',
+      apiKey: 'sk-intranet-test',
+      defaultModel: 'deepseek-chat',
+      useProxy: false,
+      allowPrivateIp,
+    }).profile;
+    llmSvc.saveBindings({ suggester: { enabled: true, profileId: prof.id, modelOverride: '' } });
+    const svc = new PromptSuggesterService({
+      configDir: tmpDir,
+      llmProfilesService: llmSvc,
+      dnsLookup: async () => [{ address: '10.20.30.40', family: 4 }],
+      fetchImpl: async () => new Response(JSON.stringify({
+        choices: [{ message: { content: '下一步帮我运行回归测试。' } }],
+      }), { status: 200, headers: { 'content-type': 'application/json' } }),
+    });
+    const res = await svc.handleAction('suggest', {
+      turns: [
+        { role: 'user', text: '修复这个配置问题' },
+        { role: 'assistant', text: '已经定位并修改完成，主要调整了默认参数校验逻辑和边界条件处理。' },
+      ],
+      lang: 'zh-CN',
+      forceRefresh: true,
+    });
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    return res;
+  };
+
+  const blocked = await mkSvc(false);
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.blocked, true);
+  assert.match(blocked.error || '', /SSRF|private/i);
+
+  const allowed = await mkSvc(true);
+  assert.equal(allowed.ok, true);
+  assert.ok(Array.isArray(allowed.suggestions) && allowed.suggestions.length >= 1);
+});
