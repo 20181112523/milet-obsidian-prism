@@ -7,7 +7,7 @@
  const TID = 'prism-prompt-enhancer-', TID_ATTR = 'data-testid', ACT = 'data-pe-act', ARG = 'data-pe-arg';
  const NO_TR_KEYS = 'translate:no,data-no-translate:true,data-ag-localization-skip:true,data-agy-no-translate:true,data-antigravity-zh-skip:1,data-ag-no-i18n:,data-agi18n-ignore:true,data-ag-owned:1,data-ag-prism-pe-owned:1'.split(',');
  const ICONS = {
-  sparkle: 'M8 2l1.4 3.6L13 7l-3.6 1.4L8 12l-1.4-3.6L3 7l3.6-1.4L8 2z',
+  sparkle: 'M2.5 13.5L11.5 4.5M9 5l2 2M5 3.5v2M4 4.5h2M12.5 10v2M11.5 11h2',
   close: 'M4 4l8 8M12 4l-8 8',
   restore: 'M3.5 6.5H10a3.5 3.5 0 1 1 0 7H6.5M3.5 6.5L6 4M3.5 6.5L6 9',
   check: 'M3.5 8.5l3 3 6-6.5',
