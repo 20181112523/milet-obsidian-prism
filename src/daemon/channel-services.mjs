@@ -420,7 +420,9 @@ export class ChannelServiceManager {
         : await import('../../vendor/prompt-enhancer/enhancer-service.mjs');
       const factory = mod?.createPromptEnhancerService || mod?.default;
       if (this._promptEnhancerStopped || this._disposing || typeof factory !== 'function') return null;
+      const sharedLlm = this.resolveSharedLlmProfilesService();
       const svc = factory({
+        ...(sharedLlm ? { llmProfilesService: sharedLlm } : {}),
         getEnabled: () => {
           const cfg = this._getCdp?.()?.readConfig?.();
           if (!cfg) return !this._promptEnhancerStopped;

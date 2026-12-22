@@ -160,7 +160,7 @@ export class PromptEnhancerService {
     return {
       ok: Boolean(baseUrl), ready: Boolean(baseUrl && model), code, reason: code, error: code === 'invalid_url' ? 'Base URL is required' : code,
       store, cfg, binding, secrets: apiKey ? [...new Set([...secrets, apiKey])] : secrets,
-      profile: { id: profile?.id || reqPid || 'draft', name: profile?.name || 'Draft', protocol, baseUrl, apiKey, defaultModel: profile?.defaultModel || '', timeoutMs: clampMs(payload?.timeoutMs ?? profile?.timeoutMs), useProxy: typeof payload?.useProxy === 'boolean' ? payload.useProxy : profile ? profile.useProxy !== false : true, allowInsecureHttp: typeof payload?.allowInsecureHttp === 'boolean' ? payload.allowInsecureHttp : Boolean(profile?.allowInsecureHttp) },
+      profile: { id: profile?.id || reqPid || 'draft', name: profile?.name || 'Draft', protocol, baseUrl, apiKey, defaultModel: profile?.defaultModel || '', timeoutMs: clampMs(payload?.timeoutMs ?? profile?.timeoutMs), useProxy: typeof payload?.useProxy === 'boolean' ? payload.useProxy : profile ? profile.useProxy !== false : true, allowInsecureHttp: typeof payload?.allowInsecureHttp === 'boolean' ? payload.allowInsecureHttp : Boolean(profile?.allowInsecureHttp), allowPrivateIp: typeof payload?.allowPrivateIp === 'boolean' ? payload.allowPrivateIp : Boolean(profile?.allowPrivateIp) },
       profileId: profile?.id || '', profileName: profile?.name || '', protocol, model,
     };
   }
