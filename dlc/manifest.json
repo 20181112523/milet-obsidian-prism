@@ -93,7 +93,7 @@
       "parentModule": "appearance",
       "themeId": "borealis",
       "name": "Borealis",
-      "version": "0.1.0-beta.1",
+      "version": "0.2.2",
       "capabilities": {
         "palette": false,
         "lightPreset": false,
@@ -117,12 +117,12 @@
         "light": "covers/borealis-light.webp"
       },
       "license": "GPL-3.0-only",
-      "minPrismVersion": "1.1.0-beta.5",
+      "minPrismVersion": "1.1.2",
       "highResource": true,
       "description": "Material You ceramic theme pack with 4x2 seasonal studios, WebGL2 Living Orb and acoustic feedback.",
-      "url": "https://github.com/RMvdesi/prism-borealis-console/releases/download/v0.1.0-beta.1/theme-borealis-v0.1.0-beta.1.zip",
-      "sha256": "34fe3ea86be6265b6ddc75f7249e1e2eb4dee2bec70e20f7cdcc47391afd7577",
-      "sizeBytes": 4792704,
+      "url": "https://github.com/RMvdesi/prism-borealis-console/releases/download/v0.2.2/borealis-v0.2.2.zip",
+      "sha256": "ad3d4dff64678cffbc665f77de3601a486ba47b3634011ae34ec824be54559dc",
+      "sizeBytes": 3383709,
       "bytes": 4792704,
       "files": [
         "assets/google-sans-flex-latin-full-normal.woff2",
@@ -404,5 +404,6 @@
         }
       ]
     }
-  ]
+  ],
+  "updatedAt": "2026-12-23T14:54:08.306Z"
 }
