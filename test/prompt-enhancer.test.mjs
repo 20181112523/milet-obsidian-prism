@@ -18,6 +18,7 @@ import {
   PromptEnhancerService,
   isReasoningModel,
   buildEnhancementSystemPrompt,
+  formatDraftReferences,
   stripPromptAsterisks,
   cleanEnhancedOutput,
   extractUrls,
@@ -1694,4 +1695,191 @@ test('PROMPT_ENHANCER_REMOVE_EXPRESSION enforces dual ownership directly without
   const res = vm.runInContext(teardowns.PROMPT_ENHANCER_REMOVE_EXPRESSION, ctx);
   assert.equal(res.ok, true);
   assert.deepEqual(removed, ['owned', 'prefixed']);
+});
+
+test('Ch23 request-type lock & formatDraftReferences keep questions as questions and validate tokens', () => {
+  for (const preset of ['concise', 'architecture', 'debug', 'elaborate']) {
+    const basePrompt = buildEnhancementSystemPrompt(preset, { lang: 'zh-CN', hasReferences: false });
+    assert.match(basePrompt, /question stays a question/i, `preset=${preset} must lock question request type`);
+    assert.match(basePrompt, /slash commands/i, `preset=${preset} must mention slash commands`);
+    assert.equal(basePrompt.includes('<draft_references>'), false, `preset=${preset} should omit reference instructions when hasReferences=false`);
+
+    const refPrompt = buildEnhancementSystemPrompt(preset, { lang: 'zh-CN', hasReferences: true });
+    assert.ok(refPrompt.includes('<draft_references>'), `preset=${preset} must include <draft_references> when hasReferences=true`);
+    assert.match(refPrompt, /\{\{ref1\}\}/);
+  }
+  const nonConcise = buildEnhancementSystemPrompt('debug', { lang: 'en' });
+  assert.match(nonConcise, /skip code-change verification for pure questions/i);
+
+  const formatted = formatDraftReferences([
+    { token: '{{ref1}}', label: '  src/app.js\nline 2 ' },
+    { token: '{{refx2}}', label: '/plan' },
+    { token: '{{bad}}', label: 'should skip' },
+    { token: 'ref3', label: 'should skip' },
+    { token: '{{ref4}}', label: '   ' },
+  ]);
+  assert.equal(formatted, '{{ref1}} = src/app.js line 2\n{{refx2}} = /plan\n{{ref4}} = context item');
+  assert.equal(formatDraftReferences(null), '');
+  assert.equal(formatDraftReferences([]), '');
+});
+
+test('Ch23 protects typed slash commands without false-matching file paths', () => {
+  const src = 'Run /plan and /review:fast on src/foo/bar.js then check /help.';
+  const toks = extractProtectedTokens(src);
+  assert.ok(toks.includes('/plan'), `expected /plan in ${JSON.stringify(toks)}`);
+  assert.ok(toks.includes('/review:fast'), `expected /review:fast in ${JSON.stringify(toks)}`);
+  assert.ok(toks.includes('/help'), `expected /help in ${JSON.stringify(toks)}`);
+  assert.equal(toks.includes('/foo'), false, 'must not split path segment as slash command');
+  assert.equal(toks.includes('/bar.js'), false, 'must not split path segment as slash command');
+
+  assert.equal(preservesProtectedTokens(src, 'Execute /plan and /review:fast for src/foo/bar.js and run /help.'), true);
+  assert.equal(preservesProtectedTokens(src, 'Execute /planner and /review:fast for src/foo/bar.js and run /help.'), false);
+  assert.equal(preservesProtectedTokens('请用 /plan 梳理一下', '请梳理一下实现方案'), false);
+});
+
+test('PromptEnhancerService sends <draft_references> and flags dropped {{ref1}} token', async (t) => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-pe-refs-'));
+  let capturedSys = '';
+  let capturedUser = '';
+  let replyContent = 'Explain {{ref1}} in {{ref2}} clearly.';
+  const server = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (c) => { raw += c; });
+    req.on('end', () => {
+      const body = JSON.parse(raw || '{}');
+      capturedSys = String(body?.messages?.find((m) => m.role === 'system')?.content || '');
+      capturedUser = String(body?.messages?.find((m) => m.role === 'user')?.content || '');
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ choices: [{ message: { content: replyContent } }] }));
+    });
+  });
+  t.after(async () => {
+    await new Promise((r) => server.close(r));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${server.address().port}/v1`;
+
+  const svc = new PromptEnhancerService({ configDir: tmpDir, legacyConfigDir: tmpDir, getEnabled: () => true });
+  svc._llmProfilesService.saveProfile({
+    id: 'p-refs', name: 'Refs', protocol: 'openai-compat', baseUrl: base, apiKey: 'sk-test-refs-12345', defaultModel: 'gpt-4o', enabled: true,
+  });
+
+  const okRes = await svc.enhance({
+    prompt: 'why does {{ref1}} fail with {{ref2}}?',
+    references: [
+      { token: '{{ref1}}', label: 'src/auth.js' },
+      { token: '{{ref2}}', label: '/debug' },
+      { token: '{{invalid}}', label: 'skip' },
+    ],
+    profileId: 'p-refs',
+    model: 'gpt-4o',
+    preset: 'concise',
+  });
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.tokensPreserved, true);
+  assert.ok(capturedSys.includes('<draft_references>'));
+  assert.ok(capturedUser.includes('<draft_references>\n{{ref1}} = src/auth.js\n{{ref2}} = /debug\n</draft_references>'));
+
+  replyContent = 'Explain the failure in {{ref2}} clearly.';
+  const warnRes = await svc.enhance({
+    prompt: 'why does {{ref1}} fail with {{ref2}}?',
+    references: [
+      { token: '{{ref1}}', label: 'src/auth.js' },
+      { token: '{{ref2}}', label: '/debug' },
+    ],
+    profileId: 'p-refs',
+    model: 'gpt-4o',
+    preset: 'concise',
+  });
+  assert.equal(warnRes.ok, true);
+  assert.equal(warnRes.tokensPreserved, false);
+  assert.equal(warnRes.warning, 'missing-tokens');
+});
+
+test('Ch23 client preserves Lexical /cmd and @file nodes across enhance, undo, and dropped-token safety card', async () => {
+  const h = createMockDom({ initialText: '', language: 'en' });
+  h.editor.remove();
+  const lexEd = h.doc.createElement('div');
+  delete lexEd.value;
+  lexEd.setAttribute('data-lexical-editor', 'true');
+  lexEd.setAttribute('contenteditable', 'true');
+
+  const initialState = {
+    root: {
+      type: 'root',
+      format: '',
+      indent: 0,
+      direction: null,
+      version: 1,
+      children: [{
+        type: 'paragraph',
+        format: '',
+        indent: 0,
+        direction: null,
+        version: 1,
+        children: [
+          { type: 'slash-command', command: '/plan', version: 1 },
+          { type: 'text', text: ' check ', detail: 0, format: 0, mode: 'normal', style: '', version: 1 },
+          { type: 'file-mention', label: '@src/app.js', path: 'src/app.js', version: 1 },
+        ],
+      }],
+    },
+  };
+  let currentJson = structuredClone(initialState);
+  const renderVisible = (j) => (j?.root?.children || []).map((p) => (p.children || []).map((c) => c.text ?? c.command ?? c.label ?? '').join('')).join('\n');
+  lexEd.innerText = renderVisible(currentJson);
+  lexEd.textContent = lexEd.innerText;
+  lexEd.__lexicalEditor = {
+    focus() {},
+    getEditorState: () => ({ toJSON: () => structuredClone(currentJson) }),
+    parseEditorState: (j) => structuredClone(j),
+    setEditorState: (j) => {
+      currentJson = structuredClone(j);
+      lexEd.innerText = renderVisible(currentJson);
+      lexEd.textContent = lexEd.innerText;
+    },
+  };
+  h.rootBox.appendChild(lexEd);
+
+  let sentPayload = null;
+  let mockEnhanced = 'Please inspect {{ref2}} carefully {{ref1}}';
+  h.win.__agPrismPromptEnhancerCall = (raw) => {
+    const req = JSON.parse(raw);
+    if (req.action === 'enhance') {
+      sentPayload = req.payload;
+      queueMicrotask(() => h.win.__agPrismPromptEnhancerResolve(req.id, { ok: true, enhanced: mockEnhanced, tokensPreserved: true }));
+    }
+  };
+
+  const rt = peClient.createRuntime({ win: h.win, doc: h.doc, config: { enabled: true, lang: 'en' } });
+  const r1 = await rt.triggerEnhancement();
+  assert.equal(r1.ok, true);
+  assert.equal(r1.preview, undefined);
+  assert.equal(sentPayload.prompt, '{{ref1}} check {{ref2}}');
+  assert.deepEqual(sentPayload.references, [
+    { token: '{{ref1}}', label: '/plan' },
+    { token: '{{ref2}}', label: '@src/app.js' },
+  ]);
+  // Leading /plan node must be moved back to the start and both original chip nodes restored
+  const outChildren = currentJson.root.children[0].children;
+  assert.equal(outChildren[0].type, 'slash-command');
+  assert.equal(outChildren[0].command, '/plan');
+  assert.ok(outChildren.some((n) => n.type === 'file-mention' && n.path === 'src/app.js'));
+
+  // Undo restores original JSON snapshot
+  const u1 = rt.restoreDraft();
+  assert.equal(u1.ok, true);
+  assert.deepEqual(currentJson, initialState);
+
+  // Dropped reference token forces safety preview card and leaves editor untouched
+  mockEnhanced = 'Please inspect carefully {{ref1}}';
+  const r2 = await rt.triggerEnhancement();
+  assert.equal(r2.ok, true);
+  assert.equal(r2.preview, true);
+  assert.equal(r2.warning, 'missing-tokens');
+  assert.deepEqual(currentJson, initialState);
+  assert.ok(h.doc.querySelector('[data-testid="prism-prompt-enhancer-panel"]'));
+  assert.match(h.doc.querySelector('[data-testid="prism-prompt-enhancer-notice"]').textContent, /identifiers may have changed/i);
+  rt.destroy();
 });

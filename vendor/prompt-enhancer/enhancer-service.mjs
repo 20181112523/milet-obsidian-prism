@@ -44,6 +44,7 @@ import {
 import {
   DEFAULT_PRESET_ID,
   PROMPT_ENHANCER_PRESETS,
+  formatDraftReferences,
   getPresetSpec,
   normalizePresetId,
 } from './enhancer-presets.mjs';
@@ -75,7 +76,7 @@ export {
   preservesProtectedTokens,
   detectOutputIssue,
 } from './enhancer-helpers.mjs';
-export { DEFAULT_PRESET_ID, PROMPT_ENHANCER_PRESETS, getPresetSpec, normalizePresetId } from './enhancer-presets.mjs';
+export { DEFAULT_PRESET_ID, PROMPT_ENHANCER_PRESETS, formatDraftReferences, getPresetSpec, normalizePresetId } from './enhancer-presets.mjs';
 
 export class PromptEnhancerService {
   constructor(o = {}) {
@@ -438,11 +439,13 @@ export class PromptEnhancerService {
       : '';
     const cleanChangedFiles = incCtx && rawChanged
       ? redactAll(
-          rawChanged.replace(/\r\n?/g, '\n').replace(/<\/?(?:raw_prompt|recent_context|changed_files|conversation_transcript|workspace_context|current_draft)\b[^>]*>/gi, ''),
+          rawChanged.replace(/\r\n?/g, '\n').replace(/<\/?(?:raw_prompt|recent_context|changed_files|draft_references|conversation_transcript|workspace_context|current_draft)\b[^>]*>/gi, ''),
           r.secrets,
           null
         ).trim().slice(0, 480)
       : '';
+    const rawRefs = formatDraftReferences(payload?.references);
+    const draftReferences = rawRefs ? redactAll(rawRefs, r.secrets, null) : '';
     const hasRecentContext = Boolean(turns.length || cleanChangedFiles);
     const preset = normalizePresetId(payload?.preset ?? r.cfg.defaultPreset, DEFAULT_PRESET_ID);
     const presetSpec = getPresetSpec(preset);
@@ -453,12 +456,14 @@ export class PromptEnhancerService {
       languageHint: payload?.lang,
       includeRecentContext: hasRecentContext,
       hasRecentContext,
+      hasReferences: Boolean(draftReferences),
       draftLength: original.length,
     });
     const safeOutboundPrompt = redactAll(original, r.secrets, null);
     const msgParts = [];
     if (turns.length) msgParts.push(`<recent_context>\n${turns.map((t) => `[${t.role}]\n${t.text}`).join('\n\n')}\n</recent_context>`);
     if (cleanChangedFiles) msgParts.push(`<changed_files>\n${cleanChangedFiles}\n</changed_files>`);
+    if (draftReferences) msgParts.push(`<draft_references>\n${draftReferences}\n</draft_references>`);
     msgParts.push(`<raw_prompt>\n${safeOutboundPrompt}\n</raw_prompt>`);
     const userMessage = msgParts.join('\n\n');
 

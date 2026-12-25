@@ -10,6 +10,7 @@ const MAX_UNDO_ENTRIES = 24, HTML_ATTR = 'data-ag-prism-prompt-enhancer';
 // @host-compat composerEditor / composerFooter / conversationView (src/compat/host-selectors.cjs)
 const T = (fn) => { try { return fn(); } catch {} }, isFn = (v) => typeof v === 'function', isStr = (v) => typeof v === 'string';
 const panelApi = () => G.__agPrismPromptEnhancerPanelFactory || (typeof require === 'function' ? T(() => require('./prompt-enhancer-panel.js')) : null) || {};
+const refsApi = () => G.__agPrismPromptEnhancerRefs || (typeof require === 'function' ? T(() => require('./prompt-enhancer-refs.js')) : {});
 const sanitizeEnhancedText = (raw) => T(() => panelApi().sanitizeEnhancedText(raw)) || '';
 const normCmp = (v) => (isStr(v) ? v.replace(/\u00a0/g, ' ').replace(/\r\n?/g, '\n') : ''), sameEditorText = (a, b) => normCmp(a) === normCmp(b);
 const allowFocusReturn = (doc, win, ed) => T(() => (win?.__agPrismStrictInputFocus || G.__agPrismStrictInputFocus)?.allowReturnFocus?.(doc, ed, 250));
@@ -239,12 +240,12 @@ for (const cid of Object.keys(parsed)) { const r = parsed[cid]; if (isStr(r?.ori
 return out;
 }) || {};
 };
-const writeUndo = (cid, original, enhanced) => {
+const writeUndo = (cid, original, enhanced, snap) => {
 if (!cid) return;
 const st = storeOf('sessionStorage'), hasWrite = isFn(st?.setItem), store = hasWrite ? readUndoStore() : {};
 if (isStr(enhanced)) {
 const rec = { original, enhanced, at: nowMs(), sessionKey: cid };
-undoMap.set(cid, rec); while (undoMap.size > MAX_UNDO_ENTRIES) undoMap.delete(undoMap.keys().next().value);
+undoMap.set(cid, snap ? { ...rec, snap } : rec); while (undoMap.size > MAX_UNDO_ENTRIES) undoMap.delete(undoMap.keys().next().value);
 store[cid] = rec;
 } else {
 undoMap.delete(cid);
@@ -331,16 +332,27 @@ if (!resizeObs) return;
 for (const el of [...obsEls]) if (!next.has(el)) { T(() => resizeObs.unobserve?.(el)); obsEls.delete(el); }
 for (const el of next) if (!obsEls.has(el)) { T(() => resizeObs.observe?.(el)); obsEls.add(el); }
 }
+const showErr = (e) => { e.card = { kind: 'error', errorCode: 'provider_error', errorText: errorText('provider_error') }; renderEntry(e); };
+const commitRewrite = (e, cid, prevText, enhanced, refPack) => {
+const ed = e?.editor;
+if (refPack) {
+const rw = refsApi().applyLexicalRewrite?.(ed, enhanced, refPack, allowFocus);
+if (rw === '') return 'missing';
+if (!rw) return 'err';
+writeUndo(cid, prevText, readEditor(ed) || enhanced, refPack.snap);
+return 'ok';
+}
+allowFocus(ed);
+if (!writeEditor(doc, win, ed, enhanced)) return 'err';
+writeUndo(cid, prevText, enhanced);
+return 'ok';
+};
 const applyReviewReplace = (e) => {
 const ed = e?.editor, rev = e?.pendingReview;
 if (!ed || !rev) return false;
-const cid = cidOf(e), prevText = readEditor(ed);
-allowFocus(ed);
-if (!writeEditor(doc, win, ed, rev.enhanced)) {
-e.card = { kind: 'error', errorCode: 'provider_error', errorText: errorText('provider_error') };
-renderEntry(e); return false;
-}
-writeUndo(cid, prevText, rev.enhanced);
+const st = commitRewrite(e, cidOf(e), readEditor(ed), rev.enhanced, rev.refPack);
+if (st === 'missing') { e.card = { kind: 'safety', notice: getLabels().tokenWarning, enhanced: rev.enhanced }; renderEntry(e); return false; }
+if (st !== 'ok') { showErr(e); return false; }
 e.pendingReview = null; e.card = null; renderEntry(e);
 return true;
 };
@@ -537,9 +549,11 @@ renderEntry(e);
 const recentContext = cfgUseCtx && cfgCtxCount > 0 ? extractCleanContext(doc, e.root, cfgCtxCount) : [];
 const view = e.root ? e.root.closest?.(VIEW_SEL) : null;
 const changedFiles = cfgUseCtx && cfgCtxCount > 0 && view && !hasCtxSkipAncestor(view) ? extractChangedFilesSummary(view, 240) : '';
+const refPack = refsApi().extractLexicalRefs?.(ed) || null;
 const res = await callBridge('enhance', {
-requestId: reqId, cascadeId, prompt: rawText, lang: cfgLang, profileId: cfgProfile,
+requestId: reqId, cascadeId, prompt: refPack ? refPack.text : rawText, lang: cfgLang, profileId: cfgProfile,
 model: cfgModel, includeRecentContext: cfgUseCtx, recentContextCount: cfgCtxCount, recentContext,
+...(refPack ? { references: refPack.refs.map(({ token, label }) => ({ token, label })) } : {}),
 ...(changedFiles ? { changedFiles } : {}),
 stream: opts.stream !== false, preset, uiLanguage: cfgLang,
 });
@@ -560,15 +574,12 @@ renderEntry(e);
 return fail(res?.reason || 'enhance-failed', { error: msg, errorCode: code });
 }
 const enhanced = panel.sanitizeEnhancedText(res.enhanced || res.text || res.result || '');
-if (!enhanced) {
-e.card = { kind: 'error', errorCode: 'provider_error', errorText: errorText('provider_error') };
-renderEntry(e);
-return fail('empty-result');
-}
+if (!enhanced) { showErr(e); return fail('empty-result'); }
 const rawWarn = res.warning || (Array.isArray(res.warnings) ? res.warnings[0] : '');
-const warnCode = (res.truncated === true || rawWarn === 'truncated') ? 'truncated'
+let warnCode = (res.truncated === true || rawWarn === 'truncated') ? 'truncated'
 : (rawWarn === 'has-placeholder' || rawWarn === 'over-expanded' || rawWarn === 'language-mismatch') ? rawWarn
 : (res.tokensPreserved === false || rawWarn === 'missing-tokens') ? 'missing-tokens' : '';
+if (refPack && refPack.refs.some((r) => !enhanced.includes(r.token))) warnCode = 'missing-tokens';
 const warnNotice = warnCode === 'truncated' ? (l.truncatedWarning || errorText('truncated'))
 : warnCode === 'has-placeholder' ? (l.placeholderWarning || l.tokenWarning)
 : warnCode === 'over-expanded' ? (l.overExpandedWarning || l.tokenWarning)
@@ -578,7 +589,7 @@ const draftChanged = !sameEditorText(readEditor(ed), rawText);
 if (draftChanged || warnCode || opts.preview === true) {
 const safeWarn = warnNotice || warnCode;
 const notice = draftChanged ? (safeWarn ? `${l.replaceConflict} · ${safeWarn}` : (l.replaceConflict || '')) : safeWarn;
-e.pendingReview = { original: rawText, enhanced, sessionKey: cascadeId };
+e.pendingReview = { original: rawText, enhanced, sessionKey: cascadeId, ...(refPack ? { refPack } : {}) };
 e.card = { kind: 'safety', notice, enhanced };
 renderEntry(e);
 const preview = { ok: !draftChanged, preview: true, original: rawText, enhanced };
@@ -586,13 +597,7 @@ if (draftChanged) { preview.conflict = true; preview.reason = 'draft-conflict'; 
 if (warnCode) preview.warning = warnCode;
 return preview;
 }
-allowFocus(ed);
-if (!writeEditor(doc, win, ed, enhanced)) {
-e.card = { kind: 'error', errorCode: 'provider_error', errorText: errorText('provider_error') };
-renderEntry(e);
-return fail('write-failed');
-}
-writeUndo(cascadeId, rawText, enhanced);
+if (commitRewrite(e, cascadeId, rawText, enhanced, refPack) !== 'ok') { showErr(e); return fail('write-failed'); }
 renderEntry(e);
 return { ok: true, cascadeId, original: rawText, enhanced };
 }
@@ -606,11 +611,7 @@ const cur = readEditor(ed);
 if (!sameEditorText(cur, rec.enhanced)) { showToast(e, l.restoreConflict); return fail('draft-modified', { currentText: cur, expectedEnhanced: rec.enhanced }); }
 writeUndo(cid, null, null);
 allowFocus(ed);
-if (!writeEditor(doc, win, ed, rec.original)) {
-e.card = { kind: 'error', errorCode: 'provider_error', errorText: errorText('provider_error') };
-renderEntry(e);
-return fail('write-failed');
-}
+if (!(rec.snap && refsApi().setLexJson?.(ed, rec.snap, allowFocus)) && !writeEditor(doc, win, ed, rec.original)) { showErr(e); return fail('write-failed'); }
 showToast(e, l.restored);
 return { ok: true, cascadeId: cid, restored: rec.original };
 };

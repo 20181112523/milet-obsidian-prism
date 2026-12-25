@@ -17,6 +17,7 @@ const MAX_STANDALONE_CACHE_ENTRIES = 32;
 const CH23_FILES = Object.freeze([
   'vendor/prompt-enhancer/prompt-enhancer-i18n.js',
   'vendor/prompt-enhancer/prompt-enhancer-panel.js',
+  'vendor/prompt-enhancer/prompt-enhancer-refs.js',
   'vendor/prompt-enhancer/prompt-enhancer-client.js',
 ]);
 
@@ -64,6 +65,7 @@ const PROMPT_ENHANCER_CLEANUP_SNIPPET = `
         '__agPrismPromptEnhancerResolve',
         '__agPrismPromptEnhancerFactory',
         '__agPrismPromptEnhancerPanelFactory',
+        '__agPrismPromptEnhancerRefs',
         '__agPrismPromptEnhancerI18n',
         '__agPrismPromptEnhancerPending',
         '__agPrismPromptEnhancerChunk',
@@ -310,6 +312,7 @@ function createCh23Ch24Builders({ rootDir = DEFAULT_ROOT_DIR, readConfig = null,
       baseRootDir: rootDir,
       bundleCache,
       opts: resolvedOpts,
+      compile: (srcs) => minifySingleSource(srcs.join(';\n'), { allowMemberProps: false }),
     });
     if (!minRuntime || !codeHash) return '';
 

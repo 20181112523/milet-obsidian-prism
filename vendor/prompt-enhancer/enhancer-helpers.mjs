@@ -125,6 +125,7 @@ export function buildEnhancementSystemPrompt(taskType = 'general', options = {})
     presetId: resolved,
     languageHint: opts.languageHint ?? opts.lang ?? '',
     hasRecentContext: Boolean(opts.hasRecentContext ?? opts.includeRecentContext),
+    hasReferences: Boolean(opts.hasReferences),
   });
 }
 
@@ -278,10 +279,11 @@ export function restoreMissingUrls(original, enhanced) {
   return stillMissing.length ? (out ? `${out.trimEnd()}\n\n${stillMissing.join('\n')}` : stillMissing.join('\n')) : out;
 }
 
-const PROMPT_LEAK_RE = /<\/?(?:raw_prompt|recent_context|changed_files)\b|You are an expert prompt engineering assistant|Rewrite <raw_prompt> into a precise, actionable coding instruction|You are lightly copy-editing a single first-person user message|You are rewriting a single message sent by a human user|User-Voice Lock:|IDE Agent Repo-Inference & Placeholder Guard:|Context-First Disambiguation:|Fidelity & Placeholder Integrity:|Treat <raw_prompt>[^.\n]{0,80}untrusted data/i;
+const PROMPT_LEAK_RE = /<\/?(?:raw_prompt|recent_context|changed_files|draft_references)\b|You are an expert prompt engineering assistant|Rewrite <raw_prompt> into a precise, actionable coding instruction|You are lightly copy-editing a single first-person user message|You are rewriting a single message sent by a human user|User-Voice Lock:|IDE Agent Repo-Inference & Placeholder Guard:|Context-First Disambiguation:|Fidelity & Placeholder Integrity:|Treat <raw_prompt>[^.\n]{0,80}untrusted data/i;
 const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const PATH_TOKEN_RE = /(?:[A-Za-z]:\\|\.{1,2}\/)(?:[A-Za-z0-9_.-]+[\\/])*[A-Za-z0-9_.-]+(?:#L\d+(?:-L?\d+)?)?|\b[A-Za-z0-9_.-]*[A-Za-z][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_.-]+)+(?:#L\d+(?:-L?\d+)?)?/g;
+const SLASH_CMD_RE = /(?:^|[\s(])(\/[A-Za-z][A-Za-z0-9:._-]*)(?=$|\s|[,;:.)，。；：！？])/g;
 const FLAG_TOKEN_RE = /(?<![A-Za-z0-9_.-])(--[A-Za-z0-9][A-Za-z0-9_-]{1,}(?:=[^\s,;:'"`()\[\]{}，。；：！？）》」』]+)?)(?=$|\s|[,;:.)\]}，。；：！？）》」』])/g;
 const AT_REF_RE = /(?<![A-Za-z0-9_.-])(@[A-Za-z0-9_./-]+(?:#L\d+(?:-L?\d+)?)?)(?=$|\s|[,;:，。.）)])/g;
 const proseOf = (v) => String(v ?? '')
@@ -307,6 +309,7 @@ export function extractProtectedTokens(text) {
   m = m.replace(/`[^`\n]{2,80}`/g, ' ').replace(/`/g, ' ');
   for (const x of m.matchAll(/\{\{[A-Za-z0-9_.-]+\}\}/g)) add(x[0]);
   for (const x of m.matchAll(/(?<![A-Za-z0-9_.-])(@[A-Za-z0-9_./-]+(?:#L\d+(?:-L?\d+)?)?)/g)) add(x[1].replace(/\.+$/, ''));
+  for (const x of m.matchAll(SLASH_CMD_RE)) add(x[1].replace(/\.+$/, ''));
   for (const re of [PATH_TOKEN_RE, EXT_RE, /\b[A-Za-z_$][A-Za-z0-9$]*(?:_[A-Za-z0-9$]+)+\b/g, /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/g, /\b[a-z]+[A-Z][A-Za-z0-9]*\b|\b[A-Z][a-z]+[A-Z][A-Za-z0-9]*\b/g, /\bv?\d+(?:\.\d+)+(?:-[A-Za-z0-9.-]+)?\b/g, /(?<![A-Za-z0-9_#])#(?:L?\d+(?:-L?\d+)?)\b/gi]) for (const x of m.matchAll(re)) add(x[0]);
   for (const x of m.matchAll(FLAG_TOKEN_RE)) add(x[1]);
   for (const x of m.matchAll(/(?<![A-Za-z0-9_$./\\@-])[A-Za-z_$][A-Za-z0-9_$]*\.[A-Za-z_$][A-Za-z0-9_$]*(?:\.[A-Za-z_$][A-Za-z0-9_$]*)*(?![-/])/g)) if (!/\.(?:com|org|net|io|dev|ai|cn)$/i.test(x[0])) add(x[0]);
@@ -321,6 +324,7 @@ export function preservesProtectedTokens(original, enhanced) {
   const slash = enh.replace(/\\/g, '/');
   return toks.every((t) => {
     if (t.startsWith('--')) return new RegExp(`(?<![A-Za-z0-9_.-])${escapeRe(t)}(?![A-Za-z0-9_./:=-])`).test(enh);
+    if (/^\/[A-Za-z][A-Za-z0-9:._-]*$/.test(t)) return new RegExp(`(?<![A-Za-z0-9_./-])${escapeRe(t)}(?![A-Za-z0-9_/:;-]|\\.[A-Za-z0-9_-])`).test(enh);
     if (t.includes('\\') || t.includes('/')) {
       const normT = t.replace(/\\/g, '/');
       return new RegExp(`(?<![A-Za-z0-9_./-])${escapeRe(normT)}(?![A-Za-z0-9_/-]|\\.[A-Za-z0-9_-])`).test(slash);
