@@ -372,7 +372,7 @@ export function createScopedRendererClient(tel, entry, scopeKey, extraOpts = nul
           const page = await tel
             .invokeRendererLsRpc(
               'GetCascadeTrajectoryGeneratorMetadata',
-              { cascadeId, generatorMetadataOffset: gmOffset, includeMessages: false },
+              { cascadeId, generatorMetadataOffset: gmOffset, includeMessages: false, ...(trajOpts?.force && gmPage === 0 ? { force: true } : {}) },
               routeOpts
             )
             .catch(() => null);

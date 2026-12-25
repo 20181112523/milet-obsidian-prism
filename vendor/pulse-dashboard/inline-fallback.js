@@ -166,7 +166,7 @@
     const isLE = (s) => gSC()?.isLocalEst?.(s) ?? !!(s?.connection === LE || s?.source === LE);
     const isValidSnap = (c, s, p) => gSC()?.isValidSnap?.(c, s, p) ?? !!(s && isObj(s) && (!s.speed?.[CK] || s.speed[CK] === c) && (!p || !isLE(s) || isLE(p)));
 
-    let md = 'auto', qm = 'compact', mStr = '', scOn = !1, ordStr = '';
+    let md = 'auto', qm = 'compact', mStr = '', scOn = !1, ordStr = '', barSt = 'prism';
     const off = () => md === 'off';
     let wTm = null, rTm = null, pTm = null, swTm = null, bTm = null, bIdx = 0, bGen = 0, bBase = null, bCid = null, cOff = null, pCmAt = 0, wBsy = !1, pxM = !1;
     let hHost = !1, yld = !1, lSg = '', dAt = 0, lHlAt = 0, dOff = null, pOff = null, wrOff = null, lS = null, mApi = null, mRes = null, sObs = null, hTm = null;
@@ -332,6 +332,7 @@
       if (sa != null) { const v = sa === !0 || sa === '1'; if (v !== scOn) { scOn = v; chg = 1; if (!scOn) for (const it of iV()) if (it.sD && !it.sD.hidden) clC(it, !0); } }
       const or = rd('telemetryCardOrder', ORD_ATTR);
       if (or != null) { const v = g(or); if (v !== ordStr) { ordStr = v; chg = 1; } }
+      if (ho('telemetryBarStyle')) { const bs = cfg.telemetryBarStyle === 'powertools' ? 'powertools' : 'prism'; if (bs !== barSt) { barSt = bs; chg = 1; } }
       return chg;
     };
     const cBl = () => { cTry(() => { bOff?.(); bObs?.disconnect?.(); }); bOff = bObs = null; wBl = pSp = !1; };
@@ -563,10 +564,12 @@
       cTry(() => { h.ensureSpeedCardRows?.(D, it.sD, l); if (sn) h.syncSpeedCard?.(it.sr, sn, l, { doc: D }); });
     };
     const swIt = (it, nC) => { it.cid = nC; it.rG++; const c = nC ? gCS(nC) : null; if (c) apSn(it, c); else if (it) { it.snap = it.snapCid = null; it.pAt = 0; apSn(it, null, 1); } };
+    const syPt = (it) => togA(it.host, 'data-pt-bar-mode', barSt === 'powertools');
     const rePaintAll = (em, lb) => {
       for (const it of iV()) {
+        syPt(it);
         lb && sLb(it.sr);
-        const sn = fSn(it); if (sn) apSn(it, sn); else apM(it);
+        const sn = fSn(it); if (sn) apSn(it, sn); else { apM(it); if (barSt === 'powertools' && lS) cTry(() => W?.__agPrismPtStatusBar?.onSnapshot?.({ anc: it.anc, cid: it.cid, snap: lS })); }
         if (em) emit({ event: 'render', data: sn || lS, host: it.host });
       }
     };
@@ -586,6 +589,8 @@
       const qRes = skW()?.paintFallbackDom?.(it, sn, clr, { win: W, str, mSet, qm, isLe: isLE(sn), cardOpen: iCO(it) });
       apM(it, mSet, qRes?.s5 ?? !1, qRes?.sW ?? !1);
       sySC(it, clr ? null : sn);
+      syPt(it);
+      if (barSt === 'powertools') cTry(() => W?.__agPrismPtStatusBar?.onSnapshot?.({ anc: it.anc, cid: it.cid, snap: clr ? null : sn, clear: !!clr }));
       if (!clr) emit({ event: 'render', data: sn, host: it.host, [CK]: it.cid });
     };
 
@@ -669,7 +674,7 @@
       on(host, 'pointerdown', mA); on(host, 'focusin', mA);
       for (const c of aCh(it)) { onM(c, EV, () => oE(c)); onM(c, LV, oL); on(c, 'click', (e) => { e?.stopPropagation?.(); tg(tCd(it, c), c); }); }
       for (const cd of [xD, sD]) if (cd) { onM(cd, EV, () => { it.hC = clrT(it.hC); }); onM(cd, LV, oL); on(cd, 'pointerdown', () => { if (it.hV && !cd.hidden) { cHv(it); it.pn = cd; it.hV = !1; } }); on(cd, 'click', () => later(() => fitC(it, cd), 0)); }
-      safeInsertBar(anc, host); IS.set(anc, it); IH.set(host, it); syH(host); apM(it); atT(it);
+      safeInsertBar(anc, host); IS.set(anc, it); IH.set(host, it); syH(host); syPt(it); apM(it); atT(it);
       const iCid = dCd(host, mlFor(host)); if (iCid) { it.cid = iCid; const c = gCS(iCid); if (c) apSn(it, c); }
       return it;
     };
@@ -865,7 +870,7 @@
     };
     const setActiveBar = (t) => { if (!t) { aH = null; return null; } const h = IH.has(t) ? t : gBV(t); if (!h || !iC(h)) return null; const it = IH.get(h); aH = h; emit({ event: 'focus', host: h, [CK]: it?.cid, data: ownSnap(it) }); return h; };
     const getSnapshotForBar = (x) => (!x ? (actIn()?.snap || lS) : isStr(x) ? (SC.get(x) || (lS && isValidSnap(x, lS, null) && lS.speed?.[CK] === x ? lS : null)) : fSn(IH.get(x) || IH.get(gBV(x))));
-    const getState = () => { const n = lvI().length, m = n > 0 && hasSkin(W), bl = iBl(), hx = hEx(); if (m && bl && pTm !== null) { pSp = !0; cPl(); } return { mode: md, quotaMode: qm, telemetryMetrics: mStr, telemetrySpeedCard: scOn, telemetryCardOrder: ordStr, mountedFallback: m, mountedCount: n, waitingForExternal: wTm !== null, yieldedToExternal: !!(md === 'auto' && (yld || hx)), hasExternal: hx, pollSuspended: !!(m && (pSp || bl)), pollIntervalMs: m && pTm !== null ? gPM() : 0 }; };
+    const getState = () => { const n = lvI().length, m = n > 0 && hasSkin(W), bl = iBl(), hx = hEx(); if (m && bl && pTm !== null) { pSp = !0; cPl(); } return { mode: md, quotaMode: qm, barStyle: barSt, telemetryMetrics: mStr, telemetrySpeedCard: scOn, telemetryCardOrder: ordStr, mountedFallback: m, mountedCount: n, waitingForExternal: wTm !== null, yieldedToExternal: !!(md === 'auto' && (yld || hx)), hasExternal: hx, pollSuspended: !!(m && (pSp || bl)), pollIntervalMs: m && pTm !== null ? gPM() : 0 }; };
     const wTD = () => {wTm=null;if(md!=='auto')return;if(!isConv(D,W))return clrH(!1,1);if(hEx()){doYield();eHs();return;}mFb();};
     const sync = (cfg) => {
       syncD();

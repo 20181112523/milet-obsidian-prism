@@ -162,9 +162,134 @@ export function safeContext(value){
  const cmpCount=Number.isFinite(Number(value.compactedCount))&&Number(value.compactedCount)>0?Math.floor(Number(value.compactedCount)):(isCompacted?1:0);
  const source=typeof value.source==='string'&&CONTEXT_SOURCES.has(value.source)?value.source:null;
  const capacitySource=typeof value.capacitySource==='string'&&CAPACITY_SOURCES.has(value.capacitySource)?value.capacitySource:null;
- return contextMetrics(
+ const out=contextMetrics(
   {estimatedTokensUsed:value.usedTokens,maxContextTokens:value.maxTokens},
   {model:value.model,sampledAt:value.sampledAt,compacted:isCompacted,estimatedAfterCompaction:isCompacted,compactedCount:cmpCount,source,capacitySource,
    routedModel:value.routedModel,selectedModel:value.selectedModel,modelEnum:value.modelEnum,routeMismatch:value.routeMismatch===true}
  );
+ if(!out)return null;
+ if(Array.isArray(value.categories)){
+  const cats=value.categories.filter(c=>c&&typeof c.k==='string'&&Number.isFinite(c.tokens)&&c.tokens>=0).slice(0,12).map(c=>{
+   const item={k:c.k.slice(0,12),...(typeof c.label==='string'&&c.label?{label:c.label.slice(0,64)}:{}),tokens:Math.round(c.tokens),pct:Number.isFinite(c.pct)?Math.round(c.pct*10)/10:0};
+   if(Array.isArray(c.children)&&c.children.length){
+    const kids=c.children.filter(ch=>ch&&typeof ch.label==='string'&&ch.label.trim()&&Number.isFinite(ch.tokens)&&ch.tokens>0).slice(0,24).map(ch=>({label:ch.label.trim().slice(0,120),tokens:Math.round(ch.tokens),pct:Number.isFinite(ch.pct)?Math.round(ch.pct*10)/10:0}));
+    if(kids.length)item.children=kids;
+   }
+   return item;
+  });
+  if(cats.length)out.categories=cats;
+ }
+ if(Array.isArray(value.models)){
+  const mods=value.models.filter(m=>m&&typeof m.name==='string'&&Number.isFinite(m.usedTokens)).slice(0,4).map(m=>({
+   key:String(m.key||m.name).slice(0,48),name:m.name.slice(0,48),...(typeof m.fullName==='string'&&m.fullName?{fullName:m.fullName.slice(0,64)}:{}),role:m.role==='planner'||m.role==='execution'?m.role:'',
+   usedTokens:Math.round(m.usedTokens),maxTokens:count(m.maxTokens),usedPct:Number.isFinite(m.usedPct)?Math.round(m.usedPct*10)/10:null,
+   compactions:count(m.compactions)||0,isCurrent:m.isCurrent===true
+  }));
+  if(mods.length)out.models=mods;
+ }
+ return out;
+}
+
+function apportionCounts(weights, targetTotal) {
+  const sum = weights.reduce((a, w) => a + Math.max(0, w), 0);
+  if (!(sum > 0) || !(targetTotal > 0)) return weights.map(() => 0);
+  const exact = weights.map((w) => targetTotal * Math.max(0, w) / sum);
+  const counts = exact.map(Math.floor);
+  const order = exact.map((v, idx) => ({ idx, rem: v - counts[idx] })).sort((a, b) => b.rem - a.rem);
+  const rem = targetTotal - counts.reduce((a, c) => a + c, 0);
+  for (let i = 0; i < rem; i++) counts[order[i % order.length].idx]++;
+  return counts;
+}
+const CAT_ORDER = { msg: 0, sys: 1, stool: 2, skill: 3, rule: 4, sub: 5, plug: 6, mcp: 7 };
+const hostCatKey = (label) => {
+  const s = String(label || '').trim().toLowerCase();
+  if (/^(?:chat\s+)?messages$/.test(s)) return 'msg';
+  if (/^system[\s_-]*prompt$/.test(s)) return 'sys';
+  if (/^(?:system[\s_-]*)?tools$/.test(s)) return 'stool';
+  if (/^skills$/.test(s)) return 'skill';
+  if (/^rules$/.test(s)) return 'rule';
+  if (/^subagents?$/.test(s)) return 'sub';
+  if (/^plugins?$/.test(s)) return 'plug';
+  if (/^mcp[\s_-]*tools$/.test(s)) return 'mcp';
+  return s.replace(/[^a-z0-9_]+/g, '_').slice(0, 12) || 'other';
+};
+const tbLabel = (x) => (typeof x?.name === 'string' && x.name.trim()) || (typeof x?.label === 'string' && x.label.trim()) || '';
+const tbTokens = (x) => { for (const v of [x?.numTokens, x?.estimatedTokens, x?.tokens]) { const n = Number(v); if (Number.isFinite(n) && n > 0) return n; } return 0; };
+export function normalizeHostCategories(rawGroups, usedTokens, maxTokens) {
+  if (!Array.isArray(rawGroups) || !rawGroups.length || !(usedTokens > 0)) return [];
+  const expanded = rawGroups.flatMap((g) => {
+    if (!g || typeof g !== 'object') return [];
+    const lbl = tbLabel(g), tok = tbTokens(g);
+    const rawKids = Array.isArray(g.items) && g.items.length ? g.items : (Array.isArray(g.children) ? g.children : []);
+    if (/^system[\s_-]*prompt$/i.test(lbl) && rawKids.length) {
+      const skillKids = rawKids.filter((c) => /^skills$/i.test(tbLabel(c)) && tbTokens(c) > 0);
+      if (skillKids.length) {
+        const sTok = skillKids.reduce((a, c) => a + tbTokens(c), 0);
+        const remKids = rawKids.filter((c) => !/^skills$/i.test(tbLabel(c)));
+        return [{ label: lbl, tokens: Math.max(0, tok - sTok), children: remKids }, { label: 'Skills', tokens: sTok, children: [] }];
+      }
+    }
+    return [{ label: lbl, tokens: tok, children: rawKids }];
+  }).filter((g) => g.label && g.tokens > 0);
+  if (!expanded.length) return [];
+  const counts = apportionCounts(expanded.map((g) => g.tokens), Math.round(usedTokens));
+  const den = maxTokens > 0 ? maxTokens : usedTokens;
+  const pctOf = (t) => Math.round((t / den) * 1000) / 10;
+  return expanded.map((g, i) => {
+    const tok = counts[i], k = hostCatKey(g.label), pNorm = g.label.toLowerCase();
+    const validKids = g.children.map((c) => ({ label: tbLabel(c).slice(0, 120), tokens: tbTokens(c) })).filter((c) => c.label && c.tokens > 0);
+    const effKids = validKids.length === 1 && validKids[0].label.toLowerCase() === pNorm ? [] : validKids;
+    let children = [];
+    if (effKids.length && tok > 0) {
+      const kCounts = apportionCounts(effKids.map((c) => c.tokens), tok);
+      children = effKids.map((c, j) => ({ label: c.label, tokens: kCounts[j], pct: pctOf(kCounts[j]) })).filter((c) => c.tokens > 0).sort((a, b) => b.tokens - a.tokens).slice(0, 24);
+      if (children.length === 1 && children[0].label.toLowerCase() === pNorm) children = [];
+    }
+    return { k, label: g.label.slice(0, 64), tokens: tok, pct: pctOf(tok), ...(children.length ? { children } : {}) };
+  }).filter((c) => c.tokens > 0).sort((a, b) => ((CAT_ORDER[a.k] ?? 10) - (CAT_ORDER[b.k] ?? 10)) || (b.tokens - a.tokens));
+}
+export function buildContextCategories(steps, usedTokens, maxTokens) {
+  if (!(usedTokens > 0)) return [];
+  let msg = 0, mcp = 0, sub = 0, skill = 0, rule = 0, plug = 0, stool = 0;
+  for (const st of steps) {
+    const t = String(st?.type || ''), tc = st?.metadata?.toolCall;
+    const sz = (st?.plannerResponse?.response?.length || 0) + (st?.plannerResponse?.thinking?.length || 0) + (st?.userInput?.text?.length || 0) + (st?.userInput?.prompt?.length || 0) + (tc?.arguments?.length || 0);
+    if (/MCP/i.test(t) || /mcp_/i.test(String(tc?.name || ''))) mcp += sz || 400;
+    else if (/SUBAGENT|TASK|DELEGAT/i.test(t)) sub += sz || 600;
+    else if (/SKILL/i.test(t)) skill += sz || 400;
+    else if (/RULE/i.test(t)) rule += sz || 400;
+    else if (/PLUGIN/i.test(t)) plug += sz || 400;
+    else if (/USER_INPUT|PLANNER_RESPONSE/i.test(t)) msg += sz || 300;
+    else if (tc || /TOOL|COMMAND|READ|WRITE|EDIT|SEARCH|BROWSE|GREP|VIEW|FIND/i.test(t)) stool += sz || 400;
+  }
+  const sysBase = 4500, stoolBase = stool > 0 ? 12000 : 8000, skillBase = skill > 0 ? 3200 : 2400, ruleBase = rule > 0 ? 2800 : 1800, plugBase = plug > 0 ? 1400 : 900;
+  const raw = [['msg', Math.max(800, msg / 3.8)], ['sys', sysBase], ['stool', stoolBase + stool / 4.2], ['skill', skillBase + skill / 4], ['rule', ruleBase + rule / 4], ['sub', sub / 4], ['plug', plugBase + plug / 4], ['mcp', mcp / 4]];
+  const sum = raw.reduce((a, [, v]) => a + v, 0);
+  if (!(sum > 0)) return [];
+  const den = maxTokens > 0 ? maxTokens : usedTokens;
+  return raw.filter(([, v]) => v > 0).map(([k, v]) => { const tok = Math.round(usedTokens * v / sum); return { k, tokens: tok, pct: Math.round((tok / den) * 1000) / 10 }; }).filter(c => c.tokens > 0);
+}
+export function calibrateContextModels(modelCtxMap, actK, ctxObj, steps, cmpRaw) {
+  const mods = [...modelCtxMap.values()].slice(-4);
+  let latestCmpStep = Array.isArray(cmpRaw) && cmpRaw.length ? Math.max(...cmpRaw.map(v => Number.isSafeInteger(Number(v)) && Number(v) >= 0 ? Number(v) : -1)) : -1;
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const s = steps[i], cp = s?.checkpoint;
+    if ((/CHECKPOINT|COMPACT/i.test(String(s?.type || '')) || s?.stepCase === 'checkpoint' || cp) && cp?.intentOnly !== true && !/INVALID|CLEARED|CANCEL|ERROR|ABORT|FAIL/i.test(String(s?.status || ''))) {
+      if (i > latestCmpStep) latestCmpStep = i;
+      break;
+    }
+  }
+  if (latestCmpStep < 0) latestCmpStep = null;
+  for (const m of mods) {
+    m.isCurrent = m.key === actK;
+    m.compactions = m.isCurrent ? (ctxObj.compactedCount || 0) : 0;
+    if (ctxObj.usedTokens > 0 && m.usedTokens > ctxObj.usedTokens && (ctxObj.estimatedAfterCompaction === true || (latestCmpStep !== null && m._ls !== null && m._ls < latestCmpStep))) {
+      m.usedTokens = ctxObj.usedTokens;
+      m.maxTokens = ctxObj.maxTokens ?? m.maxTokens;
+      m.usedPct = m.maxTokens ? Math.round((m.usedTokens / m.maxTokens) * 1000) / 10 : null;
+    }
+    delete m._ls;
+  }
+  if (!mods.some(m => m.isCurrent)) mods[mods.length - 1].isCurrent = true;
+  return mods;
 }

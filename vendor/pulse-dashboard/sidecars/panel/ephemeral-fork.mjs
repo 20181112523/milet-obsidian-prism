@@ -67,13 +67,20 @@ export function normalizeTrajectoryMeta(rawMeta, protoTimestampToIso) {
   const pid = trimGuid(rawMeta.parentConversationId);
   const rid = trimGuid(rawMeta.rootConversationId);
   const nestingDepth = optNonNegInt(rawMeta.nestingDepth);
-  if (!workspaces.length && !createdAt && !pid && !rid && nestingDepth === undefined) return undefined;
+  const subagentName = isStr(rawMeta.subagentName) ? rawMeta.subagentName.trim().slice(0, 64) : '';
+  const rawSpec = isObj(rawMeta.subagentSpec) ? rawMeta.subagentSpec : null;
+  const specRole = rawSpec && isStr(rawSpec.role) ? rawSpec.role.trim().slice(0, 64) : '';
+  const specType = rawSpec && isStr(rawSpec.typeName) ? rawSpec.typeName.trim().slice(0, 64) : '';
+  const subagentSpec = specRole || specType ? { ...(specRole ? { role: specRole } : {}), ...(specType ? { typeName: specType } : {}) } : null;
+  if (!workspaces.length && !createdAt && !pid && !rid && nestingDepth === undefined && !subagentName && !subagentSpec) return undefined;
   return {
     ...(workspaces.length ? { workspaces } : {}),
     ...(createdAt ? { createdAt } : {}),
     ...(pid ? { parentConversationId: pid } : {}),
     ...(rid ? { rootConversationId: rid } : {}),
     ...(nestingDepth !== undefined ? { nestingDepth } : {}),
+    ...(subagentName ? { subagentName } : {}),
+    ...(subagentSpec ? { subagentSpec } : {}),
   };
 }
 
@@ -204,11 +211,18 @@ export function normalizeStepList(rawSteps, forkBase, { protoTimestampToIso, cam
     }
     const inv = s?.invokeSubagent || (stepCase === 'invokeSubagent' ? s?.step?.value : null);
     if (isObj(inv)) {
+      const cleanLb = (v) => (isStr(v) ? v.trim().slice(0, 64) : '') || undefined;
       const cid = trimGuid(inv.conversationId) || null;
+      const role = cleanLb(inv.role), typeName = cleanLb(inv.typeName);
       const resIds = Array.isArray(inv.results)
-        ? inv.results.map((r) => { const id = trimGuid(r?.conversationId); return id ? { conversationId: id } : null; }).filter(Boolean)
+        ? inv.results.map((r) => {
+          const id = trimGuid(r?.conversationId);
+          if (!id) return null;
+          const xr = cleanLb(r?.role), xt = cleanLb(r?.typeName);
+          return { conversationId: id, ...(xr ? { role: xr } : {}), ...(xt ? { typeName: xt } : {}) };
+        }).filter(Boolean)
         : [];
-      if (cid || resIds.length) stepOut.invokeSubagent = { ...(cid ? { conversationId: cid } : {}), ...(resIds.length ? { results: resIds } : {}) };
+      if (cid || resIds.length) stepOut.invokeSubagent = { ...(cid ? { conversationId: cid } : {}), ...(role ? { role } : {}), ...(typeName ? { typeName } : {}), ...(resIds.length ? { results: resIds } : {}) };
     }
     const cp = s?.checkpoint || (stepCase === 'checkpoint' ? s?.step?.value : null);
     if (isObj(cp)) {
@@ -309,13 +323,33 @@ export function normalizeGeneratorMetadataList(rawGms, forkBase, forkCreatedSec,
     const csmStartIdx = rawStartIdx !== undefined ? (forkBase > 0 ? (rawStartIdx >= forkBase ? rawStartIdx - forkBase : 0) : rawStartIdx) : undefined;
     const csmCpIdx = optNonNegInt(csm?.checkpointIndex);
     const csmStepsCov = optNonNegInt(csm?.stepsCoveredByCheckpoint);
+    const tbNorm = (() => {
+      const tb = isObj(cw?.tokenBreakdown) ? cw.tokenBreakdown : null;
+      const gs = tb && (Array.isArray(tb.groups) ? tb.groups : Array.isArray(tb.categories) ? tb.categories : null);
+      if (!gs || !gs.length) return undefined;
+      const strLb = (x) => (isStr(x.name) && x.name.trim()) || (isStr(x.label) && x.label.trim()) || '';
+      const numTk = (x) => optNonNegInt(x.numTokens) || optNonNegInt(x.estimatedTokens) || optNonNegInt(x.tokens) || 0;
+      const groups = gs.slice(0, 12).map((gr) => {
+        if (!isObj(gr)) return null;
+        const label = strLb(gr).slice(0, 120);
+        const tokens = numTk(gr);
+        const rcs = Array.isArray(gr.items) && gr.items.length ? gr.items : (Array.isArray(gr.children) ? gr.children : []);
+        const children = rcs.map((ch) => {
+          if (!isObj(ch)) return null;
+          const cl = strLb(ch).slice(0, 120), ct = numTk(ch);
+          return cl && ct > 0 ? { label: cl, tokens: ct } : null;
+        }).filter(Boolean).sort((a, b) => b.tokens - a.tokens).slice(0, 24);
+        return label && (tokens > 0 || children.length > 0) ? { label, tokens, ...(children.length ? { children } : {}) } : null;
+      }).filter(Boolean);
+      return groups.length ? { groups } : undefined;
+    })();
     const chatStartMetadata = csm
       ? {
           ...(csmCreated ? { createdAt: csmCreated } : {}),
           ...(csmStartIdx !== undefined ? { startStepIndex: csmStartIdx } : {}),
           ...(csmCpIdx !== undefined ? { checkpointIndex: csmCpIdx } : {}),
           ...(csmStepsCov !== undefined ? { stepsCoveredByCheckpoint: csmStepsCov } : {}),
-          ...(cw ? { contextWindowMetadata: { estimatedTokensUsed: cw.estimatedTokensUsed ?? cw.tokenBreakdown?.totalTokens, maxContextTokens: cw.maxContextTokens } } : {}),
+          ...(cw ? { contextWindowMetadata: { estimatedTokensUsed: cw.estimatedTokensUsed ?? cw.tokenBreakdown?.totalTokens, maxContextTokens: cw.maxContextTokens, ...(tbNorm ? { tokenBreakdown: tbNorm } : {}) } } : {}),
         }
       : undefined;
     const ttft = protoDurationToObject(cm.timeToFirstToken);
@@ -361,8 +395,13 @@ const projectTrajMeta = (rawTm) => {
     return f || gr ? { ...(f ? { workspaceFolderAbsoluteUri: f } : {}), ...(gr ? { gitRootAbsoluteUri: gr } : {}) } : null;
   }).filter(Boolean) : [];
   const createdAt = ts(rawTm.createdAt), pid = trimGuid(rawTm.parentConversationId) || undefined, rid = trimGuid(rawTm.rootConversationId) || undefined, depth = nnInt(rawTm.nestingDepth);
-  if (!tmWs.length && !createdAt && !pid && !rid && depth === undefined) return undefined;
-  return { ...(tmWs.length ? { workspaces: tmWs } : {}), ...(createdAt ? { createdAt } : {}), ...(pid ? { parentConversationId: pid } : {}), ...(rid ? { rootConversationId: rid } : {}), ...(depth !== undefined ? { nestingDepth: depth } : {}) };
+  const subName = typeof rawTm.subagentName === 'string' ? rawTm.subagentName.trim().slice(0, 64) : '';
+  const rs = rawTm.subagentSpec && typeof rawTm.subagentSpec === 'object' ? rawTm.subagentSpec : null;
+  const sRole = rs && typeof rs.role === 'string' ? rs.role.trim().slice(0, 64) : '';
+  const sType = rs && typeof rs.typeName === 'string' ? rs.typeName.trim().slice(0, 64) : '';
+  const sSpec = sRole || sType ? { ...(sRole ? { role: sRole } : {}), ...(sType ? { typeName: sType } : {}) } : null;
+  if (!tmWs.length && !createdAt && !pid && !rid && depth === undefined && !subName && !sSpec) return undefined;
+  return { ...(tmWs.length ? { workspaces: tmWs } : {}), ...(createdAt ? { createdAt } : {}), ...(pid ? { parentConversationId: pid } : {}), ...(rid ? { rootConversationId: rid } : {}), ...(depth !== undefined ? { nestingDepth: depth } : {}), ...(subName ? { subagentName: subName } : {}), ...(sSpec ? { subagentSpec: sSpec } : {}) };
 };
 const isForkSum = (v) => {
   if (!v || typeof v !== 'object') return false;
@@ -407,4 +446,57 @@ const sliceForkRenderer = (traj, selfId, rawSteps, rawGms, contextWindowUsage, c
     if (!postGms.length && !cwu && preForkCw) cwu = { estimatedTokensUsed: preForkCw.est, ...(preForkCw.mx ? { maxContextTokens: preForkCw.mx } : {}), lastStepIndex: 0 };
   }
   return { forkBase, trajectoryType, rawTm, rawRefs, cwu, cmp, postGms, getCm };
+};
+const projTb = (tb) => {
+  const gs = tb && (Array.isArray(tb.groups) ? tb.groups : Array.isArray(tb.categories) ? tb.categories : null);
+  if (!gs || !gs.length) return undefined;
+  const strLb = (x) => (typeof x.name === 'string' && x.name.trim()) || (typeof x.label === 'string' && x.label.trim()) || '';
+  const numTk = (x) => nnInt(x.numTokens) || nnInt(x.estimatedTokens) || nnInt(x.tokens) || 0;
+  const groups = gs.slice(0, 12).map((g) => {
+    if (!g || typeof g !== 'object') return null;
+    const label = strLb(g).slice(0, 120), tokens = numTk(g);
+    const rcs = Array.isArray(g.items) && g.items.length ? g.items : (Array.isArray(g.children) ? g.children : []);
+    const children = rcs.map((c) => {
+      if (!c || typeof c !== 'object') return null;
+      const cl = strLb(c).slice(0, 120), ct = numTk(c);
+      return cl && ct > 0 ? { label: cl, tokens: ct } : null;
+    }).filter(Boolean).sort((a, b) => b.tokens - a.tokens).slice(0, 24);
+    return label && (tokens > 0 || children.length > 0) ? { label, tokens, ...(children.length ? { children } : {}) } : null;
+  }).filter(Boolean);
+  return groups.length ? { groups } : undefined;
+};
+const extractLiveTb = (st) => {
+  const lists = [st?.trajectorySlice?.generatorMetadatasInSlice, st?.trajectory?.generatorMetadata];
+  for (let li = 0; li < lists.length; li += 1) {
+    const arr = lists[li];
+    if (!Array.isArray(arr)) continue;
+    for (let i = arr.length - 1; i >= 0; i -= 1) {
+      const g = arr[i], cm = (g && g.chatModel) || (g && g.metadata && g.metadata.case === 'chatModel' ? g.metadata.value : null);
+      const tb = projTb(cm?.chatStartMetadata?.contextWindowMetadata?.tokenBreakdown);
+      if (tb) return tb;
+    }
+  }
+  return null;
+};
+const attachTbToGms = (gms, tb) => {
+  if (!tb || !Array.isArray(gms) || !gms.length || gms.some((g) => g?.chatModel?.chatStartMetadata?.contextWindowMetadata?.tokenBreakdown)) return;
+  const last = gms[gms.length - 1];
+  if (!last || typeof last !== 'object') return;
+  const cm = (last.chatModel ||= {}), csm = (cm.chatStartMetadata ||= {}), cw = (csm.contextWindowMetadata ||= {});
+  cw.tokenBreakdown = tb;
+};
+const fetchDebugTokenBreakdown = async (lsInst, cid) => {
+  if (typeof lsInst?.createAgentStateProviderForConvo !== 'function') return null;
+  let prov = null, unsub = null;
+  try {
+    prov = lsInst.createAgentStateProviderForConvo(cid, { initialStepsSlice: { startIndex: 0 }, initialGeneratorMetadatasSlice: { startIndex: 0 }, trajectoryVerbosity: 1 });
+    const hitNow = extractLiveTb(prov?.getState?.());
+    if (hitNow) { try { prov?.dispose?.(); } catch {} return hitNow; }
+    return await new Promise((resolve) => {
+      let done = false;
+      const finish = (val) => { if (done) return; done = true; clearTimeout(timer); try { unsub?.dispose?.(); } catch {} try { prov?.dispose?.(); } catch {} resolve(val || null); };
+      const timer = setTimeout(() => finish(extractLiveTb(prov?.getState?.())), 2000);
+      unsub = prov?.onDidChange?.((st) => { const tb = extractLiveTb(st); if (tb) finish(tb); }) || null;
+    });
+  } catch { try { unsub?.dispose?.(); } catch {} try { prov?.dispose?.(); } catch {} return null; }
 };`;

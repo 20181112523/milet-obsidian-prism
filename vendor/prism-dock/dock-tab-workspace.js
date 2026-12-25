@@ -4,7 +4,7 @@ const DLC='periodic-keyboard-3d',SUBS=['telemetry','models','sidebar'],A=Array.i
 const METS=['auto','five','week','speed','ttft','cache','tokens','context'];
 const ORDS=['ctx','perf','quota'],ORD_LBL={ctx:'wsOrdCtx',perf:'wsOrdPerf',quota:'wsOrdQuota'};
 const CT_OPTS=['75','80','85','90','off'],AOO_OPS=[['auto','wsAuto'],['on','wsOn'],['off','wsOff']];
-const META='telemetryModule|wsTelModule|0||telemetry status bottom;telemetryQuotaMode|wsTelQuota|0||quota 5h weekly compact;telemetryVialMode|wsTelVialMode|0||vial bar tube context popover;telemetryPassiveQuotaOnly|wsTelPassiveQuota|0||telemetry passive quota redux rpc;telemetrySpeedCard|wsTelSpeedCard|0||telemetry speed card ttft cache;telemetryMetrics|wsTelMetrics|0||telemetry metrics chips bar;telemetryCardOrder|wsTelCardOrder|0||telemetry card order ctx perf quota;contextGuard|wsContextGuard|0|context-guard|context guard auto compact;compactThreshold|wsCompactThreshold|0|context-guard|compact threshold 75 80 85 90;periodicModelPicker|wsPickerMode|1||periodic model picker keyboard3d dlc;effortSliderModule|wsEffortModule|1||effort reasoning slider;effortMemory|wsEffortMemory|1||effort memory;composerRestyle|wsComposerRestyle|1||composer input;placeholderStyle|wsPlaceholderStyle|1||placeholder prompt;smoothCaret|wsSmoothCaret|1||caret cursor;sidebarRestyle|wsSidebarRestyle|2||sidebar restyle;sidebarCompact|wsSidebarCompact|2||sidebar compact;sidebarNavFold|wsSidebarNavFold|2||nav fold;sidebarMachineLabel|wsSidebarMachineLabel|2||sidebar machine label this computer local icon hide;sidebarFolderDrop|wsSidebarFolderDrop|2||sidebar folder drop drag create project;projectPartitions|wsProjectPartitions|2||project partitions;omniModule|wsOmniModule|2||file viewer preview;linkTarget|wsLinkTarget|2||link target;sidebarStudio|wsSidebarStudio|2||chat mode sidebar;sidePanelVerticalTabs|wsSidePanelVtabs|2||side panel vertical tabs rail;scrollBottomMotion|wsScrollMotion|1|interact|scroll bottom smooth instant;contextMenu|wsContextMenu|1|interact|context menu right click;composerDrafts|wsComposerDrafts|1|composer|composer drafts autosave unsent text;composerPasteCollapse|wsPasteCollapse|1|composer|paste long text txt attachment collapse;composerGitBar|wsComposerGitBar|1|composer|composer git branch bar worktree switch;inlineDiff|wsInlineDiff|1|interact|inline diff preview chip click sidebar;strictInputFocus|wsStrictInputFocus|1|interact|strict input focus steal block click shortcut;conversationExport|wsConvExport|1|interact|export conversation markdown md download copy'.split(';').map((s)=>{const[k,t,i,g,kw]=s.split('|'),sb=SUBS[i];return[k,t,sb,g||sb,kw];});
+const META='telemetryModule|wsTelModule|0||telemetry status bottom;telemetryBarStyle|wsTelBarStyle|0||telemetry bar style prism powertools;telemetryPassiveQuotaOnly|wsTelPassiveQuota|0||telemetry passive quota redux rpc;telemetrySpeedCard|wsTelSpeedCard|0||telemetry speed card ttft cache;telemetryMetrics|wsTelMetrics|0||telemetry metrics chips bar;telemetryCardOrder|wsTelCardOrder|0||telemetry card order ctx perf quota;ptBarContextRing|wsPtBarCtxRing|0||powertools context ring;ptBarSpeedStats|wsPtBarSpeedDial|0||powertools speed dial tps;ptBarQuotaRing|wsPtBarQuotaRing|0||powertools quota ring 5h weekly;ptBarIndicatorTone|wsPtBarTone|0||powertools indicator tone semantic muted;ptBarCompact|wsPtBarCompact|0||powertools compact icon only;contextGuard|wsContextGuard|0|context-guard|context guard auto compact;compactThreshold|wsCompactThreshold|0|context-guard|compact threshold 75 80 85 90;periodicModelPicker|wsPickerMode|1||periodic model picker keyboard3d dlc;effortSliderModule|wsEffortModule|1||effort reasoning slider;effortMemory|wsEffortMemory|1||effort memory;composerRestyle|wsComposerRestyle|1||composer input;placeholderStyle|wsPlaceholderStyle|1||placeholder prompt;smoothCaret|wsSmoothCaret|1||caret cursor;sidebarRestyle|wsSidebarRestyle|2||sidebar restyle;sidebarCompact|wsSidebarCompact|2||sidebar compact;sidebarNavFold|wsSidebarNavFold|2||nav fold;sidebarMachineLabel|wsSidebarMachineLabel|2||sidebar machine label this computer local icon hide;sidebarFolderDrop|wsSidebarFolderDrop|2||sidebar folder drop drag create project;projectPartitions|wsProjectPartitions|2||project partitions;omniModule|wsOmniModule|2||file viewer preview;linkTarget|wsLinkTarget|2||link target;sidebarStudio|wsSidebarStudio|2||chat mode sidebar;sidePanelVerticalTabs|wsSidePanelVtabs|2||side panel vertical tabs rail;scrollBottomMotion|wsScrollMotion|1|interact|scroll bottom smooth instant;contextMenu|wsContextMenu|1|interact|context menu right click;composerDrafts|wsComposerDrafts|1|composer|composer drafts autosave unsent text;composerPasteCollapse|wsPasteCollapse|1|composer|paste long text txt attachment collapse;composerGitBar|wsComposerGitBar|1|composer|composer git branch bar worktree switch;inlineDiff|wsInlineDiff|1|interact|inline diff preview chip click sidebar;strictInputFocus|wsStrictInputFocus|1|interact|strict input focus steal block click shortcut;conversationExport|wsConvExport|1|interact|export conversation markdown md download copy'.split(';').map((s)=>{const[k,t,i,g,kw]=s.split('|'),sb=SUBS[i];return[k,t,sb,g||sb,kw];});
 const KSUB=Object.fromEntries(META.map(([k,,st])=>[k,st])),STK={telemetry:'wsSubTelemetry',models:'wsSubModels',sidebar:'wsSubSidebar'};
 const WSR={rowClass:'prism-row',labelWrapClass:'prism-row-meta',labelLineClass:'prism-row-title-line',labelClass:'prism-row-title',ctrlClass:'prism-row-ctrl'};
 const gC=(c)=>brO(c)?.gCfg?brO(c).gCfg(c):/* CH20_ELIDE_START */(c?.state?.config||c?.state?.cfg||{})/* CH20_ELIDE_END */;
@@ -24,6 +24,7 @@ const toL=(r)=>(A(r)?r:(typeof r==='string'?r.split(','):[])).map((x)=>S(x||'').
 const pMets=(r)=>{const s=new Set(toL(r));return METS.filter((k)=>s.has(k));};
 const pOrd=(r)=>{const o=[];for(const k of toL(r))if(ORDS.includes(k)&&!o.includes(k))o.push(k);for(const k of ORDS)if(!o.includes(k))o.push(k);return o;};
 const syTel=(c)=>{try{c?.win?.__agPrismTelemetry?.sync?.(gC(c));}catch{}try{c?.win?.__agCsPulseBridgeInst?.sync?.();}catch{}};
+const syNs=(c)=>{try{c?.win?.__agPrismNativeSkin?.sync?.(gC(c));}catch{}};
 const pt=(c,p)=>{try{const r=c?.patchConfig?.(p);if(r?.catch)r.catch((e)=>sE(c,e));}catch(e){sE(c,e);}};
 const segR=(c,k,tk,os,cur,fn,lkV,onI,ov,desc)=>{
   const tl=tr(c,tk),kt=kO(c),ops=os.map(([v,lk])=>[v,tr(c,lk)]);
@@ -55,8 +56,8 @@ function renderWorkspace(ct,c){
   const mkRb=(k,v,fn)=>kit.resetButton?kit.resetButton(c,{key:k,defaultValue:'',value:v,onReset:fn}):/* CH20_ELIDE_START */c?.renderResetDot?.(k)/* CH20_ELIDE_END */;
   const stkR=(k,tk,dk,rb,body)=>M('div',{class:'prism-row is-stacked','data-prism-key':k,'data-prism-control':k,'data-field-id':k},[M('div',{class:'prism-row-meta'},[M('div',{class:'prism-row-title-line'},[M('span',{class:'prism-row-title',text:tr(c,tk)}),rb]),M('div',{class:'ctrl-desc',text:tr(c,dk)})]),body]);
 
-  const tV=rAOO(cfg,'telemetryModule','auto');
-  let curQ=cfg.telemetryQuotaMode==='both'?'both':'compact',rawM=rCsv(cfg.telemetryMetrics),curM=pMets(rawM),mRb=null;
+  const tV=rAOO(cfg,'telemetryModule','auto'),bStyle=cfg.telemetryBarStyle==='powertools'?'powertools':'prism';
+  let curQ='compact',rawM=rCsv(cfg.telemetryMetrics),curM=pMets(rawM),mRb=null;
   const mBtns=[],syPills=(list)=>{const st=new Set(list);for(const b of mBtns){const on=st.has(b.getAttribute('data-metric'));at(b,'aria-pressed',on?'true':'false');b.classList?.toggle?.('is-active',on);}};
   const applyM=(nv,nl)=>{rawM=nv;curM=nv?nl:[];syPills(nl);syRb(mRb,nv);pt(c,{telemetryMetrics:nv});syTel(c);};
   mRb=mkRb('telemetryMetrics',rawM,()=>applyM('',dMets(curQ)));
@@ -85,14 +86,24 @@ function renderWorkspace(ct,c){
   oRb=mkRb(K_ORD,rawOrd,()=>applyOrd('',[...ORDS]));
   drawOrd();
   const ordRow=stkR(K_ORD,'wsTelCardOrder','wsTelCardOrderDesc',oRb,ordList);
-  const tSub=subP(c,'telemetry',tV==='off',[
-    segR(c,'telemetryQuotaMode','wsTelQuota',[['compact','wsCompact'],['both','wsBoth']],curQ,(v)=>{curQ=v==='both'?'both':'compact';if(!curM.length)syPills(dMets(curQ));syTel(c);}),
-    segR(c,'telemetryVialMode','wsTelVialMode',[['vial','wsVialModeVial'],['bar','wsVialModeBar']],cfg.telemetryVialMode==='bar'?'bar':'vial',()=>{syTel(c);}),
-    swR(c,'telemetryPassiveQuotaOnly','wsTelPassiveQuota',rB(cfg,'telemetryPassiveQuotaOnly',false),0,()=>{syTel(c);},0,tr(c,'wsTelPassiveQuotaDesc')),
+  const pSub=subP(c,'telemetry-prism',bStyle==='powertools',[
     swR(c,'telemetrySpeedCard','wsTelSpeedCard',rB(cfg,'telemetrySpeedCard',false),0,()=>{syTel(c);},0,tr(c,'wsTelSpeedCardDesc')),
     mRow,
     ordRow,
     rSl(c,'telemetry-ext'),
+  ]);
+  const ptSub=subP(c,'telemetry-pt',bStyle!=='powertools',[
+    swR(c,'ptBarContextRing','wsPtBarCtxRing',rOO(cfg,'ptBarContextRing','on')==='on',1,()=>syNs(c)),
+    swR(c,'ptBarSpeedStats','wsPtBarSpeedDial',rOO(cfg,'ptBarSpeedStats','on')==='on',1,()=>syNs(c)),
+    swR(c,'ptBarQuotaRing','wsPtBarQuotaRing',rOO(cfg,'ptBarQuotaRing','on')==='on',1,()=>syNs(c)),
+    segR(c,'ptBarIndicatorTone','wsPtBarTone',[['semantic','wsPtBarToneSemantic'],['muted','wsPtBarToneMuted']],cfg.ptBarIndicatorTone==='muted'?'muted':'semantic',()=>syNs(c)),
+    swR(c,'ptBarCompact','wsPtBarCompact',rOO(cfg,'ptBarCompact','off')==='on',1,()=>syNs(c),0,tr(c,'wsPtBarCompactDesc')),
+  ]);
+  const tSub=subP(c,'telemetry',tV==='off',[
+    segR(c,'telemetryBarStyle','wsTelBarStyle',[['prism','wsBarStylePrism'],['powertools','wsBarStylePt']],bStyle,(v)=>{const ptOn=v==='powertools';sCol(pSub,ptOn);sCol(ptSub,!ptOn);syTel(c);syNs(c);}),
+    swR(c,'telemetryPassiveQuotaOnly','wsTelPassiveQuota',rB(cfg,'telemetryPassiveQuotaOnly',false),0,()=>{syTel(c);},0,tr(c,'wsTelPassiveQuotaDesc')),
+    pSub,
+    ptSub,
   ]);
   const cgOn=rOO(cfg,'contextGuard','off')==='on';
   const ctRaw=cfg.compactThreshold===false?'off':S(cfg.compactThreshold??'').trim().toLowerCase(),ctVal=CT_OPTS.includes(ctRaw)?ctRaw:'80';
@@ -102,7 +113,7 @@ function renderWorkspace(ct,c){
   ]);
   const tpH=(()=>{const s=tr(c,'tpSwitchHint');return s&&s!=='tpSwitchHint'?s:'';})();
   rt.appendChild(pnl('telemetry',[
-    card('telemetry','telemetry','wsGrpTelemetry',[segR(c,'telemetryModule','wsTelModule',AOO_OPS,tV,(n)=>{sCol(tSub,n==='off');syTel(c);},'',0,'',tpH),tSub],1),
+    card('telemetry','telemetry','wsGrpTelemetry',[segR(c,'telemetryModule','wsTelModule',AOO_OPS,tV,(n)=>{sCol(tSub,n==='off');syTel(c);syNs(c);},'',0,'',tpH),tSub],1),
     card('context-guard','context-guard','wsGrpContextGuard',[swR(c,'contextGuard','wsContextGuard',cgOn,1,(n)=>sCol(cgS,!n)),cgS]),
   ]));
 
@@ -158,9 +169,9 @@ function renderWorkspace(ct,c){
 
   apSub(curSub);c?.renderSlots?.(rt,'workspace');ct.appendChild(rt);
 }
-const XKW={periodicModelPicker:['wsPicker2d','wsPicker3d','modDescPeriodic'],effortSliderModule:['modDescEffortSlider'],sidebarMachineLabel:['wsMachineFull','wsMachineIcon','wsMachineHide','wsSidebarMachineLabelDesc'],projectPartitions:['modDescProjectPartitions'],omniModule:['modDescOmni'],sidebarStudio:['modDescSidebar'],sidePanelVerticalTabs:['wsSidePanelVtabsDesc'],composerDrafts:['wsComposerDraftsDesc'],composerPasteCollapse:['wsPasteCollapseDesc'],telemetryModule:['modDescTelemetry'],contextGuard:['modDescContextGuard'],inlineDiff:['wsInlineDiffDesc'],strictInputFocus:['wsStrictInputFocusDesc']};
+const XKW={periodicModelPicker:['wsPicker2d','wsPicker3d','modDescPeriodic'],effortSliderModule:['modDescEffortSlider'],sidebarMachineLabel:['wsMachineFull','wsMachineIcon','wsMachineHide','wsSidebarMachineLabelDesc'],projectPartitions:['modDescProjectPartitions'],omniModule:['modDescOmni'],sidebarStudio:['modDescSidebar'],sidePanelVerticalTabs:['wsSidePanelVtabsDesc'],composerDrafts:['wsComposerDraftsDesc'],composerPasteCollapse:['wsPasteCollapseDesc'],telemetryModule:['modDescTelemetry'],ptBarCompact:['wsPtBarCompactDesc'],contextGuard:['modDescContextGuard'],inlineDiff:['wsInlineDiffDesc'],strictInputFocus:['wsStrictInputFocusDesc']};
 function getWorkspaceSearchItems(c){
-  const cfg=gC(c),tOff=rAOO(cfg,'telemetryModule','auto')==='off',off={telemetryQuotaMode:tOff,telemetryVialMode:tOff,telemetrySpeedCard:tOff,telemetryMetrics:tOff,telemetryCardOrder:tOff,compactThreshold:rOO(cfg,'contextGuard','off')==='off',effortMemory:rAOO(cfg,'effortSliderModule','auto')==='off'&&nPk(cfg.periodicModelPicker)==='off',placeholderStyle:!rB(cfg,'composerRestyle',true),sidebarCompact:!rB(cfg,'sidebarRestyle',true),sidebarNavFold:!rB(cfg,'sidebarRestyle',true),linkTarget:rOO(cfg,'omniModule','on')==='off'};
+  const cfg=gC(c),tOff=rAOO(cfg,'telemetryModule','auto')==='off',isPt=cfg.telemetryBarStyle==='powertools',off={telemetryBarStyle:tOff,telemetryPassiveQuotaOnly:tOff,telemetrySpeedCard:tOff||isPt,telemetryMetrics:tOff||isPt,telemetryCardOrder:tOff||isPt,ptBarContextRing:tOff||!isPt,ptBarSpeedStats:tOff||!isPt,ptBarQuotaRing:tOff||!isPt,ptBarIndicatorTone:tOff||!isPt,ptBarCompact:tOff||!isPt,compactThreshold:rOO(cfg,'contextGuard','off')==='off',effortMemory:rAOO(cfg,'effortSliderModule','auto')==='off'&&nPk(cfg.periodicModelPicker)==='off',placeholderStyle:!rB(cfg,'composerRestyle',true),sidebarCompact:!rB(cfg,'sidebarRestyle',true),sidebarNavFold:!rB(cfg,'sidebarRestyle',true),linkTarget:rOO(cfg,'omniModule','on')==='off'};
   return META.map(([k,tk,sub,grp,kw])=>({id:`workspace:${k}`,tab:'workspace',subTab:sub,subtab:sub,fieldId:k,key:k,group:grp,sectionId:grp,section:grp,sectionLabel:tr(c,STK[sub]),title:tr(c,tk),label:tr(c,tk),description:XKW[k]?tr(c,XKW[k][XKW[k].length-1]):'',folded:false,disabled:B(off[k]),selector:`[data-prism-key="${k}"]`,keywords:[...kw.split(' '),k,sub,tr(c,STK[sub]),...(XKW[k]||[]).map((x)=>tr(c,x))]}));
 }
 return{render:renderWorkspace,getSearchItems:getWorkspaceSearchItems};

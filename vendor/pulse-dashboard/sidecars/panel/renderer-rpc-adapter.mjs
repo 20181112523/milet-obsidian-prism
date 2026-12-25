@@ -41,6 +41,7 @@ function buildRendererRpcParams(method, body = {}) {
       if (Number.isInteger(lsc) && lsc >= 0 && lsc <= 1000000) safeParams.lastStepCount = lsc;
       if (typeof body?.lastStepSig === 'string' && body.lastStepSig.length > 0 && body.lastStepSig.length <= 512) safeParams.lastStepSig = body.lastStepSig;
     } else if (method === 'GetCascadeTrajectoryGeneratorMetadata') {
+      if (body?.force === true) safeParams.force = true;
       const off = body?.generatorMetadataOffset !== undefined && body?.generatorMetadataOffset !== null ? Number(body.generatorMetadataOffset) : 0;
       safeParams.generatorMetadataOffset = Number.isInteger(off) && off >= 0 && off <= 1000000 ? off : 0;
       safeParams.includeMessages = false;
@@ -507,12 +508,14 @@ const readLiveAgentState = (cid) => {
     const compactedAtStepIndices = projectCompactedIndices(st.compactedAtStepIndices || st.compactionInfo);
     const totalSteps = numVal(st.trajectorySlice && st.trajectorySlice.totalStepsLength);
     const stStatus = typeof st.status === 'bigint' ? Number(st.status) : st.status;
-    if (!contextWindowUsage && !compactedAtStepIndices && totalSteps === undefined && stStatus === undefined) return null;
+    const tokenBreakdown = extractLiveTb(st);
+    if (!contextWindowUsage && !compactedAtStepIndices && totalSteps === undefined && stStatus === undefined && !tokenBreakdown) return null;
     return {
       ...(contextWindowUsage ? { contextWindowUsage } : {}),
       ...(compactedAtStepIndices ? { compactedAtStepIndices } : {}),
       ...(totalSteps !== undefined && totalSteps >= 0 ? { stepCount: totalSteps } : {}),
       ...(stStatus !== undefined ? { status: stStatus } : {}),
+      ...(tokenBreakdown ? { tokenBreakdown } : {}),
     };
   } catch {
     return null;
@@ -964,6 +967,11 @@ const execWithLs = async (activeLs, retry = false) => {
           nestingDepth: numVal(tm.nestingDepth),
           ...(tmt !== undefined ? { trajectoryType: tmt } : {}),
           ...(tm.isSubagent === true ? { isSubagent: true } : {}),
+          ...(tm.subagentSpec && typeof tm.subagentSpec === 'object' ? (() => {
+            const role = typeof tm.subagentSpec.role === 'string' ? tm.subagentSpec.role.trim().slice(0, 64) : '';
+            const typeName = typeof tm.subagentSpec.typeName === 'string' ? tm.subagentSpec.typeName.trim().slice(0, 64) : '';
+            return role || typeName ? { subagentSpec: { ...(role ? { role } : {}), ...(typeName ? { typeName } : {}) } } : {};
+          })() : {}),
         }, ['subagentName', 'swarmId']) : undefined,
       }, ['parentConversationId', 'parentId', 'parentCascadeId', 'rootConversationId', 'swarmId', 'subagentName']);
     };
@@ -1069,6 +1077,7 @@ const execWithLs = async (activeLs, retry = false) => {
   }
   const mapGm = (cm, si, forkBase = 0) => {
     const u = cm.usage, csm = cm.chatStartMetadata, cw = csm && csm.contextWindowMetadata;
+    const tbOut = cw ? projTb(cw.tokenBreakdown) : undefined;
     const cmMeta = cm.customMetadata && typeof cm.customMetadata === 'object' ? { used_claude: cm.customMetadata.used_claude, used_non_gemini_model: cm.customMetadata.used_non_gemini_model, ...(typeof cm.customMetadata.model_enum === 'string' && cm.customMetadata.model_enum ? { model_enum: cm.customMetadata.model_enum } : {}) } : undefined;
     const rawStart = csm ? numVal(csm.startStepIndex) : undefined;
     const startStepIndex = rawStart !== undefined ? (forkBase > 0 ? (rawStart >= forkBase ? rawStart - forkBase : 0) : rawStart) : undefined;
@@ -1080,7 +1089,7 @@ const execWithLs = async (activeLs, retry = false) => {
         customMetadata: cmMeta, timeToFirstToken: dur(cm.timeToFirstToken), streamingDuration: dur(cm.streamingDuration),
         usage: { model: numVal(u.model), inputTokens: numStr(u.inputTokens), outputTokens: numStr(u.outputTokens), thinkingOutputTokens: numStr(u.thinkingOutputTokens), responseOutputTokens: numStr(u.responseOutputTokens), cacheWriteTokens: numStr(u.cacheWriteTokens), cacheReadTokens: numStr(u.cacheReadTokens), apiProvider: u.apiProvider, messageId: typeof u.messageId === 'string' ? u.messageId : undefined, responseId: typeof u.responseId === 'string' ? u.responseId : undefined },
         retryInfos: Array.isArray(cm.retryInfos) ? cm.retryInfos.filter((ri) => ri && ri.usage).map((ri) => ({ usage: { outputTokens: numStr(ri.usage.outputTokens), responseOutputTokens: numStr(ri.usage.responseOutputTokens), thinkingOutputTokens: numStr(ri.usage.thinkingOutputTokens) } })) : [],
-        chatStartMetadata: csm ? { createdAt: ts(csm.createdAt), startStepIndex, checkpointIndex: numVal(csm.checkpointIndex), stepsCoveredByCheckpoint: numVal(csm.stepsCoveredByCheckpoint), contextWindowMetadata: cw ? { estimatedTokensUsed: numVal(cw.estimatedTokensUsed ?? (cw.tokenBreakdown && cw.tokenBreakdown.totalTokens)), maxContextTokens: numVal(cw.maxContextTokens) } : undefined } : undefined,
+        chatStartMetadata: csm ? { createdAt: ts(csm.createdAt), startStepIndex, checkpointIndex: numVal(csm.checkpointIndex), stepsCoveredByCheckpoint: numVal(csm.stepsCoveredByCheckpoint), contextWindowMetadata: cw ? { estimatedTokensUsed: numVal(cw.estimatedTokensUsed ?? (cw.tokenBreakdown && cw.tokenBreakdown.totalTokens)), maxContextTokens: numVal(cw.maxContextTokens), ...(tbOut ? { tokenBreakdown: tbOut } : {}) } : undefined } : undefined,
       },
     };
   };
@@ -1100,6 +1109,12 @@ const execWithLs = async (activeLs, retry = false) => {
       const g = rawItems[i];
       const cm = (g && g.chatModel) || (g && g.metadata && g.metadata.case === 'chatModel' ? g.metadata.value : null);
       if (cm && cm.usage) gms.push(mapGm(cm, Array.isArray(g.stepIndices) ? g.stepIndices.map(Number) : [], 0));
+    }
+    if (!gms.some((g) => g?.chatModel?.chatStartMetadata?.contextWindowMetadata?.tokenBreakdown)) {
+      const lv = readLiveAgentState(params.cascadeId);
+      let tb = lv && lv.tokenBreakdown;
+      if (!tb && params.force === true) tb = await fetchDebugTokenBreakdown(activeLs, params.cascadeId);
+      attachTbToGms(gms, tb);
     }
     const out = {
       generatorMetadata: gms,
@@ -1164,7 +1179,16 @@ const execWithLs = async (activeLs, retry = false) => {
         },
       };
     }
-    const t = await activeLs.getCascadeTrajectory({ cascadeId: params.cascadeId });
+    let t;
+    if (params.force === true) {
+      try { t = await activeLs.getCascadeTrajectory({ cascadeId: params.cascadeId, verbosity: 1, trajectoryVerbosity: 1 }); }
+      catch {
+        try { t = await activeLs.getCascadeTrajectory({ cascadeId: params.cascadeId, verbosity: 1 }); }
+        catch { t = await activeLs.getCascadeTrajectory({ cascadeId: params.cascadeId }); }
+      }
+    } else {
+      t = await activeLs.getCascadeTrajectory({ cascadeId: params.cascadeId });
+    }
     const traj = (t && t.trajectory) || {}, rawSteps = Array.isArray(traj.steps) ? traj.steps : [], rawGms = Array.isArray(traj.generatorMetadata) ? traj.generatorMetadata : [];
     const liveState = readLiveAgentState(params.cascadeId), rawStatus = typeof (t && t.status) === 'bigint' ? Number(t.status) : (t && t.status);
     const totalSteps = numVal(t && t.numTotalSteps) ?? rawSteps.length, totalGms = numVal(t && t.numTotalGeneratorMetadata) ?? rawGms.length;
@@ -1203,11 +1227,17 @@ const execWithLs = async (activeLs, retry = false) => {
         item.hasToolCalls = Array.isArray(sv.toolCalls) && sv.toolCalls.length > 0;
         item.hasResponseText = typeof sv.response === 'string' && sv.response.trim().length > 0;
       } else if (sc === 'invokeSubagent' && sv && typeof sv === 'object') {
+        const cleanLb = (v) => (typeof v === 'string' ? v.trim().slice(0, 64) : '') || undefined;
         const cid = typeof sv.conversationId === 'string' && guidRe.test(sv.conversationId) ? sv.conversationId : undefined;
+        const role = cleanLb(sv.role), typeName = cleanLb(sv.typeName);
         const res = Array.isArray(sv.results)
-          ? sv.results.map((x) => (x && typeof x.conversationId === 'string' && guidRe.test(x.conversationId) ? { conversationId: x.conversationId } : null)).filter(Boolean)
+          ? sv.results.map((x) => {
+            if (!x || typeof x.conversationId !== 'string' || !guidRe.test(x.conversationId)) return null;
+            const xr = cleanLb(x.role), xt = cleanLb(x.typeName);
+            return { conversationId: x.conversationId, ...(xr ? { role: xr } : {}), ...(xt ? { typeName: xt } : {}) };
+          }).filter(Boolean)
           : [];
-        if (cid || res.length) item.invokeSubagent = { conversationId: cid, results: res };
+        if (cid || res.length) item.invokeSubagent = { conversationId: cid, ...(role ? { role } : {}), ...(typeName ? { typeName } : {}), results: res };
       } else {
         const cp = (sc === 'checkpoint' ? sv : null) || (s && s.checkpoint && typeof s.checkpoint === 'object' ? s.checkpoint : null);
         if (cp && typeof cp === 'object') {
@@ -1244,6 +1274,12 @@ const execWithLs = async (activeLs, retry = false) => {
     const gms = [];
     if (forkBase > 0) for (let i = 0; i < postGms.length; i += 1) gms.push(mapGm(postGms[i].cm, postGms[i].si, forkBase));
     else for (let i = 0; i < rawGms.length; i += 1) { const g = rawGms[i], cm = getCm(g); if (cm && cm.usage) gms.push(mapGm(cm, Array.isArray(g.stepIndices) ? g.stepIndices.map(Number) : [], 0)); }
+    let trajTb = null;
+    if (!gms.some((g) => g?.chatModel?.chatStartMetadata?.contextWindowMetadata?.tokenBreakdown)) {
+      trajTb = liveState && liveState.tokenBreakdown;
+      if (!trajTb && params.force === true) trajTb = await fetchDebugTokenBreakdown(activeLs, params.cascadeId);
+      attachTbToGms(gms, trajTb);
+    }
     const trajMeta = projectTrajMeta(rawTm), parentReferences = projectParentRefs(rawRefs);
     const dataObj = {
       status: rawStatus,
@@ -1255,6 +1291,7 @@ const execWithLs = async (activeLs, retry = false) => {
       ...(compactedAtStepIndices ? { compactedAtStepIndices } : {}),
       trajectory: {
         cascadeId: traj.cascadeId || params.cascadeId, steps, generatorMetadata: gms,
+        ...(trajTb ? { tokenBreakdown: trajTb } : {}),
         ...(trajectoryType !== undefined ? { trajectoryType } : {}),
         ...(trajMeta ? { metadata: trajMeta } : {}),
         ...(parentReferences.length ? { parentReferences } : {}),

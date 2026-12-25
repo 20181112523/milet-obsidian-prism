@@ -71,6 +71,8 @@
     '& :is([data-testid^="workspace-trust-banner"],[data-testid="fork-banner-deleted-parent"],[data-testid="archived-chat-banner"]){border-radius:var(--ag-ns-ri);box-shadow:none;}',
     '&:not([data-ag-ns-palette="host"]) :is([data-testid^="workspace-trust-banner"],[data-testid="fork-banner-deleted-parent"],[data-testid="archived-chat-banner"]){background:var(--ag-cs-pill-bg,var(--muted));border:1px solid var(--_kb,var(--border));color:var(--secondary-foreground,var(--muted-foreground));}',
     '}',
+    'html[data-milet-pt-bar-on="1"] .agy-composer-footer>div:nth-child(1):not([data-ag-ext-plugin="1"]){flex:0 1 auto!important;}',
+    'html[data-milet-pt-bar-on="1"] .agy-composer-footer>[data-milet-pt-bar="1"]{margin-left:2px!important;margin-right:auto!important;overflow:visible!important;z-index:36!important;}',
   ].join('\n');
 
   G.__agPrismNativeSkinCss = NATIVE_SKIN_CSS;

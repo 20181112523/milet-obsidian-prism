@@ -364,6 +364,7 @@ export function normalizeRendererTrajectory(raw, cascadeId, modelLabelMap = null
       cascadeId: selfId,
       steps,
       generatorMetadata,
+      ...(traj.tokenBreakdown ? { tokenBreakdown: traj.tokenBreakdown } : {}),
       ...(trajectoryType !== undefined ? { trajectoryType } : {}),
       ...(metadata ? { metadata } : {}),
       ...(parentReferences ? { parentReferences } : {}),

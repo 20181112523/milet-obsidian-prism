@@ -269,6 +269,7 @@ export class AntigravityClient {
         cascadeId,
         generatorMetadataOffset: offset,
         includeMessages: false,
+        ...(optsObj?.force && pageIdx === 0 ? { force: true } : {}),
       }).catch(() => null);
       const chunk = page?.generatorMetadata || page?.generatorMetadatas || [];
       if (page?.numTotalGeneratorMetadata !== undefined && page?.numTotalGeneratorMetadata !== null) {
@@ -381,7 +382,7 @@ export class AntigravityClient {
 
     const req = (async () => {
       if (isHeavyNow || this._isHeavyProxyTrajectory(key, optsObj)) {
-        const heavyData = await this._fetchHeavyProxyTrajectory(cascadeId, rawCached, optsObj);
+        const heavyData = await this._fetchHeavyProxyTrajectory(cascadeId, rawCached, { ...optsObj, force });
         const fetchedAt = this.now();
         const ctxSig = this._proxyContextSig(heavyData);
         this._proxyTrajCache.delete(key);

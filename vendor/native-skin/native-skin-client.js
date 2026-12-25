@@ -67,6 +67,10 @@
     const ptOrbCtl = isFn(ptOrbMod?.createPtProgressOrbController)
       ? ptOrbMod.createPtProgressOrbController({ win, doc, ptProgressOrb: opts.ptProgressOrb })
       : null;
+    const ptBarMod = win?.__agPrismPtStatusBar || G.__agPrismPtStatusBar || null;
+    const ptBarCtl = isFn(ptBarMod?.createPtStatusBarController)
+      ? ptBarMod.createPtStatusBarController({ win, doc, telemetryModule: opts.telemetryModule, telemetryBarStyle: opts.telemetryBarStyle, ptBarContextRing: opts.ptBarContextRing, ptBarSpeedStats: opts.ptBarSpeedStats, ptBarQuotaRing: opts.ptBarQuotaRing, ptBarIndicatorTone: opts.ptBarIndicatorTone, ptBarCompact: opts.ptBarCompact, language: opts.language || opts.lang })
+      : null;
 
     const getStyleId = () => opts.styleId || win?.__agPrismNativeSkinStyleId || G.__agPrismNativeSkinStyleId || DEFAULT_STYLE_ID;
     const getCss = () => opts.css || win?.__agPrismNativeSkinCss || G.__agPrismNativeSkinCss || '';
@@ -136,6 +140,7 @@
       try { ptBeamCtl?.sync?.(nextCfg); } catch {}
       try { ptSbBeamCtl?.sync?.(nextCfg); } catch {}
       try { ptOrbCtl?.sync?.(nextCfg); } catch {}
+      try { ptBarCtl?.sync?.(nextCfg); } catch {}
     }
 
     function destroy() {
@@ -149,6 +154,7 @@
       try { ptBeamCtl?.destroy?.(); } catch {}
       try { ptSbBeamCtl?.destroy?.(); } catch {}
       try { ptOrbCtl?.destroy?.(); } catch {}
+      try { ptBarCtl?.destroy?.(); } catch {}
     }
 
     if (doc && enabled) mountStyle();

@@ -13,7 +13,7 @@ import { platformPaths } from '../../compat/platform.mjs';
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SCOPE = /^[0-9a-f]{64}$/;
 const numeric = ['steps','rounds','requests','measuredRequests','missingTiming','tps','sessionTps','windowTps','responseTps','latestTps','peakTps','streamingSeconds','modelSeconds','toolSeconds','ttftSeconds','sessionTtftSeconds','latestTtftSeconds','excludedTiming','rateWarnings'];
-const counts = ['input','output','responseOutput','thinkingOutput','cacheRead','cacheWrite'];
+const counts = ['input','output','responseOutput','thinkingOutput','cacheRead','cacheWrite','toolCalls'];
 const cache = ['inputTokens','cachedTokens','cacheWriteTokens','uncachedTokens','outputTokens','measuredRequests','missingRequests','totalTokens','hitRate','latestHitRate','latestInputTokens','latestCachedTokens','latestCacheWriteTokens','breakCount'];
 const tokens = ['inputTokens','cachedTokens','cacheWriteTokens','uncachedTokens','outputTokens','measuredRequests','inputRequests','outputRequests','missingInputRequests','missingOutputRequests','totalTokens'];
 const number = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -70,6 +70,9 @@ export function safeMetrics(value, conversationId) {
   for (const key of ['speedRestoredFromHistory','cacheRestoredFromHistory']) result[key] = value[key] === true;
   for (const key of ['speedSavedAt','cacheSavedAt','lastActiveAt']) result[key] = typeof value[key] === 'string' && Number.isFinite(Date.parse(value[key])) ? new Date(value[key]).toISOString() : null;
   result.recentTps = Array.isArray(value.recentTps) ? value.recentTps.filter(v => number(v) && v > 0).slice(-16).map(v => Math.round(v * 10) / 10) : [];
+  result.recentSamples = Array.isArray(value.recentSamples) ? value.recentSamples.filter(s => s && number(s.tps) && s.tps > 0).slice(-14).map(s => ({ tps: Math.round(s.tps * 10) / 10, cr: number(s.cr) && s.cr <= 100 ? Math.round(s.cr * 10) / 10 : null, out: tokenNumber(s.out) ? s.out : null, ttft: number(s.ttft) ? Math.round(s.ttft * 100) / 100 : null })) : [];
+  result.costUsd = number(value.costUsd) ? Math.round(value.costUsd * 1e4) / 1e4 : null;
+  if (Array.isArray(value.subagentItems)) result.subagentItems = value.subagentItems.filter(x => x && typeof x.id === 'string').slice(0, 24).map(x => ({ id: x.id.slice(0, 64), title: String(x.title || '').slice(0, 64), status: x.status === 'running' ? 'running' : 'done', model: String(x.model || '').slice(0, 48), usedTokens: tokenNumber(x.usedTokens) ? x.usedTokens : null, maxTokens: tokenNumber(x.maxTokens) ? x.maxTokens : null, usedPct: number(x.usedPct) ? Math.round(x.usedPct * 10) / 10 : null, totalTokens: tokenNumber(x.totalTokens) ? x.totalTokens : null, cacheRate: number(x.cacheRate) ? Math.round(x.cacheRate * 10) / 10 : null, tps: number(x.tps) ? Math.round(x.tps * 10) / 10 : null, requests: tokenNumber(x.requests) ? x.requests : 0, toolCalls: tokenNumber(x.toolCalls) ? x.toolCalls : 0, costUsd: number(x.costUsd) ? Math.round(x.costUsd * 1e4) / 1e4 : null, compactions: tokenNumber(x.compactions) ? x.compactions : 0, routingBadge: typeof x.routingBadge === 'string' ? x.routingBadge.slice(0, 16) : '' }));
   result.rateBasis = ['total-output','response','all-output'].includes(value.rateBasis) ? value.rateBasis : 'all-output';
   result.model = typeof value.model === 'string' ? value.model.slice(0,256) : null;
   result.status = typeof value.status === 'string' && /^[A-Z0-9_]+$/.test(value.status) ? value.status : null;

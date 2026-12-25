@@ -171,12 +171,13 @@ export class MetricsStore {
         const summary = parentId && parentId !== id ? { ...(baseSum || {}), parentConversationId: baseSum?.parentConversationId || parentId, subagent: true } : baseSum;
         this._emitLiveUsage(scope, id, raw, null, summary);
       },
-      onUpdate: async (scope, id, taskUsage, delegatedConversations) => {
+      onUpdate: async (scope, id, taskUsage, delegatedConversations, subagentItems) => {
         const entry = this.sessions.get(id);
         if (!this.owned() || scope !== this.storageScope() || !entry?.data) return;
         const identity = this.identity, epoch = this.epoch;
         const current = () => this.owned() && identity === this.identity && epoch === this.epoch && this.sessions.get(id) === entry;
-        entry.data = { ...entry.data, taskUsage, delegatedConversations };
+        entry.data = { ...entry.data, taskUsage, delegatedConversations, ...(subagentItems?.length ? { subagentItems } : {}) };
+        try { this.onDelegatedUpdate?.(scope, id, entry.data); } catch {}
         try {
           const saved = await this.history.save(scope, id, entry.data, { isCurrent: current });
           if (saved && current()) entry.savedAt = saved.savedAt;
@@ -669,6 +670,8 @@ export class MetricsStore {
         : null);
       fresh.delegatedConversations = [...new Set([...delegatedIds(id, raw, this.client.reader?.summaries || {}), ...(entry.data?.delegatedConversations || [])])].slice(0, 128);
       fresh.taskUsage = this.delegated.request(scope, id, raw, { saved: entry.data?.taskUsage, knownIds: fresh.delegatedConversations, force, isCurrent: current });
+      const subItems = this.delegated.getSubagentItems?.(id) || entry.data?.subagentItems || [];
+      if (subItems.length) fresh.subagentItems = subItems;
       try {
         if (this.transcripts) fresh.transcriptStats = this.transcripts.request(scope, id, raw);
       } catch {}

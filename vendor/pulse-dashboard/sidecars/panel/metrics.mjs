@@ -3,7 +3,7 @@
 // Pure transforms. No credentials, prompts, or message text enter the public result.
 import { classifyRates, RATE_VERSION, RATE_REASONS } from './rate-quality.mjs';
 import { firstValidIso, resolveContextMetrics, safeNonNegInt, isStepFailedOrCanceled, chatPromptTokens } from './context-resolver.mjs';
-import { formatModelName, modelContextCapacity } from './context.mjs';
+import { formatModelName, modelContextCapacity, normalizeHostCategories, buildContextCategories, calibrateContextModels } from './context.mjs';
 export function seconds(value) {
   if (typeof value === 'number') return Number.isFinite(value) && value >= 0 ? value : null;
   if (typeof value === 'string' && /^\d+(?:\.\d+)?s$/.test(value)) {
@@ -257,6 +257,19 @@ function unionSeconds(intervals) {
   return total / 1000;
 }
 
+const PRICE_RATES = [
+  [/carbon|argon/, 2, 0.1, 10, 0], [/neon/, 3, 0.15, 15, 0], [/hydrogen|helium/, 1.5, 0.075, 7.5, 0],
+  [/opus/, 4, 0.2, 20, 5], [/sonnet/, 2, 0.1, 10, 2.5], [/haiku/, 0.8, 0.08, 4, 1],
+  [/gemini.*pro/, 1.25, 0.125, 10, 0], [/gemini.*flash/, 0.3, 0.03, 2.5, 0],
+];
+function estimateRequestCostUsd(model, uncached, cached, cacheWrite, output) {
+  const s = String(model || '').toLowerCase();
+  const r = PRICE_RATES.find(([re]) => re.test(s));
+  if (!r) return null;
+  const cost = ((uncached || 0) * r[1] + (cached || 0) * r[2] + (output || 0) * r[3] + (cacheWrite || 0) * (r[4] || r[1])) / 1e6;
+  return Number.isFinite(cost) ? cost : null;
+}
+
 export function trajectoryMetrics(response, storage = null, options = null) {
   const trajectory = response.trajectory || {};
   const generators = trajectory.generatorMetadata || [];
@@ -276,14 +289,16 @@ export function trajectoryMetrics(response, storage = null, options = null) {
   let lastChatInfo = null, lastChatWithCw = null, lastValidPromptInfo = null;
   let activeModel = null, activeRouting = { effectiveModel: '', routedModel: null, selectedModel: null, modelEnum: null, routeMismatch: false };
   let latestTtftSeconds = null, prevCache = null, latestCache = null, cacheBreakCount = 0;
+  let costUsd = 0, pricedRequests = 0;
+  const modelCtxMap = new Map();
   for (const [index, generator] of generators.entries()) {
     const chat = generator?.chatModel;
-    let isCheckpointOnly = false;
+    let isCheckpointOnly = false, maxStepIndex = null;
     if (chat && typeof chat === 'object') {
       const gSteps = Array.isArray(generator.stepIndices)
         ? generator.stepIndices.map(safeNonNegInt).filter(i => i !== null)
         : [];
-      const maxStepIndex = gSteps.length ? Math.max(...gSteps) : null;
+      maxStepIndex = gSteps.length ? Math.max(...gSteps) : null;
       const genStepObjs = gSteps.map(i => (i < steps.length ? steps[i] : null)).filter(Boolean);
       isCheckpointOnly =
         genStepObjs.length > 0 &&
@@ -430,8 +445,22 @@ export function trajectoryMetrics(response, storage = null, options = null) {
       activeModel = sampleModel;
       activeRouting = chatRouting;
     }
+    const reqCost = estimateRequestCostUsd(chatRouting.routedModel || sampleModel, input, read, write, output);
+    if (reqCost !== null) { costUsd += reqCost; pricedRequests++; }
+    const mKey = canonicalModelBase(chatRouting.routedModel || sampleModel);
+    const rawCwM = chat.chatStartMetadata?.contextWindowMetadata;
+    const mUsed = tokenCount(rawCwM?.estimatedTokensUsed);
+    const mMax = tokenCount(rawCwM?.maxContextTokens) || modelContextCapacity(chatRouting.routedModel || sampleModel) || null;
+    if (mKey && !isCheckpointOnly && mUsed !== null && mUsed > 0) {
+      const fullName = String(sampleModel || chatRouting.routedModel || '').trim().slice(0, 64);
+      const sn = fullName.replace(/^Gemini\s+/i, '').replace(/\s*\([^)]*\)/g, '').trim() || mKey;
+      const role = /neon|carbon|argon|opus|pro/i.test(mKey) ? 'planner' : /helium|hydrogen|flash|sonnet|haiku/i.test(mKey) ? 'execution' : '';
+      const prev = modelCtxMap.get(mKey);
+      modelCtxMap.set(mKey, { key: mKey, name: sn.slice(0, 32), fullName, role, usedTokens: mUsed, maxTokens: mMax, usedPct: mMax ? Math.round((mUsed / mMax) * 1000) / 10 : null, compactions: prev?.compactions || 0, isCurrent: false, _ls: maxStepIndex });
+    }
     const sample = { outputTokens: output, thinkingTokens: thinking, responseTokens, decodeTokens, duration, ttft, reasons, toolOnly,
       isCompaction: isCheckpointOnly,
+      cacheRate: cached && cached.inputTokens > 0 ? Math.round((cached.cachedTokens / cached.inputTokens) * 1000) / 10 : null,
       tps: decodeTokens !== null && duration > 0 ? decodeTokens / duration : null,
       responseTps: responseTokens !== null && duration > 0 ? responseTokens / duration : null,
       model: sampleModel, basis,
@@ -448,7 +477,7 @@ export function trajectoryMetrics(response, storage = null, options = null) {
   let responseStreamingSeconds = 0, sampledResponseTokens = 0, peakTps = null;
   let allSamplesCount = 0, accAllTotal = true, accAllResponse = true, allTotal = true, allResponse = true;
   let latest = null, latestNonComp = null;
-  const recentTps = [];
+  const recentTps = [], recentSamples = [];
   for (const s of samples) {
     allSamplesCount++;
     latest = s;
@@ -474,6 +503,8 @@ export function trajectoryMetrics(response, storage = null, options = null) {
         if (peakTps === null || s.tps > peakTps) peakTps = s.tps;
         if (recentTps.length === 16) recentTps.shift();
         recentTps.push(Math.round(s.tps * 10) / 10);
+        if (recentSamples.length === 14) recentSamples.shift();
+        recentSamples.push({ tps: Math.round(s.tps * 10) / 10, cr: s.cacheRate ?? null, out: s.decodeTokens ?? s.outputTokens ?? null, ttft: s.ttft != null ? Math.round(s.ttft * 100) / 100 : null });
       }
       pushRing(winAnyAll, s);
       if (!s.isCompaction) {
@@ -534,11 +565,33 @@ export function trajectoryMetrics(response, storage = null, options = null) {
   const totalTokens=tokenCount((tokens.inputTokens??0)+(tokens.outputTokens??0));
   const avgCacheRate = cache.inputTokens > 0 ? cache.cachedTokens / cache.inputTokens : null;
   const latestCacheRate = latestCache ? latestCache.hitRate : null;
+  counts.toolCalls = tools.length;
+  const ctxObj = resolveContextMetrics(response, trajectory, steps, ctxChatInfo, lastChatWithCw, lastActiveAt, tokenCount, activeRouting);
+  if (ctxObj) {
+    let rawTb = lastChatWithCw?.chat?.chatStartMetadata?.contextWindowMetadata?.tokenBreakdown || lastChat?.chatStartMetadata?.contextWindowMetadata?.tokenBreakdown;
+    const tbListOf = (tb) => (Array.isArray(tb?.groups) && tb.groups.length ? tb.groups : Array.isArray(tb?.categories) && tb.categories.length ? tb.categories : null);
+    let tbGroups = tbListOf(rawTb);
+    if (!tbGroups) {
+      for (let i = generators.length - 1; i >= 0; i--) {
+        const gTb = generators[i]?.chatModel?.chatStartMetadata?.contextWindowMetadata?.tokenBreakdown;
+        const found = tbListOf(gTb);
+        if (found) { tbGroups = found; break; }
+      }
+      if (!tbGroups) tbGroups = tbListOf(trajectory.tokenBreakdown);
+    }
+    const cats = tbGroups ? normalizeHostCategories(tbGroups, ctxObj.usedTokens, ctxObj.maxTokens) : [];
+    const finalCats = cats.length ? cats : buildContextCategories(steps, ctxObj.usedTokens, ctxObj.maxTokens);
+    if (finalCats.length) ctxObj.categories = finalCats;
+    if (modelCtxMap.size > 1) {
+      ctxObj.models = calibrateContextModels(modelCtxMap, canonicalModelBase(activeRouting.routedModel || activeModel), ctxObj, steps, response.compactedAtStepIndices ?? trajectory.compactedAtStepIndices);
+    }
+  }
   return {
     source: 'Antigravity request metadata', status: response.status || null,
     conversationId: trajectory.cascadeId || null,
     steps: Number(response.numTotalSteps ?? steps.length), rounds: steps.filter(s => /USER_INPUT/.test(String(s.type))).length,
     requests: ids.size, measuredRequests: acceptedCount, missingTiming, excludedTiming, rateWarnings, timingReasons, rateVersion: RATE_VERSION, counts,
+    costUsd: pricedRequests > 0 ? Math.round(costUsd * 1e4) / 1e4 : null,
     tokens:{...tokens,totalTokens,
       complete:tokens.missingInputRequests===0&&tokens.missingOutputRequests===0&&inputParts.every(value=>value!==null)&&tokens.outputTokens!==null&&totalTokens!==null},
     cache:{...cache,totalTokens:cache.inputTokens+cache.outputTokens,hitRate:avgCacheRate,
@@ -547,7 +600,7 @@ export function trajectoryMetrics(response, storage = null, options = null) {
       breakCount:cacheBreakCount,latestBreak:latestCache?latestCache.isBreak:false,complete:cache.missingRequests===0},
     avgCacheRate, latestCacheRate,
     tps: windowTps ?? sessionTps, sessionTps, windowTps, responseTps, latestTps: latestSample?.status === 'ok' ? latestSample.tps : null,
-    peakTps, recentTps, lastActiveAt,
+    peakTps, recentTps, recentSamples, lastActiveAt,
     latestRateStatus: latestSample?.status ?? 'missing',
     rateBasis: acceptedCount ? (accAllTotal ? 'total-output' : accAllResponse ? 'response' : 'all-output')
       : (allSamplesCount ? (allTotal ? 'total-output' : allResponse ? 'response' : 'all-output') : 'all-output'),
@@ -560,7 +613,7 @@ export function trajectoryMetrics(response, storage = null, options = null) {
     selectedModel: activeRouting.selectedModel,
     modelEnum: activeRouting.modelEnum,
     routeMismatch: activeRouting.routeMismatch === true,
-    context: resolveContextMetrics(response, trajectory, steps, ctxChatInfo, lastChatWithCw, lastActiveAt, tokenCount, activeRouting),
+    context: ctxObj,
     complete: Number(response.numTotalGeneratorMetadata ?? generators.length) === generators.length,
     ...(trajectory._forkSliced === true ? { forkSliced: true } : {}),
   };
