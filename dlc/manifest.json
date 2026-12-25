@@ -93,7 +93,7 @@
       "parentModule": "appearance",
       "themeId": "borealis",
       "name": "Borealis",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "capabilities": {
         "palette": false,
         "lightPreset": false,
@@ -120,10 +120,10 @@
       "minPrismVersion": "1.1.2",
       "highResource": true,
       "description": "Material You ceramic theme pack with 4x2 seasonal studios, WebGL2 Living Orb and acoustic feedback.",
-      "url": "https://github.com/RMvdesi/prism-borealis-console/releases/download/v0.2.2/borealis-v0.2.2.zip",
-      "sha256": "ad3d4dff64678cffbc665f77de3601a486ba47b3634011ae34ec824be54559dc",
-      "sizeBytes": 3383709,
-      "bytes": 4792704,
+      "url": "https://github.com/RMvdesi/prism-borealis-console/releases/download/v0.2.3/borealis-v0.2.3.zip",
+      "sha256": "4fba29785942152811c6c18732b78517c79d0a6ad9faf8cbfc01769a1e9fca67",
+      "sizeBytes": 3395625,
+      "bytes": 5008722,
       "files": [
         "assets/google-sans-flex-latin-full-normal.woff2",
         "assets/sticker_banana.png",
@@ -141,6 +141,7 @@
         "borealis-conversation-fx.js",
         "borealis-dock-themes-slot.js",
         "borealis-home-living.js",
+        "borealis-home-orb-lite.js",
         "borealis-home-popovers.js",
         "borealis-home-stage.js",
         "borealis-home-theater.js",
@@ -189,68 +190,73 @@
         },
         {
           "path": "assets/velvet_micro_normal_2k.webp",
-          "sha256": "7ea5e93d99e45e9dbca5bbec4f38338bd098dd0ec8d423a8a1023cf843af27a9",
-          "bytes": 1419190
+          "sha256": "62821ef122da6ca05fd45b66b8813343919a55131525e5c0784e6db9e5aa1e08",
+          "bytes": 478506
         },
         {
           "path": "assets/velvet_micro_pile_2k.webp",
-          "sha256": "5927eed535f7f60f5e5dc9ff5c9b2e1645bce1b7783523e19070aba850398644",
-          "bytes": 907860
+          "sha256": "3bc0b1c3bdf6a4a45432af7634b72bffea9aacd89932b2b25ce1902ec33d7794",
+          "bytes": 344202
         },
         {
           "path": "borealis-account-hero.js",
-          "sha256": "96ffeccbe116cb7c8dfd166b6d7ef982ae9a5f33dcc51f12a1551d27014a12e7",
-          "bytes": 39523
+          "sha256": "57e4b738fba76c0b4035fb29d08d21dc082d4847820382364a7226ddc35e2173",
+          "bytes": 40228
         },
         {
           "path": "borealis-action-orb.js",
-          "sha256": "55236795f475248ccb5f9193b21ec73b5e89791a61a12b0a7ba7cd7064af0b9a",
-          "bytes": 37736
+          "sha256": "d92c30cbc3f8f3d3dd0908336959324c151bc5df71df2264898c589dc53df0cd",
+          "bytes": 39924
         },
         {
           "path": "borealis-ambient-stage.js",
-          "sha256": "7f777c8e6a77d35e544695240b71b992e0d7299d01f840bc6bc5aaacbb6834d3",
-          "bytes": 36182
+          "sha256": "75dae06d5f9ce18784af788c07fd09839771ec0c847f56e4bd4f0c33d22fbc42",
+          "bytes": 38010
         },
         {
           "path": "borealis-bus-router.js",
-          "sha256": "47bc049b338a0944938c283b7060fd02478b8c2544ff8ee8590b684e14b23262",
-          "bytes": 26952
+          "sha256": "ff3f077c69e92527a93f9035ad8dd6ab157d1cedbd6fa239f7b9c5f298e245d9",
+          "bytes": 31780
         },
         {
           "path": "borealis-celebrate-fx.js",
-          "sha256": "52744a5c5e723221a0eaafb7c8acfabef726ea831b91e8f8f6b7bfc2b97bd2d4",
-          "bytes": 35064
+          "sha256": "020404944645738674941028698594e152458b02e15d940fd6f4bbf04c6e3328",
+          "bytes": 37781
         },
         {
           "path": "borealis-ceramic-audio.js",
-          "sha256": "353a165d8e7ecbaabc0cb5b0f992ace480633f0ba06e09aee433ac960b53f30d",
-          "bytes": 5635
+          "sha256": "fd523ac985fc4d7fd840f5ba199a5244b32dcd6f2f261259afefcc42d67a254c",
+          "bytes": 6919
         },
         {
           "path": "borealis-client.js",
-          "sha256": "b6265b8615737968cf8599c4b0545c5ab9f200fc3cea02a8b965dd0112f8092d",
-          "bytes": 38482
+          "sha256": "d68f1ba5c3e8253126a19f2aaf471daa53524f94aa93e45b40e2431b4fb31dd0",
+          "bytes": 40869
         },
         {
           "path": "borealis-composer-attachments.js",
-          "sha256": "4182b616e412351c5d7b903285d7aa4a91553b5576aaff42294e5b093438e20d",
-          "bytes": 9141
+          "sha256": "11f53f7cef73d7b971f592e33a309588cbd841c369d49d88b4b03a95455f6212",
+          "bytes": 10323
         },
         {
           "path": "borealis-conversation-fx.js",
-          "sha256": "03b9aed9e8a4784a9b8e4f10c5e961783780589e4be290df390b4c36e4a40c37",
-          "bytes": 40888
+          "sha256": "9cfbcf47ec25b1715b83dca8685b3f6c40583fdd50c7b8e21be7ef68820f25f1",
+          "bytes": 40737
         },
         {
           "path": "borealis-dock-themes-slot.js",
-          "sha256": "40209f2f099f5ae3fc8c27f504df6ac21bb85a1798b89b3d891f82d6af0e8723",
-          "bytes": 26618
+          "sha256": "39f1b91db2f26820bcafad7939cc0f6595abc02222e16d6f3cec4a32bab4c02c",
+          "bytes": 28867
         },
         {
           "path": "borealis-home-living.js",
           "sha256": "cbceeb8bf0c1812ff2c9acefdee215598bf43326b18f6c8d7ad84ff4af4a967c",
           "bytes": 31385
+        },
+        {
+          "path": "borealis-home-orb-lite.js",
+          "sha256": "034a1061f8d22552bbe640dab95adfb1194f52e81058cf835a70ae4215650ea7",
+          "bytes": 6689
         },
         {
           "path": "borealis-home-popovers.js",
@@ -259,23 +265,23 @@
         },
         {
           "path": "borealis-home-stage.js",
-          "sha256": "0331e67b1771e21a61ca5caca1af3e9515a315bc45adccb266711c1850ea056e",
-          "bytes": 40829
+          "sha256": "d33d92136a3f0084ee6c3f45a38f6380be4549f9b3a6f957e8ffca0280544e92",
+          "bytes": 40437
         },
         {
           "path": "borealis-home-theater.js",
-          "sha256": "3ec2c71319971cc1ccb89de7922a58247e723a4f68b48472e009a38985e34e40",
-          "bytes": 38577
+          "sha256": "75ce1dcf6f95f3fb0bca825cd847f322395cd16949efb224f64a9bf2a7a11f56",
+          "bytes": 39455
         },
         {
           "path": "borealis-icon-kit.js",
-          "sha256": "ba1aa205e764bcf847bdaad5383500c4dc1549456257c83263ab1fc37d1f0ed6",
-          "bytes": 40429
+          "sha256": "c3c3c224c888fe26e65ef02e47c45979d1af0542af9ece901dbdfc97c8541880",
+          "bytes": 40470
         },
         {
           "path": "borealis-icons-status.js",
-          "sha256": "18e5ae242756830b73846df39c795a94e1989a579ea74071719b6b4fe49eee30",
-          "bytes": 40465
+          "sha256": "deb5c1cfba3c3e3b5ecc478d07c9437987fe9d343e5848c04112564fcc4d15ac",
+          "bytes": 40565
         },
         {
           "path": "borealis-model-fiber.js",
@@ -289,83 +295,83 @@
         },
         {
           "path": "borealis-prism-compat.js",
-          "sha256": "56cff2b5b5a5c241657cc54b1100349022886f9c0494dda558a8ae394a5cae0b",
-          "bytes": 40878
+          "sha256": "ba36d2e9a225129493ae4d1e42c2082dc99cd3ef64fb914890068c4872d7baff",
+          "bytes": 40633
         },
         {
           "path": "borealis-quick-settings.js",
-          "sha256": "ad4a9f03f63775529063d752dcc63fac27010d7281f32966226aaa0a13921b4e",
-          "bytes": 39842
+          "sha256": "49e00985ecf7e13d8077926f75659ca75b2a0dabbc39af087f9dbe319d5c44b4",
+          "bytes": 40531
         },
         {
           "path": "borealis-session-masthead.js",
-          "sha256": "2cfecfbd0f82a16f24e968726ace79ec352f741ec8fdb65bb0abdfe797187785",
-          "bytes": 40557
+          "sha256": "2d37eb216b71a18fa2b948521c96802c263c5acfc6b0c5f53091236246fcbcc3",
+          "bytes": 40563
         },
         {
           "path": "borealis-styles-composer.css",
-          "sha256": "fb0f264a0c896216091438abbe13b97e07cfe311aabc6a5fde022eeedfddd46e",
-          "bytes": 36634
+          "sha256": "22e5a9c2d4d8f66dd76c6546ffae6b542a0415cb9e1b60f842f7a10d59790f48",
+          "bytes": 38941
         },
         {
           "path": "borealis-styles-home.css",
-          "sha256": "069648a1a7aa487962c3939eb40e7fb40656f62600ed344b6c6b4812ab76fb2d",
-          "bytes": 34397
+          "sha256": "8428c5f931861068c4f0080ca3ab2dc5d31650fc143c5127133bea05e908a3e3",
+          "bytes": 37084
         },
         {
           "path": "borealis-styles-host-native.css",
-          "sha256": "cf284916d95217f285eb2851702b5bd7eeb36863d25d97ee15b3c729d461c14a",
-          "bytes": 40478
+          "sha256": "da55f9ac985ff1e0cc4d21d5147780737d9a3d17c41fd77aa0803f834b6b2989",
+          "bytes": 40724
         },
         {
           "path": "borealis-styles-islands.css",
-          "sha256": "86a94de830790f57346d2f5529e141eaf42ce8fc307a1e2170b7a9b6c183c3f5",
-          "bytes": 40817
+          "sha256": "a94fd315604ebf984d2f4272eff1e66ee880d35df5553ea7ae7ca51394b73936",
+          "bytes": 40796
         },
         {
           "path": "borealis-styles-living.css",
-          "sha256": "d9d1038ffbfe1bf6d8e04f594e130ba50dfb6453206bbe8f8f4f58412c9132e2",
-          "bytes": 19178
+          "sha256": "af7f49d7b21539afe920d6324a6b1fcf14449047e24bf248e5923542db43310b",
+          "bytes": 25129
         },
         {
           "path": "borealis-styles-motion.css",
-          "sha256": "31b2ac94eff33502fdb839014720c8dad386345dce30dd40730c97ee2aec54d2",
-          "bytes": 31023
+          "sha256": "74aecd67375658201856021519359a0f6657b5b8ac0ac85f407fd697397743a5",
+          "bytes": 40876
         },
         {
           "path": "borealis-styles-prism-addons.css",
-          "sha256": "48f5e76e7223cdc16e80c71bb8493ce58e8f1fab85c0221dc1f4b7708944e1ef",
-          "bytes": 36740
+          "sha256": "55ee3c03837642203ede533a1de15e220ee7d91d106d8527e64327a50e6075eb",
+          "bytes": 40333
         },
         {
           "path": "borealis-styles-sidebar.css",
-          "sha256": "f437c6519bc7f73ad340dc3e52870d7877e3c7259233764ba3aed539da212f68",
-          "bytes": 39738
+          "sha256": "261f9fb87c028596273e6b4b3a82a008d140eb87df5ee1dad6b8b5f0a918a3bb",
+          "bytes": 40688
         },
         {
           "path": "borealis-styles-tokens.css",
-          "sha256": "3875e3e8ef776010c19351ba7ea587d8148dc30daad8629242c883383228550b",
-          "bytes": 19932
+          "sha256": "5257fa9c328d90e36ed6fcd322bd988ede98a6dfaf637246c4d8e1a42e483803",
+          "bytes": 20065
         },
         {
           "path": "borealis-styles-workspace.css",
-          "sha256": "21cf9c67b50abd397ed82a011410b3d3b611799321369590306d48a04bea10a6",
-          "bytes": 39520
+          "sha256": "ea8b922fc6e601b65b8671e57274f25290f91d3711cfe3d61bdee3dccabde448",
+          "bytes": 40821
         },
         {
           "path": "borealis-swarm-glyphs.js",
-          "sha256": "9e8b8c4b0bbd09bbd85c47be890c253e186f08cfc7ef6055c8b613216f00f04e",
-          "bytes": 22057
+          "sha256": "1fc25ff15adadd695ebecac4e574046509c2808d89fe6f479d089a3d75aacf2d",
+          "bytes": 39828
         },
         {
           "path": "borealis-user-profile.js",
-          "sha256": "dfb56d0d24afecbc3e5c1f1fdbf50e09aee1b0cbbf17a030c0d67527c4e98ce0",
-          "bytes": 9238
+          "sha256": "404c152df7f48879e0d748a7e90cbdf52120690317ade4954503eba32b2b68ce",
+          "bytes": 33874
         },
         {
           "path": "borealis-workspace-fx.js",
-          "sha256": "f2573d3d878ef8c2439ed6b55c7f927a4a052fdf3452a939b539478f53f91e45",
-          "bytes": 36482
+          "sha256": "0cde13181f6c09bdc7efa3e90d71d01d9c3a7c4fb1d1f1e762366dec01bdb350",
+          "bytes": 39046
         },
         {
           "path": "covers/borealis-dark.webp",
@@ -379,31 +385,31 @@
         },
         {
           "path": "dlc.manifest.json",
-          "sha256": "15491737913fb1cf922d81070930af69582558e4045778746bc4be47bad1c0a0",
-          "bytes": 7601
+          "sha256": "1571459644dfec1e0db75c791ef1ffff104b8c7c09b01440779fa850794fdf16",
+          "bytes": 7732
         },
         {
           "path": "engines/borealis-fluid-stage.bundle.js",
-          "sha256": "120befeecf120143f2932a9e1b2d24a48cc91e036eaed766acef8ebf70a12d72",
-          "bytes": 80739
+          "sha256": "f2c805a180a32bf328b58172d156ebcdb7767c6d0cded06a62403bd89d7db766",
+          "bytes": 82204
         },
         {
           "path": "engines/borealis-kit-status.bundle.js",
-          "sha256": "d8320b711dad47c555876311401d53df57f3f2db8dbfe980e11af7b263f5ef2e",
-          "bytes": 79798
+          "sha256": "8c5e0169bd67fd2bba098ce768d32392559955349060748d015feab7edd34c4e",
+          "bytes": 57194
         },
         {
           "path": "engines/borealis-orb-v7.bundle.js",
-          "sha256": "828110aeb9c298b5e913f47b377c0810e6c89058ad84c739ed9d6e9998c4ec18",
-          "bytes": 316658
+          "sha256": "0b51badff7c9c555314b8114d0f4f8de9c8d8cf47013e152f31bd722ec80b6c3",
+          "bytes": 301724
         },
         {
           "path": "engines/borealis-props-3d.bundle.js",
-          "sha256": "ffd098e9a5dda65c6a2df6e2c385d01741b67325a77a1d6b572f54f4db28159f",
-          "bytes": 840674
+          "sha256": "d5e584351aefe3039f8007265e84f25486a0ca4a8752c2a2fb0454482f8b60e6",
+          "bytes": 834658
         }
       ]
     }
   ],
-  "updatedAt": "2026-12-23T14:54:08.306Z"
+  "updatedAt": "2026-12-25T14:15:49.572Z"
 }
