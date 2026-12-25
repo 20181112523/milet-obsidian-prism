@@ -70,8 +70,17 @@ test('createProjectsFromDroppedEntries creates git/plain projects, restores arch
   assert.equal(updatedCalls.length, 1);
   assert.equal(updatedCalls[0].archived, false);
   assert.equal(res.created.length, 2);
+  assert.equal(createdCalls.length, 2);
+  assert.equal(createdCalls[0].projectResources.$typeName, 'exa.project_pb.Resources');
+  assert.equal(createdCalls[0].settings.$typeName, 'exa.project_pb.ProjectSettings');
+  assert.deepEqual(createdCalls[0].settings.securityPlugins, {});
+  assert.equal(createdCalls[0].settings.artifactReviewMode, 0);
+  assert.equal(createdCalls[0].settings.enablePermissionedGithub, false);
+  assert.equal(createdCalls[0].settings.permissionPreset, 0);
   assert.equal(createdCalls[0].projectResources.resources[0].type.case, 'gitFolder');
   assert.equal(createdCalls[0].projectResources.resources[0].type.value.defaultBranch, 'main');
+  assert.equal(createdCalls[1].projectResources.$typeName, 'exa.project_pb.Resources');
+  assert.deepEqual(createdCalls[1].settings.securityPlugins, {});
   assert.equal(createdCalls[1].projectResources.resources[0].type.case, 'folderUri');
   assert.equal(navCalls.length, 1);
 });

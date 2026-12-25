@@ -332,9 +332,18 @@
         id,
         name,
         backendType: 0,
-        projectResources: { $typeName: 'exa.project_pb.ProjectResources', resources: [resource] },
+        projectResources: { $typeName: 'exa.project_pb.Resources', resources: [resource] },
         isWorkspaceOnly: false,
-        settings: { $typeName: 'exa.project_pb.ProjectSettings', fileAccessPolicy: 0, internetPolicy: 0, autoExecutionPolicy: 0 },
+        settings: {
+          $typeName: 'exa.project_pb.ProjectSettings',
+          fileAccessPolicy: 0,
+          internetPolicy: 0,
+          autoExecutionPolicy: 0,
+          artifactReviewMode: 0,
+          enablePermissionedGithub: false,
+          permissionPreset: 0,
+          securityPlugins: {},
+        },
       };
 
       await pms.createProject(project);
