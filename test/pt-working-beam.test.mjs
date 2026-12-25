@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { createPtWorkingBeamController } = require('../src/runtime/pt-working-beam.js');
 
-function createMockDom() {
+function createMockDom(opts = {}) {
   function splitSelectors(sel) {
     return String(sel || '')
       .split(',')
@@ -119,6 +119,7 @@ function createMockDom() {
       this._rect = { left: 0, top: 0, width: 320, height: 80 };
       this._attrs = new Map();
       this._cls = new Set();
+      this._listeners = new Map();
       this.style = {
         display: '',
         visibility: '',
@@ -194,9 +195,24 @@ function createMockDom() {
     }
     querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
     getBoundingClientRect() { return this._rect; }
-    getContext() { return null; } // triggers SVG fallback cleanly in unit test
-    addEventListener() {}
-    removeEventListener() {}
+    getContext(type, attrs) { return typeof opts.getContext === 'function' ? opts.getContext(this, type, attrs) : null; }
+    addEventListener(type, fn) {
+      if (typeof fn !== 'function') return;
+      let set = this._listeners.get(type);
+      if (!set) { set = new Set(); this._listeners.set(type, set); }
+      set.add(fn);
+    }
+    removeEventListener(type, fn) {
+      this._listeners.get(type)?.delete(fn);
+    }
+    dispatchEvent(ev) {
+      const event = typeof ev === 'string'
+        ? { type: ev, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } }
+        : ev;
+      const set = this._listeners.get(event.type);
+      if (set) for (const fn of [...set]) fn(event);
+      return !event.defaultPrevented;
+    }
   }
 
   const html = new El('html');
@@ -340,5 +356,177 @@ test('pt-working-beam ignores running indicators inside a second visible convers
 
   const ctl = createPtWorkingBeamController({ win, doc, ptComposerBeam: 'on' });
   assert.equal(ctl.getDebugState().active, false, 'Session A must not inherit agent-running-indicator from session B');
+  ctl.destroy();
+});
+
+function createMockGl(canvas, { asyncLose = false } = {}) {
+  let lost = false;
+  let drawCalls = 0;
+  let loseCalls = 0;
+  const gl = {
+    VERTEX_SHADER: 1,
+    FRAGMENT_SHADER: 2,
+    COMPILE_STATUS: 3,
+    LINK_STATUS: 4,
+    ARRAY_BUFFER: 5,
+    STATIC_DRAW: 6,
+    FLOAT: 7,
+    COLOR_BUFFER_BIT: 8,
+    TRIANGLE_STRIP: 9,
+    createShader: () => ({}),
+    shaderSource() {},
+    compileShader() {},
+    getShaderParameter: () => true,
+    deleteShader() {},
+    createProgram: () => ({}),
+    attachShader() {},
+    linkProgram() {},
+    getProgramParameter: () => true,
+    deleteProgram() {},
+    useProgram() {},
+    createBuffer: () => ({}),
+    bindBuffer() {},
+    bufferData() {},
+    deleteBuffer() {},
+    getAttribLocation: () => 0,
+    enableVertexAttribArray() {},
+    vertexAttribPointer() {},
+    getUniformLocation: (_p, n) => n,
+    viewport() {},
+    clearColor() {},
+    clear() {},
+    drawArrays() { drawCalls++; },
+    uniform2f() {},
+    uniform1f() {},
+    uniform4fv() {},
+    uniform1i() {},
+    isContextLost: () => lost,
+    getExtension(name) {
+      if (name !== 'WEBGL_lose_context') return null;
+      return {
+        loseContext() {
+          loseCalls++;
+          lost = true;
+          const fire = () => canvas.dispatchEvent('webglcontextlost');
+          if (asyncLose) setTimeout(fire, 0);
+          else fire();
+        },
+      };
+    },
+    __restore() {
+      lost = false;
+      canvas.dispatchEvent('webglcontextrestored');
+    },
+    __loseExternal() {
+      lost = true;
+      const ev = { type: 'webglcontextlost', defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+      canvas.dispatchEvent(ev);
+      return ev;
+    },
+    __stats: () => ({ lost, drawCalls, loseCalls }),
+  };
+  return gl;
+}
+
+test('pt-working-beam does not permanently fall back to SVG when switching composer cards', async () => {
+  for (const asyncLose of [false, true]) {
+    const glByCanvas = new Map();
+    const { doc, win, body, El, moInstances, flushRaf } = createMockDom({
+      getContext: (cv, type) => {
+        if (type !== 'webgl') return null;
+        if (!glByCanvas.has(cv)) glByCanvas.set(cv, createMockGl(cv, { asyncLose }));
+        return glByCanvas.get(cv);
+      },
+    });
+
+    const convA = new El('div', { 'data-testid': 'conversation-view' });
+    const cardA = new El('div', { class: 'surface-composer-card' });
+    cardA.appendChild(new El('button', { 'data-testid': 'model-selector-trigger' }));
+    cardA.appendChild(new El('button', { 'data-testid': 'input-cancel-button' }));
+    convA.appendChild(cardA);
+    body.appendChild(convA);
+
+    const ctl = createPtWorkingBeamController({ win, doc, ptComposerBeam: 'on' });
+    flushRaf(100);
+    const canvasA = cardA.querySelector('.milet-pt-beam-canvas');
+    assert.ok(canvasA, 'Card A must mount WebGL canvas');
+    assert.equal(glByCanvas.get(canvasA).__stats().drawCalls, 1, 'Card A must render via WebGL');
+
+    // Switch to card B -> triggers clearOverlay() -> disposeGl() -> loseContext() on canvas A
+    convA.remove();
+    const convB = new El('div', { 'data-testid': 'conversation-view' });
+    const cardB = new El('div', { class: 'surface-composer-card' });
+    cardB.appendChild(new El('button', { 'data-testid': 'model-selector-trigger' }));
+    cardB.appendChild(new El('button', { 'data-testid': 'input-cancel-button' }));
+    convB.appendChild(cardB);
+    body.appendChild(convB);
+
+    moInstances.forEach((m) => m.cb([]));
+    await new Promise((r) => setTimeout(r, 140));
+    // Wait one more turn so async webglcontextlost events from old canvas have fired
+    await new Promise((r) => setTimeout(r, 20));
+
+    assert.equal(glByCanvas.get(canvasA).__stats().loseCalls, 1, 'Old canvas context should be disposed');
+    assert.equal(ctl.getDebugState().glFailed, false, `Switching cards must not lock glFailed (asyncLose=${asyncLose})`);
+    assert.equal(ctl.getDebugState().ctxLost, false, `Switching cards must not leave ctxLost=true (asyncLose=${asyncLose})`);
+    assert.equal(cardB.querySelector('.milet-pt-beam-svg'), null, 'Card B must not fall back to SVG');
+    const canvasB = cardB.querySelector('.milet-pt-beam-canvas');
+    assert.ok(canvasB, 'Card B must keep WebGL canvas');
+
+    flushRaf(200);
+    assert.equal(glByCanvas.get(canvasB).__stats().drawCalls, 1, 'Card B must continue rendering via WebGL');
+    ctl.destroy();
+  }
+});
+
+test('pt-working-beam temporarily falls back with glow halo on genuine context loss and recovers on restore', () => {
+  const glByCanvas = new Map();
+  const { doc, win, body, El, flushRaf } = createMockDom({
+    getContext: (cv, type) => {
+      if (type !== 'webgl') return null;
+      if (!glByCanvas.has(cv)) glByCanvas.set(cv, createMockGl(cv));
+      return glByCanvas.get(cv);
+    },
+  });
+
+  const conv = new El('div', { 'data-testid': 'conversation-view' });
+  const card = new El('div', { class: 'surface-composer-card' });
+  card.appendChild(new El('button', { 'data-testid': 'model-selector-trigger' }));
+  card.appendChild(new El('button', { 'data-testid': 'input-cancel-button' }));
+  conv.appendChild(card);
+  body.appendChild(conv);
+
+  const ctl = createPtWorkingBeamController({ win, doc, ptComposerBeam: 'on' });
+  flushRaf(100);
+  const canvas = card.querySelector('.milet-pt-beam-canvas');
+  const gl = glByCanvas.get(canvas);
+  assert.ok(canvas);
+  assert.equal(gl.__stats().drawCalls, 1);
+
+  // Genuine context loss on active canvas
+  const ev = gl.__loseExternal();
+  assert.equal(ev.defaultPrevented, true, 'webglcontextlost must call preventDefault to allow restoration');
+  assert.equal(ctl.getDebugState().ctxLost, true);
+  assert.equal(ctl.getDebugState().glFailed, false);
+  assert.equal(canvas.style.display, 'none');
+
+  const svg = card.querySelector('.milet-pt-beam-svg');
+  assert.ok(svg, 'SVG fallback must be mounted during context loss');
+  const glowFilter = svg.querySelector('filter');
+  assert.ok(glowFilter && glowFilter.getAttribute('id') === 'milet-pt-beam-fb-glow', 'SVG fallback must include glow blur filter');
+  const halo = svg.querySelector('.milet-pt-beam-halo');
+  assert.ok(halo, 'SVG fallback must include halo path');
+  assert.equal(halo.getAttribute('stroke-width'), '6');
+  assert.equal(svg.querySelectorAll('.milet-pt-beam-arc').length, 2);
+
+  // Context restored -> SVG removed, canvas shown, WebGL resumes
+  gl.__restore();
+  assert.equal(ctl.getDebugState().ctxLost, false);
+  assert.equal(ctl.getDebugState().glFailed, false);
+  assert.equal(card.querySelector('.milet-pt-beam-svg'), null, 'SVG fallback must be removed on restore');
+  assert.equal(canvas.style.display, '', 'Canvas visibility must be restored');
+
+  flushRaf(200);
+  assert.equal(gl.__stats().drawCalls, 2, 'WebGL rendering must resume after context restore');
   ctl.destroy();
 });

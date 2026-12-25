@@ -214,7 +214,8 @@ void main(){
     let palette = normPal(opts.ptComposerBeamPalette);
     let speed = clampPct(opts.ptComposerBeamSpeed);
     let thickness = clampPct(opts.ptComposerBeamThickness);
-    let dead = false, hostEl = null, canvas = null, svgEl = null, glState = null, glFailed = false;
+    let dead = false, hostEl = null, canvas = null, svgEl = null, glState = null, glFailed = false, ctxLost = false;
+    let onCtxLost = null, onCtxRestored = null;
     let raf = 0, lastTs = 0, lastCheckAt = 0, fade = 0, phase = 0.62, active = false, inViewport = true;
     let box = { w: 0, h: 0, r: 16 }, mo = null, ro = null, io = null, scanTimer = 0, uploaded = null, flat = new Float32Array(32), palCount = 0, palDark = null, palAt = -Infinity, lastPal = '';
 
@@ -239,10 +240,22 @@ void main(){
       glState = null;
     };
 
+    const unbindCanvasEvents = (cv) => {
+      if (cv) {
+        if (onCtxLost) try { cv.removeEventListener?.('webglcontextlost', onCtxLost, false); } catch {}
+        if (onCtxRestored) try { cv.removeEventListener?.('webglcontextrestored', onCtxRestored, false); } catch {}
+      }
+      onCtxLost = null;
+      onCtxRestored = null;
+    };
+
     const clearOverlay = () => {
       if (raf) { try { win.cancelAnimationFrame?.(raf); } catch {} raf = 0; }
-      lastTs = 0; lastCheckAt = 0; fade = 0;
-      try { canvas?.remove?.(); } catch {} canvas = null;
+      lastTs = 0; lastCheckAt = 0; fade = 0; ctxLost = false;
+      const oldCanvas = canvas;
+      unbindCanvasEvents(oldCanvas);
+      canvas = null;
+      try { oldCanvas?.remove?.(); } catch {}
       try { svgEl?.remove?.(); } catch {} svgEl = null;
       disposeGl();
       if (ro) { try { ro.disconnect(); } catch {} ro = null; }
@@ -277,9 +290,13 @@ void main(){
       el.style.height = `calc(100% + ${pad * 2}px)`;
     };
 
-    const mountSvgFallback = (pad) => {
+    const mountSvgFallback = (pad, keepCanvas = false) => {
       if (!hostEl || !doc?.createElementNS) return;
-      try { canvas?.remove?.(); } catch {} canvas = null;
+      if (!keepCanvas) {
+        unbindCanvasEvents(canvas);
+        try { canvas?.remove?.(); } catch {} canvas = null;
+      }
+      try { svgEl?.remove?.(); } catch {} svgEl = null;
       const ns = 'http://www.w3.org/2000/svg';
       const sv = markOwned(doc.createElementNS(ns, 'svg'));
       sv.setAttribute('class', 'milet-pt-beam-svg');
@@ -299,7 +316,24 @@ void main(){
         stop.setAttribute('stop-color', toHex(cols[ci]));
         grad.appendChild(stop);
       });
-      defs.appendChild(grad); sv.appendChild(defs);
+      defs.appendChild(grad);
+      const flt = doc.createElementNS(ns, 'filter');
+      flt.setAttribute('id', 'milet-pt-beam-fb-glow');
+      flt.setAttribute('x', '-40%'); flt.setAttribute('y', '-40%'); flt.setAttribute('width', '180%'); flt.setAttribute('height', '180%');
+      const blur = doc.createElementNS(ns, 'feGaussianBlur');
+      blur.setAttribute('stdDeviation', '4');
+      flt.appendChild(blur);
+      defs.appendChild(flt);
+      sv.appendChild(defs);
+      const halo = doc.createElementNS(ns, 'path');
+      halo.setAttribute('class', 'milet-pt-beam-arc milet-pt-beam-halo');
+      halo.setAttribute('pathLength', '100');
+      halo.setAttribute('stroke', 'url(#milet-pt-beam-fb-grad)');
+      halo.setAttribute('stroke-linecap', 'round');
+      halo.setAttribute('stroke-dasharray', '32 68');
+      halo.setAttribute('opacity', '0.45');
+      halo.setAttribute('filter', 'url(#milet-pt-beam-fb-glow)');
+      sv.appendChild(halo);
       const path = doc.createElementNS(ns, 'path');
       path.setAttribute('class', 'milet-pt-beam-arc');
       path.setAttribute('pathLength', '100');
@@ -321,11 +355,20 @@ void main(){
       svgEl.setAttribute('data-active', active ? 'true' : 'false');
       svgEl.style.setProperty('--milet-beam-speed', String(speed / 100));
       updatePadStyle(svgEl, pad);
-      const p = svgEl.querySelector?.('path');
-      if (p) {
-        p.setAttribute('d', `M ${l + r} ${t} H ${ri - r} A ${r} ${r} 0 0 1 ${ri} ${t + r} V ${b - r} A ${r} ${r} 0 0 1 ${ri - r} ${b} H ${l + r} A ${r} ${r} 0 0 1 ${l} ${b - r} V ${t + r} A ${r} ${r} 0 0 1 ${l + r} ${t} Z`);
-        p.setAttribute('stroke-width', String(Number((2 * th).toFixed(2))));
+      const d = `M ${l + r} ${t} H ${ri - r} A ${r} ${r} 0 0 1 ${ri} ${t + r} V ${b - r} A ${r} ${r} 0 0 1 ${ri - r} ${b} H ${l + r} A ${r} ${r} 0 0 1 ${l} ${b - r} V ${t + r} A ${r} ${r} 0 0 1 ${l + r} ${t} Z`;
+      for (const p of queryList(svgEl, '.milet-pt-beam-arc')) {
+        p.setAttribute('d', d);
+        const isHalo = p.classList?.contains?.('milet-pt-beam-halo');
+        p.setAttribute('stroke-width', String(Number(((isHalo ? 6 : 2) * th).toFixed(2))));
       }
+    };
+
+    const enterCtxLostFallback = () => {
+      glState = null;
+      ctxLost = true;
+      if (canvas?.style) canvas.style.display = 'none';
+      mountSvgFallback(Math.max(6, Math.ceil(4.4 * (thickness / 100) + 1.6)), true);
+      syncSvg();
     };
 
     const attachHost = (el) => {
@@ -344,9 +387,22 @@ void main(){
         canvas.setAttribute('aria-hidden', 'true');
         updatePadStyle(canvas, pad);
         hostEl.appendChild(canvas);
-        canvas.addEventListener?.('webglcontextlost', (e) => {
-          e?.preventDefault?.(); disposeGl(); glFailed = true; mountSvgFallback(pad); syncSvg();
-        }, false);
+        const ownCanvas = canvas;
+        onCtxLost = (e) => {
+          if (dead || ownCanvas !== canvas) return;
+          e?.preventDefault?.();
+          enterCtxLostFallback();
+        };
+        onCtxRestored = () => {
+          if (dead || ownCanvas !== canvas) return;
+          ctxLost = false;
+          uploaded = null;
+          try { svgEl?.remove?.(); } catch {} svgEl = null;
+          if (canvas?.style) canvas.style.display = '';
+          wake();
+        };
+        canvas.addEventListener?.('webglcontextlost', onCtxLost, false);
+        canvas.addEventListener?.('webglcontextrestored', onCtxRestored, false);
       } else {
         mountSvgFallback(pad);
       }
@@ -377,13 +433,13 @@ void main(){
       lastTs = now;
       fade = active ? Math.min(1, fade + dt / 0.32) : Math.max(0, fade - dt / 0.55);
       phase = (phase + (dt * (speed / 100)) / 2.8) % 1;
-      if (glFailed || !canvas) { syncSvg(); return; }
+      if (glFailed || ctxLost || !canvas) { syncSvg(); return; }
       if (!glState) {
         glState = initGl(canvas);
         if (!glState) { glFailed = true; mountSvgFallback(Math.max(6, Math.ceil(4.4 * (thickness / 100) + 1.6))); syncSvg(); return; }
       }
       const { gl, loc } = glState;
-      if (gl.isContextLost?.()) { disposeGl(); glFailed = true; mountSvgFallback(6); syncSvg(); return; }
+      if (gl.isContextLost?.()) { enterCtxLostFallback(); return; }
       const th = thickness / 100, pad = Math.max(6, Math.ceil(4.4 * th + 1.6));
       updatePadStyle(canvas, pad);
       const dpr = Math.min(2, Math.max(1, win.devicePixelRatio || 1));
@@ -423,7 +479,7 @@ void main(){
         lastTs = 0;
         return;
       }
-      if (glFailed) { syncSvg(); return; }
+      if (glFailed || ctxLost) { syncSvg(); return; }
       if ((active || fade > 0.001) && !raf && isFn(win.requestAnimationFrame)) raf = win.requestAnimationFrame(drawFrame);
     };
 
@@ -481,7 +537,7 @@ void main(){
     return {
       sync, destroy,
       isEnabled: () => !dead && enabled,
-      getDebugState: () => ({ destroyed: dead, enabled, active, palette, speed, thickness, hasHost: !!hostEl, glFailed }),
+      getDebugState: () => ({ destroyed: dead, enabled, active, palette, speed, thickness, hasHost: !!hostEl, glFailed, ctxLost }),
     };
   }
 
