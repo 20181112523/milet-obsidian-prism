@@ -34,7 +34,7 @@
     [[0.76, 0.8, 0.865], [0.8317, 0.8617, 0.9133], [0.9033, 0.9233, 0.9617], [0.975, 0.985, 1.01]],
   ];
 
-  // 计算鼠标局部坐标到圆角胶囊轨道的近场权重 (0..1)
+  // 胶囊近场权重 (0..1)
   function computeProximityFactor(localX, localY, width, height, radius = PROXIMITY_RADIUS_PX) {
     if (!Number.isFinite(localX) || !Number.isFinite(localY) || localX < -2000 || localY < -2000) return 0;
     const w = M.max(2, Number(width) || 0), h = M.max(2, Number(height) || 0), r = M.max(1, Number(radius) || PROXIMITY_RADIUS_PX);
@@ -179,6 +179,20 @@ float etchedLockMask(vec2 q, float halfStroke, float aa) {
   float dSh = (qs.y >= 0.0 ? abs(length(qs) - 2.25) : length(vec2(abs(qs.x) - 2.25, max(0.0, -0.2 - q.y)))) - halfStroke;
   float dKey = length(q - vec2(0.0, -2.55)) - 0.75;
   return 1.0 - smoothstep(-aa, aa, min(min(dBody, dSh), dKey));
+}
+float jNoise(float x,float s){float i=floor(x),f=fract(x);return mix(hash21(vec2(i,s)),hash21(vec2(i+1.0,s)),f)*2.0-1.0;}
+float boltY(float x,float t,float sd,float hz){
+float st=floor(t*hz);
+float y=jNoise(x*7.5+t*hz*.38,sd+st*1.37)*.48+jNoise(x*16.0-t*hz*.68,sd+13.7+st*2.13)*.28+jNoise(x*32.0+t*hz,sd+31.1+st*3.71)*.14;
+return y*(0.45+0.55*sin(clamp(x,0.0,1.0)*3.14159));
+}
+void thunderPal(float fU,float acc,out vec3 pC,out vec3 sC,out vec3 b0,out vec3 b1){
+if(acc>4.5){pC=vec3(.88,.93,.98);sC=vec3(.66,.74,.85);b0=vec3(.045,.055,.075);b1=vec3(.11,.13,.17);return;}
+float tY=smoothstep(.28,.56,fU),tR=smoothstep(.60,.86,fU);
+pC=mix(mix(vec3(.18,.74,1.0),vec3(1.0,.82,.18),tY),vec3(1.0,.14,.18),tR);
+sC=mix(mix(vec3(.24,.44,1.0),vec3(1.0,.54,.08),tY),vec3(1.0,.30,.42),tR);
+b0=mix(mix(vec3(.025,.055,.14),vec3(.12,.085,.025),tY),vec3(.18,.028,.042),tR);
+b1=mix(mix(vec3(.05,.11,.28),vec3(.24,.15,.04),tY),vec3(.32,.04,.075),tR);
 }
 
 // CPU 预传四色停点无分支插值
@@ -341,7 +355,6 @@ void main() {
     col += vec3(0.90, 0.95, 1.0) * (exp(-d * d / 60.0) * 0.55 + exp(-d * d / 1.6) * 0.80) * u_wake.y;
   }
 
-  // ── 8. 胶囊外缘：厚玻璃侧壁暗化 + 内移菲涅尔亮缘（避开 rimD<1px 半透明抗锯齿带防白毛边） ──
   vec2 rN = normalize(vec2(sign(px.x) * max(0.0, abs(px.x) - (hs.x - capR)), px.y) + vec2(0.0001));
   float rL = 0.20 + 0.80 * smoothstep(-0.3, 0.85, dot(rN, LkXY));
   float wS = 1.0 - smoothstep(0.0, 3.2, rimD);
@@ -356,60 +369,34 @@ void main() {
     col = mix(col, vec3(0.47, 0.52, 0.59), tL * 0.72);
   }
 
-  // ── 9. 可调滑块模式 ──
-  if (u_reduce > 1.5) {
-    float fU = clamp(u_reduce > 3.5 ? (u_reduce - 4.0) : (u_reduce - 2.0), 0.0, 1.0);
-    float aM = 1.0 - smoothstep(fU - 0.012, fU + 0.012, vUv.x);
-    vec3 sT = u_accent > 4.5 ? vec3(0.90, 0.95, 1.0) : cSp(clamp(vUv.x * 0.82 + 0.08, 0.0, 1.0));
-
-    float tSh = smoothstep(0.14, 0.96, yN);
-    float wSh = 1.0 - smoothstep(0.0, 5.2, rimD);
-    float dBv = (yN + 0.86) / 0.14;
-    float bBv = exp(-dBv * dBv);
-    float dCs = max(0.0, vUv.x - fU) / 0.065;
-    float kCs = exp(-dCs * dCs);
-    float bW = (1.0 - smoothstep(0.0, 1.15 + aaPx, pxD)) * (0.30 + 0.50 * eG);
-    float tLq = u_reduce > 3.5 ? 0.0 : u_time * 0.65;
-    float w1 = sin(px.x * 0.056 - tLq * 1.15 + sin(px.y * 0.16 + tLq * 0.72) * 1.35);
-    float w2 = sin(px.x * 0.094 + px.y * 0.13 + tLq * 0.84 + h1 * 1.5);
-    float lFl = 0.5 + 0.5 * (w1 * 0.58 + w2 * 0.42);
-    float lCs = pow(clamp(lFl, 0.0, 1.0), 2.8);
-    float dBd = (yN + 0.10 - 0.16 * sin(px.x * 0.044 - tLq)) / 0.48;
-    float lBd = exp(-dBd * dBd);
-    float lAm = 0.32 + 0.68 * u_ambient;
-    vec3 lTn = mix(vec3(0.36, 0.52, 0.82), sT, u_accent > 4.5 ? 0.15 : 0.42);
-    vec3 gC;
-    if (dk > 0.5) {
-      gC = mix(vec3(0.092, 0.108, 0.152), vec3(0.040, 0.048, 0.072), tSh * 0.86);
-      gC += vec3(0.030, 0.036, 0.054) * (h1 - 0.5);
-      gC += vec3(0.28, 0.36, 0.52) * bW * (0.20 + 0.24 * lFl) * (1.0 - tSh * 0.45);
-      gC += lTn * (lCs * 0.22 + lFl * 0.07) * lBd * lAm;
-      gC *= 1.0 - wSh * 0.48;
-      gC *= 1.0 - kCs * 0.52;
-      gC += vec3(0.28, 0.35, 0.48) * bBv * 0.24 * (1.0 - kCs * 0.68);
-    } else {
-      gC = mix(vec3(0.75, 0.79, 0.87), vec3(0.58, 0.64, 0.74), tSh * 0.78);
-      gC += vec3(0.035) * (h1 - 0.5);
-      gC -= vec3(0.10, 0.12, 0.16) * bW * 0.24;
-      gC += mix(vec3(0.88, 0.94, 1.0), lTn, 0.35) * lCs * lBd * 0.18 * lAm;
-      gC *= 1.0 - wSh * 0.20;
-      gC *= 1.0 - kCs * 0.24;
-      gC += vec3(1.0) * bBv * 0.28;
-    }
-
-    float eB = 0.25 + 0.75 * fU;
-    float gM = dk > 0.5 ? 1.0 : 0.72;
-    vec3 aC = pow(max(col, vec3(0.0)), vec3(1.06)) * (dk > 0.5 ? 1.08 : 1.02);
-    float dTr = (yN - 0.52 - N.x * 0.14) / 0.16, tBr = exp(-dTr * dTr);
-    float dKn = (yN - 0.62 - N.x * 0.07) / 0.085, tKn = exp(-dKn * dKn);
-    float dBn = (yN + 0.72 - N.x * 0.06) / 0.10, bBn = exp(-dBn * dBn);
-    aC += vec3(0.95, 0.98, 1.0) * (tBr * 0.12 + tKn * 0.22) * gM;
-    aC += mix(vec3(0.72, 0.86, 1.0), sT, 0.50) * bBn * 0.22 * eB * gM;
-    aC += vec3(0.96, 0.98, 1.0) * bld * rSp * eG * (dk > 0.5 ? 0.36 : 0.24);
-    aC += sT * (0.10 + 0.16 * eB) * (0.40 + 0.60 * crn) * (0.35 + 0.65 * u_ambient) * gM;
-    float dEg = max(0.0, fU - vUv.x) / 0.07;
-    aC += mix(vec3(0.90, 0.96, 1.0), sT, 0.42) * exp(-dEg * dEg) * aM * (dk > 0.5 ? 0.26 : 0.16);
-    col = mix(gC, aC, aM);
+  if(u_reduce>1.5){
+    float fU=clamp(u_reduce>3.5?u_reduce-4.0:u_reduce-2.0,0.0,1.0),fer=fU;
+    float aM=1.0-smoothstep(fU-.012,fU+.012,vUv.x),tLt=u_reduce>3.5?0.0:u_time;
+    float hz=mix(7.0,26.0,fer),amp=mix(.32,.88,fer);
+    float fK=u_reduce>3.5?.92:(.70+.30*hash21(vec2(floor(tLt*hz),4.1)));
+    vec3 elP,elS,bg0,bg1;thunderPal(fU,u_accent,elP,elS,bg0,bg1);
+    float tSh=smoothstep(.14,.96,yN),wSh=1.0-smoothstep(0.0,5.2,rimD);
+    float dBv=(yN+.86)/.14,bBv=exp(-dBv*dBv),dCs=max(0.0,vUv.x-fU)/.065,kCs=exp(-dCs*dCs);
+    vec3 gC=dk>.5?mix(vec3(.065,.078,.118),vec3(.028,.036,.058),tSh*.86):mix(vec3(.70,.75,.84),vec3(.52,.58,.69),tSh*.78);
+    gC+=(dk>.5?vec3(.022,.028,.044):vec3(.03))*(h1-.5)+elP*kCs*(dk>.5?.34:.22)*(.55+.65*fer)*fK;
+    gC=gC*(1.0-wSh*(dk>.5?.44:.20))+(dk>.5?vec3(.22,.30,.44)*.22:vec3(.95)*.24)*bBv;
+    float fl=u_reduce>3.5?0.0:smoothstep(.50,.90,fer)*pow(hash21(vec2(floor(tLt*11.0),7.9)),5.0);
+    vec3 aC=mix(bg0,bg1,fer)*(dk>.5?1.0:1.25)*(1.0-tSh*.35)+elS*.08*h1+mix(elP,vec3(1.0),.35)*fl*.42;
+    float b1=boltY(vUv.x*(1.1+.55*fer),tLt,2.3,hz)*amp;
+    float b2=boltY(vUv.x*1.85+.3,tLt*1.18,9.7,hz*1.2)*amp*.9+.18*sin(vUv.x*11.0-tLt*6.0);
+    float b3=boltY(vUv.x*2.6+.7,tLt*1.45,17.1,hz*1.5)*amp*1.05-.14*cos(vUv.x*15.0+tLt*8.0);
+    float d1=abs(yN-b1),d2=abs(yN-b2),d3=abs(yN-b3);
+    float pS=.68+.32*sin(vUv.x*18.0-tLt*(8.0+10.0*fer)+sin(tLt*4.7)*2.0);
+    float w2=smoothstep(.18,.48,fer)*smoothstep(.08,.60,hash21(vec2(floor(vUv.x*6.0-tLt*4.0),floor(tLt*9.0)+7.0)));
+    float w3=smoothstep(.55,.85,fer)*smoothstep(.12,.68,hash21(vec2(floor(vUv.x*9.0+tLt*6.0),floor(tLt*14.0)+19.0)));
+    float cW=mix(22.0,14.0,fer);
+    aC+=(elP*(exp(-d1*5.0)*.98+exp(-d1*2.0)*.34)+elS*exp(-d2*5.2)*.68*w2+mix(elP,elS,.6)*exp(-d3*4.8)*.72*w3)*pS*fK*(.65+.55*fer);
+    aC+=vec3(.96,.98,1.0)*(exp(-d1*cW)*1.4+exp(-d2*21.0)*.72*w2+exp(-d3*23.0)*.82*w3)*fK;
+    float dK=(vUv.x-fU)/.065,kBl=exp(-dK*dK)*(.65+.35*exp(-yN*yN*2.0));
+    aC+=mix(elP,vec3(.96,.99,1.0),.52)*kBl*(.70+.85*fer);
+    float dTr=(yN-.66)/.14;
+    aC=(aC+vec3(.90,.96,1.0)*exp(-dTr*dTr)*.14)*(1.0-wSh*.22);
+    col=mix(gC,aC,aM);
   }
 
   col = max(col, vec3(0.0));
@@ -428,48 +415,23 @@ void main() {
   fragColor = vec4(clamp(col, 0.0, 1.0) * alphaMask, alphaMask);
 }`;
 
-  /**
-   * 胶囊内壁激光微蚀刻锁印记（磨砂半透明，无任何背景圆球，直接镂刻于右侧晶体内）
-   */
   function drawLaserEtchedLock(ctx, cssW, cssH, isDark, proximityFactor) {
-    const cx = cssW - 15.5;
-    const cy = cssH * 0.5;
-    const boost = proximityFactor * 0.28;
-
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
+    const cx = cssW - 15.5, cy = cssH * 0.5, boost = proximityFactor * 0.28;
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const drawLockPath = (ox, oy) => {
       ctx.beginPath();
-      // 锁环拱门
       ctx.arc(cx + ox, cy - 1.5 + oy, 2.25, M.PI, 0, false);
       ctx.lineTo(cx + 2.25 + ox, cy + 0.2 + oy);
       ctx.moveTo(cx - 2.25 + ox, cy - 1.5 + oy);
       ctx.lineTo(cx - 2.25 + ox, cy + 0.2 + oy);
-      // 锁体细框
       ctx.roundRect(cx - 3.6 + ox, cy + 0.2 + oy, 7.2, 4.9, 1.2);
       ctx.stroke();
-      // 微缩锁芯刻痕
-      ctx.beginPath();
-      ctx.arc(cx + ox, cy + 2.55 + oy, 0.75, 0, M.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(cx + ox, cy + 2.55 + oy, 0.75, 0, M.PI * 2); ctx.fill();
     };
-
-    // 内壁微暗折射投影层
     ctx.strokeStyle = isDark ? 'rgba(6, 8, 16, 0.56)' : 'rgba(24, 34, 58, 0.20)';
-    ctx.fillStyle = ctx.strokeStyle;
-    ctx.lineWidth = 1.25;
-    drawLockPath(0.6, 0.8);
-
-    // 激光磨砂银白刻蚀主线
-    ctx.strokeStyle = isDark
-      ? `rgba(238, 245, 255, ${(0.54 + boost).toFixed(3)})`
-      : `rgba(38, 48, 72, ${(0.50 + boost * 0.8).toFixed(3)})`;
-    ctx.fillStyle = ctx.strokeStyle;
-    ctx.lineWidth = 1.05;
-    drawLockPath(0, 0);
-
+    ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 1.25; drawLockPath(0.6, 0.8);
+    ctx.strokeStyle = isDark ? `rgba(238, 245, 255, ${(0.54 + boost).toFixed(3)})` : `rgba(38, 48, 72, ${(0.50 + boost * 0.8).toFixed(3)})`;
+    ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 1.05; drawLockPath(0, 0);
     ctx.restore();
   }
 
@@ -482,172 +444,109 @@ void main() {
     return h && h.k === k ? h.g : (c[slot] = { k, g: fn() }).g;
   };
 
-  function drawFallback2D(ctx, cssW, cssH, isDark, pointerLocal, proximityFactor, glintIntensities, wakeU, wakeAmp, accentCode = 0, ambientScale = 1, sliderFillRatio = -1) {
+  function drawFallback2D(ctx, cssW, cssH, isDark, pointerLocal, proximityFactor, glintIntensities, wakeU, wakeAmp, accentCode = 0, ambientScale = 1, sliderFillRatio = -1, timeSec = 0) {
     const r = cssH * 0.5, dKey = `${cssH}|${isDark ? 1 : 0}`;
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(0, 0, cssW, cssH, r);
     ctx.clip();
 
-    // 全局明暗梯度（按高度与主题缓存）
     ctx.fillStyle = cGrad(ctx, 'b', dKey, () => addSt(ctx.createLinearGradient(0, 0, 0, cssH), isDark ? [0, '#c4ccd8', 0.22, '#dfe5ee', 0.55, '#8d97a8', 0.85, '#2a2e37', 1, '#0b0b0e'] : [0, '#e9eef5', 0.22, '#f7f9fc', 0.55, '#c9d1dd', 1, '#5d6778']));
     ctx.fillRect(0, 0, cssW, cssH);
-
-    // 确定性斜切长切面：每列一条斜分割线，约 10~12 块
-    const cols = M.max(4, M.round(cssW / 52));
-    const xs = [];
-    for (let i = 0; i <= cols; i++) {
-      const jitter = i === 0 || i === cols ? 0 : M.sin(i * 4.7) * 0.18;
-      xs.push(((i + jitter) / cols) * cssW);
-    }
-    const spectrum = FALLBACK_SPECTRA[accentCode] || FALLBACK_SPECTRA[0];
-    const lightDirX = -0.53;
-    const lightDirY = -0.85;
-    const edges = [];
-
+    const cols = M.max(4, M.round(cssW / 52)), xs = [];
+    for (let i = 0; i <= cols; i++) xs.push(((i + (i === 0 || i === cols ? 0 : M.sin(i * 4.7) * 0.18)) / cols) * cssW);
+    const spectrum = FALLBACK_SPECTRA[accentCode] || FALLBACK_SPECTRA[0], lightDirX = -0.53, lightDirY = -0.85, edges = [];
     const facetPoly = (pts, idx, lowerHalf) => {
       const shade = 0.5 + 0.5 * M.sin(idx * 2.37 + 0.8);
-      ctx.beginPath();
-      ctx.moveTo(pts[0][0], pts[0][1]);
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
       for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]);
       ctx.closePath();
-      if (shade > 0.55) {
-        ctx.fillStyle = `rgba(255, 255, 255, ${((shade - 0.55) * (isDark ? 0.42 : 0.5)).toFixed(3)})`;
-      } else {
-        const a = (0.55 - shade) * (lowerHalf ? (isDark ? 0.9 : 0.42) : isDark ? 0.32 : 0.16);
-        ctx.fillStyle = isDark ? `rgba(9, 9, 11, ${a.toFixed(3)})` : `rgba(40, 50, 70, ${a.toFixed(3)})`;
-      }
+      if (shade > 0.55) ctx.fillStyle = `rgba(255, 255, 255, ${((shade - 0.55) * (isDark ? 0.42 : 0.5)).toFixed(3)})`;
+      else { const a = (0.55 - shade) * (lowerHalf ? (isDark ? 0.9 : 0.42) : isDark ? 0.32 : 0.16); ctx.fillStyle = isDark ? `rgba(9, 9, 11, ${a.toFixed(3)})` : `rgba(40, 50, 70, ${a.toFixed(3)})`; }
       ctx.fill();
-
       if (pointerLocal.x > -2000 && proximityFactor > 0.02) {
-        let cx = 0;
-        let cy = 0;
-        for (const p of pts) {
-          cx += p[0];
-          cy += p[1];
-        }
-        cx /= pts.length;
-        cy /= pts.length;
-        const spot = proximityFactor * M.max(0, 1 - M.hypot(cx - pointerLocal.x, cy - pointerLocal.y) / 95);
-        if (spot > 0.05) {
-          ctx.save();
-          ctx.globalAlpha = spot * 0.22;
-          ctx.fillStyle = spectrum[idx % spectrum.length];
-          ctx.fill();
-          ctx.restore();
-        }
+        let cx = 0, cy = 0;
+        for (const p of pts) { cx += p[0]; cy += p[1]; }
+        const spot = proximityFactor * M.max(0, 1 - M.hypot(cx / pts.length - pointerLocal.x, cy / pts.length - pointerLocal.y) / 95);
+        if (spot > 0.05) { ctx.save(); ctx.globalAlpha = spot * 0.22; ctx.fillStyle = spectrum[idx % spectrum.length]; ctx.fill(); ctx.restore(); }
       }
     };
-
     let fIdx = 0;
     for (let i = 0; i < cols; i++) {
-      const x0 = xs[i];
-      const x1 = xs[i + 1];
-      const midA = cssH * (0.38 + 0.24 * (0.5 + 0.5 * M.sin(i * 3.1 + 1.2)));
-      const midB = cssH * (0.38 + 0.24 * (0.5 + 0.5 * M.sin((i + 1) * 3.1 + 1.2)));
-      const slant = cssH * 0.35;
+      const x0 = xs[i], x1 = xs[i + 1], midA = cssH * (0.38 + 0.24 * (0.5 + 0.5 * M.sin(i * 3.1 + 1.2))), midB = cssH * (0.38 + 0.24 * (0.5 + 0.5 * M.sin((i + 1) * 3.1 + 1.2))), slant = cssH * 0.35;
       facetPoly([[x0 + slant, 0], [x1 + slant, 0], [x1, midB], [x0, midA]], fIdx++, false);
       facetPoly([[x0, midA], [x1, midB], [x1 - slant, cssH], [x0 - slant, cssH]], fIdx++, true);
-      edges.push([x0, midA, x1, midB]);
-      edges.push([x0 + slant, 0, x0, midA]);
-      edges.push([x0, midA, x0 - slant, cssH]);
+      edges.push([x0, midA, x1, midB], [x0 + slant, 0, x0, midA], [x0, midA, x0 - slant, cssH]);
     }
-
-    // 棱线：仅朝向主光的棱亮出 ~0.9px 刀锋，其余为几乎不可见的暗细缝
     for (let e = 0; e < edges.length; e++) {
-      const [ax, ay, bx, by] = edges[e];
-      const len = M.hypot(bx - ax, by - ay) || 1;
-      const nx = -(by - ay) / len;
-      const ny = (bx - ax) / len;
-      const facingLight = M.abs(nx * lightDirX + ny * lightDirY);
-      const sel = 0.5 + 0.5 * M.sin(e * 5.13 + 0.7);
-      ctx.beginPath();
-      ctx.moveTo(ax, ay);
-      ctx.lineTo(bx, by);
-      if (facingLight * sel > 0.42) {
-        ctx.lineWidth = 1.0;
-        ctx.strokeStyle = `rgba(250, 252, 255, ${(0.22 + 0.34 * facingLight * sel).toFixed(3)})`;
-      } else {
-        ctx.lineWidth = 0.6;
-        ctx.strokeStyle = isDark ? 'rgba(9, 9, 11, 0.16)' : 'rgba(60, 70, 90, 0.10)';
-      }
+      const [ax, ay, bx, by] = edges[e], len = M.hypot(bx - ax, by - ay) || 1;
+      const facingLight = M.abs((-(by - ay) / len) * lightDirX + ((bx - ax) / len) * lightDirY), sel = 0.5 + 0.5 * M.sin(e * 5.13 + 0.7);
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
+      if (facingLight * sel > 0.42) { ctx.lineWidth = 1.0; ctx.strokeStyle = `rgba(250, 252, 255, ${(0.22 + 0.34 * facingLight * sel).toFixed(3)})`; }
+      else { ctx.lineWidth = 0.6; ctx.strokeStyle = isDark ? 'rgba(9, 9, 11, 0.16)' : 'rgba(60, 70, 90, 0.10)'; }
       ctx.stroke();
     }
-
-    // 2 条内部斜棱带（随 accentCode 与 ambientScale 联动）
     if (ambientScale > 0.01) {
-      ctx.lineWidth = 1.6;
-      const prevAlpha = ctx.globalAlpha;
-      ctx.globalAlpha = 0.14 * ambientScale;
-      [0.27, 0.555].forEach((u, k) => {
-        const x = u * cssW;
-        ctx.strokeStyle = accentCode === 5 ? '#e2e8f0' : spectrum[k === 0 ? 0 : 1];
-        ctx.beginPath();
-        ctx.moveTo(x + cssH * 0.4, 2);
-        ctx.lineTo(x - cssH * 0.4, cssH - 2);
-        ctx.stroke();
-      });
+      ctx.lineWidth = 1.6; const prevAlpha = ctx.globalAlpha; ctx.globalAlpha = 0.14 * ambientScale;
+      [0.27, 0.555].forEach((u, k) => { const x = u * cssW; ctx.strokeStyle = accentCode === 5 ? '#e2e8f0' : spectrum[k === 0 ? 0 : 1]; ctx.beginPath(); ctx.moveTo(x + cssH * 0.4, 2); ctx.lineTo(x - cssH * 0.4, cssH - 2); ctx.stroke(); });
       ctx.globalAlpha = prevAlpha;
     }
-
-    // 近场追光与唤醒扫光（支持 translate 时复用原点缓存渐变）
     const hasTr = typeof ctx.translate === 'function';
     if (pointerLocal.x > -2000 && proximityFactor > 0.02) {
       const a = 0.28 * proximityFactor;
       if (hasTr) { ctx.save(); ctx.globalAlpha = a; ctx.translate(pointerLocal.x, pointerLocal.y); }
-      ctx.fillStyle = hasTr
-        ? cGrad(ctx, 'p', '70', () => addSt(ctx.createRadialGradient(0, 0, 0, 0, 0, 70), [0, 'rgba(240,246,255,1)', 1, 'rgba(240,246,255,0)']))
-        : addSt(ctx.createRadialGradient(pointerLocal.x, pointerLocal.y, 0, pointerLocal.x, pointerLocal.y, 70), [0, `rgba(240,246,255,${a.toFixed(3)})`, 1, 'rgba(240,246,255,0)']);
+      ctx.fillStyle = hasTr ? cGrad(ctx, 'p', '70', () => addSt(ctx.createRadialGradient(0, 0, 0, 0, 0, 70), [0, 'rgba(240,246,255,1)', 1, 'rgba(240,246,255,0)'])) : addSt(ctx.createRadialGradient(pointerLocal.x, pointerLocal.y, 0, pointerLocal.x, pointerLocal.y, 70), [0, `rgba(240,246,255,${a.toFixed(3)})`, 1, 'rgba(240,246,255,0)']);
       ctx.fillRect(hasTr ? -pointerLocal.x : 0, hasTr ? -pointerLocal.y : 0, cssW, cssH);
       if (hasTr) ctx.restore();
     }
     if (wakeAmp > 0.001) {
       const sx = wakeU * cssW, a = 0.55 * wakeAmp;
       if (hasTr) { ctx.save(); ctx.globalAlpha = a; ctx.translate(sx, 0); }
-      ctx.fillStyle = hasTr
-        ? cGrad(ctx, 'w', '32', () => addSt(ctx.createLinearGradient(-16, 0, 16, 0), [0, 'rgba(235,244,255,0)', 0.5, 'rgba(235,244,255,1)', 1, 'rgba(235,244,255,0)']))
-        : addSt(ctx.createLinearGradient(sx - 16, 0, sx + 16, 0), [0, 'rgba(235,244,255,0)', 0.5, `rgba(235,244,255,${a.toFixed(3)})`, 1, 'rgba(235,244,255,0)']);
+      ctx.fillStyle = hasTr ? cGrad(ctx, 'w', '32', () => addSt(ctx.createLinearGradient(-16, 0, 16, 0), [0, 'rgba(235,244,255,0)', 0.5, 'rgba(235,244,255,1)', 1, 'rgba(235,244,255,0)'])) : addSt(ctx.createLinearGradient(sx - 16, 0, sx + 16, 0), [0, 'rgba(235,244,255,0)', 0.5, `rgba(235,244,255,${a.toFixed(3)})`, 1, 'rgba(235,244,255,0)']);
       ctx.fillRect(hasTr ? -sx : 0, 0, cssW, cssH);
       if (hasTr) ctx.restore();
     }
-
-    // 异步星芒（尖端微分光，受 ambientScale 调制）
     for (let i = 0; i < 4; i++) {
       const inten = glintIntensities[i] * ambientScale;
       if (inten <= 0.05) continue;
-      const a = GLINT_ANCHORS[i];
-      const gx = a.u * cssW;
-      const gy = a.v * cssH;
-      ctx.save();
-      ctx.globalAlpha = inten * (isDark ? 0.9 : 0.75);
-      ctx.lineWidth = 1.0;
-      ctx.strokeStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.moveTo(gx - 4.5, gy - 1.2);
-      ctx.lineTo(gx + 4.5, gy + 1.2);
-      ctx.moveTo(gx - 1.2, gy + 4.5);
-      ctx.lineTo(gx + 1.2, gy - 4.5);
-      ctx.stroke();
-      if (accentCode !== 5) {
-        ctx.globalAlpha = inten * 0.5;
-        ctx.fillStyle = spectrum[0];
-        ctx.fillRect(gx - 7, gy - 2.1, 1, 1);
-        ctx.fillStyle = spectrum[3];
-        ctx.fillRect(gx + 6, gy + 1.1, 1, 1);
-      }
+      const a = GLINT_ANCHORS[i], gx = a.u * cssW, gy = a.v * cssH;
+      ctx.save(); ctx.globalAlpha = inten * (isDark ? 0.9 : 0.75); ctx.lineWidth = 1.0; ctx.strokeStyle = '#ffffff';
+      ctx.beginPath(); ctx.moveTo(gx - 4.5, gy - 1.2); ctx.lineTo(gx + 4.5, gy + 1.2); ctx.moveTo(gx - 1.2, gy + 4.5); ctx.lineTo(gx + 1.2, gy - 4.5); ctx.stroke();
+      if (accentCode !== 5) { ctx.globalAlpha = inten * 0.5; ctx.fillStyle = spectrum[0]; ctx.fillRect(gx - 7, gy - 2.1, 1, 1); ctx.fillStyle = spectrum[3]; ctx.fillRect(gx + 6, gy + 1.1, 1, 1); }
       ctx.restore();
     }
 
-    // 2D 降级滑块分区（按高度与主题缓存空槽与高光渐变）
     if (sliderFillRatio >= 0) {
-      const splitX = clamp(sliderFillRatio, 0, 1) * cssW;
+      const fer = clamp(sliderFillRatio, 0, 1), splitX = fer * cssW;
+      const tier = accentCode === 5 ? 3 : fer >= 0.72 ? 2 : fer >= 0.42 ? 1 : 0;
+      const elCol = ['#38bdf8', '#facc15', '#ef4444', '#dbeafe'][tier];
+      const glowRgba = ['rgba(56,189,248,.48)', 'rgba(250,204,21,.52)', 'rgba(239,68,68,.58)', 'rgba(226,232,240,.4)'][tier];
+      const chPal = [['#080e20', '#122248', '#091126'], ['#1e1506', '#3a2409', '#1b1105'], ['#24070b', '#470b14', '#1f0509'], ['#10151f', '#1e2736', '#0c1018']][tier];
       if (splitX < cssW) {
         ctx.fillStyle = cGrad(ctx, 's', dKey, () => addSt(ctx.createLinearGradient(0, 0, 0, cssH), isDark ? [0, '#07090f', 0.45, '#10141f', 0.92, '#141a28', 1, '#263046'] : [0, '#96a2b6', 0.55, '#bcc6d6', 1, '#e4eaf4']));
         ctx.fillRect(splitX, 0, cssW - splitX, cssH);
       }
       if (splitX > 1) {
-        ctx.fillStyle = cGrad(ctx, 'g', dKey, () => addSt(ctx.createLinearGradient(0, 0, 0, cssH), [0, 'rgba(255,255,255,.08)', 0.22, isDark ? 'rgba(255,255,255,.28)' : 'rgba(255,255,255,.24)', 0.42, 'rgba(255,255,255,.02)', 1, 'rgba(255,255,255,0)']));
+        ctx.fillStyle = cGrad(ctx, 'g', `${cssH}|${tier}`, () => addSt(ctx.createLinearGradient(0, 0, 0, cssH), [0, chPal[0], 0.5, chPal[1], 1, chPal[2]]));
         ctx.fillRect(0, 0, splitX, cssH);
+        const segs = M.max(6, M.round(splitX / 11)), hz = 7 + 19 * fer, amp = 0.16 + 0.24 * fer, st = M.floor(timeSec * hz);
+        const drawBolt = (seed, lw, col, alpha) => {
+          ctx.beginPath();
+          for (let k = 0; k <= segs; k++) {
+            const u = k / segs, bx = u * splitX, env = 0.35 + 0.65 * M.sin(u * M.PI);
+            const by = cssH * 0.5 + (M.sin(k * 7.3 + st * 2.1 + seed) * 0.55 + M.sin(k * 15.7 - st * 3.4 + seed * 1.9) * 0.45) * cssH * amp * env;
+            if (k === 0) ctx.moveTo(bx, by); else ctx.lineTo(bx, by);
+          }
+          ctx.globalAlpha = alpha; ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke();
+        };
+        ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        drawBolt(1.2, 4.4, elCol, 0.42); drawBolt(1.2, 1.35, '#f8fafc', 0.96);
+        if (fer >= 0.2) { drawBolt(4.7, 2.8, elCol, 0.32); drawBolt(4.7, 0.9, '#fff7ed', 0.78); }
+        if (fer >= 0.58) { drawBolt(8.9, 2.2, elCol, 0.35); drawBolt(8.9, 0.75, '#fef2f2', 0.75); }
+        const gx = ctx.createRadialGradient(splitX, cssH * 0.5, 0, splitX, cssH * 0.5, cssH * (0.75 + 0.4 * fer));
+        gx.addColorStop(0, 'rgba(248,250,252,0.9)'); gx.addColorStop(0.35, glowRgba); gx.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = 1; ctx.fillStyle = gx; ctx.fillRect(M.max(0, splitX - cssH * 1.2), 0, cssH * 2.4, cssH);
+        ctx.restore();
       }
     }
 
@@ -661,10 +560,6 @@ void main() {
     ctx.restore();
   }
 
-  /**
-   * 挂载 Orchestrator 写实切割白水晶棱镜条。
-   * 支持 WebGL2 实时光学着色与 2D 降级；尺寸由 ResizeObserver 缓存，支持 display:none -> visible 的懒尺寸自愈。
-   */
   function mountCrystalPrismBar(canvas, options = {}) {
     if (!canvas || !canvas.getContext) return null;
 
@@ -693,8 +588,10 @@ void main() {
         for (const entry of entries) {
           if (!entry.target || entry.target === canvas) {
             const box = entry.contentRect;
-            cachedW = box.width;
-            cachedH = box.height;
+            if (box && box.width >= 10 && box.height >= 8) {
+              cachedW = box.width;
+              cachedH = box.height;
+            }
           }
         }
         hasRect = false;
@@ -801,7 +698,6 @@ void main() {
 
     const readPrismStrength = (st) => clamp(Number(st.prismStrength ?? 1), 0, 1);
 
-    // 指针事件时优先复用缓存 rect，避免高频 pointermove 反复触发同步回流
     const syncPointerFromRect = (force = false) => {
       if (pointerClientX < -2000 || pointerClientY < -2000) { pointerLocalX = pointerLocalY = -9999; return; }
       if (!force && hasRect && rectAge < 0.35) { pointerLocalX = pointerClientX - cachedL; pointerLocalY = pointerClientY - cachedT; return; }
@@ -822,11 +718,8 @@ void main() {
       const dt = clamp(Number(dtSec) || 0.016, 0.001, 0.08);
       if (!reduceMotion) elapsedTime += dt;
 
-      // 无 ResizeObserver 环境才逐帧读取 rect
-      if (!resizeObserver) seedSizeFromRect();
+      if (!resizeObserver || cachedW < 12 || cachedH < 10) seedSizeFromRect();
       if (cachedW < 12 || cachedH < 10) return false;
-
-      // 指针静止但页面滚动 / 重排时，低频校准局部坐标
       if (pointerClientX > -2000) {
         rectAge += dt;
         if (rectAge > 0.35) syncPointerFromRect(true);
@@ -852,7 +745,6 @@ void main() {
         !reduceMotion && ambientVal > 0.001 && pointerLocalX > -2000
           ? computeProximityFactor(pointerLocalX, pointerLocalY, cssW, cssH, PROXIMITY_RADIUS_PX) * prismStrengthVal
           : 0;
-      // 非对称指数平滑：attack ≈45ms / release ≈280ms（按真实 dt；禁动效或关闭氛围光时立即收敛）
       if (reduceMotion || ambientVal <= 0.001) {
         currentProximity = 0;
       } else {
@@ -870,7 +762,6 @@ void main() {
       fillGlintIntensities(elapsedTime, glintMotionOff, glintBuf);
       if (ambientVal <= 0.001) glintBuf.fill(0);
 
-      // 光学唤醒：扫光位置（u 空间）与包络，星芒随扫光依次点亮
       let wakeU = 0;
       let wakeAmp = 0;
       if (wakeT >= 0) {
@@ -903,8 +794,8 @@ void main() {
       glintAccumSec += dt;
       liquidAccumSec += dt;
       const proximityActive = currentProximity > 0.001;
-      const liquidFlowActive = hideLock && !reduceMotion && ambientVal > 0.001 && fillRatio >= 0 && fillRatio < 0.985;
-      const liquidDirty = liquidFlowActive && liquidAccumSec >= 0.036;
+      const liquidFlowActive = hideLock && !reduceMotion && fillRatio >= 0;
+      const liquidDirty = liquidFlowActive && liquidAccumSec >= 0.025;
       const glintVisible = !glintMotionOff && maxGlint > 0.015;
       const glintDirty =
         !glintMotionOff &&
@@ -948,7 +839,7 @@ void main() {
         ctx2d.clearRect(0, 0, cssW, cssH);
         const localCorner =
           pointerLocalX > -2000 ? { x: pointerLocalX, y: pointerLocalY } : { x: -9999, y: -9999 };
-        drawFallback2D(ctx2d, cssW, cssH, isDark, localCorner, currentProximity, glintBuf, wakeU, wakeAmp, accentCode, ambientVal, fillRatio);
+        drawFallback2D(ctx2d, cssW, cssH, isDark, localCorner, currentProximity, glintBuf, wakeU, wakeAmp, accentCode, ambientVal, fillRatio, elapsedTime);
         if (!hideLock) drawLaserEtchedLock(ctx2d, cssW, cssH, isDark, currentProximity);
       }
 
@@ -964,8 +855,8 @@ void main() {
 
     const isIdle = () => {
       if (!hasDrawnFrame || wakeT >= 0 || fillSettleSec > 0 || currentProximity > 0.001 || targetProximity > 0.001) return false;
+      if (!reduceMotion && wasLiquidFlow) return false;
       if (reduceMotion || lastDrawAmbient === 0) return true;
-      if (wasLiquidFlow) return false;
       fillGlintIntensities(elapsedTime, false, glintBuf);
       return M.max(glintBuf[0], glintBuf[1], glintBuf[2], glintBuf[3]) <= 0.015;
     };
@@ -990,7 +881,7 @@ void main() {
         // 仅更新目标位置；近场光强由 step 中的非对称指数平滑逼近，不再瞬时覆盖
         syncPointerFromRect();
       },
-      /** 光学唤醒：播放一次约 700ms 自左向右的冷白扫光，星芒依次点亮；reduceMotion 时为空操作 */
+      /** 光学唤醒扫光 */
       wake() { if (!reduceMotion) wakeT = 0; },
       getDebugState() {
         fillGlintIntensities(elapsedTime, reduceMotion, glintBuf);

@@ -643,3 +643,106 @@ test('Issue #369: Orchestrator slider initial mount invokes _syP() on tunable mo
     'Orchestrator .ces-knob must be 26px x 26px with -13px centering margin inside the 28px track'
   );
 });
+
+test('Orchestrator lightning slider: shader bolts, active at fillRatio=1.0 & ambient=0, reduced-motion freeze, zero-size recovery, and style.css ambient rule', () => {
+  const fs = require('node:fs');
+  const cssSrc = fs.readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  for (const lvl of ['0', '0.35', '0.7']) {
+    const line = cssSrc.split('\n').find((l) => l.includes(`data-ag-cs-ambient="${lvl}"`)) || '';
+    assert.ok(line.length > 0, `Expected data-ag-cs-ambient="${lvl}" rule in style.css`);
+    assert.equal(line.includes('.ag-cs-orch-canvas'), false, `data-ag-cs-ambient="${lvl}" must not hide .ag-cs-orch-canvas`);
+  }
+
+  const prevRo = globalThis.ResizeObserver;
+  const prevDoc = globalThis.document;
+  let roCb = null;
+  let rectW = 240;
+  let rectH = 28;
+  let glDraws = 0;
+  const shaderSources = [];
+
+  globalThis.document = { querySelectorAll: () => [] };
+  globalThis.ResizeObserver = class {
+    constructor(cb) { roCb = cb; }
+    observe() {}
+    disconnect() {}
+  };
+
+  const mockGl = {
+    VERTEX_SHADER: 0x8b31, FRAGMENT_SHADER: 0x8b30, COMPILE_STATUS: 0x8b81, LINK_STATUS: 0x8b82,
+    ARRAY_BUFFER: 0x8892, STATIC_DRAW: 0x88e4, FLOAT: 0x1406, COLOR_BUFFER_BIT: 0x4000, TRIANGLE_STRIP: 0x0005,
+    createShader: (type) => ({ type }),
+    shaderSource: (_sh, src) => { shaderSources.push(src); },
+    compileShader() {},
+    getShaderParameter: () => true,
+    getShaderInfoLog: () => '',
+    deleteShader() {},
+    createProgram: () => ({}),
+    attachShader() {},
+    linkProgram() {},
+    getProgramParameter: () => true,
+    getProgramInfoLog: () => '',
+    deleteProgram() {},
+    createBuffer: () => ({}),
+    bindBuffer() {},
+    bufferData() {},
+    deleteBuffer() {},
+    enableVertexAttribArray() {},
+    vertexAttribPointer() {},
+    getUniformLocation: (_p, name) => ({ name }),
+    viewport() {},
+    clearColor() {},
+    clear() {},
+    useProgram() {},
+    uniform1f() {},
+    uniform2f() {},
+    uniform3f() {},
+    uniform4f() {},
+    drawArrays() { glDraws++; },
+    getExtension: () => ({ loseContext() {} }),
+  };
+
+  const canvas = {
+    width: 0, height: 0,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: rectW, height: rectH }),
+    addEventListener() {}, removeEventListener() {},
+    getContext: (t) => (t === 'webgl2' ? mockGl : null),
+  };
+
+  try {
+    let reduceMotion = false;
+    let ambientIntensity = 0;
+    const bar = crystalCore.mountCrystalPrismBar(canvas, {
+      reduceMotion: false,
+      getState: () => ({ isDark: true, hideLock: true, fillRatio: 1.0, ambientIntensity, reduceMotion }),
+    });
+    const fsSrc = shaderSources.find((s) => s.includes('boltY')) || '';
+    assert.ok(fsSrc.includes('jNoise') && fsSrc.includes('boltY') && fsSrc.includes('thunderPal'), 'Fragment shader must include lightning bolt helpers and thunderPal progression');
+    assert.ok(fsSrc.includes('b3=boltY'), 'Fragment shader must include tertiary storm super-branch bolt');
+
+    // Active even at fillRatio=1.0 and ambientIntensity=0 when !reduceMotion
+    assert.equal(bar.step(0.016), true);
+    assert.equal(bar.isIdle(), false, 'Lightning slider must remain animated at fillRatio=1.0 and ambient=0');
+    const drawsBefore = glDraws;
+    bar.step(0.03);
+    assert.ok(glDraws > drawsBefore, 'Lightning slider must continue drawing frames at ~40fps');
+
+    // Zero-size ResizeObserver report while detached must not poison cached size, and step() recovers from rect
+    roCb([{ target: canvas, contentRect: { width: 0, height: 0 } }]);
+    assert.equal(bar.step(0.03), true);
+
+    // Reduced motion freezes to a single draw and reports idle
+    reduceMotion = true;
+    bar.setReduceMotion(true);
+    assert.equal(bar.step(0.016), true);
+    assert.equal(bar.isIdle(), true);
+    const frozenDraws = glDraws;
+    for (let i = 0; i < 10; i++) assert.equal(bar.step(0.03), false);
+    assert.equal(glDraws, frozenDraws, 'Reduced-motion lightning slider must not keep redrawing');
+
+    bar.dispose();
+  } finally {
+    globalThis.ResizeObserver = prevRo;
+    globalThis.document = prevDoc;
+  }
+});

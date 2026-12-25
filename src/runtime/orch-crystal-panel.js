@@ -77,15 +77,33 @@
 
     const EFF_ROW_SEL = '.ces-ag-effort-row:not([data-testid="orchestrator-effort-bar"])';
     const ORCH_CV_SEL = 'canvas[data-orch-crystal-canvas="true"]';
+    const THUNDER_TIERS = [
+      ['rgba(56,189,248,.30)', 'rgba(125,211,252,.26)', '10px'],
+      ['rgba(250,204,21,.40)', 'rgba(253,224,71,.34)', '14px'],
+      ['rgba(239,68,68,.55)', 'rgba(252,165,165,.42)', '18px'],
+      ['rgba(226,232,240,.28)', 'rgba(226,232,240,.24)', '12px'],
+    ];
+    let mThunderKey = '', mThunderTrk = null;
+    const syncThunderTrackVars = (trk, ratio) => {
+      if (!trk?.style?.setProperty) return;
+      const tier = resolveCrystalAccentMode(isDarkTheme()) === 'mono' ? 3 : ratio >= 0.72 ? 2 : ratio >= 0.42 ? 1 : 0;
+      const key = String(tier);
+      if (mThunderTrk === trk && mThunderKey === key) return;
+      const [g, rm, spv] = THUNDER_TIERS[tier];
+      sp(trk, '--orch-glow', g); sp(trk, '--orch-rim', rm); sp(trk, '--orch-spread', spv);
+      mThunderTrk = trk; mThunderKey = key;
+    };
 
     const clearSliderPrismOverlay = (p) => {
       detachSliderWake();
+      mThunderTrk = null; mThunderKey = '';
       if (!p) return;
       qa(p, '.ces-ag-effort-row[data-ag-orch-p]').forEach((r) => {
         ra(r, 'data-ag-orch-p');
         const t = qs(r, '.ces-track');
         if (t) {
           t[K_CL].remove(C_OT); qa(t, ORCH_CV_SEL).forEach((c) => { if (c === mPoolCv) c.remove(); else c.remove(); });
+          t.style?.removeProperty?.('--orch-glow'); t.style?.removeProperty?.('--orch-rim'); t.style?.removeProperty?.('--orch-spread');
           const k = qs(t, '.ces-knob'); k && (k.style.removeProperty('--knob-px'), k.style.removeProperty('--knob-py'));
         }
       });
@@ -201,6 +219,7 @@
       if (mg > 0 && mLastMs > 0 && now - mLastMs < mg) { if (!motionReduced() && !isHid()) mRaf = rAF(stepCrystalLoop); return; }
       const dt = mLastMs > 0 ? Math.min(0.05, Math.max(0.002, (now - mLastMs) / 1000)) : 0.016; mLastMs = now;
       mStepFillRatio = mHideLock ? readTrackFillRatio(mTrk) : -1;
+      if (mHideLock && mTrk) syncThunderTrackVars(mTrk, mStepFillRatio);
       const ptr = getLastPointerPos?.(); if (ptr) syncKnobPrismPointer(ptr.x, ptr.y);
       try { mInst.step(dt); } catch {} finally { mStepFillRatio = null; }
       if (!mInst.isIdle?.() && !isHid()) mRaf = rAF(stepCrystalLoop);
@@ -293,11 +312,13 @@
           if (!mInst) return;
           mLifecycle = 'mounted';
           mInst.setReduceMotion?.(red); mStepFillRatio = mHideLock ? readTrackFillRatio(mTrk) : -1;
+          if (mHideLock && mTrk) syncThunderTrackVars(mTrk, mStepFillRatio);
           const ptr = getLastPointerPos?.();
           ptr && ptr.x > -1000 ? (mInst.setPointerClient(ptr.x, ptr.y), syncKnobPrismPointer(ptr.x, ptr.y)) : syncKnobPrismPointer(-9999, -9999);
-          if (sw || !mMountedAt) { mMountedAt = nowMs(); if (!red && amb > 0.001) mInst.wake?.(); }
-          try { mInst.step(0.016); } catch {} finally { mStepFillRatio = null; }
-          if (mInst.isIdle?.() || isHid()) cancelStepRaf(); else if (!mRaf) { mLastMs = nowMs(); mRaf = rAF(stepCrystalLoop); }
+          if (sw || !mMountedAt) { mMountedAt = nowMs(); mInst.invalidateGeometry?.(); if (!red && amb > 0.001) mInst.wake?.(); }
+          let drew = false;
+          try { drew = Boolean(mInst.step(0.016)); } catch {} finally { mStepFillRatio = null; }
+          if ((!drew || !mInst.isIdle?.()) && !isHid() && !red) { if (!mRaf) { mLastMs = nowMs(); mRaf = rAF(stepCrystalLoop); } } else cancelStepRaf();
         };
         if (mInst) kick(); else if (!mMountRaf) { mMountRaf = rAF(() => { mMountRaf = 0; kick(); }); if (!mMountRaf) kick(); }
       } else { cancelMountRaf(); cancelStepRaf(); }
