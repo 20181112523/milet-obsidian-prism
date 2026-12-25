@@ -87,6 +87,7 @@ void main(){
 .milet-pt-beam-svg[data-active="true"]{opacity:1}
 @keyframes milet-pt-beam-dash{0%{stroke-dashoffset:100}100%{stroke-dashoffset:0}}
 .milet-pt-beam-arc{animation:milet-pt-beam-dash calc(2.8s / var(--milet-beam-speed,1)) linear infinite}
+.milet-pt-beam-svg[data-active="false"] .milet-pt-beam-arc{animation-play-state:paused}
 `;
 
   const isFn = (v) => typeof v === 'function';
@@ -139,29 +140,71 @@ void main(){
     return { gl, prog, buf, loc: { res: u('u_res'), dpr: u('u_dpr'), size: u('u_size'), pad: u('u_pad'), radius: u('u_radius'), phase: u('u_phase'), arc: u('u_arc'), glow: u('u_glow'), thickness: u('u_thickness'), intensity: u('u_intensity'), fade: u('u_fade'), dark: u('u_dark'), colors: u('u_colors[0]'), count: u('u_count') } };
   }
 
+  const CV_SEL = '[data-testid="conversation-view"]';
+  const SIDEBAR_SEL = 'aside, [data-testid="sidebar-split"] > div:first-child, [data-testid="conversation-row-sidebar"], .agy-sidebar-row';
+  const SUBAGENT_SEL = '[data-testid="subagent-tab-conversation"], [data-testid="side-question-tab-content"], [data-testid="side-question-tab-conversation"]';
+  const STOP_BTN_SEL = '[data-testid="input-cancel-button"], [data-testid="stop-button"], button[aria-label*="Stop" i], button[aria-label*="Cancel generation" i], button[aria-label*="停止"], button[aria-label*="取消生成"]';
+  const RUN_IND_SEL = '[data-testid="status-task-running"], [data-testid="composer-loading-indicator"], [data-testid="agent-running-indicator"], [data-testid="thinking-collapsible-trigger"][data-op-thought-state="streaming"]';
+  const HIDDEN_ANC_SEL = '[hidden], .hidden, [aria-hidden="true"], [data-ag-offscreen="1"]';
+
+  function isVisibleEl(el) {
+    if (!el || el.isConnected === false || el.hidden === true || el.getAttribute?.('aria-hidden') === 'true') return false;
+    const st = el.style;
+    if (st && (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0')) return false;
+    if (el.closest?.(HIDDEN_ANC_SEL)) return false;
+    const r = el.getBoundingClientRect?.();
+    if (r && !(r.width > 0 && r.height > 0)) return false;
+    return true;
+  }
+
+  function queryList(scope, sel) {
+    if (!scope) return [];
+    if (isFn(scope.querySelectorAll)) return Array.from(scope.querySelectorAll(sel) || []);
+    const one = scope.querySelector?.(sel);
+    return one ? [one] : [];
+  }
+
+  function isUsableComposer(el) {
+    if (!el || el.closest?.(SUBAGENT_SEL) || el.closest?.('.agy-home') || !isVisibleEl(el)) return false;
+    const r = el.getBoundingClientRect?.();
+    return !r || r.height >= 32;
+  }
+
   function findComposerFrame(doc) {
-    const modelCard = doc?.querySelector?.('[data-testid="model-selector-trigger"]')?.closest?.('.surface-composer-card');
-    if (modelCard && (modelCard.getBoundingClientRect?.().height ?? 50) >= 32) return modelCard;
-    const anyCard = doc?.querySelector?.('.surface-composer-card');
-    if (anyCard && (anyCard.getBoundingClientRect?.().height ?? 50) >= 32) return anyCard;
-    const box = doc?.querySelector?.('[data-testid="agent-input-box"]') || doc?.querySelector?.('[data-testid="composer"]') || doc?.querySelector?.('.agy-composer');
-    if (!box) return null;
-    if (box.matches?.('[data-testid="agent-input-box"],[data-testid="composer"]')) {
-      const inner = box.querySelector?.(':scope > .rounded-2xl, :scope > .rounded-xl, :scope > form');
-      if (inner && inner.getBoundingClientRect?.().height >= 40) return inner;
+    if (!doc) return null;
+    for (const trig of queryList(doc, '[data-testid="model-selector-trigger"]')) {
+      const card = trig.closest?.('.surface-composer-card');
+      if (isUsableComposer(card)) return card;
     }
-    return box;
+    for (const card of queryList(doc, '.surface-composer-card')) {
+      if (isUsableComposer(card)) return card;
+    }
+    for (const box of queryList(doc, '[data-testid="agent-input-box"], [data-testid="composer"], .agy-composer')) {
+      if (!isUsableComposer(box)) continue;
+      if (box.matches?.('[data-testid="agent-input-box"],[data-testid="composer"]')) {
+        const inner = box.querySelector?.(':scope > .rounded-2xl, :scope > .rounded-xl, :scope > form');
+        if (inner && isVisibleEl(inner) && (inner.getBoundingClientRect?.().height ?? 40) >= 40) return inner;
+      }
+      return box;
+    }
+    return null;
   }
 
   function isAgentWorking(doc, frame) {
-    const scope = frame?.closest?.('.surface-composer-card,[data-testid="agent-input-box"],[data-testid="composer"]') || doc;
-    if (!scope?.querySelector) return false;
-    const stopBtn = scope.querySelector('[data-testid="input-cancel-button"], [data-testid="stop-button"], button[aria-label*="Stop" i], button[aria-label*="Cancel" i], button[aria-label*="停止"], button[aria-label*="取消生成"]');
-    if (stopBtn) {
-      const r = stopBtn.getBoundingClientRect?.();
-      if (!r || (r.width > 0 && r.height > 0)) return true;
+    if (!frame || !isVisibleEl(frame)) return false;
+    const composerScope = frame.closest?.('.surface-composer-card,[data-testid="agent-input-box"],[data-testid="composer"]') || frame;
+    const convScope = frame.closest?.(CV_SEL) || null;
+    for (const btn of queryList(composerScope, STOP_BTN_SEL)) {
+      if (btn.disabled === true || btn.getAttribute?.('aria-disabled') === 'true') continue;
+      if (btn.closest?.(SUBAGENT_SEL) || !isVisibleEl(btn)) continue;
+      return true;
     }
-    return Boolean(doc?.querySelector?.('[data-testid="status-task-running"], [data-testid="composer-loading-indicator"], [data-testid="agent-running-indicator"]'));
+    const runScope = convScope || composerScope;
+    for (const ind of queryList(runScope, RUN_IND_SEL)) {
+      if (ind.closest?.(SIDEBAR_SEL) || ind.closest?.(SUBAGENT_SEL) || !isVisibleEl(ind)) continue;
+      return true;
+    }
+    return false;
   }
 
   function createPtWorkingBeamController(opts = {}) {
@@ -172,7 +215,7 @@ void main(){
     let speed = clampPct(opts.ptComposerBeamSpeed);
     let thickness = clampPct(opts.ptComposerBeamThickness);
     let dead = false, hostEl = null, canvas = null, svgEl = null, glState = null, glFailed = false;
-    let raf = 0, lastTs = 0, fade = 0, phase = 0.62, active = false, inViewport = true;
+    let raf = 0, lastTs = 0, lastCheckAt = 0, fade = 0, phase = 0.62, active = false, inViewport = true;
     let box = { w: 0, h: 0, r: 16 }, mo = null, ro = null, io = null, scanTimer = 0, uploaded = null, flat = new Float32Array(32), palCount = 0, palDark = null, palAt = -Infinity, lastPal = '';
 
     const isDark = () => {
@@ -198,7 +241,7 @@ void main(){
 
     const clearOverlay = () => {
       if (raf) { try { win.cancelAnimationFrame?.(raf); } catch {} raf = 0; }
-      lastTs = 0; fade = 0;
+      lastTs = 0; lastCheckAt = 0; fade = 0;
       try { canvas?.remove?.(); } catch {} canvas = null;
       try { svgEl?.remove?.(); } catch {} svgEl = null;
       disposeGl();
@@ -320,6 +363,16 @@ void main(){
     const drawFrame = (now) => {
       raf = 0;
       if (dead || !enabled || !hostEl || doc?.hidden || !inViewport || win.document?.hasFocus?.() === false) { lastTs = 0; return; }
+      if (hostEl.isConnected === false || !isVisibleEl(hostEl)) { active = false; clearOverlay(); return; }
+      if (active && (!lastCheckAt || now < lastCheckAt || now - lastCheckAt >= 450)) {
+        lastCheckAt = now;
+        const nextActive = isAgentWorking(doc, hostEl);
+        if (nextActive !== active) {
+          active = nextActive;
+          if (canvas) canvas.setAttribute('data-active', active ? 'true' : 'false');
+          if (svgEl) svgEl.setAttribute('data-active', active ? 'true' : 'false');
+        }
+      }
       const dt = lastTs ? Math.min(0.1, Math.max(0, (now - lastTs) / 1000)) : 0.016;
       lastTs = now;
       fade = active ? Math.min(1, fade + dt / 0.32) : Math.max(0, fade - dt / 0.55);
@@ -382,9 +435,12 @@ void main(){
       if (target) {
         attachHost(target);
         active = isAgentWorking(doc, target);
+        lastCheckAt = typeof performance !== 'undefined' && isFn(performance.now) ? performance.now() : Date.now();
         if (canvas) canvas.setAttribute('data-active', active ? 'true' : 'false');
+        if (svgEl) svgEl.setAttribute('data-active', active ? 'true' : 'false');
         wake();
       } else if (hostEl) {
+        active = false;
         clearOverlay();
       }
     };
@@ -397,7 +453,7 @@ void main(){
     const startObservers = () => {
       if (mo || !doc?.body || typeof win.MutationObserver !== 'function') return;
       mo = new win.MutationObserver(scheduleScan);
-      try { mo.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-testid', 'aria-label', 'disabled', 'class'] }); } catch {}
+      try { mo.observe(doc.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-testid', 'aria-label', 'disabled', 'aria-disabled', 'class', 'style', 'hidden', 'aria-hidden', 'data-state', 'data-op-thought-state'] }); } catch {}
       win?.addEventListener?.('focus', wake);
       win?.addEventListener?.('blur', wake);
       win?.addEventListener?.('resize', onResize);
