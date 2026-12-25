@@ -10,8 +10,8 @@ import { createProxyFetch, fetchViaProxy, redactProxySecrets } from '../../sidec
 import { readNetworkProxyForFetchAsync } from './network-proxy-store.mjs';
 import { formatDockHumanError } from './dock-human-errors.mjs';
 
-const BINDINGS = ['thought', 'suggester', 'promptEnhancer'];
-const CONFIG_KEYS = ['thoughtTranslate', 'suggester', 'promptEnhancer'];
+const BINDINGS = ['thought', 'suggester', 'promptEnhancer', 'subagent'];
+const CONFIG_KEYS = ['thoughtTranslate', 'suggester', 'promptEnhancer', 'externalSubagents'];
 const UNDO_TTL_MS = 20_000;
 const MAX_UNDO_ENTRIES = 24;
 const MAX_MODELS_BODY_BYTES = 4 * 1024 * 1024;
@@ -64,6 +64,7 @@ export function reconcileProfileModelOverrides(bindings, candidate, forceClear =
     thought: { ...bindings.thought },
     suggester: { ...bindings.suggester },
     promptEnhancer: { ...bindings.promptEnhancer },
+    subagent: { ...bindings.subagent },
   };
   const prev = candidate?.previous;
   const rec = candidate?.record;
@@ -579,6 +580,7 @@ export function clearAllProfileApiKeys(service, opts = {}) {
     thought: { ...store.bindings.thought },
     suggester: { ...store.bindings.suggester },
     promptEnhancer: { ...store.bindings.promptEnhancer },
+    subagent: { ...store.bindings.subagent },
   };
   const pausedBindings = [];
   if (opts?.pauseBindings !== false) {
@@ -586,7 +588,7 @@ export function clearAllProfileApiKeys(service, opts = {}) {
       nextBindings.thought = { ...nextBindings.thought, mode: 'machine', profileId: '', modelOverride: '' };
       pausedBindings.push('thought');
     }
-    for (const key of ['suggester', 'promptEnhancer']) {
+    for (const key of ['suggester', 'promptEnhancer', 'subagent']) {
       if (nextBindings[key].enabled || nextBindings[key].profileId) {
         nextBindings[key] = { enabled: false, profileId: '', modelOverride: '', status: PAUSED_NEEDS_PROFILE };
         pausedBindings.push(key);

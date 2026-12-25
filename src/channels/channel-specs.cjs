@@ -426,6 +426,7 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
       'vendor/prism-dock/dock-tab-beams.js',
       'vendor/prism-dock/dock-tab-mascot.js',
       'vendor/prism-dock/dock-tab-ai-profiles.js',
+      'vendor/prism-dock/dock-tab-ai-subagent.js',
       'vendor/prism-dock/dock-tab-ai.js',
       'vendor/prism-dock/dock-tab-system-modules.js',
       'vendor/prism-dock/dock-tab-system-about.js',

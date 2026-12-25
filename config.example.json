@@ -78,6 +78,7 @@
   "terminalFont": "default",
   "terminalFontCustom": "",
   "promptEnhancer": "off",
+  "externalSubagents": "off",
   "contextGuard": "off",
   "compactThreshold": "80",
   "telemetryMetrics": "",

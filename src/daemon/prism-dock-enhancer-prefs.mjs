@@ -1,4 +1,5 @@
 import { isObject } from './prism-dock-reset.mjs';
+import { readSubagentPrefs, saveSubagentPrefs } from './subagent-plugin-sync.mjs';
 
 const VALID_PRESETS = new Set(['concise', 'architecture', 'debug', 'elaborate']);
 
@@ -42,6 +43,12 @@ function pickEnhancerPrefs(cfg) {
 }
 
 export async function handlePromptEnhancerPrefsAction(action, payload, env) {
+  if (action === 'subagent-prefs-get') {
+    return { ok: true, ...readSubagentPrefs(env?.configDir) };
+  }
+  if (action === 'subagent-prefs-save') {
+    return saveSubagentPrefs(env?.configDir, isObject(payload) ? payload : {});
+  }
   if (action !== 'prompt-enhancer-prefs-get' && action !== 'prompt-enhancer-prefs-save') return undefined;
   const svc = await resolvePromptEnhancerSvc(env);
   if (!svc) return { ok: false, code: 'bridge_offline', error: 'Prompt enhancer service is unavailable' };

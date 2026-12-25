@@ -19,6 +19,7 @@ import { isAutomatedTestRuntime } from './pid-lock.mjs';
 import { purgeComposerDraftsFileSync } from './composer-drafts-store.mjs';
 import { handlePromptEnhancerPrefsAction } from './prism-dock-enhancer-prefs.mjs';
 import { readMascotBondSync, syncMascotBondSync } from './mascot-bond-store.mjs';
+import { syncSubagentPluginFiles } from './subagent-plugin-sync.mjs';
 
 const require = createRequire(import.meta.url);
 const { reconcileConfigAliases, syncMascotFeatureOnPatch } = require('../config/schema.cjs');
@@ -543,6 +544,11 @@ async function llmAction(action, payload, env) {
   }
   if (result?.ok && action !== 'llm-state' && action !== 'llm-test-profile' && action !== 'llm-fetch-models') {
     try { resolveServices(env.ctx)?.reloadLlmConfig?.(); } catch {}
+    if (action === 'llm-save-bindings' || action === 'llm-delete-profile' || action === 'llm-disable-profile' || action === 'llm-undo-delete') {
+      const cfgNow = env.readConfig();
+      const saOn = (cfgNow?.externalSubagents === 'on' || cfgNow?.externalSubagents === true) && cfgNow?.features?.ai !== false && result?.state?.bindings?.subagent?.enabled === true;
+      try { syncSubagentPluginFiles({ pluginDir: env.baseDir || env.configDir, configDir: env.configDir, enabled: saOn }); } catch {}
+    }
   }
   if (result?.ok && configChanged) return { ...result, refreshed: await env.refresh() };
   return result;
@@ -568,6 +574,10 @@ async function finalizeConfigPatchResult(env, prevCfg, nextCfg, patchInput, extr
     : nextCfg;
   await reconcileWallpaperThemeAfterPatch(env.ctx, patchInput, outCfg);
   await dismissStorageGuardIfDisabled(env.ctx, prevCfg, outCfg);
+  if (Object.hasOwn(patchInput, 'externalSubagents') || hasFeatureTouch) {
+    const saOn = (outCfg?.externalSubagents === 'on' || outCfg?.externalSubagents === true) && outCfg?.features?.ai !== false;
+    try { syncSubagentPluginFiles({ pluginDir: env.baseDir || env.configDir, configDir: env.configDir, enabled: saOn }); } catch {}
+  }
   return { ok: true, ...extra, config: safeConfig(outCfg), refreshed: await env.refresh() };
 }
 

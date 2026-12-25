@@ -34,7 +34,7 @@ export const DEFAULT_LLM_PROFILES_FILENAME = 'llm-profiles.json';
 export { LEGACY_SUGGESTER_FILENAME, LEGACY_THOUGHT_FILENAME, maskApiKey, redactProfileSecrets };
 export const VALID_PROTOCOLS = VALID_LLM_PROTOCOLS;
 export const VALID_THOUGHT_MODES = Object.freeze(['off', 'machine', 'llm']);
-export const BINDING_KEYS = Object.freeze(['thought', 'suggester', 'promptEnhancer']);
+export const BINDING_KEYS = Object.freeze(['thought', 'suggester', 'promptEnhancer', 'subagent']);
 
 const DEFAULT_TIMEOUT_MS = 60000;
 const MIN_TIMEOUT_MS = 1000;
@@ -49,6 +49,7 @@ export function createDefaultBindings() {
     thought: { mode: 'off', profileId: '', modelOverride: '' },
     suggester: { enabled: false, profileId: '', modelOverride: '' },
     promptEnhancer: { enabled: false, profileId: '', modelOverride: '' },
+    subagent: { enabled: false, profileId: '', modelOverride: '' },
   };
 }
 
@@ -63,7 +64,7 @@ export function createDefaultStore() {
 }
 
 function cloneBindings(b) {
-  return { thought: { ...b.thought }, suggester: { ...b.suggester }, promptEnhancer: { ...b.promptEnhancer } };
+  return { thought: { ...b.thought }, suggester: { ...b.suggester }, promptEnhancer: { ...b.promptEnhancer }, subagent: { ...b.subagent } };
 }
 
 function isMaskedOrEmptyApiKey(rawVal, existingSecret = '') {
@@ -217,6 +218,7 @@ function normalizeBindings(rawBindings, validIds) {
     },
     suggester: normalizeToggleBinding(src.suggester, validIds),
     promptEnhancer: normalizeToggleBinding(src.promptEnhancer, validIds),
+    subagent: normalizeToggleBinding(src.subagent, validIds),
   };
 }
 
