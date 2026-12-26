@@ -1,6 +1,6 @@
 {
   "name": "obsidian-prism",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Personal fork of RMvdesi/obsidian-prism for Antigravity — customized with usage stats dashboard, Gemini/Hakimi sprite pets, PowerTools-style telemetry bar, beams, prompt enhancer hub, and Direct-API subagents.",
   "license": "GPL-3.0-only",
   "author": "RMvdesi",

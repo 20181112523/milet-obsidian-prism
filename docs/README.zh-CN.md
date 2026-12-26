@@ -12,7 +12,7 @@
 
 <p>
   <a href="https://github.com/20181112523/milet-obsidian-prism/releases"><img src="https://img.shields.io/github/v/release/20181112523/milet-obsidian-prism?style=flat-square&color=3186ff&label=Release" alt="Latest Release" /></a>
-  <img src="https://img.shields.io/badge/Version-1.2.0-0f172a?style=flat-square" alt="Version 1.2.0" />
+  <img src="https://img.shields.io/badge/Version-1.2.1-0f172a?style=flat-square" alt="Version 1.2.1" />
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20Universal%20%7C%20Linux-1e293b?style=flat-square" alt="Platform" />
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2563eb?style=flat-square" alt="License: GPL-3.0" /></a>
   <a href="../NOTICE"><img src="https://img.shields.io/badge/Attribution-Required%20(NOTICE)-8b5cf6?style=flat-square" alt="Attribution Required" /></a>
@@ -21,7 +21,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/hero-dark.webp" />
   <source media="(prefers-color-scheme: light)" srcset="../assets/screenshots/hero-light.webp" />
-  <img src="../assets/screenshots/hero-dark.webp" width="100%" alt="Obsidian Prism v1.2.0 界面演示" />
+  <img src="../assets/screenshots/hero-dark.webp" width="100%" alt="Obsidian Prism v1.2.1 界面演示" />
 </picture>
 
 </div>
@@ -36,7 +36,7 @@
 
 ## 本分支个性化增强内容
 
-在保留上游 **Obsidian Prism (`v1.2.0`)** 核心能力（Classic / Borealis 双旗舰主题、Codex 风格清爽对话流、行内 Diff、双池额度试管、思考流翻译、右侧 Prism Dock `Alt+Shift+P`）的基础上，新增并定制了以下功能：
+在保留上游 **Obsidian Prism (`v1.2.1`)** 核心能力（Classic / Borealis 双旗舰主题、Codex 风格清爽对话流、行内 Diff、双池额度试管、思考流翻译、右侧 Prism Dock `Alt+Shift+P`）的基础上，新增并定制了以下功能：
 
 - **使用统计面板（Stats Dashboard）**：独立统计主舞台与 Prism Dock 统计标签页，支持价格库与手动刷新价格。
 - **Gemini / Hakimi 精灵桌宠**：WebP 桌宠接入 LLM 对话与 Mascot 选择器，并提供可选 `pet-hakimi` 高清桌宠 DLC。
@@ -70,7 +70,7 @@
 
 ```text
 milet-obsidian-prism/
-├── plugin.json                         # Antigravity 原生插件清单 (obsidian-prism@1.2.0)
+├── plugin.json                         # Antigravity 原生插件清单 (obsidian-prism@1.2.1)
 ├── src/                                # L0-L4 通道注册表、配置校验、守护进程与 DLC 服务
 ├── sidecars/                           # 仅绑定 127.0.0.1 的本地服务与自动更新模块
 ├── vendor/                             # 按需注入 UI 模块（关态 0 B）
@@ -99,7 +99,7 @@ milet-obsidian-prism/
 @software{obsidian_prism,
   title        = {Obsidian Prism},
   author       = {RMvdesi},
-  version      = {1.2.0},
+  version      = {1.2.1},
   url          = {https://github.com/RMvdesi/obsidian-prism},
   license      = {GPL-3.0-only}
 }

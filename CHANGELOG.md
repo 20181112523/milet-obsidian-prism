@@ -5,6 +5,26 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [1.2.1] - 2026-12-26
+
+> **Obsidian Prism `v1.2.1`** backports Antigravity 2.43.0/2.43.1 compatibility (23 model aliases, placeholder guards, `rawCount` metadata pagination, native multi-language coexistence), fixes the model selector popup initial slide and live composer quota sync, and expands module/channel budget headroom.
+>
+> **Obsidian Prism `v1.2.1`** 移植 Antigravity 2.43.0/2.43.1 核心兼容（23 个模型别名、占位符防护、`rawCount` 分页漂移修复与原生多语言共存），修复模型切换卡片弹出平移抖动与底部额度条实时模型匹配，并放宽单文件与通道体积预算。
+
+### English Summary
+
+- **Antigravity 2.43.x Compatibility**: synced 23 model aliases, `MODEL_PLACEHOLDER_*` display guards, `rawCount` metadata pagination, and native multi-language coexistence.
+- **Bug Fixes**: fixed model selector popup initial slide, live composer quota sync, cold-boot `renderer_context_replaced` retry, Lexical clear, and overlaid pane header drag.
+- **Budgets**: expanded `Ch1` limit to `500,000 B`, module cap to `1,000 lines / 50 KB`, and legacy monolith ratchets by `+15%`.
+
+### 中文更新摘要
+
+- **Antigravity 2.43.x 兼容**：同步 23 个模型别名、`MODEL_PLACEHOLDER_*` 防护、`rawCount` 分页修复与原生多语言共存。
+- **缺陷修复**：修复模型切换卡片弹出平移抖动、底部额度条实时跟随输入框模型、冷启动统计重试、Lexical 清空与最大化标签栏拖拽拦截。
+- **预算调整**：`Ch1` 上限放宽至 `500,000 B`，普通模块放宽至 `1,000 行 / 50 KB`，历史大文件棘轮统一预留 `+15%` 余量。
+
+---
+
 ## [1.2.0] - 2026-12-26
 
 > **Obsidian Prism `v1.2.0`** adds the usage stats dashboard, Gemini / Hakimi sprite pet companions, PowerTools-style telemetry status bar, composer and sidebar beams, Prompt Enhancer hub, toggleable Direct-API external subagent, composer Git branch bar, and curated bundled wallpapers. DLC and release links now point to this repository.

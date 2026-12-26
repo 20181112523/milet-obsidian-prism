@@ -12,7 +12,7 @@
 
 <p>
   <a href="https://github.com/20181112523/milet-obsidian-prism/releases"><img src="https://img.shields.io/github/v/release/20181112523/milet-obsidian-prism?style=flat-square&color=3186ff&label=Release" alt="Latest Release" /></a>
-  <img src="https://img.shields.io/badge/Version-1.2.0-0f172a?style=flat-square" alt="Version 1.2.0" />
+  <img src="https://img.shields.io/badge/Version-1.2.1-0f172a?style=flat-square" alt="Version 1.2.1" />
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20Universal%20%7C%20Linux-1e293b?style=flat-square" alt="Platform" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2563eb?style=flat-square" alt="License: GPL-3.0" /></a>
   <a href="./NOTICE"><img src="https://img.shields.io/badge/Attribution-Required%20(NOTICE)-8b5cf6?style=flat-square" alt="Attribution Required" /></a>
@@ -21,7 +21,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/hero-dark.webp" />
   <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/hero-light.webp" />
-  <img src="assets/screenshots/hero-dark.webp" width="100%" alt="Obsidian Prism v1.2.0 showcase" />
+  <img src="assets/screenshots/hero-dark.webp" width="100%" alt="Obsidian Prism v1.2.1 showcase" />
 </picture>
 
 </div>
@@ -36,7 +36,7 @@
 
 ## What's Added in This Personal Fork
 
-Built upon upstream **Obsidian Prism (`v1.2.0`)** (Classic & Borealis themes, Codex-style clean conversation flow, inline diff, dual-window quota vial, thought translator, and Prism Dock `Alt+Shift+P`), this fork adds:
+Built upon upstream **Obsidian Prism (`v1.2.1`)** (Classic & Borealis themes, Codex-style clean conversation flow, inline diff, dual-window quota vial, thought translator, and Prism Dock `Alt+Shift+P`), this fork adds:
 
 - **Usage Stats Dashboard**: Dedicated usage stats stage + Prism Dock stats tab, with a pricing store and manual pricing refresh RPC.
 - **Gemini & Hakimi Sprite Pets**: WebP desktop pet with LLM chat and Mascot selector, plus optional `pet-hakimi` HD sprite pet DLC.
@@ -70,7 +70,7 @@ Built upon upstream **Obsidian Prism (`v1.2.0`)** (Classic & Borealis themes, Co
 
 ```text
 milet-obsidian-prism/
-├── plugin.json                         # Antigravity native plugin manifest (obsidian-prism@1.2.0)
+├── plugin.json                         # Antigravity native plugin manifest (obsidian-prism@1.2.1)
 ├── src/                                # L0-L4 channel registry, config schema, daemon & DLC services
 ├── sidecars/                           # Localhost-only (127.0.0.1) daemon & auto-update service
 ├── vendor/                             # On-demand UI modules (0 B when disabled)
@@ -99,7 +99,7 @@ milet-obsidian-prism/
 @software{obsidian_prism,
   title        = {Obsidian Prism},
   author       = {RMvdesi},
-  version      = {1.2.0},
+  version      = {1.2.1},
   url          = {https://github.com/RMvdesi/obsidian-prism},
   license      = {GPL-3.0-only}
 }
