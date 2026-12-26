@@ -1,11 +1,12 @@
 // Obsidian Prism — Channel 11 Prompt Suggester LLM Adapter
 import fs from 'node:fs';
 import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { createLlmProfilesService, validateOutboundProfileUrl } from '../../src/daemon/llm-profiles-service.mjs';
 import { cleanProfileInput, maskApiKey, requestModelsViaProxy, resolveConfiguredProxy, resolveConfiguredProxyMode } from '../../src/daemon/llm-profiles-ops.mjs';
-import { isClashFakeIp, isExplicitLoopbackHost, isLanModelEndpoint, isPrivateOrReservedIp, isRemoteInsecureHttpWithCredentials, REMOTE_HTTP_CREDENTIALS_ERROR } from '../../src/security/net-guard.mjs';
+import { assertNoSymlink, isClashFakeIp, isExplicitLoopbackHost, isLanModelEndpoint, isPrivateOrReservedIp, isRemoteInsecureHttpWithCredentials, REMOTE_HTTP_CREDENTIALS_ERROR } from '../../src/security/net-guard.mjs';
 import {
   adaptBody, buildChatReq, buildNoThinkingParams, clampMs, extractAssistantResult, fmtFail, inferProto, isMaskedKey,
   isReasoningModel, mkErr, normUrl, pinnedDirectReq, readBoundedText, recordRejectedParams, redactAll,
@@ -23,6 +24,122 @@ const uniqKeys = (...parts) => [...new Set(parts.flat().map((key) => String(key 
 export const redactWithKeys = (text, keys = []) => redactAll(text, keys);
 export const sanitizeConversationTurns = (turns = [], keys = '') =>
   sanitizeEnhancerTurns(turns, { secretKeys: keys, maxTurns: 6, maxTurnChars: 2200, maxTotalChars: 7200 });
+
+const FENCED_BLOCK_RE = /(^|\n)[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n[ \t]*\2[ \t]*(?=\n|$)|$)/g;
+const TOOL_XML_BLOCK_RE = /<(?:tool_call|tool_use|tool_result|tool_output|function_call|function_response|antml:invoke|antml:function_calls)[^>]*>[\s\S]*?<\/(?:tool_call|tool_use|tool_result|tool_output|function_call|function_response|antml:invoke|antml:function_calls)>/gi;
+const TOOL_LOG_LINE_RE = /^[ \t]*(?:\[(?:tool|stdout|stderr|command|exec|debug|trace)[^\]]*\]|Command exited with code \d+|Command output:|Exit code:\s*\d+|\$\s+\S+.*|at\s+\S+\s+\([^)]+:\d+:\d+\))[^\n]*$/gim;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function stripCodeAndToolNoise(raw, keys = '') {
+  if (typeof raw !== 'string') return '';
+  let text = redactWithKeys(raw, keys).replace(/\r\n/g, '\n');
+  text = text.replace(FENCED_BLOCK_RE, '$1[code block]');
+  text = text.replace(TOOL_XML_BLOCK_RE, ' ');
+  text = text.replace(TOOL_LOG_LINE_RE, ' ');
+  text = text.replace(/(?:\[code block\]\s*){2,}/g, '[code block]\n');
+  text = text.replace(/[ \t]{2,}/g, ' ');
+  text = text.replace(/\n{3,}/g, '\n\n');
+  return text.trim();
+}
+
+function takeHead(text, limit) {
+  if (limit <= 0 || !text) return '';
+  if (text.length <= limit) return text;
+  return limit <= 3 ? text.slice(0, limit) : `${text.slice(0, limit - 3).trimEnd()}...`;
+}
+
+function takeTail(text, limit) {
+  if (limit <= 0 || !text) return '';
+  if (text.length <= limit) return text;
+  return limit <= 3 ? text.slice(-limit) : `...${text.slice(-(limit - 3)).trimStart()}`;
+}
+
+function takeHeadAndTail(text, limit) {
+  if (limit <= 0 || !text) return '';
+  if (text.length <= limit) return text;
+  if (limit < 400) return takeTail(text, limit);
+  const sep = '\n...\n', avail = limit - sep.length;
+  const headBudget = Math.min(260, Math.floor(avail * 0.28));
+  const tailBudget = Math.max(0, avail - headBudget);
+  return `${text.slice(0, headBudget).trimEnd()}${sep}${text.slice(-tailBudget).trimStart()}`;
+}
+
+export function buildMinimalContextSummary(turns = [], { maxChars = 2400, secretKeys = '' } = {}) {
+  const budget = Math.max(0, Math.floor(Number(maxChars) || 0));
+  if (budget === 0 || !Array.isArray(turns) || !turns.length) return '';
+  const pairs = [];
+  let cur = null;
+  for (const t of turns) {
+    if (!t || typeof t !== 'object') continue;
+    const role = String(t.role || '').trim().toLowerCase();
+    if (role !== 'user' && role !== 'assistant') continue;
+    const text = stripCodeAndToolNoise(t.text ?? t.content ?? '', secretKeys);
+    if (!text) continue;
+    if (role === 'user') {
+      if (cur && (cur.user || cur.assistant)) pairs.push(cur);
+      cur = { user: text, assistant: '' };
+    } else {
+      if (!cur) cur = { user: '', assistant: text };
+      else cur.assistant = cur.assistant ? `${cur.assistant}\n${text}` : text;
+    }
+  }
+  if (cur && (cur.user || cur.assistant)) pairs.push(cur);
+  const recent = pairs.slice(-2);
+  if (!recent.length) return '';
+  const fmtPair = (pair, uB, aB) => {
+    const lines = [];
+    if (pair.user && uB > 0) lines.push(`User: ${takeHead(pair.user, uB)}`);
+    if (pair.assistant && aB > 0) lines.push(`Assistant: ${takeHeadAndTail(pair.assistant, aB)}`);
+    return lines.join('\n');
+  };
+  const full = recent.map((p) => [p.user ? `User: ${p.user}` : '', p.assistant ? `Assistant: ${p.assistant}` : ''].filter(Boolean).join('\n')).filter(Boolean).join('\n\n');
+  if (full.length <= budget) return full;
+  if (recent.length === 2 && budget >= 240) {
+    const olderB = Math.floor(budget * 0.35), latestB = budget - olderB - 2;
+    const older = fmtPair(recent[0], Math.max(0, Math.floor(olderB * 0.45) - 6), Math.max(0, Math.floor(olderB * 0.55) - 12));
+    const latest = fmtPair(recent[1], Math.max(0, Math.floor(latestB * 0.38) - 6), Math.max(0, Math.floor(latestB * 0.62) - 12));
+    const combined = [older, latest].filter(Boolean).join('\n\n');
+    return combined.length <= budget ? combined : takeTail(combined, budget);
+  }
+  const last = recent[recent.length - 1];
+  const overhead = (last.user ? 6 : 0) + (last.assistant ? 12 : 0) + (last.user && last.assistant ? 1 : 0);
+  const contentB = Math.max(0, budget - overhead);
+  if (contentB === 0) return takeTail(full, budget);
+  const uB = last.user ? (last.assistant ? Math.min(last.user.length, Math.max(40, Math.floor(contentB * 0.38))) : contentB) : 0;
+  const aB = last.assistant ? Math.max(0, contentB - uB) : 0;
+  const formatted = fmtPair(last, uB, aB);
+  return formatted.length <= budget ? formatted : formatted.slice(0, budget);
+}
+
+export function readTranscriptTailTurns(cascadeId) {
+  const id = String(cascadeId || '').trim();
+  if (!UUID_RE.test(id)) return [];
+  const filePath = path.join(os.homedir(), '.gemini', 'antigravity', 'brain', id, '.system_generated', 'logs', 'transcript.jsonl');
+  try {
+    const stat = fs.lstatSync(assertNoSymlink(filePath));
+    if (!stat.isFile() || stat.size <= 0) return [];
+    const maxRead = 128 * 1024, start = Math.max(0, stat.size - maxRead), len = stat.size - start;
+    const fd = fs.openSync(filePath, 'r');
+    let chunk = '';
+    try {
+      const buf = Buffer.alloc(len);
+      fs.readSync(fd, buf, 0, len, start);
+      chunk = buf.toString('utf8');
+    } finally { fs.closeSync(fd); }
+    const lines = chunk.split(/\r?\n/);
+    if (start > 0) lines.shift();
+    const out = [];
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      let obj;
+      try { obj = JSON.parse(line); } catch { continue; }
+      const role = obj?.role === 'user' || obj?.type === 'user' ? 'user' : (obj?.role === 'assistant' || obj?.role === 'model' || obj?.type === 'assistant' ? 'assistant' : '');
+      const text = typeof obj?.text === 'string' ? obj.text : (typeof obj?.content === 'string' ? obj.content : '');
+      if (role && text.trim()) out.push({ role, text: text.trim() });
+    }
+    return out.slice(-4);
+  } catch { return []; }
+}
 
 export function curateChatModelList(rawModels = []) {
   if (!Array.isArray(rawModels) || !rawModels.length) return [];
@@ -64,7 +181,7 @@ function sanitizePublicProfile(profile, san, cfg, binding) {
     defaultModel: String(src.defaultModel ?? src.model ?? ''),
     models: Array.isArray(src.models) ? [...src.models] : (src.defaultModel || src.model ? [String(src.defaultModel ?? src.model)] : []),
     enabled: src.enabled !== false, useProxy: src.useProxy !== false,
-    allowInsecureHttp: Boolean(src.allowInsecureHttp), timeoutMs: Number(src.timeoutMs) || 15000,
+    allowInsecureHttp: Boolean(src.allowInsecureHttp), timeoutMs: Number(src.timeoutMs) || 25000,
     hasApiKey: Boolean(san?.hasApiKey ?? rawKey), keylessAllowed: Boolean(san?.keylessAllowed ?? isKeylessAllowedEndpoint(baseUrl)),
     maskedKey: san?.maskedKey || (san?.apiKey && isMaskedKey(san.apiKey) ? san.apiKey : '') || maskApiKey(rawKey),
   };
@@ -87,7 +204,7 @@ async function resolveBackend(source, rawProfiles = [], allKeys = [], { cfg = {}
     profileName: String(picked?.profile?.name || '').trim(), model: picked?.model || '',
     profiles: rawProfiles.map((p) => sanitizePublicProfile(p, sanList.find((s) => s?.id === p.id), cfg, binding)),
     baseUrl: String(creds.baseUrl || '').trim(), apiKey: String(creds.apiKey || '').trim(), protocol: String(creds.protocol || inferProto(picked?.profile?.protocol, creds.baseUrl)),
-    useProxy: creds.useProxy !== false, allowInsecureHttp: Boolean(creds.allowInsecureHttp), allowPrivateIp: Boolean(creds.allowPrivateIp), timeoutMs: Number(picked?.profile?.timeoutMs) || 15000, allApiKeys: uniqKeys(allKeys, creds.apiKey),
+    useProxy: creds.useProxy !== false, allowInsecureHttp: Boolean(creds.allowInsecureHttp), allowPrivateIp: Boolean(creds.allowPrivateIp), timeoutMs: Number(picked?.profile?.timeoutMs) || 25000, allApiKeys: uniqKeys(allKeys, creds.apiKey),
   };
 }
 
@@ -122,7 +239,7 @@ export async function inspectSuggesterBackend(svc, cfg, readDiskFn = null) {
 }
 
 async function sendSuggesterOutbound(svc, targetUrl, init, profile, opts = {}) {
-  const timeoutMs = clampMs(opts.timeoutMs ?? profile?.timeoutMs ?? 15000, 15000), secrets = opts.secrets || [profile?.apiKey].filter(Boolean);
+  const timeoutMs = clampMs(opts.timeoutMs ?? profile?.timeoutMs ?? 25000, 25000), secrets = opts.secrets || [profile?.apiKey].filter(Boolean);
   const allowHttp = Boolean(profile?.allowInsecureHttp), allowPrivateIp = Boolean(profile?.allowPrivateIp), ctl = new AbortController(), ext = opts.signal || init?.signal || null;
   const onExt = () => ctl.abort(ext?.reason || mkErr('Aborted', { name: 'AbortError' }));
   if (ext) ext.aborted ? onExt() : ext.addEventListener('abort', onExt, { once: true });

@@ -11,13 +11,13 @@ const CARDS_TESTID = 'prism-followup-cards';
 const CARD_TESTID = 'prism-followup-card';
 const CARDS_SEL = `[data-testid="${CARDS_TESTID}"]`;
 const BINDING_NAME = '__agPrismSuggestCall';
-const RPC_TMO = 18000;
+const RPC_TMO = 32000;
 const AUTO_SETTLE_MS = 750;
 const MAX_SESS = 24;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const EXCLUDED_PANE_SEL =
  '[data-side-panel-focus-scope="true"], [data-testid="side-question-panel"], [data-testid="subagent-tab-conversation"], [data-testid="running-items-panel"], [data-testid="background-task-row"], [data-testid="subagent-node"], [data-testid="overview-panel"]';
-const RUNNING_TESTIDS = 'input-cancel-button,stop-button,cancel-button,agent-loading'.split(',');
+const RUNNING_TESTIDS = 'input-cancel-button,stop-button,cancel-button,agent-loading,status-loading-spinner,status-task-running'.split(',');
 const HARD_RUNNING_SEL = RUNNING_TESTIDS.map((tid) => `[data-testid="${tid}"]`).join(', ');
 const STREAM_THOUGHT_SEL = '[data-testid="thinking-collapsible-trigger"][data-op-thought-state="streaming"]';
 const RUNNING_SEL = [HARD_RUNNING_SEL, STREAM_THOUGHT_SEL].join(', ');
@@ -37,7 +37,7 @@ const FOLLOWUP_LABELS = {
  'pt-BR': 'Sugestões seguintes:|Sugestões de continuação',
 };
 const FOLLOWUP_CSS = [
- '.ag-prism-sg-wrap{--ag-prism-sg-bg:color-mix(in srgb,var(--card,#141418) 88%,var(--background,#0b0b0e));--ag-prism-sg-bg-h:color-mix(in srgb,var(--foreground,#f2f2f5) 4%,var(--card,#141418));--ag-prism-sg-fg:var(--secondary-foreground,#c4c4ce);--ag-prism-sg-fg-h:var(--foreground,#f2f2f5);--ag-prism-sg-muted:var(--muted-foreground,#8a8a98);--ag-prism-sg-focus:color-mix(in srgb,var(--foreground,#f2f2f5) 55%,transparent);display:flex;flex-direction:column;gap:9px;width:100%;margin:14px 0 8px;padding:0;animation:agPrismSgFadeIn .18s cubic-bezier(.22,1,.36,1) both}',
+ '.ag-prism-sg-wrap{--ag-prism-sg-bg:color-mix(in srgb,var(--card,#141418) 88%,var(--background,#0b0b0e));--ag-prism-sg-bg-h:color-mix(in srgb,var(--foreground,#f2f2f5) 4%,var(--card,#141418));--ag-prism-sg-fg:var(--secondary-foreground,#c4c4ce);--ag-prism-sg-fg-h:var(--foreground,#f2f2f5);--ag-prism-sg-muted:var(--muted-foreground,#8a8a98);--ag-prism-sg-focus:color-mix(in srgb,var(--foreground,#f2f2f5) 55%,transparent);position:relative;z-index:2;display:flex;flex-direction:column;gap:9px;width:100%;margin:14px 0 24px;padding:0;scroll-margin-bottom:24px;animation:agPrismSgFadeIn .18s cubic-bezier(.22,1,.36,1) both}',
  ':is(html[data-ag-cs-theme="light"],html>body:is(.theme-light,.light-theme,.light)) .ag-prism-sg-wrap{--ag-prism-sg-bg:var(--secondary,#eef1f5);--ag-prism-sg-bg-h:color-mix(in srgb,var(--foreground,#0f172a) 6%,var(--secondary,#eef1f5));--ag-prism-sg-fg:color-mix(in srgb,var(--foreground,#0f172a) 88%,var(--secondary-foreground,#334155));--ag-prism-sg-fg-h:var(--foreground,#0f172a);--ag-prism-sg-muted:var(--muted-foreground,#4b5b73);--ag-prism-sg-focus:color-mix(in srgb,var(--foreground,#0f172a) 48%,transparent)}',
  '.ag-prism-sg-label{font-size:12.5px;font-weight:500;letter-spacing:.01em;line-height:1.4;color:var(--ag-prism-sg-muted);user-select:none;padding:0 2px}',
  '.ag-prism-sg-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;width:100%;align-items:stretch}',
@@ -184,28 +184,7 @@ function getCfSum(viewEl, maxChars = 240) {
  }
  return out;
 }
-const SG_PLEASANTRY_HEAD_RE = /^(?:收到|好[的呀啊]*|明白|没问题|不客气|不用谢|祝好|很高兴能帮到你|ok(?:ay)?|done|sure|got it|np|no problem|you(?:'re| are) welcome|(?:happy|glad) to help|let me know if you need anything else)[!！。.,，\s]*/i;
-const SG_PLEASANTRY_TAIL_RE = /^(?:有需要|如果有|如果还有|有任何|随时|再叫|再找|再告诉我|不客气|祝|欢迎随时|请随时|需要其他帮助|为你)[^。\n]{0,48}(?:。[！!。\s]*)?$/i;
-function isPleasantrySilence(clean) {
- let rest = clean, hits = 0;
- while (rest) {
-  const m = SG_PLEASANTRY_HEAD_RE.exec(rest);
-  if (!m || !m[0]) break;
-  hits += 1;
-  rest = rest.slice(m[0].length);
- }
- return hits > 0 && (!rest || SG_PLEASANTRY_TAIL_RE.test(rest));
-}
-const SG_LOG_REQ_RE = /(?:(?:请|麻烦|先)?把[^\n。！？!?]{0,40}(?:报错|错误|日志|截图|堆栈|控制台|复现步骤|上下文|output|log|error|screenshot|stack\s*trace)[^\n。！？!?]{0,24}(?:发我|发给我|贴出来|贴一下|发一下|提供|附上|给我|paste|share|send|provide)|(?:贴一下|发一下|发我|提供一下|附上)[^\n。！？!?]{0,24}(?:报错|错误|日志|截图|堆栈|控制台|复现步骤)|(?:paste|share|send|provide|attach)\s+(?:(?:the|your|a)\s+)?(?:(?:full|complete|raw|exact|entire)\s+)?(?:error|logs?|stack|console|screenshot|repro))/i;
-const SG_CHOICE_TAIL_RE = /(?:确认后我(?:再|就)?(?:继续|开工|修改|开始)|等待你的?确认|please\s+confirm|let\s+me\s+know\s+which)/i;
-const SG_CHOICE_Q_RE = /(?:方案\s*[AB]|选哪|倾向哪|还是方案|确认|是否要我|是否需要我|which\s+(?:option|approach|one)|option\s*[ab]\b|should\s+i\s+(?:proceed|go\s+ahead|apply)|want\s+me\s+to|shall\s+i)/i;
-const SG_COLLOQUIAL_RE = /(?:(?:要|需要|要不要|需不需要)(?:我|帮你|顺手)[^\n。！？!?]{0,36}[?？吗]|(?:可以|好|行)吗[?？]?|would\s+you\s+like\s+me\s+to\b[^\n?!.]{0,40}[?]?)\s*$/i;
-function isTailSilent(text) {
- const clean = String(text || '').replace(/\s+/g, ' ').trim();
- if (clean.length < 6 || isPleasantrySilence(clean)) return true;
- const tail = clean.split(/(?<=[。！？!?])|\.\s+/).map((s) => s.trim()).filter(Boolean).slice(-2).join(' ');
- return SG_LOG_REQ_RE.test(tail) || SG_CHOICE_TAIL_RE.test(tail) || SG_COLLOQUIAL_RE.test(tail) || (/[?？]\s*$/.test(tail) && SG_CHOICE_Q_RE.test(tail));
-}
+const isTailSilent = () => false;
 function getTurns(viewEl) {
  const rawNodes = qAll(viewEl, '[data-testid="user-message-content"], [data-testid="user-message-bubble"], [data-testid="planner-response-text"], [data-testid="agent-response"]').filter((el) => !isExcl(el));
  if (!rawNodes.length) return [];
@@ -425,6 +404,7 @@ function createPromptSuggesterRuntime(env = {}) {
  const isSnapRun = (snap) => {
   if (!snap) return false;
   if (hasInd(snap.view, HARD_RUNNING_SEL) || hasInd(snap.composerRoot, HARD_RUNNING_SEL)) return true;
+  if (qAll(snap.view, '[data-testid="background-task-row"], [data-testid="running-items-panel"]').some(isVis)) return true;
   if (scanStopButtons(snap.composerRoot, true)) return true;
   if (!hasIdleSend(snap.composerRoot) && (hasInd(snap.view, STREAM_THOUGHT_SEL) || hasInd(snap.composerRoot, STREAM_THOUGHT_SEL))) return true;
   if (!snap.cascadeId) return false;
@@ -516,61 +496,29 @@ function createPromptSuggesterRuntime(env = {}) {
   ttlExpiryTimer?.unref?.();
   const labels = getLabels();
   const nextSig = `${offered.cascadeId}\x1f${offered.anchorSig || offered.turnSig}\x1f${labels.header}\x1f${offered.suggestions.join('\x1e')}`;
-  const existingNodes = doc.querySelectorAll ? doc.querySelectorAll(CARDS_SEL) : [];
-  let reused = null;
-  let removedAny = false;
-  for (let i = 0; i < existingNodes.length; i++) {
-   const n = existingNodes[i];
-   if (
-    !reused &&
-    n.parentNode === host &&
-    n.isConnected !== false &&
-    lastHost === host &&
-    lastSig === nextSig &&
-    (!mount.before || n.nextSibling === mount.before)
-   ) {
-    reused = n;
-   } else {
-    n.remove();
-    removedAny = true;
-   }
-  }
-  if (reused) {
-   if (removedAny) drainMo();
-   return true;
-  }
+  const existingNodes=doc.querySelectorAll?doc.querySelectorAll(CARDS_SEL):[];let reused=null,removedAny=false;
+  for(let i=0;i<existingNodes.length;i++){const n=existingNodes[i];if(!reused&&n.parentNode===host&&n.isConnected!==false&&lastHost===host&&lastSig===nextSig&&(!mount.before||n.nextSibling===mount.before))reused=n;else{n.remove();removedAny=true;}}
+  if(reused){if(removedAny)drainMo();return true;}
   ensureStyle();
-  const mkEl = (tag, cls, txt) => { const el = doc.createElement(tag); if (cls) el.className = cls; if (txt !== undefined) el.textContent = txt; return el; };
-  const cardsEl = markNoTrOwned(mkEl('div', 'ag-prism-sg-wrap'));
-  setA(cardsEl, 'data-testid', CARDS_TESTID); setA(cardsEl, 'data-cascade-owner', offered.cascadeId);
-  setA(cardsEl, 'role', 'region'); setA(cardsEl, 'aria-label', labels.group);
-  cardsEl.appendChild(mkEl('div', 'ag-prism-sg-label', labels.header));
-  const rowEl = mkEl('div', 'ag-prism-sg-row');
-  for (let i = 0; i < offered.suggestions.length; i++) {
-   const itemText = offered.suggestions[i], btn = mkEl('button', 'ag-prism-sg-card');
-   btn.type = 'button'; setA(btn, 'data-testid', CARD_TESTID); setA(btn, 'data-sg-idx', String(i));
-   btn.addEventListener('click', (ev) => { ev.preventDefault?.(); ev.stopPropagation?.(); applyFollowupCard(itemText, offered.cascadeId); });
-   btn.appendChild(mkEl('span', 'ag-prism-sg-text', itemText));
-   btn.appendChild(createReturnArrowSvg(doc));
-   rowEl.appendChild(btn);
-  }
+  const mkEl=(t,c,x)=>{const e=doc.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e;};
+  const cardsEl=markNoTrOwned(mkEl('div','ag-prism-sg-wrap'));
+  setA(cardsEl,'data-testid',CARDS_TESTID);setA(cardsEl,'data-cascade-owner',offered.cascadeId);setA(cardsEl,'role','region');setA(cardsEl,'aria-label',labels.group);
+  cardsEl.appendChild(mkEl('div','ag-prism-sg-label',labels.header));
+  const rowEl=mkEl('div','ag-prism-sg-row');
+  for(let i=0;i<offered.suggestions.length;i++){const t=offered.suggestions[i],b=mkEl('button','ag-prism-sg-card');b.type='button';setA(b,'data-testid',CARD_TESTID);setA(b,'data-sg-idx',String(i));b.addEventListener('click',(ev)=>{ev.preventDefault?.();ev.stopPropagation?.();applyFollowupCard(t,offered.cascadeId);});b.appendChild(mkEl('span','ag-prism-sg-text',t));b.appendChild(createReturnArrowSvg(doc));rowEl.appendChild(b);}
   cardsEl.appendChild(rowEl);
-  if (mount.before && isFn(host.insertBefore)) host.insertBefore(cardsEl, mount.before);
-  else host.appendChild(cardsEl);
-  lastHost = host; lastSig = nextSig;
+  if(mount.before&&isFn(host.insertBefore))host.insertBefore(cardsEl,mount.before);else host.appendChild(cardsEl);
+  safeRun(()=>{let sc=host;const cs=win&&isFn(win.getComputedStyle)?win.getComputedStyle:null;while(sc&&sc!==doc.documentElement&&sc!==doc.body){if(/auto|scroll|overlay/.test(String(cs?.(sc)?.overflowY||''))&&sc.scrollHeight>sc.clientHeight+4)break;sc=sc.parentElement;}if(sc&&sc.scrollHeight>sc.clientHeight+4&&sc.scrollHeight-sc.scrollTop-sc.clientHeight<=280){const go=()=>{if(cardsEl.isConnected!==false)sc.scrollTop=sc.scrollHeight;};win&&isFn(win.requestAnimationFrame)?win.requestAnimationFrame(go):go();}});
+  lastHost=host;lastSig=nextSig;
   drainMo();
   return true;
  };
- const runSuggestRpc = async (cascadeId, payload, checkEnabled) => {
-  const requestId = `sg_${++reqCounter}_${Date.now().toString(36)}`;
-  inflight.set(cascadeId, requestId);
-  setSnap('loading');
-  let res = null, callErr = null;
-  try { res = await bridge.call('suggest', { ...payload, lang: resolveDocLang(doc), requestId }, RPC_TMO); }
-  catch (err) { callErr = err; }
-  if (destroyed || (checkEnabled && !config.enabled) || inflight.get(cascadeId) !== requestId) return { aborted: true };
-  inflight.delete(cascadeId);
-  return { aborted: false, res, callErr };
+ const runSuggestRpc=async(cascadeId,payload,checkEnabled)=>{
+  const requestId=`sg_${++reqCounter}_${Date.now().toString(36)}`;inflight.set(cascadeId,requestId);setSnap('loading');
+  let res=null,callErr=null;
+  try{res=await bridge.call('suggest',{...payload,lang:resolveDocLang(doc),requestId},RPC_TMO);}catch(err){callErr=err;}
+  if(destroyed||(checkEnabled&&!config.enabled)||inflight.get(cascadeId)!==requestId)return{aborted:true};
+  inflight.delete(cascadeId);return{aborted:false,res,callErr};
  };
  const triggerSuggest = async (opts = {}) => {
   if (destroyed || !config.enabled) return { ok: false, reason: 'disabled' };
@@ -581,7 +529,6 @@ function createPromptSuggesterRuntime(env = {}) {
   const turns = getTurns(snap.view);
   if (!turns.length || turns[turns.length - 1].role !== 'assistant') return { ok: false, reason: 'no-completed-assistant-turn' };
   if (opts.fromAuto) {
-   if (isTailSilent(turns[turns.length - 1].text)) return { ok: false, reason: 'tail-silence-gate' };
    if (getComposerText(snap.editor).trim().length > 0) return { ok: false, reason: 'composer-non-empty' };
   }
   const changedFiles = getCfSum(snap.view);
@@ -596,6 +543,7 @@ function createPromptSuggesterRuntime(env = {}) {
   const rpc = await runSuggestRpc(tCid, { cascadeId: tCid, turns, ...(changedFiles ? { changedFiles } : {}), forceRefresh }, true);
   if (rpc.aborted) { setSnap('idle'); return { ok: false, cancelled: true }; }
   if (getSessKey() !== tCid) return { ok: false, cancelled: true, reason: 'session-changed' };
+  if (isSnapRun(getMain(doc)) || isBlocked(doc)) { setSnap('idle'); return { ok: false, cancelled: true, reason: 'agent-running' }; }
   const list = normList(rpc.res);
   const liveExisting = sessionStore.get(tCid);
   if (!rpc.res?.ok || !list.length) {

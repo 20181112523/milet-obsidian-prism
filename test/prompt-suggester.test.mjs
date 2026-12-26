@@ -1723,7 +1723,7 @@ test('Ch11 silence gate: fromAuto skips <6 char / tail-silence replies, non-empt
   vm.runInContext(cdp.buildSuggesterExpression(), ctx);
   await new Promise((r) => setTimeout(r, 20));
 
-  // 1) Short assistant reply (< 6 chars) via running -> idle transition: auto skips with 0 RPC
+  // 1) Short assistant reply via running -> idle transition: PowerTools-style prediction triggers without tail-silence drop
   const cancelBtn = fakeDoc.createElement('button');
   cancelBtn.setAttribute('data-testid', 'input-cancel-button');
   footer.appendChild(cancelBtn);
@@ -1736,14 +1736,9 @@ test('Ch11 silence gate: fromAuto skips <6 char / tail-silence replies, non-empt
   cancelBtn.remove();
   fakeWin.__agPrismSuggester.checkAgentStateTransition();
   await new Promise((r) => setTimeout(r, 820));
-  assert.equal(suggestRpcCount, 0, 'Auto settle must skip <6 char assistant reply');
+  assert.equal(suggestRpcCount, 1, 'Auto settle should predict on completed assistant reply without tail-silence skip');
 
-  const shortDirect = await fakeWin.__agPrismSuggester.triggerSuggest({ fromAuto: true });
-  assert.equal(shortDirect.ok, false);
-  assert.equal(shortDirect.reason, 'tail-silence-gate');
-  assert.equal(suggestRpcCount, 0);
-
-  // 2) Substantive assistant reply (>= 18 chars) while composer has user draft: auto skips with 0 RPC
+  // 2) Substantive assistant reply while composer has user draft: auto skips with 0 additional RPC
   lexicalEl.__lexicalTextContent = '我想先改一下缓存策略';
   lexicalEl.textContent = '我想先改一下缓存策略';
   const longMsg = fakeDoc.createElement('div');
@@ -1753,12 +1748,12 @@ test('Ch11 silence gate: fromAuto skips <6 char / tail-silence replies, non-empt
   const draftDirect = await fakeWin.__agPrismSuggester.triggerSuggest({ fromAuto: true });
   assert.equal(draftDirect.ok, false);
   assert.equal(draftDirect.reason, 'composer-non-empty');
-  assert.equal(suggestRpcCount, 0);
+  assert.equal(suggestRpcCount, 1);
 
   // Manual trigger (without fromAuto) still fires cleanly once blocking UI is closed
   const manualRes = await fakeWin.__agPrismSuggester.triggerSuggest();
   assert.equal(manualRes.ok, true);
-  assert.equal(suggestRpcCount, 1);
+  assert.equal(suggestRpcCount, 2);
 
   // 3) Only in-flow takeover cards block triggerSuggest; overlay menus (ctx-menu / permissions-menu) do NOT block; hidden takeover cards via checkVisibility({checkOpacity,checkVisibilityCSS}) do NOT block
   lexicalEl.__lexicalTextContent = '';
@@ -1786,7 +1781,7 @@ test('Ch11 silence gate: fromAuto skips <6 char / tail-silence replies, non-empt
   assert.notEqual(afterOverlays.reason, 'agent-running', 'Context menu and permissions-menu must not trigger blocking guard');
   ctxBlocker.remove();
   permMenu.remove();
-  assert.equal(suggestRpcCount, 1);
+  assert.equal(suggestRpcCount, 2);
 
   fakeWin.__agPrismSuggester.destroy();
 });
@@ -1848,28 +1843,19 @@ test('Ch11 P0/P1 client tail-silence-gate skips S4/S5/S6 with 0 RPC, allows S2, 
     convView.appendChild(a);
   };
 
-  // S4, S5, S6, S9 must hit tail-silence-gate under fromAuto with 0 RPC calls
-  for (const [label, reply] of [
-    ['S4', '请问你更偏向方案 A 还是方案 B？确认后我再继续处理。'],
-    ['S5', '好的没问题，有需要随时再叫我帮忙就好，祝顺利。'],
-    ['S6', '请把完整的控制台报错堆栈和日志贴出来发我看看。'],
-    ['S9-zh', '需要我顺手把回归单测也跑一遍吗？'],
-    ['S9-en', 'Done updating auth. Would you like me to run the unit tests?'],
-  ]) {
-    setTurnPair('帮我排查一下这个问题', reply);
-    const res = await sgRuntime.triggerSuggest({ fromAuto: true });
-    assert.equal(res.ok, false, `${label} must silence`);
-    assert.equal(res.reason, 'tail-silence-gate', `${label} must hit tail-silence-gate`);
-    assert.equal(sentPayloads.length, 0, `${label} must send 0 RPCs`);
-  }
+  // PowerTools-style behavior: open questions / option prompts trigger prediction instead of silencing
+  setTurnPair('帮我排查一下这个问题', '请问你更偏向方案 A 还是方案 B？确认后我再继续处理。');
+  const qRes = await sgRuntime.triggerSuggest({ fromAuto: true });
+  assert.equal(qRes.ok, true, 'Open choice prompt should trigger prediction');
+  assert.equal(sentPayloads.length, 1);
 
-  // Substantive short completion (< 18 chars, >= 6 chars) must NOT be silenced after removing < 18 gate
+  // Substantive short completion also triggers cleanly
   setTurnPair('修一下 auth.mjs 边界', '已修好 auth.mjs。');
   const shortSubstRes = await sgRuntime.triggerSuggest({ fromAuto: true });
   assert.equal(shortSubstRes.ok, true);
-  assert.equal(sentPayloads.length, 1);
+  assert.equal(sentPayloads.length, 2);
 
-  // S2 tradeoff statement (no question/log-nag) must NOT be silenced and forwards changedFiles with empty contextText
+  // S2 tradeoff statement forwards changedFiles with empty contextText
   setTurnPair(
     '分析下这两种实现方案的取舍',
     '方案 A 改造成本低但后续扩展一般；方案 B 隔离性更好且模块边界更清晰。',
@@ -1877,16 +1863,16 @@ test('Ch11 P0/P1 client tail-silence-gate skips S4/S5/S6 with 0 RPC, allows S2, 
   );
   const s2Res = await sgRuntime.triggerSuggest({ fromAuto: true });
   assert.equal(s2Res.ok, true);
-  assert.equal(sentPayloads.length, 2);
-  assert.equal(sentPayloads[1].contextText, undefined);
-  assert.equal(sentPayloads[1].changedFiles, 'vendor/prompt-suggester/suggester-client.js');
-  assert.equal(sentPayloads[1].turns[1].text.includes('suggester-client.js +15'), false);
+  assert.equal(sentPayloads.length, 3);
+  assert.equal(sentPayloads[2].contextText, undefined);
+  assert.equal(sentPayloads[2].changedFiles, 'vendor/prompt-suggester/suggester-client.js');
+  assert.equal(sentPayloads[2].turns[1].text.includes('suggester-client.js +15'), false);
 
   // Cache hit when unchanged, then invalidated when changedFiles card updates
   const s2Cached = await sgRuntime.triggerSuggest({ fromAuto: true });
   assert.equal(s2Cached.ok, true);
   assert.equal(s2Cached.cached, true);
-  assert.equal(sentPayloads.length, 2);
+  assert.equal(sentPayloads.length, 3);
 
   const newerCard = fakeDoc.createElement('div');
   newerCard.setAttribute('data-testid', 'changed-files-card');
@@ -1897,32 +1883,32 @@ test('Ch11 P0/P1 client tail-silence-gate skips S4/S5/S6 with 0 RPC, allows S2, 
   const s2Invalidated = await sgRuntime.triggerSuggest({ fromAuto: true });
   assert.equal(s2Invalidated.ok, true);
   assert.equal(Boolean(s2Invalidated.cached), false);
-  assert.equal(sentPayloads.length, 3);
-  assert.ok(sentPayloads[2].changedFiles.startsWith('vendor/prompt-suggester/suggester-service.mjs'));
+  assert.equal(sentPayloads.length, 4);
+  assert.ok(sentPayloads[3].changedFiles.startsWith('vendor/prompt-suggester/suggester-service.mjs'));
 
   // requestSuggestions: caches matching inputSig, invalidates on draft / contextText / changedFiles / turns changes
   const req1 = await sgRuntime.requestSuggestions({ draft: 'draft-1', contextText: 'ctx-1' });
   assert.equal(req1.ok, true);
   assert.equal(req1.source, 'live');
-  assert.equal(sentPayloads.length, 4);
-  assert.equal(sentPayloads[3].contextText, 'ctx-1');
+  assert.equal(sentPayloads.length, 5);
+  assert.equal(sentPayloads[4].contextText, 'ctx-1');
 
   const req1Cache = await sgRuntime.requestSuggestions({ draft: 'draft-1', contextText: 'ctx-1' });
   assert.equal(req1Cache.ok, true);
   assert.equal(req1Cache.source, 'cache');
-  assert.equal(sentPayloads.length, 4);
+  assert.equal(sentPayloads.length, 5);
 
   const reqDraftDiff = await sgRuntime.requestSuggestions({ draft: 'draft-2', contextText: 'ctx-1' });
   assert.equal(reqDraftDiff.source, 'live');
-  assert.equal(sentPayloads.length, 5);
+  assert.equal(sentPayloads.length, 6);
 
   const reqCtxDiff = await sgRuntime.requestSuggestions({ draft: 'draft-2', contextText: 'ctx-2' });
   assert.equal(reqCtxDiff.source, 'live');
-  assert.equal(sentPayloads.length, 6);
+  assert.equal(sentPayloads.length, 7);
 
   const reqCfDiff = await sgRuntime.requestSuggestions({ draft: 'draft-2', contextText: 'ctx-2', changedFiles: 'other.mjs' });
   assert.equal(reqCfDiff.source, 'live');
-  assert.equal(sentPayloads.length, 7);
+  assert.equal(sentPayloads.length, 8);
 
   // Reverse-order extractChangedFilesSummary prioritizes newest card under 240B cap & skips button/svg/hidden/noise
   convView.innerHTML = '';
