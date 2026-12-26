@@ -225,9 +225,10 @@
             if (subAdded) break;
           }
         }
-        if (closed || subAdded || (open && !wasOpen) || (el >= wMs && tm === null)) {
+        const justOpened = open && !wasOpen;
+        if (closed || subAdded || justOpened || (el >= wMs && tm === null)) {
           if (tm !== null) { clearTimeout(tm); tm = null; }
-          if (open && reqRaf) {
+          if (open && !justOpened && reqRaf) {
             if (!rafId) rafId = reqRaf(() => { rafId = 0; flush(true); });
           } else {
             flush(true);

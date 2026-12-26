@@ -1243,6 +1243,7 @@ if (trig && r && r.width > 0 && r.height > 0) {
 setProp(ov, '--ag-origin-x', `${rd(mx(-40, mn(r.width + 40, trig.x - r.left)))}px`);
 setProp(ov, '--ag-origin-y', `${rd(mx(-40, mn(r.height + 40, trig.y - r.top)))}px`);
 }
+if (ga(ov, 'data-ag-cs-model-overlay') === '1') continue;
 let idx = 0;
 for (const item of qsa(ov, '[role="option"], [role="menuitem"], [data-testid]')) {
 const role = ga(item, 'role'), tid = ga(item, A_TID) || '';
