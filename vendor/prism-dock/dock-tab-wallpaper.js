@@ -117,7 +117,7 @@ function sD(c,wp,cfg,eff){
     tu=thU(c,wp,cfg,'/api/wallpaper/media/steam-thumb/'+encodeURIComponent(sid));
     nm=it.find((x)=>S(x.id)===sid)?.title||cfg.slotMediaMeta?.[eff]?.title||wp.slotMediaMeta?.[eff]?.title||bn(s.path)||('Steam #'+sid);
   }else if(s.kind==='local'&&s.path){
-    const lp=S(s.path);kind='local';key='local:'+nP(lp);nm=bn(lp)||dn;grad='';
+    const lp=S(s.path),bList=A(wp.bundledWallpapers)?wp.bundledWallpapers:(A(cfg.bundledWallpapers)?cfg.bundledWallpapers:[]),bHit=bList.find((x)=>x?.path&&nP(x.path)===nP(lp));kind='local';key='local:'+nP(lp);nm=bHit?.title||bn(lp)||dn;grad='';
     const recList=A(cfg.library?.recent)?cfg.library.recent:(A(wp.library?.recent)?wp.library.recent:[]);
     const recHit=recList.find((x)=>x?.path&&nP(x.path)===nP(lp));
     const mt=S(cfg.slotMediaMeta?.[eff]?.mediaType||wp.slotMediaMeta?.[eff]?.mediaType||cfg.slotMediaTypes?.[eff]||wp.slotMediaTypes?.[eff]||sc.mediaType||cfg.mediaType||wp.mediaType||recHit?.kind||'').toLowerCase();

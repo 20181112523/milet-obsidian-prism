@@ -3,6 +3,9 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const BUNDLED_WALLPAPERS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'wallpapers');
 
 export const WALLPAPER_CONFIG_FILENAME = 'obsidian-prism-wallpaper.json';
 export const MAX_BLOB_FALLBACK_BYTES = 8 * 1024 * 1024; // 8 MiB
@@ -250,9 +253,24 @@ export function isSystemOrBlockedSubpath(candidatePath, opts = {}) {
   return false;
 }
 
+function isTrustedBundledWallpaperPath(candidatePath) {
+  if (typeof candidatePath !== 'string' || !candidatePath.trim()) return false;
+  const resolved = path.resolve(candidatePath.trim());
+  if (isUncOrDevicePath(resolved) || hasWindowsShortNameSegment(resolved)) return false;
+  const baseCmp = normalizeCmpPath(BUNDLED_WALLPAPERS_DIR);
+  const targetCmp = normalizeCmpPath(resolved);
+  if (!baseCmp || !targetCmp) return false;
+  const sep = process.platform === 'win32' ? '\\' : '/';
+  const prefix = baseCmp.endsWith(sep) ? baseCmp : `${baseCmp}${sep}`;
+  if (!targetCmp.startsWith(prefix)) return false;
+  const rel = targetCmp.slice(prefix.length);
+  return Boolean(rel) && !rel.split(/[\\/]/).includes('..');
+}
+
 export function isSensitiveSystemOrCredentialPath(candidatePath, opts = {}) {
   const norm = normalizePosixLower(candidatePath).replace(/\/+/g, '/');
   if (!norm) return true;
+  if (isTrustedBundledWallpaperPath(candidatePath)) return false;
   if (isSystemOrBlockedSubpath(candidatePath, opts)) return true;
 
   const lastSlash = norm.lastIndexOf('/');

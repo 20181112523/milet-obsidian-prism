@@ -6,7 +6,7 @@ if(!G)return;
 const A=Array.isArray,S=String,O=(v)=>!!(v&&typeof v==='object'&&!A(v)),Fn=(v)=>typeof v==='function';
 const LRE=/^(http:\/\/127\.0\.0\.1:\d{1,5})(?:\/|$)/i,MAX_T=4,THUMB_MS=8000;
 const _st=(f,ms)=>(G.setTimeout||setTimeout)(f,ms),_ct=(id)=>{try{(G.clearTimeout||clearTimeout)(id);}catch{}};
-const SOURCES=Object.freeze([['all','wpFilterAll','All'],['builtin','wpFilterBuiltin','Built-in'],['local','wpFilterLocal','Local'],['steam-media','wpFilterSteam','Steam Media'],['scene','wpFilterScene','Scenes'],['fav','wpFilterFav','★ Fav']]);
+const SOURCES=Object.freeze([['all','wpFilterAll','All'],['local','wpFilterLocal','Local'],['steam-media','wpFilterSteam','Steam Media'],['scene','wpFilterScene','Scenes'],['fav','wpFilterFav','★ Fav']]);
 const tx=(c,k,fb)=>{try{const r=c?.t?.(k);if(typeof r==='string'&&r.trim()&&r!==k)return r;}catch{}return fb||k;};
 const td=(s)=>({'data-testid':'prism-wp-'+s});
 const showErr=(c,err,opts)=>{
@@ -159,11 +159,13 @@ function buildZone1(c,br,ctx){
   const rC=(x,rm)=>mkC({kind:'recent',sourceKind:'local',id:x.id,path:x.path||'',title:x.name||br.baseName(x.path),thumb:x.kind==='video'?'':br.buildThumbUrl(c,wp,cfg,'/api/wallpaper/media/recent/'+encodeURIComponent(x.id)),badge:tx(c,x.kind==='video'?'wpTypeVideo':'wpTypeImage'),sel:src.kind==='local'&&br.normPath(src.path||'')===br.normPath(x.path||''),fav:fav.has('recent:'+x.id),tid:rm?'recent-'+x.id:'',onSel:async()=>{ui.autoScanTried=false;onClearScene();await cw('select-recent',{id:x.id,slot:eff,slotKey:eff,autoEnable:true,...preP()},{skipRefresh:true});br.syncActiveSelection?.(c);},onFav:()=>void cw('toggle-favorite',{key:'recent:'+x.id}),...(rm?{onRm:()=>void removeRecentWithUndo(c,br,x,eff)}:null)},sr);
   const goP=(el)=>{const p=S(el.value||'').trim();if(!p)return void c.toast?.(tx(c,'wpPathPlaceholder'),'warn');void saveSrc({kind:'local',path:p});};
   const pInp=mkInp(src.kind==='local'?S(src.path||''):'',tx(c,'wpPathPlaceholder'),'local-path',goP);
-  const shownInGrids=new Set([...br.GOLDEN_WORLDS.map((w)=>'builtin:'+w.id),...its.filter((x)=>x&&x.type!=='web').map((x)=>'steam:'+S(x.id||''))]);
-  const rList=ui.localFilter==='favorites'?(()=>{const seen=new Set(),out=[];for(const x of rec){const k='recent:'+S(x.id||'');if(fav.has(k)&&!seen.has(k)){seen.add(k);out.push(rC(x,false));}}for(const w of br.GOLDEN_WORLDS){const k='builtin:'+w.id;if(fav.has(k)&&!shownInGrids.has(k)&&!seen.has(k)){seen.add(k);out.push(wC(w));}}for(const x of its){const k='steam:'+S(x.id||'');if(fav.has(k)&&!shownInGrids.has(k)&&!seen.has(k)){seen.add(k);out.push(mkSC(wp,cfg,eff,src,fav,sr,x));}}return out;})():rec.map((x)=>rC(x,true));
+  const shownInGrids=new Set([...its.filter((x)=>x&&x.type!=='web').map((x)=>'steam:'+S(x.id||''))]);
+  const defW=(br.GOLDEN_WORLDS||[]).find((w)=>w&&w.id==='obsidian-facets');
+  const bList=[...(defW?[wC(defW,'builtin-obsidian-facets')]:[]),...(A(wp.bundledWallpapers)&&wp.bundledWallpapers.length?wp.bundledWallpapers:(A(cfg.bundledWallpapers)?cfg.bundledWallpapers:[])).filter((x)=>x&&x.path).map((x)=>mkC({kind:'bundled',sourceKind:'local',id:x.id,path:x.path,title:x.title||br.baseName(x.path),thumb:x.previewUrl||'',badge:tx(c,x.kind==='video'?'wpTypeVideo':'wpTypeImage'),sel:src.kind==='local'&&br.normPath(src.path||'')===br.normPath(x.path||''),tid:'bundled-'+x.id,onSel:()=>void saveSrc({kind:'local',path:x.path})},sr))];
+  const rList=ui.localFilter==='favorites'?(()=>{const seen=new Set(),out=[];for(const x of rec){const k='recent:'+S(x.id||'');if(fav.has(k)&&!seen.has(k)){seen.add(k);out.push(rC(x,false));}}for(const x of its){const k='steam:'+S(x.id||'');if(fav.has(k)&&!shownInGrids.has(k)&&!seen.has(k)){seen.add(k);out.push(mkSC(wp,cfg,eff,src,fav,sr,x));}}return out;})():rec.map((x)=>rC(x,true));
   return mk('section',{class:'dock-group wp-zone wp-zone-light',...td('zone-light')},[
     dv('wp-zone-head',[dv('wp-zone-title-wrap',[mk('h3',{class:'wp-zone-title',text:lt(c,'z1Title')}),mk('p',{class:'wp-zone-sub',text:lt(c,'z1Sub')})])]),
-    sub(tx(c,'wpCuratedWorlds'),dv('wp-gallery-grid',br.GOLDEN_WORLDS.map((w)=>wC(w,'world-'+w.id)),'worlds-grid'),{'data-dock-section':'wp-worlds','data-prism-control':'wp.gallery'}),
+    ...(bList.length?[sub(tx(c,'wpCuratedWorlds'),dv('wp-gallery-grid',bList,'bundled-grid'),{'data-dock-section':'wp-bundled','data-prism-control':'wp.bundled'})]:[]),
     sub(tx(c,'wpLocalImport'),[bt('btn-primary wp-pick-primary',tx(c,'wpPickFile'),()=>{onClearScene();void cw('pick-media',{autoEnable:true,...preP(),slot:eff,slotKey:eff});},'pick-btn'),mk('details',{class:'wp-path-fold',...td('path-fold')},[mk('summary',{class:'wp-path-fold-summary'},[sp('',tx(c,'wpManualPathToggle')),sp('wp-path-fold-chevron','\u25b8',{'aria-hidden':'true'})]),dv('wp-path-fold-body',[pInp,bt('s',tx(c,'wpApplyPath'),()=>goP(pInp),'apply-path-btn')])])],{'data-dock-section':'wp-local','data-prism-control':'wp.local'}),
     dv('wp-subblock',[dv('group-head',[mk('h4',{class:'wp-subhead-title',text:tx(c,'wpRecentTitle')}),br.makeSeg(c,'recent-filter',ui.localFilter,[['all',tx(c,'wpRecentTitle')],['favorites','\u2605']],(v)=>{ui.localFilter=v;c.refresh?.();},true)]),rList.length?dv('wp-gallery-grid',rList,'recent-grid'):dv('empty-state-muted',null,{text:tx(c,ui.localFilter==='favorites'?'wpEmptyFav':'wpEmptyRecent')})],{'data-dock-section':'wp-recent','data-prism-control':'wp.recent'}),
   ]);
@@ -195,7 +197,7 @@ function syncResp(c,r,ui,syncSt){
   if(typeof r.authorizedRoot==='string')Object.assign(st,{authorized:!!r.authorizedRoot,authorizedRoot:r.authorizedRoot});
   if(A(r.items))Object.assign(st,{authorized:true,authorizedRoot:r.root||st.authorizedRoot||nx.config?.steam?.authorizedRoot||'',scanned:true,items:r.items});
   if(Object.keys(st).length)nx.steam=st;
-  for(const k of'diagnostics masterAssets studioBaseUrl studioPort serverRunning preWallpaperTheme'.split(' '))if(r[k]!==undefined)nx[k]=r[k];
+  for(const k of'diagnostics masterAssets bundledWallpapers studioBaseUrl studioPort serverRunning preWallpaperTheme'.split(' '))if(r[k]!==undefined)nx[k]=r[k];
   nx.activeSlotKey='dark';nx.effectiveSlotKey='dark';
   if(t)nx.studioToken=c.state.studioToken=t;c.state.wallpaper=nx;syncSt?.(c,nx);
 }

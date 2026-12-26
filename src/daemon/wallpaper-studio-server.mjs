@@ -49,6 +49,10 @@ export const MASTER_ROUTE_TABLE = Object.freeze({
   '/masters/daylight-blinds.avif': Object.freeze({ file: 'daylight-blinds.avif', contentType: 'image/avif', maxBytes: 1024 * 1024 }),
   '/masters/daylight-blinds-depth.png': Object.freeze({ file: 'daylight-blinds-depth.png', contentType: 'image/png', maxBytes: 1024 * 1024 }),
 });
+const BUNDLED_PREVIEW_ROUTES = Object.freeze({
+  '/bundled-wp/starlight-gaze.jpg': Object.freeze({ rel: path.join('assets', 'wallpapers', 'starlight-gaze', 'preview.jpg'), contentType: 'image/jpeg', maxBytes: 512 * 1024 }),
+  '/bundled-wp/shattered-prism.jpg': Object.freeze({ rel: path.join('assets', 'wallpapers', 'shattered-prism', 'preview.jpg'), contentType: 'image/jpeg', maxBytes: 512 * 1024 }),
+});
 
 export function extractRuntimeHashFromExpr(expr) {
   if (typeof expr !== 'string' || !expr) return '';
@@ -480,7 +484,7 @@ export class WallpaperStudioServer {
     if (!site || site === 'none' || site === 'same-origin' || site === 'same-site') return true;
     if (site !== 'cross-site') return false;
     if (echoOrigin && ALLOWED_STUDIO_ORIGIN_RE.test(echoOrigin)) return true;
-    const isMaster = Object.prototype.hasOwnProperty.call(MASTER_ROUTE_TABLE, pathname);
+    const isMaster = Object.prototype.hasOwnProperty.call(MASTER_ROUTE_TABLE, pathname) || Object.prototype.hasOwnProperty.call(BUNDLED_PREVIEW_ROUTES, pathname);
     const isMedia = MEDIA_ROUTE_RE.test(pathname);
     if ((method === 'GET' || method === 'HEAD') && (isMaster || isMedia)) {
       const dest = this._hdr(req, 'sec-fetch-dest').toLowerCase();
@@ -612,6 +616,19 @@ export class WallpaperStudioServer {
       const spec = MASTER_ROUTE_TABLE[pathname];
       const buf = this._readDirAssetBuffer('masters', spec.file, spec.maxBytes);
       if (!buf) return json(404, { ok: false, error: 'master_asset_not_found' }, headOnly);
+      return this._sendBuffer(res, 200, spec.contentType, buf, echoOrigin, headOnly, {
+        'Cross-Origin-Resource-Policy': 'cross-origin', 'Access-Control-Allow-Origin': echoOrigin || '*', Vary: 'Origin', 'Cache-Control': 'public, max-age=3600',
+      });
+    }
+    if (Object.prototype.hasOwnProperty.call(BUNDLED_PREVIEW_ROUTES, pathname)) {
+      if (!isGetOrHead) return err405();
+      const spec = BUNDLED_PREVIEW_ROUTES[pathname];
+      let buf = null;
+      try {
+        const realRoot = fs.realpathSync(this._rootDir);
+        buf = readSafeRegularBuffer(path.join(realRoot, spec.rel), spec.maxBytes, realRoot);
+      } catch { buf = null; }
+      if (!buf) return json(404, { ok: false, error: 'bundled_preview_not_found' }, headOnly);
       return this._sendBuffer(res, 200, spec.contentType, buf, echoOrigin, headOnly, {
         'Cross-Origin-Resource-Policy': 'cross-origin', 'Access-Control-Allow-Origin': echoOrigin || '*', Vary: 'Origin', 'Cache-Control': 'public, max-age=3600',
       });

@@ -38,10 +38,11 @@ function renderOptics(ct,x,ws,svW){
     syR(rw,cur,s.d);up[s.f]=ap;return rw;
   };
   const mS=(f,tk,mn,mx,st0,d,fm,bp)=>{
-    let last=+v[f],rw=null;const sp=gSp(x);const pv=(n)=>{try{gW(x)?.previewVisualVars?.({[f]:n});}catch{}},nv=(r)=>{const n=clp(r,mn,mx,d);return st0>=1?Math.round(n):+n.toFixed(2);};
-    const ap=(r)=>{const n=nv(r);last=n;if(rw){const re=rw.querySelector?.('.prism-range'),ve=rw.querySelector?.('.prism-slider-val');if(re)re.value=String(n);if(ve)ve.textContent=fm(n);rw.__agSyncDial?.();syR(rw,n,d);}pv(n);};
-    rw=k.sliderRow(x,{key:'wp.'+f,controlAttr:'wp.'+f,title:tx(x,tk),min:mn,max:mx,step:st0,value:v[f],defaultValue:d,slotKey:sk,format:fm,bindGhost:true,rowClass:'ctrl-row prism-slider-row',testId:`prism-wp-slider-${f}`,attrs:{'data-testid':`prism-dock-ctrl-wp-${f}`},onInput:(n)=>{const c=clp(n,mn,mx,d);syR(rw,c,d);pv(c);},onCommit:(r)=>{const n=nv(r);syR(rw,n,d);if(!eq(n,last)){last=n;void svK('wp.'+f,n,bp(n));}},onReset:(d0)=>{ap(d0);void rstF('wp.'+f,f,d0,bp);}});
-    sp?.enhanceDialkitSlider?.(rw,{ctx:x});
+    let last=+v[f],rw=null;const pv=(n)=>{try{gW(x)?.previewVisualVars?.({[f]:n});}catch{}},nv=(r)=>{const n=clp(r,mn,mx,d);return st0>=1?Math.round(n):+n.toFixed(2);};
+    const syncPct=(el,n)=>el?.style?.setProperty?.('--range-pct',`${(((clp(n,mn,mx,d)-mn)/(mx-mn||1))*100).toFixed(1)}%`);
+    const ap=(r)=>{const n=nv(r);last=n;if(rw){const re=rw.querySelector?.('.prism-range'),ve=rw.querySelector?.('.prism-slider-val');if(re){re.value=String(n);syncPct(re,n);}if(ve)ve.textContent=fm(n);syR(rw,n,d);}pv(n);};
+    rw=k.sliderRow(x,{key:'wp.'+f,controlAttr:'wp.'+f,title:tx(x,tk),min:mn,max:mx,step:st0,value:v[f],defaultValue:d,slotKey:sk,format:fm,bindGhost:true,rowClass:'ctrl-row prism-slider-row',testId:`prism-wp-slider-${f}`,attrs:{'data-testid':`prism-dock-ctrl-wp-${f}`},onInput:(n,re)=>{const c=clp(n,mn,mx,d);syncPct(re,c);syR(rw,c,d);pv(c);},onCommit:(r,re)=>{const n=nv(r);syncPct(re,n);syR(rw,n,d);if(!eq(n,last)){last=n;void svK('wp.'+f,n,bp(n));}},onReset:(d0)=>{ap(d0);void rstF('wp.'+f,f,d0,bp);}});
+    syncPct(rw?.querySelector?.('.prism-range'),v[f]);
     syR(rw,v[f],d);up[f]=ap;return rw;
   };
   const mO=(s)=>s.split(' ').map((p)=>{const[va,lk]=p.split(':');return{value:va,label:tx(x,lk)};});

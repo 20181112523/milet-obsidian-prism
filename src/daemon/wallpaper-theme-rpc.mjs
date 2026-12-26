@@ -1,13 +1,37 @@
 // Obsidian Prism Wallpaper Studio 主题覆写、元信息拼装与一键深浅切换 CDP 调度器（Tier 2）
+import fs from 'node:fs';
+import path from 'node:path';
+import { DEFAULT_ROOT_DIR } from './constants.mjs';
 import { serializeJsonForEval } from './fs-atomic.mjs';
 
 export const STUDIO_LOOPBACK_HOST = '127.0.0.1';
 export const VALID_PRISM_SKINS = new Set(['prism-obsidian', 'prism-warm', 'prism-crystal', 'prism-alabaster']);
 export const VALID_THEME_MODES = new Set(['toggle', 'dark', 'light', 'auto']);
 
-export function buildStudioMasterMeta(port) {
+export const BUNDLED_WALLPAPER_DEFS = Object.freeze([
+  Object.freeze({ id: 'starlight-gaze-image', title: '星海回眸 · 2K 静态', kind: 'image', rel: 'assets/wallpapers/starlight-gaze/starlight-gaze.jpg', previewRoute: '/bundled-wp/starlight-gaze.jpg' }),
+  Object.freeze({ id: 'starlight-gaze-video', title: '星海回眸 · 4K 动态', kind: 'video', rel: 'assets/wallpapers/starlight-gaze/starlight-gaze.mp4', previewRoute: '/bundled-wp/starlight-gaze.jpg' }),
+  Object.freeze({ id: 'shattered-prism-image', title: '碎镜星穹 · 2K 静态', kind: 'image', rel: 'assets/wallpapers/shattered-prism/shattered-prism.jpg', previewRoute: '/bundled-wp/shattered-prism.jpg' }),
+  Object.freeze({ id: 'shattered-prism-video', title: '碎镜星穹 · 4K 动态', kind: 'video', rel: 'assets/wallpapers/shattered-prism/shattered-prism.mp4', previewRoute: '/bundled-wp/shattered-prism.jpg' }),
+]);
+
+export function resolveBundledWallpapers(studioBaseUrl, rootDir = DEFAULT_ROOT_DIR) {
+  const base = typeof rootDir === 'string' && rootDir ? rootDir : DEFAULT_ROOT_DIR;
+  const out = [];
+  for (const d of BUNDLED_WALLPAPER_DEFS) {
+    const abs = path.join(base, d.rel);
+    try {
+      if (fs.existsSync(abs)) {
+        out.push({ id: d.id, title: d.title, kind: d.kind, path: abs, previewUrl: studioBaseUrl ? `${studioBaseUrl}${d.previewRoute}` : '' });
+      }
+    } catch {}
+  }
+  return out;
+}
+
+export function buildStudioMasterMeta(port, rootDir = DEFAULT_ROOT_DIR) {
   const p = Number.isInteger(port) && port > 0 && port <= 65535 ? port : 0;
-  if (!p) return { studioBaseUrl: '', masterAssets: {} };
+  if (!p) return { studioBaseUrl: '', masterAssets: {}, bundledWallpapers: resolveBundledWallpapers('', rootDir) };
   const studioBaseUrl = `http://${STUDIO_LOOPBACK_HOST}:${p}`;
   return {
     studioBaseUrl,
@@ -17,6 +41,7 @@ export function buildStudioMasterMeta(port) {
         depth: `${studioBaseUrl}/masters/daylight-blinds-depth.png`,
       },
     },
+    bundledWallpapers: resolveBundledWallpapers(studioBaseUrl, rootDir),
   };
 }
 
@@ -41,7 +66,8 @@ export function resolveStudioTokenFromRpc(rpc) {
 export function mergeStudioMetaObj(obj, meta) {
   const studioBaseUrl = obj.studioBaseUrl || meta.studioBaseUrl;
   const masterAssets = obj.masterAssets && Object.keys(obj.masterAssets).length > 0 ? obj.masterAssets : meta.masterAssets;
-  return { ...obj, studioBaseUrl, masterAssets };
+  const bundledWallpapers = Array.isArray(obj.bundledWallpapers) && obj.bundledWallpapers.length > 0 ? obj.bundledWallpapers : (Array.isArray(meta.bundledWallpapers) ? meta.bundledWallpapers : []);
+  return { ...obj, studioBaseUrl, masterAssets, bundledWallpapers };
 }
 
 export function readThemeOverrideFromConfig(cdp) {
@@ -110,7 +136,7 @@ export function attachStudioMetaToResult(result, port, themeMeta = null, studioT
   next.themeOverride = themeOverride;
   next.hostTheme = themeOverride === 'dark' || themeOverride === 'light' ? themeOverride : fallbackHost;
   if (next.config && typeof next.config === 'object' && next.studioBaseUrl) {
-    next.config = mergeStudioMetaObj(next.config, { studioBaseUrl: next.studioBaseUrl, masterAssets: next.masterAssets });
+    next.config = mergeStudioMetaObj(next.config, { studioBaseUrl: next.studioBaseUrl, masterAssets: next.masterAssets, bundledWallpapers: next.bundledWallpapers });
   }
   return next;
 }
