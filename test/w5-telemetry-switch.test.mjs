@@ -357,14 +357,16 @@ test('W5-1 (PR #115 + beta.4 cold-start): standalone chooseQuotaGroupFallback wo
 
     const bar = env.doc.getElementById('ag-prism-pulse-bar');
     const sr = bar.shadowRoot;
+    const xChip = sr.querySelector('[data-card="context"]');
     const fChip = sr.querySelector('[data-card="five"]');
     const wChip = sr.querySelector('[data-card="week"]');
     const sChip = sr.querySelector('[data-card="speed"]');
     const kids = sr.querySelector('.bar').children;
 
-    assert.equal(kids[0], fChip, '5h chip must be leftmost in .bar');
-    assert.equal(kids[1], wChip, 'weekly chip must sit second in .bar');
-    assert.equal(kids[2], sChip, 'speed chip follows weekly chip');
+    assert.equal(kids[0], xChip, 'context chip must be leftmost in .bar');
+    assert.equal(kids[1], sChip, 'speed chip must sit second in .bar');
+    assert.equal(kids[kids.length - 2], fChip, '5h chip must sit near rightmost in .bar');
+    assert.equal(kids[kids.length - 1], wChip, 'weekly chip must be rightmost in .bar');
 
     // Default telemetryQuotaMode='compact': 5h=91% vs weekly=33% -> only tighter weekly chip is shown in bar
     assert.equal(ctrl.getState().quotaMode, 'compact');
@@ -853,14 +855,14 @@ test('Narrow-pane context-card clamping prevents left-edge sidebar clipping and 
     const xCard = sr.getElementById('context-card');
     const xChip = sr.querySelector('[data-card="context"]');
 
-    // Host bar sits at [430..520]; a 304px right-aligned card overflows left to 216 (< pane minL 268)
+    // Host bar sits at [430..520]; a 304px fixed card clamps left so right <= pane maxR (612)
     bar.getBoundingClientRect = () => ({ left: 430, top: 600, width: 90, height: 24, right: 520, bottom: 624 });
     xCard.getBoundingClientRect = () => {
-      const mr = parseFloat(xCard.style.getPropertyValue('margin-right')) || 0;
+      const cl = parseFloat(xCard.style.getPropertyValue('--card-l'));
       const maxW = parseFloat(xCard.style.getPropertyValue('max-width')) || 304;
       const w = Math.min(304, maxW);
-      const right = 520 - mr;
-      return { left: right - w, top: 300, width: w, height: 280, right, bottom: 580 };
+      const left = Number.isFinite(cl) ? cl : 430;
+      return { left, top: 300, width: w, height: 280, right: left + w, bottom: 580 };
     };
 
     xChip.dispatchEvent({ type: 'click' });
@@ -873,10 +875,9 @@ test('Narrow-pane context-card clamping prevents left-edge sidebar clipping and 
     assert.ok(clampedRect.left >= 268, `Expected clamped left >= 268, got ${clampedRect.left}`);
     assert.ok(clampedRect.right <= 612, `Expected clamped right <= 612, got ${clampedRect.right}`);
 
-    // Clicking again closes card and clears inline fit overrides
+    // Clicking again closes card and clears max-width while keeping --card-l/--card-b so fade-out never flashes left
     xChip.dispatchEvent({ type: 'click' });
     assert.equal(xCard.hidden, true);
-    assert.equal(xCard.style.getPropertyValue('margin-right'), '');
     assert.equal(xCard.style.getPropertyValue('max-width'), '');
   } finally {
     ctrl.destroy();

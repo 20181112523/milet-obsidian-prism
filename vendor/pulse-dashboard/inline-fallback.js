@@ -133,8 +133,27 @@
     for (const mb of qAll(d, MS_S)) { const a = canUseMb(mb, d, w, kC); if (a && !sn.has(a)) { sn.add(a); out.push(a); if (one) break; } }
     return out;
   };
-  const safeInsertBar = (anc, el) => {
+  const findBarMount = (anc, w) => {
+    if (!anc) return null;
+    const ms = qs(anc, MS_S);
+    if (ms && !isHidAnc(ms)) {
+      let a = ms;
+      if (isFn(w?.getComputedStyle)) {
+        while (a.parentElement && a.parentElement !== anc && !/flex/.test(w.getComputedStyle(a.parentElement)?.display || '')) a = a.parentElement;
+      }
+      const p = a.parentElement;
+      if (p && (p === anc || anc.contains?.(p))) return { parent: p, after: a };
+    }
+    return { parent: anc, after: null };
+  };
+  const safeInsertBar = (anc, el, w) => {
     if (!anc || !el) return !1;
+    const m = findBarMount(anc, w);
+    if (m?.after && isFn(m.parent?.insertBefore)) {
+      const nx = m.after.nextSibling || null;
+      if (nx !== el) m.parent.insertBefore(el, nx);
+      return !0;
+    }
     const k = anc.children || [];
     if (/\bagy-composer-footer\b/.test(String(anc.className || '')) && k.length >= 2 && isFn(anc.insertBefore)) {
       const l = k[k.length - 1];
@@ -627,7 +646,8 @@
       void rIn(it);
       emit({ event: 'card', host: it.host, open: !0, [CK]: it.cid, data: ownSnap(it) });
       const rf = W?.requestAnimationFrame, fc = () => fitC(it, cd);
-      isFn(rf) ? rf(fc) : (fc(), later(fc, 0));
+      fc();
+      isFn(rf) ? rf(fc) : later(fc, 0);
       if (pTm !== null) sPl();
     };
     const eDC = () => {
@@ -674,7 +694,7 @@
       on(host, 'pointerdown', mA); on(host, 'focusin', mA);
       for (const c of aCh(it)) { onM(c, EV, () => oE(c)); onM(c, LV, oL); on(c, 'click', (e) => { e?.stopPropagation?.(); tg(tCd(it, c), c); }); }
       for (const cd of [xD, sD]) if (cd) { onM(cd, EV, () => { it.hC = clrT(it.hC); }); onM(cd, LV, oL); on(cd, 'pointerdown', () => { if (it.hV && !cd.hidden) { cHv(it); it.pn = cd; it.hV = !1; } }); on(cd, 'click', () => later(() => fitC(it, cd), 0)); }
-      safeInsertBar(anc, host); IS.set(anc, it); IH.set(host, it); syH(host); syPt(it); apM(it); atT(it);
+      safeInsertBar(anc, host, W); IS.set(anc, it); IH.set(host, it); syH(host); syPt(it); apM(it); atT(it);
       const iCid = dCd(host, mlFor(host)); if (iCid) { it.cid = iCid; const c = gCS(iCid); if (c) apSn(it, c); }
       return it;
     };
@@ -685,7 +705,7 @@
       const added = [], reseated = [];
       for (const a of ancs) {
         const ex = IS.get(a);
-        if (ex) { if (!iC(ex.host) || ex.host.parentElement !== a) cTry(() => { safeInsertBar(a, ex.host); reseated.push(ex); }); atT(ex); }
+        if (ex) { const m = findBarMount(a, W), mp = m?.parent || a; if (!iC(ex.host) || ex.host.parentElement !== mp) cTry(() => { safeInsertBar(a, ex.host, W); reseated.push(ex); }); atT(ex); }
         else { const cr = cBI(a); if (cr) added.push(cr); }
       }
       syPI(); pOr();
@@ -697,7 +717,7 @@
     const aChg = () => {
       const a = findAnchors(D, W, !0);
       if (a.length !== IS.size) return !0;
-      for (const x of a) { const it = IS.get(x); if (!it || !iC(it.host) || it.host.parentElement !== x) return !0; }
+      for (const x of a) { const it = IS.get(x), mp = findBarMount(x, W)?.parent || x; if (!it || !iC(it.host) || it.host.parentElement !== mp) return !0; }
       return !1;
     };
     const armB = (sc = null, cH = null, ds = null) => {

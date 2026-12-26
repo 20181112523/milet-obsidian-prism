@@ -219,12 +219,6 @@
       }
       pop.appendChild(box);
     }
-    if (d.uf != null && d.uf >= 0.75) {
-      pop.appendChild(D('dv'));
-      const cb = E('button', { type: 'button', cls: 'bsm', text: `${tr.cmp} /compact`, 'data-testid': 'milet-pt-compact-btn' });
-      on(cb, 'click', (e) => { e?.stopPropagation?.(); runCompact(); });
-      pop.appendChild(cb);
-    }
   }
 
   function paintStatsPopover(pop, d, tr, h) {

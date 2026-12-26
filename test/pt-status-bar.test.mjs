@@ -380,7 +380,7 @@ test('pt-status-bar renders 3 PowerTools triggers, dual quota ring, tone/compact
   assert.ok(pCtx.querySelector('[data-testid="milet-pt-step-cache-bar"]'), 'Context popover must render step cache breakdown bar');
   assert.ok(pCtx.querySelector('[data-testid="milet-pt-orch-ctx"]'), 'Context popover must render Orchestrator context section');
   assert.ok(pCtx.querySelector('[data-testid="milet-pt-sub-ctx"]'), 'Context popover must render Subagent context section');
-  assert.ok(pCtx.querySelector('[data-testid="milet-pt-compact-btn"]'), 'High context (>=75%) must show /compact button');
+  assert.equal(pCtx.querySelector('[data-testid="milet-pt-compact-btn"]'), null, 'Context popover must not render removed /compact button');
 
   // 2) Speed stats popover: cost row + dual-line sparkline + collapsible more stats + subagent rollup
   tSpd.dispatchEvent('click');
