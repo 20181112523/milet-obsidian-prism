@@ -407,6 +407,15 @@
         wrapEl.appendChild(T.renderQuotaTab(DOC, snap, C, tr, () => void fetchSnapshot(true)));
       } else if (state.tab === 'pricing') {
         wrapEl.appendChild(T.renderPricingTab(DOC, snap, C, tr, {
+          onRefreshPricing: async () => {
+            const res = await callDock('stats-pricing-refresh', {});
+            if (res?.ok) {
+              showToast(tr(`已拉取官方最新价格（${res.liveCount || 0} 项）`, `Fetched official pricing (${res.liveCount || 0} models)`));
+              await fetchSnapshot(false);
+            } else {
+              showToast(tr(`拉取失败，保留基线快照 (${res?.error || 'network'})`, `Fetch failed, kept baseline (${res?.error || 'network'})`));
+            }
+          },
           onSavePricing: async (edits) => {
             if (!edits || !Object.keys(edits).length) { showToast(tr('未检测到价格改动', 'No pricing changes')); return; }
             const res = await callDock('stats-prefs-save', { customPricing: edits });
@@ -415,7 +424,7 @@
           },
           onResetPricing: async () => {
             const res = await callDock('stats-pricing-reset', {});
-            if (res?.ok) { showToast(tr('已恢复默认价格', 'Reset to defaults')); await fetchSnapshot(false); }
+            if (res?.ok) { showToast(tr('已恢复官方价格', 'Reset to official pricing')); await fetchSnapshot(false); }
           },
         }));
       } else if (state.tab === 'settings') {

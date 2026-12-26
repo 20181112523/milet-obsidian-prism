@@ -5,6 +5,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { writeFileAtomicSync } from './fs-atomic.mjs';
+import {
+  isPricingCacheStale,
+  loadCachedFxRate,
+  loadCachedOfficialPricing,
+  matchOfficialRate,
+  readLedgerEvents,
+  readTranscriptRequestEvents,
+  refreshOfficialPricingAndFx,
+} from './stats-pricing-store.mjs';
 import { sanitizeSecretText } from '../../sidecars/daemon/redact.mjs';
 import { platformPaths } from '../../vendor/pulse-dashboard/compat/platform.mjs';
 
@@ -125,7 +134,7 @@ export function normalizeBaseModelName(raw) {
     .trim();
 }
 
-export function buildEffectivePricingTable(prefs, liveModels = []) {
+export function buildEffectivePricingTable(prefs, liveModels = [], officialRates = []) {
   const custom = isObj(prefs?.customPricing) ? prefs.customPricing : {};
   const liveNames = [];
   const seenLive = new Set();
@@ -141,7 +150,8 @@ export function buildEffectivePricingTable(prefs, liveModels = []) {
   if (liveNames.length > 0) {
     const list = liveNames.map((label) => {
       const id = label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || label;
-      const baseMatch = resolveModelPricing(label, DEFAULT_MODEL_PRICING);
+      const officialHit = matchOfficialRate(label, officialRates);
+      const baseMatch = officialHit || resolveModelPricing(label, DEFAULT_MODEL_PRICING);
       const ov = custom[id] || custom[label] || (baseMatch?.id && baseMatch.id !== 'default' ? custom[baseMatch.id] : null);
       return {
         id,
@@ -150,20 +160,26 @@ export function buildEffectivePricingTable(prefs, liveModels = []) {
         ...(ov ? normalizePricingEntry(ov, baseMatch) : normalizePricingEntry(baseMatch)),
         isCustom: Boolean(ov),
         isLive: true,
+        priceSource: ov ? 'custom' : (officialHit ? 'official' : 'fallback'),
+        verifiedAt: officialHit?.verifiedAt || '',
       };
     });
     const fb = DEFAULT_MODEL_PRICING[DEFAULT_MODEL_PRICING.length - 1];
     const fbOv = custom.default;
-    list.push({ ...fb, ...(fbOv ? normalizePricingEntry(fbOv, fb) : null), isCustom: Boolean(fbOv) });
+    list.push({ ...fb, ...(fbOv ? normalizePricingEntry(fbOv, fb) : null), isCustom: Boolean(fbOv), priceSource: fbOv ? 'custom' : 'fallback' });
     return list;
   }
 
   const list = DEFAULT_MODEL_PRICING.map((row) => {
+    const officialHit = row.id !== 'default' ? matchOfficialRate(row.label || row.id, officialRates) : null;
+    const base = officialHit || row;
     const ov = custom[row.id] || custom[row.label];
     return {
       ...row,
-      ...(ov ? normalizePricingEntry(ov, row) : null),
+      ...(ov ? normalizePricingEntry(ov, base) : normalizePricingEntry(base, row)),
       isCustom: Boolean(ov),
+      priceSource: ov ? 'custom' : (officialHit ? 'official' : 'fallback'),
+      verifiedAt: officialHit?.verifiedAt || '',
     };
   });
   const knownIds = new Set(list.map((r) => r.id));
@@ -270,64 +286,6 @@ function resolveRangeBounds(rangeId, cycleWindow, nowMs = Date.now()) {
   return { startMs: s, endMs: nowMs, startDay: dayKeyOfMs(s) };
 }
 
-// Read per-request rows from Pulse Dashboard's local UsageLedger directory (read-only, bounded)
-function readLedgerEvents(dataDir = '', limit = MAX_REQUEST_EVENTS) {
-  const root = path.join((typeof dataDir === 'string' && dataDir.trim()) || platformPaths().data, 'usage-v1');
-  const events = [];
-  try {
-    if (!fs.existsSync(root)) return events;
-    const scopes = fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory());
-    const files = [];
-    for (const sc of scopes) {
-      const dir = path.join(root, sc.name);
-      let entries = [];
-      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { continue; }
-      for (const e of entries) {
-        if (!e.isFile() || !/^[a-f0-9]{64}\.json$/i.test(e.name)) continue;
-        const full = path.join(dir, e.name);
-        try {
-          const st = fs.statSync(full);
-          if (st.size > 0 && st.size <= 2 * 1024 * 1024) files.push({ full, mtimeMs: st.mtimeMs });
-        } catch {}
-      }
-    }
-    files.sort((a, b) => b.mtimeMs - a.mtimeMs);
-    for (const f of files.slice(0, 48)) {
-      let parsed;
-      try { parsed = JSON.parse(fs.readFileSync(f.full, 'utf8')); } catch { continue; }
-      const rows = Array.isArray(parsed?.rows) ? parsed.rows : Array.isArray(parsed) ? parsed : [];
-      const convId = String(parsed?.conversationId || parsed?.id || '');
-      for (const r of rows) {
-        if (!r || typeof r !== 'object') continue;
-        const at = typeof r.at === 'number' && Number.isFinite(r.at) ? r.at : 0;
-        const input = num(r.uncached ?? r.input);
-        const cacheRead = num(r.cacheRead);
-        const cacheWrite = num(r.cacheWrite);
-        const output = num(r.output);
-        const total = input + cacheRead + cacheWrite + output;
-        if (total <= 0) continue;
-        events.push({
-          id: String(r.id || `${convId}:${at}:${events.length}`),
-          at,
-          model: String(r.model || 'Unknown'),
-          input,
-          cacheRead,
-          cacheWrite,
-          output,
-          total,
-          status: r.partial ? 'partial' : 'ok',
-          conversationId: convId,
-          project: '',
-          title: '',
-        });
-      }
-      if (events.length >= limit * 2) break;
-    }
-  } catch {}
-  events.sort((a, b) => b.at - a.at);
-  return events.slice(0, limit);
-}
-
 // Synthesize recent request events from daily rollup records when granular ledger rows are absent
 function synthesizeEventsFromRecords(records, startDay, pricingTable, limit = MAX_REQUEST_EVENTS) {
   const out = [];
@@ -388,14 +346,21 @@ export function aggregateStatsSnapshot({
   records = [],
   summaries = [],
   ledgerEvents = [],
+  eventSourceHint = '',
   quotaGroups = [],
   liveModels = [],
+  officialPricing = null,
+  fxRate = null,
   prefs = DEFAULT_STATS_PREFS,
   range = '',
   nowMs = Date.now(),
 } = {}) {
   const normPrefs = normalizeStatsPrefs(prefs);
-  const pricingTable = buildEffectivePricingTable(normPrefs, liveModels);
+  if (fxRate?.cnyRate && normPrefs.cnyRate === DEFAULT_STATS_PREFS.cnyRate) {
+    normPrefs.cnyRate = Number(fxRate.cnyRate.toFixed(4));
+  }
+  const officialRates = Array.isArray(officialPricing?.rates) ? officialPricing.rates : [];
+  const pricingTable = buildEffectivePricingTable(normPrefs, liveModels, officialRates);
   const cycleWindow = computeCycleWindow(quotaGroups, nowMs);
   const activeRange = range || normPrefs.defaultRange || 'cycle';
   const bounds = resolveRangeBounds(activeRange, cycleWindow, nowMs);
@@ -574,7 +539,7 @@ export function aggregateStatsSnapshot({
   // Model breakdown sorted by tokens desc; also ensure pricing table includes any observed models when liveModels is active
   const models = [...modelMap.values()].sort((a, b) => b.tokens - a.tokens);
   const finalPricing = liveModels.length > 0
-    ? buildEffectivePricingTable(normPrefs, [...liveModels, ...models.map((m) => m.model)])
+    ? buildEffectivePricingTable(normPrefs, [...liveModels, ...models.map((m) => m.model)], officialRates)
     : pricingTable;
   const modelHealth = models.slice(0, 8).map((m) => {
     const tl = modelTimelineMap.get(m.model) || new Map();
@@ -664,8 +629,13 @@ export function aggregateStatsSnapshot({
     prefs: normPrefs,
     meta: {
       recordCount: filteredRecords.length,
-      eventSource: inRangeLedger.length > 0 ? 'ledger' : 'rollup',
+      eventSource: inRangeLedger.length > 0 ? (eventSourceHint || 'ledger') : 'rollup',
       liveModelCount: liveModels.length,
+      pricingStatus: officialPricing?.status || 'snapshot',
+      pricingCheckedAt: officialPricing?.checkedAt || '',
+      pricingSource: officialPricing?.source || '',
+      fxSource: fxRate?.source || 'default',
+      fxRate: fxRate?.cnyRate || normPrefs.cnyRate,
     },
   };
 }
@@ -676,21 +646,52 @@ export async function handleStatsDashboardAction(action, payload = {}, ctx = {})
 
   if (action === 'stats-prefs-get') {
     const prefs = loadStatsPrefs(dataDir);
-    return { ok: true, prefs, pricing: buildEffectivePricingTable(prefs) };
+    const officialPricing = loadCachedOfficialPricing(dataDir);
+    return { ok: true, prefs, pricing: buildEffectivePricingTable(prefs, [], officialPricing.rates), pricingMeta: officialPricing };
   }
   if (action === 'stats-prefs-save') {
     const prefs = saveStatsPrefs(payload, dataDir);
-    return { ok: true, prefs, pricing: buildEffectivePricingTable(prefs) };
+    const officialPricing = loadCachedOfficialPricing(dataDir);
+    return { ok: true, prefs, pricing: buildEffectivePricingTable(prefs, [], officialPricing.rates), pricingMeta: officialPricing };
   }
   if (action === 'stats-pricing-reset') {
     const prefs = saveStatsPrefs({ customPricing: {}, replacePricing: true }, dataDir);
-    return { ok: true, prefs, pricing: buildEffectivePricingTable(prefs) };
+    const officialPricing = loadCachedOfficialPricing(dataDir);
+    return { ok: true, prefs, pricing: buildEffectivePricingTable(prefs, [], officialPricing.rates), pricingMeta: officialPricing };
+  }
+  if (action === 'stats-pricing-refresh') {
+    const res = await refreshOfficialPricingAndFx(dataDir);
+    const prefs = loadStatsPrefs(dataDir);
+    if (res.fx?.cnyRate && prefs.cnyRate === DEFAULT_STATS_PREFS.cnyRate) {
+      saveStatsPrefs({ cnyRate: Number(res.fx.cnyRate.toFixed(4)) }, dataDir);
+    }
+    return {
+      ok: res.ok,
+      error: res.error || '',
+      liveCount: res.liveCount || 0,
+      pricingMeta: res.pricing,
+      fx: res.fx,
+    };
   }
 
   if (action === 'stats-snapshot') {
     try {
       const prefs = loadStatsPrefs(dataDir);
       const range = typeof payload.range === 'string' && payload.range.trim() ? payload.range.trim() : prefs.defaultRange;
+      let officialPricing = loadCachedOfficialPricing(dataDir);
+      let fxRate = loadCachedFxRate(dataDir);
+      if (payload.force === true) {
+        try {
+          const refRes = await Promise.race([
+            refreshOfficialPricingAndFx(dataDir),
+            new Promise((resolve) => setTimeout(() => resolve(null), 3500)),
+          ]);
+          if (refRes?.pricing) officialPricing = refRes.pricing;
+          if (refRes?.fx) fxRate = refRes.fx;
+        } catch {}
+      } else if (isPricingCacheStale(officialPricing)) {
+        void refreshOfficialPricingAndFx(dataDir).catch(() => {});
+      }
       let records = [];
       let summaries = [];
       let quotaGroups = [];
@@ -736,13 +737,29 @@ export async function handleStatsDashboardAction(action, payload = {}, ctx = {})
           }
         } catch {}
       }
-      const ledgerEvents = readLedgerEvents(dataDir, MAX_REQUEST_EVENTS);
+      let ledgerEvents = readLedgerEvents(dataDir, MAX_REQUEST_EVENTS);
+      let eventSourceHint = 'ledger';
+      if (ledgerEvents.length === 0 && records.length > 0) {
+        const cycleWindow = computeCycleWindow(quotaGroups);
+        const bounds = resolveRangeBounds(range, cycleWindow);
+        ledgerEvents = await readTranscriptRequestEvents({
+          records,
+          summaries,
+          startMs: bounds.startMs,
+          limit: MAX_REQUEST_EVENTS,
+          homeDir: tel?._localConversationHomeDir || undefined,
+        });
+        eventSourceHint = ledgerEvents.length > 0 ? 'transcript' : 'rollup';
+      }
       const snapshot = aggregateStatsSnapshot({
         records,
         summaries,
         ledgerEvents,
+        eventSourceHint,
         quotaGroups,
         liveModels,
+        officialPricing,
+        fxRate,
         prefs,
         range,
       });

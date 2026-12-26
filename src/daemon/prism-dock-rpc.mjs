@@ -362,6 +362,7 @@ async function dispatchPrismDockAction(act, payload, ctx, baseDir, configDir) {
     case 'stats-prefs-get':
     case 'stats-prefs-save':
     case 'stats-pricing-reset':
+    case 'stats-pricing-refresh':
       return await handleStatsDashboardAction(act, payload, ctx);
     default: return { ok: false, error: 'Unknown Prism Dock action' };
   }

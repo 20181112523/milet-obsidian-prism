@@ -1,6 +1,6 @@
 // Obsidian Prism Dock -- System Subtab: Tree-Structured Modules & Extensions Center
 (function(G){'use strict';
-const WSE='wallpaper-scene-engine',P3D='periodic-keyboard-3d',BO='bridge_offline';
+const WSE='wallpaper-scene-engine',P3D='periodic-keyboard-3d',PHK='pet-hakimi',BO='bridge_offline';
 const isA=Array.isArray,S0=String,PR=new Set(['wallpaper','mascot','ai']),SU=new Set(['codexSuite']),BT=new Set(['mascot']);
 const M={wallpaper:['tabWallpaper','modDescWallpaper'],mascot:['tabMascot','modDescMascot'],ai:['tabAi','modDescAi'],periodicModelPicker:['wsPicker2d','modDescPeriodic'],codexSuite:['modTitleCodexSuite','modDescCodexSuite','modTipCodexSuite']};
 const DN={[WSE]:'dlcSceneName',[P3D]:'dlcPeriodic3dName'};
@@ -54,7 +54,7 @@ function renderModules(ct,ctx){
 
   const mkDlc=(p,pid)=>{
     const id=p.id,ins=!!p.installed,crp=ins&&(p.corrupted===true||p.verified===false),okI=ins&&!crp,slp=okI&&!!p.sleeping,ver=S0(p.version||'');
-    const rawEn=p.enabled!==void 0?!!p.enabled:(id===P3D?cfg.periodicModelPicker==='keyboard3d':p.disabled!==true);
+    const rawEn=p.enabled!==void 0?!!p.enabled:(id===P3D?cfg.periodicModelPicker==='keyboard3d':id===PHK?cfg.spritePet==='hakimi':p.disabled!==true);
     const en=okI&&!slp&&rawEn,leg=okI&&(p.legacy===true||p.nonCanonical===true||p.updateAvailable===true||(id===WSE&&ver==='1.0.0'));
     const nm=p.name||(DN[id]?t(DN[id]):id),sz=b?.formatBytes?.(p.sizeBytes)||'',ds=t('dlcInstalling'),lb=id===WSE&&!p.url&&p.localBridgeSupported;
     const[bCl,bKy]=crp?[' is-danger','dlcStateCorrupted']:slp?[' is-sleeping','dlcStateSleeping']:okI&&!en?['','dlcStateInactive']:ins?[' is-ok','dock.sys.dlcInstalled']:['','dlcStateNotInstalled'];

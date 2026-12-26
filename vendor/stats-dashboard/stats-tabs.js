@@ -37,7 +37,17 @@
         if (q && !`${ev.model} ${ev.project} ${ev.title || ''}`.toLowerCase().includes(q)) return false;
         return true;
       });
-      countBadge.textContent = tr(`共 ${filtered.length} 条记录`, `${filtered.length} events`);
+      const fmtEventTime = (ms) => {
+        if (!ms) return '--';
+        const d = new Date(ms);
+        if (!Number.isFinite(d.getTime())) return fmtShortDate(ms);
+        const p2 = (v) => (v < 10 ? `0${v}` : String(v));
+        return `${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+      };
+      const srcTag = snap?.meta?.eventSource === 'transcript' || snap?.meta?.eventSource === 'ledger'
+        ? tr('逐条明细', 'Per-request')
+        : tr('按日汇总', 'Daily rollup');
+      countBadge.textContent = tr(`${srcTag} · 共 ${filtered.length} 条`, `${srcTag} · ${filtered.length} events`);
       if (!filtered.length) {
         tbody.appendChild(mk(doc, 'tr', null, [
           mk(doc, 'td', { cls: 'st-empty', text: tr('暂无匹配的请求事件', 'No matching request events'), attrs: { colspan: 8 } }),
@@ -48,7 +58,7 @@
         const inTotal = (Number(ev.input) || 0) + (Number(ev.cacheRead) || 0) + (Number(ev.cacheWrite) || 0);
         const hitRate = inTotal > 0 ? (Number(ev.cacheRead) || 0) / inTotal : 0;
         tbody.appendChild(mk(doc, 'tr', null, [
-          mk(doc, 'td', { text: ev.at ? fmtShortDate(ev.at) : (ev.dayKey || '--') }),
+          mk(doc, 'td', { text: ev.at ? fmtEventTime(ev.at) : (ev.dayKey || '--') }),
           mk(doc, 'td', null, [mk(doc, 'span', { cls: 'st-badge is-ac', text: ev.model || 'Unknown' })]),
           mk(doc, 'td', { text: ev.project || tr('未归属项目', 'Unassigned'), title: ev.title || ev.project || '' }),
           mk(doc, 'td', { cls: 'st-num', text: fmtTokens(inTotal) }),
@@ -159,38 +169,79 @@
     return wrap;
   }
 
-  function renderPricingTab(doc, snap, C, tr, { onSavePricing, onResetPricing }) {
-    const { mk } = C;
+  function renderPricingTab(doc, snap, C, tr, { onSavePricing, onResetPricing, onRefreshPricing }) {
+    const { mk, fmtShortDate } = C;
     const rows = Array.isArray(snap?.pricing) ? snap.pricing : [];
+    const meta = snap?.meta || {};
     const edits = {};
+    let editMode = false;
     const card = mk(doc, 'div', { cls: 'st-card' });
 
+    const refreshBtn = mk(doc, 'button', {
+      cls: 'st-btn is-primary',
+      text: tr('拉取官方最新价格', 'Fetch Official Pricing'),
+      on: {
+        click: async () => {
+          refreshBtn.disabled = true;
+          refreshBtn.textContent = tr('拉取中...', 'Fetching...');
+          try { await onRefreshPricing?.(); } finally {
+            refreshBtn.disabled = false;
+            refreshBtn.textContent = tr('拉取官方最新价格', 'Fetch Official Pricing');
+          }
+        },
+      },
+    });
     const saveBtn = mk(doc, 'button', {
       cls: 'st-btn is-primary',
-      text: tr('保存价格配置', 'Save Pricing'),
+      text: tr('保存微调', 'Save Overrides'),
+      style: { display: 'none' },
       on: { click: () => onSavePricing?.(edits) },
     });
     const resetBtn = mk(doc, 'button', {
       cls: 'st-btn',
-      text: tr('恢复默认价格', 'Reset Defaults'),
+      text: tr('清除自定义', 'Reset Overrides'),
+      style: { display: 'none' },
       on: { click: () => onResetPricing?.() },
     });
+    const toggleEditBtn = mk(doc, 'button', {
+      cls: 'st-btn',
+      text: tr('手动微调', 'Customize'),
+      on: {
+        click: () => {
+          editMode = !editMode;
+          toggleEditBtn.textContent = editMode ? tr('完成查看', 'Done') : tr('手动微调', 'Customize');
+          saveBtn.style.display = editMode ? '' : 'none';
+          resetBtn.style.display = editMode ? '' : 'none';
+          drawRows();
+        },
+      },
+    });
 
-    const liveCnt = Number(snap?.meta?.liveModelCount || 0);
+    const isLive = meta.pricingStatus === 'live';
+    const checkedTxt = meta.pricingCheckedAt ? fmtShortDate(meta.pricingCheckedAt) : '--';
+    const fxTxt = Number.isFinite(Number(meta.fxRate)) ? `1 USD = ¥${Number(meta.fxRate).toFixed(2)}` : '';
+    const subParts = [
+      isLive ? tr('已自动同步官方标准价', 'Synced live official pricing') : tr('当前使用内置官方基线快照', 'Using built-in official baseline'),
+      `${tr('校验于', 'Checked')} ${checkedTxt}`,
+      fxTxt,
+    ].filter(Boolean);
+
     card.appendChild(mk(doc, 'div', { cls: 'st-card-hd' }, [
       mk(doc, 'div', null, [
-        mk(doc, 'div', { cls: 'st-card-title', text: tr('模型单价表（USD / 1M Tokens）', 'Model Pricing Table (USD / 1M Tokens)') }),
-        mk(doc, 'div', {
-          cls: 'st-card-sub',
-          text: liveCnt > 0
-            ? tr(`已实时同步 Antigravity 当前可用模型（${rows.length - 1} 个模型），修改后立即重算费用`, `Synced live Antigravity models (${rows.length - 1} models); edits recalculate costs immediately`)
-            : tr('用于估算概览、请求事件与项目费用，修改后立即生效', 'Used to estimate overview, request, and project costs immediately'),
-        }),
+        mk(doc, 'div', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, [
+          mk(doc, 'span', { cls: 'st-card-title', text: tr('模型单价表（USD / 1M Tokens）', 'Model Pricing Table (USD / 1M Tokens)') }),
+          mk(doc, 'span', { cls: isLive ? 'st-badge is-ok' : 'st-badge is-ac', text: isLive ? tr('官方实时', 'Live Official') : tr('官方快照', 'Official Snapshot') }),
+        ]),
+        mk(doc, 'div', { cls: 'st-card-sub', text: subParts.join(' · ') }),
       ]),
-      mk(doc, 'div', { style: { display: 'flex', gap: '8px' } }, [resetBtn, saveBtn]),
+      mk(doc, 'div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } }, [refreshBtn, toggleEditBtn, resetBtn, saveBtn]),
     ]));
 
     const tbody = mk(doc, 'tbody');
+    const fmtPrice = (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? `$${n.toFixed(n > 0 && n < 0.1 ? 3 : 2)}` : '--';
+    };
     const makeNumInput = (row, field) => {
       const inp = mk(doc, 'input', {
         cls: 'st-input st-num-input',
@@ -205,18 +256,24 @@
       return inp;
     };
 
-    for (const row of rows) {
-      tbody.appendChild(mk(doc, 'tr', null, [
-        mk(doc, 'td', null, [
-          mk(doc, 'span', { text: row.label }),
-          row.isCustom ? mk(doc, 'span', { cls: 'st-badge is-wn', text: tr('自定义', 'Custom'), style: { marginLeft: '6px' } }) : null,
-        ]),
-        mk(doc, 'td', { cls: 'st-num' }, [makeNumInput(row, 'input')]),
-        mk(doc, 'td', { cls: 'st-num' }, [makeNumInput(row, 'cacheRead')]),
-        mk(doc, 'td', { cls: 'st-num' }, [makeNumInput(row, 'cacheWrite')]),
-        mk(doc, 'td', { cls: 'st-num' }, [makeNumInput(row, 'output')]),
-      ]));
-    }
+    const drawRows = () => {
+      while (tbody.firstChild) tbody.firstChild.remove();
+      for (const row of rows) {
+        const badgeCls = row.isCustom ? 'st-badge is-wn' : row.priceSource === 'official' ? 'st-badge is-ok' : 'st-badge';
+        const badgeTxt = row.isCustom ? tr('自定义', 'Custom') : row.priceSource === 'official' ? tr('官方', 'Official') : tr('默认', 'Default');
+        tbody.appendChild(mk(doc, 'tr', null, [
+          mk(doc, 'td', null, [
+            mk(doc, 'span', { text: row.label }),
+            mk(doc, 'span', { cls: badgeCls, text: badgeTxt, style: { marginLeft: '6px' } }),
+          ]),
+          mk(doc, 'td', { cls: 'st-num', ...(editMode ? null : { text: fmtPrice(row.input) }) }, editMode ? [makeNumInput(row, 'input')] : null),
+          mk(doc, 'td', { cls: 'st-num', ...(editMode ? null : { text: fmtPrice(row.cacheRead) }) }, editMode ? [makeNumInput(row, 'cacheRead')] : null),
+          mk(doc, 'td', { cls: 'st-num', ...(editMode ? null : { text: fmtPrice(row.cacheWrite) }) }, editMode ? [makeNumInput(row, 'cacheWrite')] : null),
+          mk(doc, 'td', { cls: 'st-num', ...(editMode ? null : { text: fmtPrice(row.output) }) }, editMode ? [makeNumInput(row, 'output')] : null),
+        ]));
+      }
+    };
+    drawRows();
 
     card.appendChild(mk(doc, 'div', { cls: 'st-table-wrap' }, [
       mk(doc, 'table', { cls: 'st-table' }, [
