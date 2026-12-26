@@ -8,8 +8,8 @@ if(typeof module==='object'&&module.exports)module.exports=a;
 'use strict';
 const F=Object.freeze,K=Object.keys,E=Object.entries,St=String,Nu=Number,M=Math.max,isA=Array.isArray,sT=setTimeout,U=void 0;
 const WIN=typeof window!=='undefined'?window:null,DOC=typeof document!=='undefined'?document:null;
-const TABS=F(['appearance','themes','wallpaper','workspace','beams','mascot','ai','system']);
-const OTB=F(['wallpaper','mascot','ai']),CTB=new Set(['appearance','themes','workspace','beams','system']);
+const TABS=F(['appearance','themes','wallpaper','workspace','beams','mascot','ai','system','stats']);
+const OTB=F(['wallpaper','mascot','ai']),CTB=new Set(['appearance','themes','workspace','beams','system','stats']);
 const SKM=new Set('lang homeMode ripple composer promptStyle sidebar features autoPromptCdpRelaunch autoRelaunchOnBareLaunch compatSeeded binding'.split(' '));
 const OPEN='data-dock-open',AL='aria-label',CL='is-closed',ACT='is-active',IO='is-open',ICL='is-closing',IH='is-highlighted',AP='aria-pressed',PK='prismDockPinned',TI='data-testid',AT='activeTab',SQ='searchQuery',MO='modifiedOnly',HS='highlightSection';
 const P1=F({preserveScroll:!0}),P0=F({preserveScroll:!1});
@@ -51,7 +51,7 @@ function createDockShell(io={}){
  let el=D?B.createEl(D):0;
  const dv=(c,...h)=>el('div',{class:c},...h),bt=(c,a,...h)=>el('button',{type:'button',class:c,...a},...h);
  const ic=(n,z)=>hm?.mkIcon?hm.mkIcon(D,n,z):/* CH20_ELIDE_START */(iF(D.createElementNS)?D.createElementNS('http://www.w3.org/2000/svg','svg'):D.createElement('svg'))/* CH20_ELIDE_END */;
- const t=B.createTranslator(S,{doc:D,win:W}),tabLbl=(i)=>i==='beams'?(/^zh/i.test(String(S.lang||''))?'流光':'Beams'):t(i?'tab'+i[0].toUpperCase()+i.slice(1):'dockTitle'),lbl=(b,s)=>sas(b,{title:s,[AL]:s}),empty=(x,e='')=>main.appendChild(el('div',{class:'dock-empty-state'+e,text:String(x??'')}));
+ const t=B.createTranslator(S,{doc:D,win:W}),tabLbl=(i)=>i==='beams'?(/^zh/i.test(String(S.lang||''))?'流光':'Beams'):i==='stats'?(/^zh/i.test(String(S.lang||''))?'统计':'Stats'):t(i?'tab'+i[0].toUpperCase()+i.slice(1):'dockTitle'),lbl=(b,s)=>sas(b,{title:s,[AL]:s}),empty=(x,e='')=>main.appendChild(el('div',{class:'dock-empty-state'+e,text:String(x??'')}));
  const cHd=()=>hSet(S.config.hiddenDockTabs),gSub=(o)=>(iS(o?.subTab)?o.subTab:(iS(o?.subtab)?o.subtab:'')),gFid=(o)=>(iS(o?.fieldId)?o.fieldId:(iS(o?.[HS])?o[HS]:''));
  const pickRet=()=>{const a=D?.activeElement;if(a&&!host?.contains?.(a)&&a!==D.body)rAn=a;};
  const syMt=()=>{const mt=effM(),h=D?.documentElement;if(h&&(S.config?.themeId==='borealis'||ga(h,'data-ag-borealis-motion')))sa(h,'data-ag-borealis-motion',mt);if(mt!==lastMt){lastMt=mt;ok(()=>{const CE=W?.CustomEvent;if(iF(CE)){const dt={motionLevel:mt,effectiveMotion:mt,off:mt==='off'};W?.dispatchEvent?.(new CE('ag-br:motion-change',{detail:dt}));D?.dispatchEvent?.(new CE('ag-br:motion-change',{detail:dt}));}});}};
@@ -153,12 +153,12 @@ function createDockShell(io={}){
   if(e.altKey&&e.shiftKey&&!e.ctrlKey&&!e.metaKey&&(e.code==='KeyP'||St(e.key||'').toLowerCase()==='p')){e.preventDefault?.();toggle();return;}
   if(!S.open)return;
   if(e.key==='Escape'||e.code==='Escape'){e.preventDefault?.();if(B.hasOpenModal?.(modL))cM({fromUser:!0});else rCl();return;}
-  if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!inEdit(e,sr)&&!B.hasOpenModal?.(modL)){if(e.key==='/'){e.preventDefault?.();chkD(()=>ok(()=>{qEl?.focus?.();qEl?.select?.();}));return;}const inF=sr?.activeElement||(host&&D?.activeElement&&(D.activeElement===host||host.contains?.(D.activeElement)));if(inF&&/^[1-8]$/.test(St(e.key||''))){const h=cHd(),vis=TABS.filter((i)=>CTB.has(i)||!h.has(i)),tg=vis[Nu(e.key)-1];if(tg){e.preventDefault?.();swT(tg);}}}
+  if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!inEdit(e,sr)&&!B.hasOpenModal?.(modL)){if(e.key==='/'){e.preventDefault?.();chkD(()=>ok(()=>{qEl?.focus?.();qEl?.select?.();}));return;}const inF=sr?.activeElement||(host&&D?.activeElement&&(D.activeElement===host||host.contains?.(D.activeElement)));if(inF&&/^[1-9]$/.test(St(e.key||''))){const h=cHd(),vis=TABS.filter((i)=>CTB.has(i)||!h.has(i)),tg=vis[Nu(e.key)-1];if(tg){e.preventDefault?.();swT(tg);}}}
  };
  const onRz=()=>{if(dead||!S.open||rzR)return;rzR=qA(()=>{rzR=0;if(!dead&&S.open){ht.syncInset();ht.lay();}});};
  const isEvInDock=(ev)=>{
-  const path=iF(ev?.composedPath)?ev.composedPath():null,tg=ev?.target,tb=ht.getTriggerBtn?.(),tt=D?.getElementById?.('ag-prism-theme-toggle');
-  const hit=(n)=>!!(n&&(n===host||n===dock||n===modL||n===tstL||n===tb||n===tt||(n.nodeType&&(host?.contains?.(n)||dock?.contains?.(n)||tb?.contains?.(n)||tt?.contains?.(n)))));
+  const path=iF(ev?.composedPath)?ev.composedPath():null,tg=ev?.target,tb=ht.getTriggerBtn?.(),tt=D?.getElementById?.('ag-prism-theme-toggle'),st=D?.querySelector?.('[data-ag-prism-stats-stage]');
+  const hit=(n)=>!!(n&&(n===host||n===dock||n===modL||n===tstL||n===tb||n===tt||n===st||(n.nodeType&&(host?.contains?.(n)||dock?.contains?.(n)||tb?.contains?.(n)||tt?.contains?.(n)||st?.contains?.(n)))));
   if(path&&path.length){for(let i=0;i<path.length;i++)if(hit(path[i]))return!0;return!1;}
   return hit(tg);
  };

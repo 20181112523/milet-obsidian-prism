@@ -53,6 +53,7 @@ const DEFAULT_ROOT_DIR = path.resolve(__dirname, '..', '..');
 const MASCOT_STAGE_BUNDLE_CACHE = new Map();
 const WE_PROPS_BUNDLE_CACHE = new Map();
 const WP_GALLERY_BUNDLE_CACHE = new Map();
+const STATS_DASHBOARD_BUNDLE_CACHE = new Map();
 
 const DOCK_OUTER_BODY_MIN = (
   '(()=>{' +
@@ -177,13 +178,32 @@ function buildThemeGalleryBundleExpression(opts = null) {
   return buildThemeGalleryBundleInner(opts, buildAuxDockBundle);
 }
 
+// 主画面统计面板按需包（关态 0 B）
+function buildStatsDashboardBundleExpression(opts = null) {
+  return buildAuxDockBundle({
+    sentinelRel: 'vendor/stats-dashboard/stats-dashboard.js',
+    cache: STATS_DASHBOARD_BUNDLE_CACHE,
+    globalKey: '__agPrismStatsDashboard',
+    hashKey: '__agPrismStatsDashboardHash',
+    readyMethod: 'open',
+    readyProp: 'hasStatsDashboard',
+    errReason: 'stats_dashboard_bundle_error',
+    files: [
+      { rel: 'vendor/stats-dashboard/stats-styles.js' },
+      { rel: 'vendor/stats-dashboard/stats-charts.js' },
+      { rel: 'vendor/stats-dashboard/stats-tabs.js' },
+      { rel: 'vendor/stats-dashboard/stats-dashboard.js' },
+    ],
+  }, opts);
+}
+
 const dockPath = (f) => `vendor/prism-dock/${f}`;
 const PRISM_DOCK_CSS_FILES = Object.freeze(['dock-tokens.css', 'dock-layout.css', 'dock-components.css', 'dock-swiss.css'].map(dockPath));
 const PRISM_DOCK_JS_FILES = Object.freeze([
   ...DOCK_I18N_REL_FILES,
   ...[
     'dock-bridges.js', 'dock-store.js', 'dock-ui-kit.js', 'dock-specimen.js', 'dock-tab-appearance.js', 'dock-tab-themes.js', 'dock-tab-wallpaper-optics.js',
-    'dock-tab-wallpaper.js', 'dock-tab-workspace.js', 'dock-tab-beams.js', 'dock-tab-mascot.js', 'dock-tab-ai-profiles.js', 'dock-tab-ai-subagent.js', 'dock-tab-ai.js',
+    'dock-tab-wallpaper.js', 'dock-tab-workspace.js', 'dock-tab-beams.js', 'dock-tab-stats.js', 'dock-tab-mascot.js', 'dock-tab-ai-profiles.js', 'dock-tab-ai-subagent.js', 'dock-tab-ai.js',
     'dock-tab-system-modules.js', 'dock-tab-system-about.js', 'dock-tab-system.js',
   ].map(dockPath),
   'src/runtime/theme-toggle.js',
@@ -683,6 +703,8 @@ function createPrismDockChannelBuilders({ rootDir, readConfig, detectSystemUiLoc
     buildThemeGalleryBundleExpression({ rootDir, ...(opts && typeof opts === 'object' ? opts : {}) });
   const buildThemeSlotBundle = (themeId, opts = null) =>
     buildThemeSlotBundleExpression(themeId, { rootDir, ...(opts && typeof opts === 'object' ? opts : {}) });
+  const buildStatsDashboardBundle = (opts = null) =>
+    buildStatsDashboardBundleExpression({ rootDir, ...(opts && typeof opts === 'object' ? opts : {}) });
 
   return {
     shouldEnablePrismDock,
@@ -693,6 +715,7 @@ function createPrismDockChannelBuilders({ rootDir, readConfig, detectSystemUiLoc
     buildWpGalleryBundleExpression: buildWpGalleryBundle,
     buildThemeGalleryBundleExpression: buildThemeGalleryBundle,
     buildThemeSlotBundleExpression: buildThemeSlotBundle,
+    buildStatsDashboardBundleExpression: buildStatsDashboardBundle,
   };
 }
 
@@ -706,4 +729,5 @@ module.exports = {
   buildWpGalleryBundleExpression,
   buildThemeGalleryBundleExpression,
   buildThemeSlotBundleExpression,
+  buildStatsDashboardBundleExpression,
 };

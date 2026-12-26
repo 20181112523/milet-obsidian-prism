@@ -13,12 +13,13 @@ import { resolveCoverAssetPayloadAsync } from './theme-asset-rpc.mjs';
 import { getPendingThemeUpdates } from './theme-auto-updater.mjs';
 import { exportConversationMarkdown } from './conversation-export.mjs';
 import { inspectWorkspacesGit, listRecentCommits } from './git-context.mjs';
+import { handleStatsDashboardAction } from './stats-dashboard-rpc.mjs';
 import { CHANNEL_STATIC_SPECS, MODULE_OVERHEAD_DEFINITIONS, resolveDockBaseDir, refreshLlmCacheFromLegacy, REFRESH_DOCK_AI, buildRefreshLegacyAiExpr } from './prism-dock-legacy-sync.mjs';
 export { refreshLlmCacheFromLegacy, REFRESH_DOCK_AI };
 const require = createRequire(import.meta.url);
 const { DEFAULT_CONFIG } = require('../config/schema.cjs');
 const { HOST_SETTINGS_BRIDGE_SPEC, buildLiveBridgeProbeExpression, buildOpenAppearanceSettingsExpression } = require('../compat/host-settings-bridge.cjs');
-const { buildMascotStageBundleExpression, buildWePropsBundleExpression, buildWpGalleryBundleExpression, buildThemeGalleryBundleExpression, buildThemeSlotBundleExpression } = require('../channels/builders-prism-dock.cjs');
+const { buildMascotStageBundleExpression, buildWePropsBundleExpression, buildWpGalleryBundleExpression, buildThemeGalleryBundleExpression, buildThemeSlotBundleExpression, buildStatsDashboardBundleExpression } = require('../channels/builders-prism-dock.cjs');
 const { extractDockI18nDict } = require('../channels/builders-prism-dock-i18n.cjs');
 const REPO_ROOT_DIR = path.resolve(import.meta.dirname, '..', '..');
 const DOCK_RPC_DLC_CACHE = new WeakMap();
@@ -355,6 +356,13 @@ async function dispatchPrismDockAction(act, payload, ctx, baseDir, configDir) {
     case 'git-log': {
       return listRecentCommits(String(payload.workspacePath || '').trim(), { limit: payload.limit });
     }
+    case 'stats-dashboard-open':
+      return await openAuxDockBundle(ctx, buildStatsDashboardBundleExpression({ rootDir: baseDir }), { prefix: 'stats_dashboard', readyKey: 'hasStatsDashboard' });
+    case 'stats-snapshot':
+    case 'stats-prefs-get':
+    case 'stats-prefs-save':
+    case 'stats-pricing-reset':
+      return await handleStatsDashboardAction(act, payload, ctx);
     default: return { ok: false, error: 'Unknown Prism Dock action' };
   }
 }
