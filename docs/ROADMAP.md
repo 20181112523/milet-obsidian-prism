@@ -116,7 +116,8 @@ To prevent channel slot collisions across parallel backlog PRs and upcoming arch
 | `Ch28` | `sideStage` | Core Team (`Allocated / Active`, `v1.1.0` Codex UX) | Side Stage fullscreen canvas & visual capture / annotation workflow; default `on` (`0 B` when `off`) *(全屏侧栏舞台与截图批注工作流，关闭态 `0 B`)* |
 | `Ch29` | `nativeSkin` | Core Team (`Deferred / Post-Beta M6`, withdrawn from active injection) | Native zone theme skinning; source preserved in `vendor/native-skin/*`, currently `off` and withdrawn from active `CHANNEL_REGISTRY` *(原生区换肤通道，当前 `off` 暂缓预留并退出主注入)* |
 | `Ch30` | `themePack` | Core Team (`Allocated / Active`, ADR-013) | Declarative CSS themes including official Ed25519-signed `theme-borealis` (`RMvdesi/prism-borealis-console`, dynamically assembled via signed `manifest.entry`); default `classic` compiles to `0 B` |
-| `Ch31+` | *TBD / 待议* | Queue / New RFCs | Reserved for future approved RFC channel reservations *(预留给后续已对齐 RFC 领号，待议)* |
+| `Ch31` | `spritePet` | Core Team (`Allocated / Active`) | Gemini Sprite Pet Companion on-demand WebP spritesheet channel; default `off` (`0 B`) *(Gemini 动态雪碧图桌宠按需通道，默认关闭态 `0 B`)* |
+| `Ch32+` | *TBD / 待议* | Queue / New RFCs | Reserved for future approved RFC channel reservations *(预留给后续已对齐 RFC 领号，待议)* |
 
 1. **Issue / RFC First**: Any proposal touching **> 3 files** or adding a **`Ch18+` on-demand channel** **MUST first submit a GitHub Issue / RFC** to align on product necessity, Non-Goals, config keys, and byte budget before implementation, and receive an assigned channel slot from maintainers (see [Discussions #205](https://github.com/RMvdesi/obsidian-prism/discussions/205)). *(先领号，再开工：>3 文件新功能或新增 `Ch18+` 通道须先提 Issue/RFC 对齐并领号)*
 2. **Pause Policy for Unaligned Large PRs**: Large feature PRs opened without prior direction alignment and slot reservation will be paused without a review schedule to protect architecture hygiene and maintainer bandwidth. *(未对齐大 PR 暂停评审且不承诺排期)*

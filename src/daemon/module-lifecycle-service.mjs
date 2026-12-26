@@ -265,7 +265,7 @@ function rememberUndo(root, id, cfg, mem, writes, extraPatch = null) {
   });
   const prevConfigPatch = { hidden: normHiddenTabs(cfg.hiddenDockTabs).split(',').includes(id), ...(extraPatch || {}) };
   const emb = EMBEDDED_MODULES[id];
-  const keys = emb ? [emb.configKey, ...Object.keys(emb.extraOffDefaults || {})] : id === 'ai' ? ['thoughtTranslate'] : id === 'mascot' ? ['mascot'] : [];
+  const keys = emb ? [emb.configKey, ...Object.keys(emb.extraOffDefaults || {})] : id === 'ai' ? ['thoughtTranslate'] : id === 'mascot' ? ['mascot', 'spritePet'] : [];
   for (const k of keys) prevConfigPatch[k] = cfg[k];
   if (id === 'wallpaper') prevConfigPatch.featuresWallpaper = cfg.features?.wallpaper;
   if (id === 'mascot') prevConfigPatch.featuresMascot = cfg.features?.mascot;
@@ -404,9 +404,13 @@ export function disableModule(baseDir, moduleId, currentCfg = null, opts = {}) {
       nextCfg[ek] = eOff;
     }
   } else if (id === 'mascot') {
-    remCfg.mascot = trim(cfg.mascot) || 'crab';
+    const prevSp = trim(cfg.spritePet) === 'gemini' ? 'gemini' : 'off';
+    const prevMas = trim(cfg.mascot) || 'off';
+    remCfg.spritePet = prevSp;
+    remCfg.mascot = prevSp === 'gemini' ? 'off' : (prevMas !== 'off' ? prevMas : 'crab');
     remCfg.featuresMascot = cfg?.features?.mascot !== false;
     nextCfg.mascot = 'off';
+    nextCfg.spritePet = 'off';
     nextCfg.features = withFeat(cfg, 'mascot', false);
   } else if (id === 'ai') {
     remCfg.thoughtTranslate = typeof cfg.thoughtTranslate === 'string' ? cfg.thoughtTranslate : 'off';
@@ -562,9 +566,18 @@ function enableMod(baseDir, moduleId, currentCfg, opts, wakeDlc = null) {
       const s = trim(v);
       return Boolean(s && s !== 'off' && (s === 'dual' || schema.normalizeMascotConfigValue(s) !== null));
     };
-    nextCfg.mascot = isValidMascot(memCfg.mascot) ? trim(memCfg.mascot) : isValidMascot(cfg.mascot) ? trim(cfg.mascot) : 'crab';
-    nextCfg.features = withFeat(cfg, 'mascot', true);
-    restoredKeys.push('mascot', 'features.mascot');
+    const wantGemini = trim(memCfg.spritePet) === 'gemini' || trim(cfg.spritePet) === 'gemini';
+    if (wantGemini) {
+      nextCfg.spritePet = 'gemini';
+      nextCfg.mascot = 'off';
+      nextCfg.features = withFeat(cfg, 'mascot', true);
+      restoredKeys.push('spritePet', 'features.mascot');
+    } else {
+      nextCfg.mascot = isValidMascot(memCfg.mascot) ? trim(memCfg.mascot) : isValidMascot(cfg.mascot) ? trim(cfg.mascot) : 'crab';
+      nextCfg.spritePet = 'off';
+      nextCfg.features = withFeat(cfg, 'mascot', true);
+      restoredKeys.push('mascot', 'features.mascot');
+    }
   } else if (id === 'ai') {
     restoreKeys(['thoughtTranslate', 'thoughtTrigger', 'thoughtView']);
     nextCfg.features = withFeat(cfg, 'ai', true);

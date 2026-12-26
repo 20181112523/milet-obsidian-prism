@@ -18,6 +18,7 @@ const COMPOSER_DRAFTS_BINDING = '__agPrismComposerDraftsRpc';
 const CODEX_MEDIA_BINDING = '__agPrismCodexMediaRpc';
 const VISUAL_CAPTURE_BINDING = '__agPrismVisualCaptureRpc';
 const THEME_ASSET_BINDING = '__agPrismThemeAssetCall';
+const SPRITE_PET_BINDING = '__agPrismSpritePetCall';
 
 const CANONICAL_LANG_VALUES = Object.freeze(['auto', 'zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr', 'vi', 'pt-BR']);
 const ON_OFF_VALUES = Object.freeze(['on', 'off']);
@@ -233,6 +234,15 @@ const CONFIG_SCHEMA = {
   ptSidebarBeamSpeed: Object.freeze({ type: 'enum', values: Object.freeze(['25', '50', '75', '100', '125', '150', '175', '200']), default: '100', dockOnly: true }),
   ptSidebarHideSpinner: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'off', coerceBoolToOnOff: true, dockOnly: true }),
   ptProgressOrb: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'off', coerceBoolToOnOff: true, dockOnly: true }),
+  spritePet: Object.freeze({ type: 'enum', values: Object.freeze(['off', 'gemini']), default: 'off', dockOnly: true }),
+  spritePetScale: Object.freeze({ type: 'enum', values: Object.freeze(['sm', 'md', 'lg']), default: 'md', optional: true, inValidators: false, dockOnly: true }),
+  spritePetAudio: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'off', optional: true, inValidators: false, coerceBoolToOnOff: true, dockOnly: true }),
+  spritePetDir: Object.freeze({ type: 'string', default: '', maxLength: 260, optional: true, inValidators: false, dockOnly: true }),
+  spritePetAi: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'off', optional: true, inValidators: false, coerceBoolToOnOff: true, dockOnly: true }),
+  spritePetAiProfile: Object.freeze({ type: 'string', default: '', maxLength: 80, optional: true, inValidators: false, dockOnly: true }),
+  spritePetAiModel: Object.freeze({ type: 'string', default: '', maxLength: 140, optional: true, inValidators: false, dockOnly: true }),
+  spritePetAiPrompt: Object.freeze({ type: 'string', default: '', maxLength: 500, optional: true, inValidators: false, dockOnly: true }),
+  spritePetAiInterval: Object.freeze({ type: 'enum', values: Object.freeze(['off', '1', '5', '15', '30', '60']), default: 'off', optional: true, inValidators: false, dockOnly: true }),
 };
 Object.defineProperty(CONFIG_SCHEMA, 'features', {
   value: Object.freeze({ type: 'object', optional: true, inValidators: false, customValidate: validateFeaturesConfig }),
@@ -551,6 +561,7 @@ module.exports = {
   CODEX_MEDIA_BINDING,
   VISUAL_CAPTURE_BINDING,
   THEME_ASSET_BINDING,
+  SPRITE_PET_BINDING,
   CONFIG_SCHEMA,
   DEFAULT_CONFIG,
   DEFAULT_FEATURES,

@@ -15,6 +15,7 @@ const {
 } = require('./channel-specs-assets.cjs');
 const { CH28_CH29_SPECS } = require('./channel-specs-ch28-ch29.cjs');
 const { THEME_PACK_SPECS } = require('./channel-specs-theme-pack.cjs');
+const { SPRITE_PET_SPECS } = require('./channel-specs-sprite-pet.cjs');
 
 // 静态元数据清单（全部 26 条延迟/按需通道 Ch2~Ch26 唯一真相源）
 const CHANNEL_STATIC_SPECS = Object.freeze([
@@ -424,6 +425,7 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
       'vendor/prism-dock/dock-tab-wallpaper.js',
       'vendor/prism-dock/dock-tab-workspace.js',
       'vendor/prism-dock/dock-tab-beams.js',
+      'vendor/prism-dock/dock-tab-stats.js',
       'vendor/prism-dock/dock-tab-mascot.js',
       'vendor/prism-dock/dock-tab-ai-profiles.js',
       'vendor/prism-dock/dock-tab-ai-subagent.js',
@@ -543,6 +545,7 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
   }),
   ...CH28_CH29_SPECS,
   ...THEME_PACK_SPECS,
+  ...SPRITE_PET_SPECS,
 ]);
 
 // 派生：磁盘缓存键、缓存格式、Runtime 通道清单

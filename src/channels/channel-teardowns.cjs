@@ -12,6 +12,7 @@ const {
 const { COMPOSER_DRAFTS_REMOVE_EXPRESSION } = require('./builders-ch25.cjs');
 const { MASCOT_BOND_REMOVE_EXPRESSION } = require('./builders-mascot-bond.cjs');
 const { THEME_PACK_REMOVE_EXPRESSION } = require('./builders-ch30.cjs');
+const { SPRITE_PET_REMOVE_EXPRESSION } = require('./builders-ch31.cjs');
 const {
   buildExternalPulseShadowCleanupSnippet,
   buildHiddenExternalRestoreSnippet,
@@ -732,6 +733,7 @@ const CHANNEL_TEARDOWN_MAP = Object.freeze({
   sideStage: require('./builders-ch28-ch29.cjs').SIDE_STAGE_REMOVE_EXPRESSION,
   nativeSkin: require('./builders-ch28-ch29.cjs').NATIVE_SKIN_REMOVE_EXPRESSION,
   themePack: THEME_PACK_REMOVE_EXPRESSION,
+  spritePet: SPRITE_PET_REMOVE_EXPRESSION,
 });
 
 module.exports = {
@@ -765,5 +767,6 @@ module.exports = {
   HOST_PERF_REMOVE_EXPRESSION: require('./builders-ch26.cjs').HOST_PERF_REMOVE_EXPRESSION,
   CODEX_FLOW_REMOVE_EXPRESSION: require('./builders-ch27.cjs').CODEX_FLOW_REMOVE_EXPRESSION,
   THEME_PACK_REMOVE_EXPRESSION,
+  SPRITE_PET_REMOVE_EXPRESSION,
   CHANNEL_TEARDOWN_MAP,
 };

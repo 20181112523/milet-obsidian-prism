@@ -75,10 +75,57 @@ function renderMascot(ct,x){
     if(!n)rc.appendChild(M(x,'span',{class:'prism-roster-chip',text:tr(x,'masOff'),'data-mascot-role':'off'}));
     rh.hidden=std;if(rst){const md=v!=='off';rst.hidden=!md;rst.classList?.toggle?.('is-modified',md);}
   };
-  cs=ps.map(([id,tk,sk])=>M(x,'button',{type:'button',class:'prism-mascot-card',role:'radio','data-mascot-preset':id,'data-prism-key':`mascot-${id}`,'data-field-id':`mascot-${id}`,on:{click:(e)=>{e?.stopPropagation?.();if(!masSup)return;syR(id);apply(x,id);}}},[geo(x,M,id),M(x,'span',{class:'prism-mascot-title',text:tr(x,tk)}),M(x,'span',{class:'prism-mascot-sub',text:tr(x,sk)})]));
+  let syncEngineSel=()=>{};
+  const applyBuiltIn=(id)=>{if(id!=='off'){try{gW(x)?.__agPrismSpritePet?.destroy?.();}catch{}syncEngineSel('builtin');patchSp({mascot:id,spritePet:'off'});}else{syncEngineSel('off');patchSp({mascot:'off',spritePet:'off'});}};
+  cs=ps.map(([id,tk,sk])=>M(x,'button',{type:'button',class:'prism-mascot-card',role:'radio','data-mascot-preset':id,'data-prism-key':`mascot-${id}`,'data-field-id':`mascot-${id}`,on:{click:(e)=>{e?.stopPropagation?.();if(!masSup)return;syR(id);applyBuiltIn(id);}}},[geo(x,M,id),M(x,'span',{class:'prism-mascot-title',text:tr(x,tk)}),M(x,'span',{class:'prism-mascot-sub',text:tr(x,sk)})]));
   const gr=M(x,'div',{class:'mascot-grid',role:'radiogroup','aria-label':tr(x,'masGrpRoster'),'data-prism-key':'mascot','data-field-id':'mascot'},cs);
   syR(cur());
   const gS=kit.section(x,{id:'mascot-squad',title:tr(x,'masGrpRoster'),children:[rb,gr],attrs:{'data-prism-group':'mascot-squad','data-dock-section':'mascot-squad'}});
+  const patchSp=(p)=>{try{try{gW(x)?.__agPrismSpritePet?.sync?.(p);}catch{}if(typeof x?.patchConfig==='function'){const r=x.patchConfig(p,{rerender:false});if(r?.catch)r.catch((e)=>err(x,e));return;}const st=gR(x,'__agPrismDockStore','store');for(const[k,v]of Object.entries(p))st?.setConfigKey?.(k,v,x);}catch(e){err(x,e);}};
+  const spOn=gC(x).spritePet==='gemini';
+  const spScale=kit.segmentRow(x,{key:'spritePetScale',title:tr(x,'spPetScale'),value:gC(x).spritePetScale||'md',reset:false,options:[['sm','S'],['md','M'],['lg','L']],onChange:(v)=>patchSp({spritePetScale:v})});
+  const spDirInp=M(x,'input',{type:'text',class:'dock-input',value:String(gC(x).spritePetDir||''),placeholder:'assets/pets/gemini','data-prism-key':'spritePetDir','data-field-id':'spritePetDir',style:{width:'100%',boxSizing:'border-box',marginTop:'4px'},on:{change:(e)=>{const val=String(e?.target?.value||'').trim();patchSp({spritePetDir:val});},keydown:(e)=>{if(e?.key==='Enter'){e.preventDefault();e.target?.blur?.();}}}});
+  const spDirRow=M(x,'div',{class:'ctrl-row is-stacked','data-prism-control':'spritePetDir','data-prism-key':'spritePetDir','data-field-id':'spritePetDir'},[M(x,'div',{class:'ctrl-label-wrap'},[M(x,'span',{class:'ctrl-label',text:tr(x,'spPetDir')})]),spDirInp]);
+  const spHint=M(x,'p',{class:'ctrl-desc',text:tr(x,'spPetDesc'),style:{margin:'0 0 8px'}});
+  const gSpPet=kit.section(x,{id:'sprite-pet',title:tr(x,'spPetTitle'),children:[spHint,spScale,spDirRow],attrs:{'data-prism-group':'sprite-pet','data-dock-section':'sprite-pet','data-testid':'prism-sprite-pet-card'}});
+  const spAiBody=M(x,'div',{class:'prism-sp-ai-body',style:{display:'flex',flexDirection:'column',gap:'8px'}});
+  const gSpAi=kit.section(x,{id:'sprite-pet-ai',title:tr(x,'spPetAiTitle'),children:[spAiBody],attrs:{'data-prism-group':'sprite-pet-ai','data-dock-section':'sprite-pet-ai','data-testid':'prism-sprite-pet-ai-card'}});
+  const openAiTab=()=>{if(typeof x?.shuttle?.open==='function')x.shuttle.open({tab:'ai'});else x?.switchTab?.('ai');};
+  const renderAiGate=(msg)=>{
+    kit.clr(spAiBody);
+    spAiBody.appendChild(M(x,'div',{class:'ctrl-row'},[M(x,'div',{class:'ctrl-label-wrap'},[M(x,'p',{class:'ctrl-desc',text:msg})]),M(x,'div',{class:'ctrl-action'},[M(x,'button',{type:'button',class:'btn-subtle dock-btn',text:tr(x,'spPetAiGoAi'),on:{click:(e)=>{e?.stopPropagation?.();openAiTab();}}})])]));
+  };
+  const cfgNow=gC(x),hidTabs=String(cfgNow?.hiddenDockTabs||'').split(',').map((s)=>s.trim()).filter(Boolean);
+  const aiModOn=cfgNow?.features?.ai!==false&&!hidTabs.includes('ai');
+  const callDockFn=typeof gB(x)?.callD==='function'?(a,p)=>gB(x).callD(x,a,p):(typeof x?.callDock==='function'?(a,p)=>x.callDock(a,p):null);
+  if(!aiModOn){
+    renderAiGate(tr(x,'spPetAiNeedAi'));
+  }else if(callDockFn){
+    const seqAi=(Number(ct.__agSpAiSeq)||0)+1;ct.__agSpAiSeq=seqAi;
+    void callDockFn('llm-state',{}).then((stRes)=>{
+      if(ct.__agSpAiSeq!==seqAi)return;
+      const profs=Array.isArray(stRes?.profiles)?stRes.profiles.filter((p)=>p&&p.enabled!==false):[];
+      if(!profs.length){renderAiGate(tr(x,'spPetAiNeedAi'));return;}
+      kit.clr(spAiBody);
+      const c2=gC(x);
+      const aiSw=kit.toggleRow(x,{key:'spritePetAi',title:tr(x,'spPetAiEnable'),checked:c2.spritePetAi==='on'||c2.spritePetAi===true,reset:false,onChange:(on)=>patchSp({spritePetAi:on?'on':'off'})});
+      const sel=M(x,'select',{class:'dock-select','data-prism-key':'spritePetAiProfile',style:{width:'100%',marginTop:'4px'},on:{change:(e)=>patchSp({spritePetAiProfile:String(e?.target?.value||'')})}},profs.map((p)=>M(x,'option',{value:p.id,text:`${p.name||p.id}${p.defaultModel?` (${p.defaultModel})`:''}`})));
+      const curPid=String(c2.spritePetAiProfile||'');
+      sel.value=profs.some((p)=>p.id===curPid)?curPid:profs[0].id;
+      const selRow=M(x,'div',{class:'ctrl-row is-stacked'},[M(x,'div',{class:'ctrl-label-wrap'},[M(x,'span',{class:'ctrl-label',text:tr(x,'aiBindAccount')})]),sel]);
+      const defMdl=(profs.find((p)=>p.id===sel.value)||profs[0])?.defaultModel||'';
+      const mdlInp=M(x,'input',{type:'text',class:'dock-input',value:String(c2.spritePetAiModel||''),placeholder:defMdl||tr(x,'aiModelPh'),'data-prism-key':'spritePetAiModel',style:{width:'100%',boxSizing:'border-box',marginTop:'4px'},on:{change:(e)=>patchSp({spritePetAiModel:String(e?.target?.value||'').trim()})}});
+      const mdlRow=M(x,'div',{class:'ctrl-row is-stacked'},[M(x,'div',{class:'ctrl-label-wrap'},[M(x,'span',{class:'ctrl-label',text:tr(x,'aiCustomModel')})]),mdlInp]);
+      const intSel=M(x,'select',{class:'dock-select','data-prism-key':'spritePetAiInterval',style:{width:'100%',marginTop:'4px'},on:{change:(e)=>patchSp({spritePetAiInterval:String(e?.target?.value||'off')})}},[['off',tr(x,'aiOff')],['1','1 min'],['5','5 min'],['15','15 min'],['30','30 min'],['60','60 min']].map(([v,lbl])=>M(x,'option',{value:v,text:lbl})));
+      intSel.value=String(c2.spritePetAiInterval||'off');
+      const intRow=M(x,'div',{class:'ctrl-row is-stacked'},[M(x,'div',{class:'ctrl-label-wrap'},[M(x,'span',{class:'ctrl-label',text:tr(x,'spPetAiInt')})]),intSel]);
+      const prmInp=M(x,'textarea',{class:'dock-input',rows:2,value:String(c2.spritePetAiPrompt||''),placeholder:'Gemini cat-girl companion...','data-prism-key':'spritePetAiPrompt',style:{width:'100%',boxSizing:'border-box',marginTop:'4px',resize:'vertical'},on:{change:(e)=>patchSp({spritePetAiPrompt:String(e?.target?.value||'').trim().slice(0,500)})}});
+      const prmRow=M(x,'div',{class:'ctrl-row is-stacked'},[M(x,'div',{class:'ctrl-label-wrap'},[M(x,'span',{class:'ctrl-label',text:tr(x,'spPetAiPrompt')})]),prmInp]);
+      spAiBody.appendChild(aiSw);spAiBody.appendChild(selRow);spAiBody.appendChild(mdlRow);spAiBody.appendChild(intRow);spAiBody.appendChild(prmRow);
+    },()=>{if(ct.__agSpAiSeq===seqAi)renderAiGate(tr(x,'spPetAiNeedAi'));});
+  }else{
+    renderAiGate(tr(x,'spPetAiNeedAi'));
+  }
   const gh=gS.querySelector?.('.group-head'),gt=gh?.querySelector?.('.group-title');
   if(gh){const bb=M(x,'span',{class:'micro-badge is-warn',text:'Beta'});if(gt&&gt.parentNode===gh){gt.remove?.();gh.appendChild(M(x,'div',{class:'module-name-row'},[gt,bb]));}else gh.appendChild(bb);if(rst)gh.appendChild(rst);}
 
@@ -116,12 +163,35 @@ function renderMascot(ct,x){
     bondCln=rmBond;
     x?.onTabCleanup?.(rmBond);
   }
-  const db=M(x,'button',{type:'button',class:'prism-btn-danger-ghost',text:tr(x,'masDisableBtn'),'data-prism-action':'disable-mascot','data-mascot-disable':'1',on:{click:(e)=>{e?.stopPropagation?.();if(!masSup)return;closeSt();const fn=x?.disableModuleWithUndo?(o)=>x.disableModuleWithUndo(o):/* CH20_ELIDE_START */(o)=>gB(x)?.disableModuleWithUndo?.({ctx:x,...o})/* CH20_ELIDE_END */;void fn({moduleId:'mascot',moduleLabel:tr(x,'tabMascot'),fallbackTab:x?.state?.lastCoreTab||'appearance',onAfterDisable:closeSt});}}});
+  const db=M(x,'button',{type:'button',class:'prism-btn-danger-ghost',text:tr(x,'masDisableBtn'),'data-prism-action':'disable-mascot','data-mascot-disable':'1',on:{click:(e)=>{e?.stopPropagation?.();if(!masSup)return;closeSt();try{gW(x)?.__agPrismSpritePet?.destroy?.();}catch{}const fn=x?.disableModuleWithUndo?(o)=>x.disableModuleWithUndo(o):/* CH20_ELIDE_START */(o)=>gB(x)?.disableModuleWithUndo?.({ctx:x,...o})/* CH20_ELIDE_END */;void fn({moduleId:'mascot',moduleLabel:tr(x,'tabMascot'),fallbackTab:x?.state?.lastCoreTab||'appearance',onAfterDisable:()=>{closeSt();try{gW(x)?.__agPrismSpritePet?.destroy?.();}catch{}}});}}});
   const tpH=tr(x,'tpSwitchHint');
   const ft=M(x,'footer',{class:'prism-quiet-strip','data-prism-group':'mascot-footer','data-dock-section':'mascot-footer','data-prism-key':'mascot-disable','data-field-id':'mascot-disable'},[M(x,'p',{class:'prism-quiet-note',text:tr(x,'masFooterNote')+(tpH&&tpH!=='tpSwitchHint'?' · '+tpH:'')}),db]);
   const spM=gSp(x),bSnap=readBond(x),mCur=cur();
-  const mSt=spM?.renderSwissStatusHeader?spM.renderSwissStatusHeader(x,{text:`${tr(x,'swStatMascotReady','Mascot Stage')} \u00b7 ${mCur==='off'?tr(x,'masOff'):tr(x,'masCrab')}`,meta:`Lv.${bSnap.lv} \u00b7 ${bSnap.done}/${bSnap.total}`,active:mCur!=='off',testId:'prism-mascot-status-bar'}):null;
-  const rt=M(x,'div',{class:'prism-tab-body','data-prism-tab':'mascot'},[mSt,gS,gCdx,gT,ft].filter(Boolean));
+  const activeLabel=spOn?'Gemini':(mCur==='off'?tr(x,'masOff'):tr(x,'masCrab'));
+  const mSt=spM?.renderSwissStatusHeader?spM.renderSwissStatusHeader(x,{text:`${tr(x,'swStatMascotReady','Mascot Stage')} \u00b7 ${activeLabel}`,meta:`Lv.${bSnap.lv} \u00b7 ${bSnap.done}/${bSnap.total}`,active:spOn||mCur!=='off',testId:'prism-mascot-status-bar'}):null;
+  const builtInPane=M(x,'div',{class:'mascot-mode-pane','data-mascot-mode':'builtin',style:{display:'flex',flexDirection:'column',gap:'12px'}},[gS,gCdx,gT]);
+  const geminiPane=M(x,'div',{class:'mascot-mode-pane','data-mascot-mode':'gemini',style:{display:'flex',flexDirection:'column',gap:'12px'}},[gSpPet,gSpAi]);
+  let modeBtns=[];
+  const applyMode=(md)=>{
+    const m=md==='gemini'?'gemini':'builtin';
+    if(x&&x.state)x.state.mascotMode=m;
+    builtInPane.hidden=m!=='builtin';builtInPane.style.display=m==='builtin'?'flex':'none';
+    geminiPane.hidden=m!=='gemini';geminiPane.style.display=m==='gemini'?'flex':'none';
+    for(const b of modeBtns){const a=b.getAttribute('data-mode-id')===m;b.classList?.toggle?.('is-active',a);b.setAttribute('aria-selected',a?'true':'false');}
+  };
+  modeBtns=[['builtin',tr(x,'masGrpRoster')],['gemini',tr(x,'spPetTitle')]].map(([id,lbl])=>M(x,'button',{type:'button',class:'dock-seg-btn',role:'tab',text:lbl,'data-mode-id':id,'data-testid':`prism-mascot-mode-${id}`,on:{click:(e)=>{e?.stopPropagation?.();applyMode(id);}}}));
+  const curEngine=spOn?'gemini':(mCur!=='off'?'builtin':'off');
+  const engineRow=kit.segmentRow(x,{key:'mascotEngine',title:tr(x,'tabMascot'),value:curEngine,reset:false,options:[['builtin',tr(x,'tabMascot')],['gemini','Gemini'],['off',tr(x,'aiOff')]],onChange:(v)=>{
+    if(!masSup)return;
+    if(v==='gemini'){syR('off');patchSp({spritePet:'gemini',mascot:'off'});applyMode('gemini');}
+    else if(v==='builtin'){const nxt=cur()==='off'?'crab':cur();try{gW(x)?.__agPrismSpritePet?.destroy?.();}catch{}syR(nxt);patchSp({mascot:nxt,spritePet:'off'});applyMode('builtin');}
+    else{try{gW(x)?.__agPrismSpritePet?.destroy?.();}catch{}syR('off');patchSp({mascot:'off',spritePet:'off'});}
+  }});
+  syncEngineSel=(v)=>{engineRow.querySelectorAll?.('[role="radio"],button')?.forEach?.((b)=>{const a=(b.getAttribute('data-value')||b.dataset?.value)===v;b.setAttribute('aria-checked',a?'true':'false');b.classList?.toggle?.('is-active',a);});};
+  const gEng=kit.section(x,{id:'mascot-engine',title:tr(x,'swStatMascotReady','Mascot Stage'),children:[engineRow],attrs:{'data-prism-group':'mascot-engine','data-dock-section':'mascot-engine','data-testid':'prism-mascot-engine-card'}});
+  const modeBar=M(x,'div',{class:'dock-segment mascot-mode-bar',role:'tablist','data-testid':'prism-mascot-mode-bar',style:{width:'100%'}},modeBtns);
+  applyMode((x?.state?.mascotMode)||(spOn?'gemini':'builtin'));
+  const rt=M(x,'div',{class:'prism-tab-body','data-prism-tab':'mascot'},[mSt,gEng,modeBar,builtInPane,geminiPane,ft].filter(Boolean));
   if(!masSup&&typeof kit.unsupportedStage==='function'){
     const thN=tmf?.name||(tid==='borealis'?tr(x,'appThemeBorealis','Borealis'):tid);
     const u=kit.unsupportedStage(x,{prefix:'mascot',themeId:tid,themeName:thN,title:tr(x,'masUnsupportedTitle'),desc:tr(x,'masUnsupportedDesc'),cta:tr(x,'wpUnsupportedCta'),hostLight:tc.hostLight});
@@ -135,6 +205,7 @@ function getMascotSearchItems(x){
     {id:'mascot:codex',tab:'mascot',key:'mascot-codex',fieldId:'mascot-codex',sectionId:'mascot-codex',sectionLabel:gCdx,section:gCdx,group:'mascot-codex',title:gCdx,description:tr(x,'masCodexDesc'),selector:'[data-testid="prism-mascot-codex-open"]',keywords:'bond codex level xp mascot'.split(' ')},
     {id:'mascot:star-tavern',tab:'mascot',key:'mascot-tavern',fieldId:'mascot-tavern',sectionId:'mascot-tavern',sectionLabel:gTav,section:gTav,group:'mascot-tavern',title:gTav,description:tr(x,'masTavernDesc'),selector:'[data-testid="prism-mascot-tavern-open"]',keywords:'tavern stage star pixel mascot'.split(' ')},
     {id:'mascot:disable-tab',tab:'mascot',key:'mascot-disable',fieldId:'mascot-disable',sectionId:'mascot-footer',sectionLabel:gDis,section:gDis,group:'mascot-footer',title:gDis,description:tr(x,'masFooterNote'),selector:'[data-prism-action="disable-mascot"]',keywords:'disable hide cache mascot'.split(' ')},
+    {id:'mascot:sprite-pet',tab:'mascot',key:'spritePet',fieldId:'spritePet',sectionId:'sprite-pet',sectionLabel:tr(x,'spPetTitle'),section:tr(x,'spPetTitle'),group:'sprite-pet',title:tr(x,'spPetTitle'),description:tr(x,'spPetDesc'),selector:'[data-testid="prism-sprite-pet-card"]',keywords:'gemini pet sprite webp mascot'.split(' ')},
   ]);
 }
 return{render:renderMascot,getSearchItems:getMascotSearchItems};

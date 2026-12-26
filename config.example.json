@@ -110,5 +110,6 @@
   "ptSidebarBeamPalette": "sync",
   "ptSidebarBeamSpeed": "100",
   "ptSidebarHideSpinner": "off",
-  "ptProgressOrb": "off"
+  "ptProgressOrb": "off",
+  "spritePet": "off"
 }

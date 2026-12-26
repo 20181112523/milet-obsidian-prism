@@ -42,6 +42,8 @@ export const VISUAL_CAPTURE_BINDING = '__agPrismVisualCaptureRpc';
 export const VISUAL_CAPTURE_MAX_PAYLOAD_BYTES = 8192;
 export const THEME_ASSET_BINDING = '__agPrismThemeAssetCall';
 export const THEME_ASSET_MAX_PAYLOAD_BYTES = 8192;
+export const SPRITE_PET_BINDING = '__agPrismSpritePetCall';
+export const SPRITE_PET_MAX_PAYLOAD_BYTES = 8192;
 
 export const WALLPAPER_MAX_PAYLOAD_BYTES = 131072;
 export const WALLPAPER_ALLOWED_ACTIONS = new Set([
