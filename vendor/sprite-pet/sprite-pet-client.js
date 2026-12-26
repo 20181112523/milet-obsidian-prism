@@ -7,7 +7,8 @@
 
   const HOST_ID = 'ag-prism-sprite-pet-root';
   const POS_STORAGE_KEY = 'ag-prism:crosspet-gemini-pos-v1';
-  const SCALE_SIZES = Object.freeze({ sm: 112, md: 148, lg: 196 });
+  const SCALE_SIZES = Object.freeze({ sm: 120, md: 168, lg: 228, xl: 300 });
+  const normPetId = (v) => (v === 'hakimi-hd' ? 'hakimi-hd' : (v === 'hakimi' ? 'hakimi' : 'gemini'));
   const getHakimiApi = () => (typeof window !== 'undefined' ? window.__agPrismHakimiSheetEngine : null) || root.__agPrismHakimiSheetEngine || null;
   const IDLE_POSES = Object.freeze(['idle', 'idle-2', 'idle-3']);
   const IDLE_VARIETY = Object.freeze(['float', 'hum', 'stretch', 'yawn', 'drink', 'drawing']);
@@ -41,7 +42,7 @@
 
     let destroyed = false, character = null, availableStates = new Set(), assetBaseUrl = '', assetToken = '';
     let cfg = Object.assign({ spritePet: 'gemini', spritePetScale: 'md', spritePetAudio: 'off', language: 'auto', motionLevel: 'standard' }, initCfg || {});
-    let activePetId = cfg.spritePet === 'hakimi' ? 'hakimi' : 'gemini';
+    let activePetId = normPetId(cfg.spritePet);
     let renderMode = 'webp';
     let sheetEngine = null;
     let walkTimer = 0;
@@ -91,7 +92,7 @@
     function assetUrl(relOrState) {
       if (!assetBaseUrl || !assetToken || !relOrState) return '';
       const rel = relOrState.includes('/') || /\.(?:webp|png|wav)$/i.test(relOrState) ? relOrState : `${relOrState}.webp`;
-      return `${assetBaseUrl}?path=${encodeURIComponent(rel)}&token=${encodeURIComponent(assetToken)}`;
+      return `${assetBaseUrl}?path=${encodeURIComponent(rel)}&token=${encodeURIComponent(assetToken)}&pet=${encodeURIComponent(activePetId)}`;
     }
 
     // Shadow DOM host & elements (0 innerHTML)
@@ -199,7 +200,7 @@
 
     function getDims() {
       if (renderMode === 'sheet') {
-        const hs = getHakimiApi()?.SIZES || { sm: { w: 120, h: 80 }, md: { w: 156, h: 104 }, lg: { w: 210, h: 140 } };
+        const hs = getHakimiApi()?.SIZES || { sm: { w: 168, h: 112 }, md: { w: 228, h: 152 }, lg: { w: 300, h: 200 }, xl: { w: 420, h: 280 } };
         return hs[cfg.spritePetScale] || hs.md;
       }
       const sz = SCALE_SIZES[cfg.spritePetScale] || SCALE_SIZES.md;
@@ -668,7 +669,7 @@
         try { sheetEngine.destroy(); } catch {}
         sheetEngine = null;
       }
-      activePetId = cfg.spritePet === 'hakimi' ? 'hakimi' : 'gemini';
+      activePetId = normPetId(cfg.spritePet);
       initPosition();
       const res = await callRpc({ action: 'get-manifest', petId: activePetId });
       if (destroyed) return;
@@ -711,7 +712,7 @@
     const api = {
       sync(nextCfg) {
         if (destroyed || !nextCfg || typeof nextCfg !== 'object') return;
-        if (nextCfg.spritePet && nextCfg.spritePet !== 'gemini' && nextCfg.spritePet !== 'hakimi') {
+        if (nextCfg.spritePet && nextCfg.spritePet !== 'gemini' && nextCfg.spritePet !== 'hakimi' && nextCfg.spritePet !== 'hakimi-hd') {
           api.destroy();
           return;
         }
@@ -720,7 +721,7 @@
         const prevAi = cfg.spritePetAi;
         const prevInt = cfg.spritePetAiInterval;
         cfg = Object.assign({}, cfg, nextCfg);
-        const nextPet = cfg.spritePet === 'hakimi' ? 'hakimi' : 'gemini';
+        const nextPet = normPetId(cfg.spritePet);
         wrapEl.classList.toggle('is-still', cfg.motionLevel === 'off');
         if (nextPet !== prevPet) {
           void boot();

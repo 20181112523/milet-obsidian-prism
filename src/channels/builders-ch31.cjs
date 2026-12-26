@@ -54,7 +54,7 @@ const SPRITE_PET_REMOVE_EXPRESSION = `(() => {${SPRITE_PET_CLEANUP_SNIPPET}
 
 function shouldEnableSpritePet(cfg) {
   if (!cfg || typeof cfg !== 'object') return false;
-  return cfg.features?.mascot !== false && (cfg.spritePet === 'gemini' || cfg.spritePet === 'hakimi');
+  return cfg.features?.mascot !== false && (cfg.spritePet === 'gemini' || cfg.spritePet === 'hakimi' || cfg.spritePet === 'hakimi-hd');
 }
 
 let cachedWrapper = '';
@@ -65,7 +65,7 @@ function getMinifiedCh31Wrapper() {
   try {
 ${CHANNEL_MAIN_FRAME_HOST_GUARD}
     const rootWin = typeof window !== 'undefined' ? window : globalThis;
-    const isChannelOn = (c) => Boolean(c && c.features?.mascot !== false && (c.spritePet === 'gemini' || c.spritePet === 'hakimi'));
+    const isChannelOn = (c) => Boolean(c && c.features?.mascot !== false && (c.spritePet === 'gemini' || c.spritePet === 'hakimi' || c.spritePet === 'hakimi-hd'));
     const cleanupChannel = () => {${SPRITE_PET_CLEANUP_SNIPPET}};
     const getLiveCfg = () => {
       try {

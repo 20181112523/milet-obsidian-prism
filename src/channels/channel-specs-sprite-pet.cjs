@@ -29,11 +29,11 @@ const SPRITE_PET_SPECS = Object.freeze([
       cdpBuildFn: 'buildSpritePetChannel',
       cdpRemoveConst: 'SPRITE_PET_REMOVE_EXPRESSION',
     },
-    defaultShouldEnable: (cfg) => cfg?.features?.mascot !== false && (cfg?.spritePet === 'gemini' || cfg?.spritePet === 'hakimi'),
+    defaultShouldEnable: (cfg) => cfg?.features?.mascot !== false && (cfg?.spritePet === 'gemini' || cfg?.spritePet === 'hakimi' || cfg?.spritePet === 'hakimi-hd'),
     cfgSig: (cfg) => {
       if (cfg?.features?.mascot === false) return 'off';
       const pet = typeof cfg?.spritePet === 'string' ? cfg.spritePet : 'off';
-      if (pet !== 'gemini' && pet !== 'hakimi') return 'off';
+      if (pet !== 'gemini' && pet !== 'hakimi' && pet !== 'hakimi-hd') return 'off';
       return `${pet}:${String(cfg?.spritePetScale || 'md')}:${cfg?.spritePetAudio === 'on' || cfg?.spritePetAudio === true ? 'on' : 'off'}:${String(cfg?.spritePetDir || '')}:${cfg?.spritePetAi === 'on' || cfg?.spritePetAi === true ? 'on' : 'off'}:${String(cfg?.spritePetAiInterval || 'off')}:${String(cfg?.spritePetAiProfile || '')}:${String(cfg?.spritePetAiModel || '')}:${resolveChannelLocaleSig(cfg)}:${String(cfg?.motionLevel || 'standard')}:${String(cfg?.performanceMode || 'balanced')}`;
     },
   }),

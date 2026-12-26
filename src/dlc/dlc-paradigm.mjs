@@ -10,6 +10,8 @@ import {
   PERIODIC_3D_TRUSTED_FILES,
   PET_HAKIMI_MIN_VERSION,
   PET_HAKIMI_TRUSTED_FILES,
+  PET_HAKIMI_HD_MIN_VERSION,
+  PET_HAKIMI_HD_TRUSTED_FILES,
   WGC_BRIDGE_REL,
   WGC_TRUSTED_EXE_SHA256,
   buildDlcIntegritySignPayload,
@@ -26,6 +28,7 @@ export const OFFICIAL_PACK_KINDS = Object.freeze({
   'wallpaper-scene-engine': Object.freeze({ kind: 'engine-dlc', parentModule: 'wallpaper' }),
   'periodic-keyboard-3d': Object.freeze({ kind: 'ui-addon', parentModule: 'periodicModelPicker' }),
   'pet-hakimi': Object.freeze({ kind: 'ui-addon', parentModule: 'mascot' }),
+  'pet-hakimi-hd': Object.freeze({ kind: 'ui-addon', parentModule: 'mascot' }),
   ...Object.fromEntries(
     Object.entries(OFFICIAL_THEME_PACKS).map(([id, meta]) => [id, Object.freeze({ kind: 'theme', parentModule: meta.parentModule || 'appearance' })])
   ),
@@ -232,6 +235,10 @@ const uiAddon = Object.freeze({
     'pet-hakimi': Object.freeze({
       minVersion: PET_HAKIMI_MIN_VERSION,
       files: PET_HAKIMI_TRUSTED_FILES,
+    }),
+    'pet-hakimi-hd': Object.freeze({
+      minVersion: PET_HAKIMI_HD_MIN_VERSION,
+      files: PET_HAKIMI_HD_TRUSTED_FILES,
     }),
   }),
   staticSecurityScan(relPath, buffer) {

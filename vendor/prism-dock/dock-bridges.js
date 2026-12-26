@@ -65,7 +65,7 @@ function mkRpc(gR,rK,bK,w,tM=15e3){
   const call=(a,p)=>{
     const fn=gR();if(!Fn(fn))return PR({ok:false,offline:true,action:a,error:'bridge_offline'});
     const rT=+(p?.timeoutMs??p?.profile?.timeoutMs??p?.draft?.timeoutMs),lm=/^(?:llm-(?:fetch-models|validate-and-save|test-profile)|dlc-state)$/.test(a),dl=/^(?:apply-update|dlc-(?:install|import-zip))$/.test(a);
-    const id=w?(w.__agRpcSeq=(+w.__agRpcSeq||0)+1):sq++,ms=NF(rT)&&rT>0?Math.min(135e3,lm?Math.max(tM,rT+5e3):Math.max(1e3,rT)):(dl?125e3:lm?3e4:a==='check-update'?45e3:tM);
+    const id=w?(w.__agRpcSeq=(+w.__agRpcSeq||0)+1):sq++,ms=NF(rT)&&rT>0?Math.min(135e3,lm?Math.max(tM,rT+5e3):Math.max(1e3,rT)):(dl?600e3:lm?3e4:a==='check-update'?45e3:tM);
     return new Promise((res)=>{
       const t=setTimeout(()=>{if(pd.delete(id))res({ok:false,timeout:true,action:a,error:'rpc_timeout'});},ms);
       pd.set(id,{r:res,t});

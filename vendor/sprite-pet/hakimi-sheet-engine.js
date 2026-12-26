@@ -7,9 +7,10 @@
   const MAX_LRU_SHEETS = 1;
   const MAX_CACHED_BLOBS = 3;
   const HAKIMI_SIZES = Object.freeze({
-    sm: Object.freeze({ w: 120, h: 80 }),
-    md: Object.freeze({ w: 156, h: 104 }),
-    lg: Object.freeze({ w: 210, h: 140 }),
+    sm: Object.freeze({ w: 168, h: 112 }),
+    md: Object.freeze({ w: 228, h: 152 }),
+    lg: Object.freeze({ w: 300, h: 200 }),
+    xl: Object.freeze({ w: 420, h: 280 }),
   });
   const HAKIMI_STATE_MAP = Object.freeze({
     idle: 'idle', 'idle-2': 'idle', 'idle-3': 'idle',
@@ -425,7 +426,7 @@
   }
 
   function pickPetMenuText(lang, petId) {
-    const isHakimi = petId === 'hakimi';
+    const isHakimi = petId === 'hakimi' || petId === 'hakimi-hd';
     const name = isHakimi ? 'Hakimi' : 'Gemini';
     if (typeof lang === 'string' && lang.toLowerCase().startsWith('zh')) {
       const zhName = isHakimi ? '哈基米' : 'Gemini';

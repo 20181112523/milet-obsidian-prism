@@ -71,11 +71,17 @@ export const PERIODIC_KEYBOARD_3D_PACK = Object.freeze({
 export const PET_HAKIMI_PACK = Object.freeze({
   id: 'pet-hakimi', kind: 'ui-addon', parentModule: 'mascot',
   name: 'Hakimi HD Pet Pack', version: '1.0.0', minPrismVersion: '1.1.0', license: 'MIT',
-  highResource: false, estimatedBytes: 18500000, localZipSupported: true,
+  highResource: false, estimatedBytes: 21553029, localZipSupported: true,
   description: '360x240 HD-lite 18-action sprite-sheet pet pack with 7 interactive WAV sound effects.',
 });
+export const PET_HAKIMI_HD_PACK = Object.freeze({
+  id: 'pet-hakimi-hd', kind: 'ui-addon', parentModule: 'mascot',
+  name: 'Hakimi Original HD Pet Pack', version: '1.0.0', minPrismVersion: '1.1.0', license: 'MIT',
+  highResource: true, estimatedBytes: 44715785, localZipSupported: true,
+  description: '600x400 original full-size 18-action sprite-sheet pet pack with 7 interactive WAV sound effects.',
+});
 export const THEME_BOREALIS_PACK = OFFICIAL_THEME_PACK_META['theme-borealis'];
-export const BUILTIN_DLC_CATALOG = Object.freeze([WALLPAPER_SCENE_ENGINE_PACK, PERIODIC_KEYBOARD_3D_PACK, PET_HAKIMI_PACK, THEME_BOREALIS_PACK]);
+export const BUILTIN_DLC_CATALOG = Object.freeze([WALLPAPER_SCENE_ENGINE_PACK, PERIODIC_KEYBOARD_3D_PACK, PET_HAKIMI_PACK, PET_HAKIMI_HD_PACK, THEME_BOREALIS_PACK]);
 
 const fail = (error, extra) => (extra ? { ok: false, error, ...extra } : { ok: false, error });
 const strT = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -430,7 +436,10 @@ async function installFromRemote(packId, opts = {}) {
     if (!SHA256_HEX_RE.test(exp)) return abt('missing_pack_sha256');
     let zBuf;
     try {
-      const zipTimeoutMs = Math.max(500, Number(opts.timeoutMs) || DEFAULT_DLC_ZIP_TIMEOUT_MS);
+      const sizeScaledTimeoutMs = tot > 0
+        ? Math.min(600_000, Math.max(DEFAULT_DLC_ZIP_TIMEOUT_MS, Math.ceil((tot / (80 * 1024)) * 1000)))
+        : DEFAULT_DLC_ZIP_TIMEOUT_MS;
+      const zipTimeoutMs = Math.max(500, Number(opts.timeoutMs) || sizeScaledTimeoutMs);
       const res = await safeTrustedFetch(u, { ...opts, timeoutMs: zipTimeoutMs, signal: sig, headers: { Accept: 'application/zip, application/octet-stream', 'User-Agent': UA } });
       if (!res.ok) { await cancelRes(res); return abt(`pack_http_${res.status}`); }
       const hl = Number(getHeaderVal(res.headers, 'content-length'));

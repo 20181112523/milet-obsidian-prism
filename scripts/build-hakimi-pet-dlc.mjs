@@ -13,9 +13,11 @@ const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 
 export const HAKIMI_PACK_ID = 'pet-hakimi';
+export const HAKIMI_HD_PACK_ID = 'pet-hakimi-hd';
 export const HAKIMI_PACK_VERSION = '1.0.0';
 export const HAKIMI_MIN_PRISM_VERSION = '1.1.0';
 export const HAKIMI_DEFAULT_RELEASE_TAG = 'v1.1.0';
+export const HAKIMI_DEFAULT_DLC_BASE_URL = 'https://20181112523.github.io/milet-obsidian-prism/dlc';
 
 export const HAKIMI_CORE_CLIPS = Object.freeze([
   'idle',
@@ -94,13 +96,18 @@ function ensureDir(dir) {
 export function buildHakimiPetDlc({
   srcDir = path.join(os.homedir(), '.agent-theme', 'gemini-loop'),
   outDir = path.join(ROOT_DIR, 'dist', 'dlc'),
+  variant = 'lite',
+  packId = '',
   version = HAKIMI_PACK_VERSION,
   releaseTag = HAKIMI_DEFAULT_RELEASE_TAG,
   url = '',
-  frameW = 360,
-  frameH = 240,
+  frameW = 0,
+  frameH = 0,
   quality = 82,
 } = {}) {
+  const isHd = variant === 'hd' || packId === HAKIMI_HD_PACK_ID;
+  const resolvedPackId = packId || (isHd ? HAKIMI_HD_PACK_ID : HAKIMI_PACK_ID);
+  const resolvedPackName = isHd ? 'Hakimi Original HD Pet Pack' : 'Hakimi HD Pet Pack';
   const resolvedSrc = path.resolve(srcDir);
   const sheetsSrc = path.join(resolvedSrc, 'sheets');
   const soundsSrc = path.join(resolvedSrc, 'sounds');
@@ -112,8 +119,13 @@ export function buildHakimiPetDlc({
   const cols = Number(srcManifest.cols) || 8;
   const rows = Number(srcManifest.rows) || 6;
   const framesPerSheet = Number(srcManifest.framesPerSheet) || cols * rows;
-  const sheetW = frameW * cols;
-  const sheetH = frameH * rows;
+  const srcFrameW = Number(srcManifest.frameW) || 600;
+  const srcFrameH = Number(srcManifest.frameH) || 400;
+  const targetFrameW = Number(frameW) || (isHd ? srcFrameW : 360);
+  const targetFrameH = Number(frameH) || (isHd ? srcFrameH : 240);
+  const copyOriginal = isHd && targetFrameW === srcFrameW && targetFrameH === srcFrameH;
+  const sheetW = targetFrameW * cols;
+  const sheetH = targetFrameH * rows;
 
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-hakimi-dlc-'));
   try {
@@ -132,16 +144,20 @@ export function buildHakimiPetDlc({
       for (const fileName of meta.files) {
         const inPath = path.join(sheetsSrc, fileName);
         if (!fs.existsSync(inPath)) throw new Error(`hakimi_sheet_missing:${fileName}`);
-        const outPath = path.join(tmpSheets, fileName);
-        runFfmpeg([
-          '-i', inPath,
-          '-vf', `scale=${sheetW}:${sheetH}:flags=lanczos`,
-          '-c:v', 'libwebp',
-          '-quality', String(quality),
-          '-compression_level', '5',
-          outPath,
-        ]);
-        entries.push({ name: `sheets/${fileName}`, data: fs.readFileSync(outPath) });
+        if (copyOriginal) {
+          entries.push({ name: `sheets/${fileName}`, data: fs.readFileSync(inPath) });
+        } else {
+          const outPath = path.join(tmpSheets, fileName);
+          runFfmpeg([
+            '-i', inPath,
+            '-vf', `scale=${sheetW}:${sheetH}:flags=lanczos`,
+            '-c:v', 'libwebp',
+            '-quality', String(quality),
+            '-compression_level', '5',
+            outPath,
+          ]);
+          entries.push({ name: `sheets/${fileName}`, data: fs.readFileSync(outPath) });
+        }
         outFiles.push(fileName);
       }
       packagedClips[clipName] = {
@@ -154,13 +170,17 @@ export function buildHakimiPetDlc({
     for (const pngName of HAKIMI_STATIC_FRAMES) {
       const inPath = path.join(sheetsSrc, pngName);
       if (!fs.existsSync(inPath)) throw new Error(`hakimi_static_missing:${pngName}`);
-      const outPath = path.join(tmpSheets, pngName);
-      runFfmpeg([
-        '-i', inPath,
-        '-vf', `scale=${frameW}:${frameH}:flags=lanczos`,
-        outPath,
-      ]);
-      entries.push({ name: `sheets/${pngName}`, data: fs.readFileSync(outPath) });
+      if (copyOriginal) {
+        entries.push({ name: `sheets/${pngName}`, data: fs.readFileSync(inPath) });
+      } else {
+        const outPath = path.join(tmpSheets, pngName);
+        runFfmpeg([
+          '-i', inPath,
+          '-vf', `scale=${targetFrameW}:${targetFrameH}:flags=lanczos`,
+          outPath,
+        ]);
+        entries.push({ name: `sheets/${pngName}`, data: fs.readFileSync(outPath) });
+      }
     }
 
     const packagedSounds = [];
@@ -179,9 +199,9 @@ export function buildHakimiPetDlc({
       rows,
       framesPerSheet,
       frames: Number(srcManifest.frames) || framesPerSheet * 2,
-      frameW,
-      frameH,
-      aspect: Number((frameW / frameH).toFixed(4)),
+      frameW: targetFrameW,
+      frameH: targetFrameH,
+      aspect: Number((targetFrameW / targetFrameH).toFixed(4)),
       restFile: 'rest.png',
       drowsyFile: 'drowsy.png',
       sleepFile: 'sleep.png',
@@ -205,13 +225,13 @@ export function buildHakimiPetDlc({
 
     const dlcManifest = {
       schemaVersion: 1,
-      id: HAKIMI_PACK_ID,
+      id: resolvedPackId,
       kind: 'ui-addon',
       parentModule: 'mascot',
-      name: 'Hakimi HD Pet Pack',
+      name: resolvedPackName,
       version,
       license: 'MIT',
-      highResource: false,
+      highResource: isHd,
       compat: {
         minPrismVersion: HAKIMI_MIN_PRISM_VERSION,
       },
@@ -230,20 +250,20 @@ export function buildHakimiPetDlc({
 
     const resolvedOut = path.resolve(outDir);
     ensureDir(resolvedOut);
-    const zipName = `${HAKIMI_PACK_ID}-v${version}.zip`;
+    const zipName = `${resolvedPackId}-v${version}.zip`;
     const zipPath = path.join(resolvedOut, zipName);
     fs.writeFileSync(zipPath, zipBuf);
 
-    const resolvedUrl = url || `https://github.com/20181112523/milet-obsidian-prism/releases/download/${releaseTag}/${zipName}`;
+    const resolvedUrl = url || `${HAKIMI_DEFAULT_DLC_BASE_URL}/${zipName}`;
     const catalogEntry = {
-      id: HAKIMI_PACK_ID,
+      id: resolvedPackId,
       kind: 'ui-addon',
       parentModule: 'mascot',
-      name: 'Hakimi HD Pet Pack',
+      name: resolvedPackName,
       version,
       license: 'MIT',
       minPrismVersion: HAKIMI_MIN_PRISM_VERSION,
-      highResource: false,
+      highResource: isHd,
       url: resolvedUrl,
       sha256: zipSha,
       sizeBytes: zipBuf.length,
@@ -255,20 +275,20 @@ export function buildHakimiPetDlc({
         bytes: e.data.length,
       })),
     };
-    const entryPath = path.join(resolvedOut, `${HAKIMI_PACK_ID}-catalog-entry.json`);
+    const entryPath = path.join(resolvedOut, `${resolvedPackId}-catalog-entry.json`);
     fs.writeFileSync(entryPath, `${JSON.stringify(catalogEntry, null, 2)}\n`, 'utf8');
 
     return {
       ok: true,
-      id: HAKIMI_PACK_ID,
+      id: resolvedPackId,
       version,
       zipPath,
       entryPath,
       sha256: zipSha,
       sizeBytes: zipBuf.length,
       fileCount: allEntries.length,
-      frameW,
-      frameH,
+      frameW: targetFrameW,
+      frameH: targetFrameH,
       url: resolvedUrl,
     };
   } finally {
@@ -282,11 +302,13 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === '--src') opts.srcDir = argv[++i];
     else if (a === '--out-dir') opts.outDir = argv[++i];
+    else if (a === '--variant') opts.variant = argv[++i];
+    else if (a === '--pack-id') opts.packId = argv[++i];
     else if (a === '--version') opts.version = argv[++i];
     else if (a === '--release-tag') opts.releaseTag = argv[++i];
     else if (a === '--url') opts.url = argv[++i];
-    else if (a === '--frame-w') opts.frameW = Number(argv[++i]) || 360;
-    else if (a === '--frame-h') opts.frameH = Number(argv[++i]) || 240;
+    else if (a === '--frame-w') opts.frameW = Number(argv[++i]) || 0;
+    else if (a === '--frame-h') opts.frameH = Number(argv[++i]) || 0;
     else if (a === '--quality') opts.quality = Number(argv[++i]) || 82;
   }
   return opts;

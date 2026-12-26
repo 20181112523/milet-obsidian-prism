@@ -100,17 +100,18 @@ function isHakimiDlcDir(dirPath) {
   }
 }
 
-export function resolveHakimiPetDir({ rootDir = DEFAULT_ROOT_DIR, dlcDir = '', customDir = '' } = {}) {
+export function resolveHakimiPetDir({ rootDir = DEFAULT_ROOT_DIR, dlcDir = '', customDir = '', packId = 'pet-hakimi' } = {}) {
+  const safePackId = packId === 'pet-hakimi-hd' ? 'pet-hakimi-hd' : 'pet-hakimi';
   const candidates = [];
   if (typeof dlcDir === 'string' && dlcDir.trim()) {
-    candidates.push({ dir: path.join(path.resolve(dlcDir.trim()), 'pet-hakimi'), sourceKind: 'dlc' });
+    candidates.push({ dir: path.join(path.resolve(dlcDir.trim()), safePackId), sourceKind: 'dlc' });
   }
   const defaultDlcRoot = getDlcRootDir({ homeDir: os.homedir() });
-  candidates.push({ dir: path.join(defaultDlcRoot, 'pet-hakimi'), sourceKind: 'dlc' });
+  candidates.push({ dir: path.join(defaultDlcRoot, safePackId), sourceKind: 'dlc' });
   if (rootDir) {
     const baseDlcRoot = getDlcRootDir({ baseDir: rootDir });
     if (baseDlcRoot !== defaultDlcRoot) {
-      candidates.push({ dir: path.join(baseDlcRoot, 'pet-hakimi'), sourceKind: 'dlc' });
+      candidates.push({ dir: path.join(baseDlcRoot, safePackId), sourceKind: 'dlc' });
     }
   }
   const rawCustom = typeof customDir === 'string' ? customDir.trim() : '';
@@ -265,9 +266,10 @@ export function stopSpritePetAssetServer() {
 }
 
 export function readSpritePetManifest({ rootDir = DEFAULT_ROOT_DIR, customDir = '', petId = 'gemini', dlcDir = '' } = {}) {
-  const wantedPet = petId === 'hakimi' ? 'hakimi' : 'gemini';
-  if (wantedPet === 'hakimi') {
-    const found = resolveHakimiPetDir({ rootDir, dlcDir, customDir });
+  const wantedPet = petId === 'hakimi-hd' ? 'hakimi-hd' : (petId === 'hakimi' ? 'hakimi' : 'gemini');
+  if (wantedPet === 'hakimi' || wantedPet === 'hakimi-hd') {
+    const packId = wantedPet === 'hakimi-hd' ? 'pet-hakimi-hd' : 'pet-hakimi';
+    const found = resolveHakimiPetDir({ rootDir, dlcDir, customDir, packId });
     if (!found) return { ok: false, error: 'hakimi_dlc_not_installed' };
     try {
       const { realFile } = resolveContainedRegularFile(found.dir, 'sheets/manifest.json', MAX_MANIFEST_BYTES);
@@ -277,7 +279,7 @@ export function readSpritePetManifest({ rootDir = DEFAULT_ROOT_DIR, customDir = 
       const states = Object.keys(clips);
       return {
         ok: true,
-        petId: 'hakimi',
+        petId: wantedPet,
         renderMode: 'sheet',
         petDir: found.dir,
         sourceKind: found.sourceKind,
@@ -292,8 +294,8 @@ export function readSpritePetManifest({ rootDir = DEFAULT_ROOT_DIR, customDir = 
           rows: Number(sheetManifest.rows) || 6,
           framesPerSheet: Number(sheetManifest.framesPerSheet) || 48,
           frames: Number(sheetManifest.frames) || 96,
-          frameW: Number(sheetManifest.frameW) || 360,
-          frameH: Number(sheetManifest.frameH) || 240,
+          frameW: Number(sheetManifest.frameW) || (wantedPet === 'hakimi-hd' ? 600 : 360),
+          frameH: Number(sheetManifest.frameH) || (wantedPet === 'hakimi-hd' ? 400 : 240),
           aspect: Number(sheetManifest.aspect) || 1.5,
           restFile: typeof sheetManifest.restFile === 'string' ? sheetManifest.restFile : 'rest.png',
           drowsyFile: typeof sheetManifest.drowsyFile === 'string' ? sheetManifest.drowsyFile : 'drowsy.png',
@@ -361,9 +363,9 @@ export async function handleSpritePetRpcBinding(rpc, entry, payload, executionCo
   const cfg = rpc?.getCdp?.()?.readConfig?.() || {};
   const rootDir = rpc?.channelOrchestrator?.rootDir || DEFAULT_ROOT_DIR;
   const customDir = typeof cfg.spritePetDir === 'string' ? cfg.spritePetDir : '';
-  const petId = (parsed.petId === 'hakimi' || parsed.petId === 'gemini')
+  const petId = (parsed.petId === 'hakimi' || parsed.petId === 'hakimi-hd' || parsed.petId === 'gemini')
     ? parsed.petId
-    : (cfg.spritePet === 'hakimi' ? 'hakimi' : 'gemini');
+    : (cfg.spritePet === 'hakimi-hd' ? 'hakimi-hd' : (cfg.spritePet === 'hakimi' ? 'hakimi' : 'gemini'));
   const action = typeof parsed.action === 'string' ? parsed.action : '';
   if (action === 'get-manifest') {
     const res = readSpritePetManifest({ rootDir, customDir, petId });
@@ -419,7 +421,7 @@ export async function handleSpritePetRpcBinding(rpc, entry, payload, executionCo
       }
     }
     history.push({ role: 'user', content: userMsg });
-    const defaultPrompt = petId === 'hakimi' ? DEFAULT_HAKIMI_SYSTEM_PROMPT : DEFAULT_PET_SYSTEM_PROMPT;
+    const defaultPrompt = (petId === 'hakimi' || petId === 'hakimi-hd') ? DEFAULT_HAKIMI_SYSTEM_PROMPT : DEFAULT_PET_SYSTEM_PROMPT;
     const systemPrompt = (typeof cfg.spritePetAiPrompt === 'string' && cfg.spritePetAiPrompt.trim()) || defaultPrompt;
     try {
       const turn = await callSubagentLlmTurn({
