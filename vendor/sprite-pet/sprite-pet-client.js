@@ -8,6 +8,7 @@
   const HOST_ID = 'ag-prism-sprite-pet-root';
   const POS_STORAGE_KEY = 'ag-prism:crosspet-gemini-pos-v1';
   const SCALE_SIZES = Object.freeze({ sm: 112, md: 148, lg: 196 });
+  const getHakimiApi = () => (typeof window !== 'undefined' ? window.__agPrismHakimiSheetEngine : null) || root.__agPrismHakimiSheetEngine || null;
   const IDLE_POSES = Object.freeze(['idle', 'idle-2', 'idle-3']);
   const IDLE_VARIETY = Object.freeze(['float', 'hum', 'stretch', 'yawn', 'drink', 'drawing']);
   const WORK_STATES = Object.freeze(['thinking', 'writing', 'reading', 'running', 'searching']);
@@ -26,12 +27,7 @@
     edge_left: 'm-bob-tiny', edge_right: 'm-bob-tiny', edge_left_peek: 'm-bob', edge_right_peek: 'm-bob',
   });
 
-  function pickMenuText(lang) {
-    if (typeof lang === 'string' && lang.toLowerCase().startsWith('zh')) {
-      return { chat: '和 Gemini 聊天', chatPh: '对 Gemini 说点什么… (回车发送)', chatNeedAi: '请先在右侧「桌宠 → Gemini」开启 AI 对话喵～', chatNoProfile: '请先在「AI」页签添加模型账号喵～', chatBusy: '正在想怎么回你喵…', pat: '摸摸头', play: '随机摸鱼动作', float: '反重力漂浮', quota: '看看额度反应', sleep: '小憩 / 唤醒', hide: '关闭 Gemini', missing: '未找到 CrossPet Gemini 资源' };
-    }
-    return { chat: 'Chat with Gemini', chatPh: 'Say hi to Gemini... (Enter)', chatNeedAi: 'Enable AI chat in Mascot -> Gemini first!', chatNoProfile: 'Add an LLM profile in the AI tab first!', chatBusy: 'Thinking...', pat: 'Pat Head', play: 'Random Idle Action', float: 'Anti-Gravity Float', quota: 'Quota Reaction', sleep: 'Sleep / Wake', hide: 'Hide Gemini', missing: 'CrossPet Gemini assets not found' };
-  }
+  const pickMenuText = (lang, petId) => getHakimiApi()?.pickMenuText?.(lang, petId) || { chat: 'Chat', chatPh: 'Say hi...', chatNeedAi: 'Enable AI chat first', chatNoProfile: 'Add an LLM profile first', chatBusy: 'Thinking...', pat: 'Pat Head', play: 'Random Action', float: 'Float', quota: 'Quota', sleep: 'Sleep / Wake', hide: 'Hide', missing: 'Assets not found' };
 
   function pickTimeGreetingState() {
     const h = new Date().getHours();
@@ -44,7 +40,11 @@
     if (!D || !D.documentElement) return null;
 
     let destroyed = false, character = null, availableStates = new Set(), assetBaseUrl = '', assetToken = '';
-    let cfg = Object.assign({ spritePet: 'gemini', spritePetScale: 'md', language: 'auto', motionLevel: 'standard' }, initCfg || {});
+    let cfg = Object.assign({ spritePet: 'gemini', spritePetScale: 'md', spritePetAudio: 'off', language: 'auto', motionLevel: 'standard' }, initCfg || {});
+    let activePetId = cfg.spritePet === 'hakimi' ? 'hakimi' : 'gemini';
+    let renderMode = 'webp';
+    let sheetEngine = null;
+    let walkTimer = 0;
     let currentState = 'boot', isEdgeSnapped = '', isSulking = false, wasHostWorking = false;
     let revertTimer = 0, idleTimer = 0, poseTimer = 0, hostPollTimer = 0, proactiveTimer = 0, bubbleTimer = 0;
     let posX = 0;
@@ -88,9 +88,10 @@
       });
     }
 
-    function assetUrl(stateName) {
-      if (!assetBaseUrl || !assetToken || !stateName) return '';
-      return `${assetBaseUrl}?path=${encodeURIComponent(`${stateName}.webp`)}&token=${encodeURIComponent(assetToken)}`;
+    function assetUrl(relOrState) {
+      if (!assetBaseUrl || !assetToken || !relOrState) return '';
+      const rel = relOrState.includes('/') || /\.(?:webp|png|wav)$/i.test(relOrState) ? relOrState : `${relOrState}.webp`;
+      return `${assetBaseUrl}?path=${encodeURIComponent(rel)}&token=${encodeURIComponent(assetToken)}`;
     }
 
     // Shadow DOM host & elements (0 innerHTML)
@@ -116,6 +117,10 @@
       '.pet-stage{position:relative;width:100%;height:100%;transform-origin:50% 85%}',
       '.pet-shadow{position:absolute;left:50%;bottom:4px;width:54%;height:12px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse at center,rgba(15,23,42,.38) 0%,rgba(15,23,42,0) 72%);pointer-events:none;animation:pet-shadow-pulse 2.8s ease-in-out infinite}',
       '.pet-img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none;filter:drop-shadow(0 6px 14px rgba(0,0,0,.28));transform-origin:50% 85%}',
+      '.pet-canvas{display:none;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 6px 14px rgba(0,0,0,.28))}',
+      '.pet-wrap.is-sheet .pet-img{display:none}',
+      '.pet-wrap.is-sheet .pet-canvas{display:block}',
+      '.pet-wrap.is-sheet .pet-shadow{bottom:2px;width:48%;height:9px}',
       '.pet-stage.m-bob .pet-img{animation:pet-bob 2.6s ease-in-out infinite}',
       '.pet-stage.m-bob-big .pet-img{animation:pet-bob-big .72s ease-in-out infinite}',
       '.pet-stage.m-bob-tiny .pet-img{animation:pet-bob-tiny 3.6s ease-in-out infinite}',
@@ -163,8 +168,11 @@
     imgEl.className = 'pet-img';
     imgEl.alt = 'Gemini';
     imgEl.draggable = false;
+    const canvasEl = D.createElement('canvas');
+    canvasEl.className = 'pet-canvas';
     stageEl.appendChild(shadowEl);
     stageEl.appendChild(imgEl);
+    stageEl.appendChild(canvasEl);
     const bubbleEl = D.createElement('div');
     bubbleEl.className = 'pet-bubble';
     wrapEl.appendChild(stageEl);
@@ -189,33 +197,39 @@
     shadow.appendChild(chatEl);
     (D.body || D.documentElement).appendChild(hostEl);
 
-    function getSize() {
-      return SCALE_SIZES[cfg.spritePetScale] || SCALE_SIZES.md;
+    function getDims() {
+      if (renderMode === 'sheet') {
+        const hs = getHakimiApi()?.SIZES || { sm: { w: 120, h: 80 }, md: { w: 156, h: 104 }, lg: { w: 210, h: 140 } };
+        return hs[cfg.spritePetScale] || hs.md;
+      }
+      const sz = SCALE_SIZES[cfg.spritePetScale] || SCALE_SIZES.md;
+      return { w: sz, h: sz };
     }
 
     function clampPosition(x, y) {
-      const sz = getSize();
+      const { w, h } = getDims();
       const vw = Math.max(320, Number(W.innerWidth) || 1280);
       const vh = Math.max(240, Number(W.innerHeight) || 800);
       return {
-        x: Math.max(0, Math.min(vw - sz, Math.round(x))),
-        y: Math.max(24, Math.min(vh - sz - 4, Math.round(y))),
+        x: Math.max(0, Math.min(vw - w, Math.round(x))),
+        y: Math.max(24, Math.min(vh - h - 4, Math.round(y))),
       };
     }
 
     function applyTransform() {
-      const sz = getSize();
-      wrapEl.style.width = `${sz}px`;
-      wrapEl.style.height = `${sz}px`;
+      const { w, h } = getDims();
+      wrapEl.style.width = `${w}px`;
+      wrapEl.style.height = `${h}px`;
       wrapEl.style.transform = `translate3d(${Math.round(posX)}px, ${Math.round(posY)}px, 0)`;
+      if (sheetEngine) sheetEngine.resize(w, h);
     }
 
     function initPosition() {
-      const sz = getSize();
+      const { w, h } = getDims();
       const vw = Math.max(320, Number(W.innerWidth) || 1280);
       const vh = Math.max(240, Number(W.innerHeight) || 800);
-      let x = vw - sz - 24;
-      let y = vh - sz - 24;
+      let x = vw - w - 24;
+      let y = vh - h - 24;
       try {
         const saved = JSON.parse(W.localStorage?.getItem?.(POS_STORAGE_KEY) || 'null');
         if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
@@ -256,15 +270,22 @@
       }
     }
 
+    function stopWalk() { clearInterval(walkTimer); walkTimer = 0; }
+    function startHakimiStroll(clipName, durationMs = 4600) {
+      stopWalk();
+      const hk = getHakimiApi();
+      if (destroyed || renderMode !== 'sheet' || dragState || cfg.motionLevel === 'off' || !hk?.startStroll) return;
+      walkTimer = hk.startStroll({ W, D, clipName, durationMs, getPosX: () => posX, setPosX: (v) => { posX = v; }, getW: () => getDims().w, getCurrentState: () => currentState, isStopped: () => destroyed || Boolean(dragState), sheetEngine, setState, applyTransform });
+    }
     function resolveState(wanted) {
+      if (renderMode === 'sheet') return getHakimiApi()?.resolveState?.(wanted, availableStates) || 'idle';
       if (availableStates.has(wanted)) return wanted;
-      if (availableStates.has('idle')) return 'idle';
-      return Array.from(availableStates)[0] || '';
+      return availableStates.has('idle') ? 'idle' : (Array.from(availableStates)[0] || '');
     }
 
     function scheduleIdlePoseCycle() {
       clearTimeout(poseTimer);
-      if (destroyed || !IDLE_POSES.includes(currentState) || isEdgeSnapped) return;
+      if (destroyed || renderMode === 'sheet' || !IDLE_POSES.includes(currentState) || isEdgeSnapped) return;
       const delay = 4200 + Math.floor(Math.random() * 3400);
       poseTimer = setTimeout(() => {
         if (destroyed || !IDLE_POSES.includes(currentState) || isEdgeSnapped || D.hidden || cfg.motionLevel === 'off') {
@@ -283,7 +304,24 @@
 
     function scheduleNextIdle() {
       clearTimeout(idleTimer);
-      if (destroyed || !IDLE_POSES.includes(currentState) || isEdgeSnapped) return;
+      if (destroyed || isEdgeSnapped) return;
+      if (renderMode === 'sheet') {
+        if (currentState !== 'idle' && currentState !== 'rest') return;
+        idleTimer = setTimeout(() => {
+          if (destroyed || dragState || wasHostWorking || D.hidden || cfg.motionLevel === 'off') { scheduleNextIdle(); return; }
+          const roll = Math.random();
+          if (roll < 0.32) setState('rest', { showLine: false });
+          else if (roll < 0.5) setState('drowsy', { durationMs: 6000, showLine: true });
+          else {
+            const pool = (getHakimiApi()?.IDLE_ACTIONS || []).filter((s) => availableStates.has(s));
+            const pick = pool[Math.floor(Math.random() * pool.length)] || 'idle';
+            if (pick.startsWith('move_')) startHakimiStroll(pick, 4400);
+            else setState(pick, { durationMs: 4600, showLine: true, sound: pick === 'eat_token' ? 'nom' : '' });
+          }
+        }, 14000 + Math.floor(Math.random() * 10000));
+        return;
+      }
+      if (!IDLE_POSES.includes(currentState)) return;
       const delay = 11000 + Math.floor(Math.random() * 8000);
       idleTimer = setTimeout(() => {
         if (destroyed || !IDLE_POSES.includes(currentState) || isEdgeSnapped || D.hidden || cfg.motionLevel === 'off') {
@@ -297,33 +335,44 @@
       }, delay);
     }
 
-    function setState(wanted, { durationMs = 0, showLine = false, customLine = '' } = {}) {
+    function setState(wanted, { durationMs = 0, showLine = false, customLine = '', sound = '' } = {}) {
       if (destroyed) return;
       const resolved = resolveState(wanted);
       if (!resolved) return;
       clearTimeout(revertTimer);
       clearTimeout(idleTimer);
       clearTimeout(poseTimer);
+      if (!resolved.startsWith('move_')) stopWalk();
       currentState = resolved;
-      const motionCls = STATE_MOTION[resolved] || 'm-bob';
-      stageEl.className = `pet-stage ${motionCls}`;
       wrapEl.classList.toggle('is-still', cfg.motionLevel === 'off');
-      const nextUrl = assetUrl(resolved);
-      if (nextUrl && imgEl.src !== nextUrl) {
-        imgEl.src = nextUrl;
+      if (renderMode === 'sheet' && sheetEngine) {
+        stageEl.className = 'pet-stage';
+        if (resolved === 'rest' || resolved === 'drowsy' || resolved === 'sleep' || cfg.motionLevel === 'off') {
+          sheetEngine.setStatic(resolved === 'sleep' ? 'sleep' : resolved === 'drowsy' ? 'drowsy' : 'rest');
+        } else {
+          sheetEngine.playClip(resolved, { loop: true });
+        }
+        if (sound) sheetEngine.playSound(sound);
+      } else {
+        const motionCls = STATE_MOTION[resolved] || 'm-bob';
+        stageEl.className = `pet-stage ${motionCls}`;
+        const nextUrl = assetUrl(resolved);
+        if (nextUrl && imgEl.src !== nextUrl) {
+          imgEl.src = nextUrl;
+        }
       }
       const line = customLine || (showLine ? pickLine(resolved) : '');
       if (line) showBubble(line, Math.max(2600, durationMs || 3200));
       if (durationMs > 0) {
         revertTimer = setTimeout(() => {
           if (destroyed) return;
-          if (isEdgeSnapped) {
+          if (isEdgeSnapped && renderMode !== 'sheet') {
             setState(isEdgeSnapped === 'left' ? 'edge_left' : 'edge_right');
           } else {
-            setState('idle');
+            setState(renderMode === 'sheet' ? 'idle' : 'idle');
           }
         }, durationMs);
-      } else if (IDLE_POSES.includes(resolved)) {
+      } else if (IDLE_POSES.includes(resolved) || resolved === 'rest') {
         scheduleIdlePoseCycle();
         scheduleNextIdle();
       }
@@ -338,18 +387,21 @@
     }
 
     function pollHostState() {
-      if (destroyed || dragState || currentState === 'boot' || currentState === 'sleeping') return;
+      if (destroyed || dragState || currentState === 'boot' || currentState === 'sleeping' || currentState === 'sleep') return;
       const working = detectHostWorking();
       if (working && !wasHostWorking) {
         wasHostWorking = true;
         isEdgeSnapped = '';
-        const pool = WORK_STATES.filter((s) => availableStates.has(s));
+        const basePool = renderMode === 'sheet' ? (getHakimiApi()?.WORK_CLIPS || WORK_STATES) : WORK_STATES;
+        const pool = basePool.filter((s) => availableStates.has(s));
         const pick = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 'thinking';
         setState(pick, { showLine: true });
       } else if (!working && wasHostWorking) {
         wasHostWorking = false;
-        const winState = availableStates.has('proud') ? 'proud' : 'happy';
-        setState(winState, { durationMs: 4200, showLine: true });
+        const winState = renderMode === 'sheet'
+          ? (availableStates.has('work_success') ? 'work_success' : 'work_result')
+          : (availableStates.has('proud') ? 'proud' : 'happy');
+        setState(winState, { durationMs: 4200, showLine: true, sound: renderMode === 'sheet' ? 'nya' : '' });
       }
     }
 
@@ -361,24 +413,29 @@
         const rem = Number(st?.quotaRemaining ?? st?.remainingRatio);
         if (Number.isFinite(rem)) pct = Math.max(0, Math.min(1, rem > 1 ? rem / 100 : rem));
       } catch {}
-      if (pct <= 0.25) setState('tired', { durationMs: 4500, showLine: true });
-      else if (pct >= 0.9) setState('reset', { durationMs: 4500, showLine: true });
-      else setState('happy', { durationMs: 4000, showLine: true });
+      if (pct <= 0.25) setState('tired', { durationMs: 4500, showLine: true, sound: renderMode === 'sheet' ? 'alert' : '' });
+      else if (pct >= 0.9) setState('reset', { durationMs: 4500, showLine: true, sound: renderMode === 'sheet' ? 'nom' : '' });
+      else setState('happy', { durationMs: 4000, showLine: true, sound: renderMode === 'sheet' ? 'nya' : '' });
     }
 
-    function handleClick() {
+    function handleClick(ev) {
       if (isEdgeSnapped) {
         isEdgeSnapped = '';
-        setState('surprised', { durationMs: 2800, showLine: true });
+        setState('surprised', { durationMs: 2800, showLine: true, sound: renderMode === 'sheet' ? 'nya' : '' });
         return;
       }
       if (isSulking) {
         isSulking = false;
-        setState('forgiven', { durationMs: 3600, showLine: true });
+        setState('forgiven', { durationMs: 3600, showLine: true, sound: renderMode === 'sheet' ? 'nya' : '' });
         return;
       }
-      if (currentState === 'sleeping') {
-        setState('stretch', { durationMs: 3400, showLine: true });
+      if (currentState === 'sleeping' || currentState === 'sleep' || currentState === 'drowsy') {
+        setState('stretch', { durationMs: 3400, showLine: true, sound: renderMode === 'sheet' ? 'nya' : '' });
+        return;
+      }
+      if (renderMode === 'sheet') {
+        const hit = getHakimiApi()?.resolveClick?.(wrapEl.getBoundingClientRect?.(), ev) || { state: 'click_happy', sound: 'nya' };
+        setState(hit.state, { durationMs: 3600, showLine: true, sound: hit.sound });
         return;
       }
       setState('pat', { durationMs: 3400, showLine: true });
@@ -394,7 +451,7 @@
 
     function openChat() {
       closeMenu();
-      const t = pickMenuText(cfg.language || cfg.lang);
+      const t = pickMenuText(cfg.language || cfg.lang, activePetId);
       if (!(cfg.spritePetAi === 'on' || cfg.spritePetAi === true)) {
         showBubble(t.chatNeedAi, 3600);
         return;
@@ -402,8 +459,8 @@
       chatInp.placeholder = t.chatPh;
       const vw = Math.max(320, Number(W.innerWidth) || 1280);
       const vh = Math.max(240, Number(W.innerHeight) || 800);
-      const sz = getSize();
-      const left = Math.max(8, Math.min(vw - 248, Math.round(posX + sz / 2 - 118)));
+      const { w } = getDims();
+      const left = Math.max(8, Math.min(vw - 248, Math.round(posX + w / 2 - 118)));
       const top = Math.max(8, Math.min(vh - 54, Math.round(posY - 48)));
       chatEl.style.left = `${left}px`;
       chatEl.style.top = `${top}px`;
@@ -415,44 +472,52 @@
       if (destroyed || chatBusy) return;
       const text = String(chatInp.value || '').trim();
       if (!text) return;
-      const t = pickMenuText(cfg.language || cfg.lang);
+      const t = pickMenuText(cfg.language || cfg.lang, activePetId);
       chatInp.value = '';
       closeChat();
       chatBusy = true;
       chatSend.disabled = true;
       isEdgeSnapped = '';
       setState('thinking', { showLine: false, customLine: t.chatBusy });
-      const res = await callRpc({ action: 'chat', message: text, history: chatHistory.slice(-6) }, 35000);
+      const res = await callRpc({ action: 'chat', petId: activePetId, message: text, history: chatHistory.slice(-6) }, 35000);
       chatBusy = false;
       chatSend.disabled = false;
       if (destroyed) return;
       if (res?.ok && res.reply) {
         chatHistory.push({ role: 'user', content: text }, { role: 'assistant', content: res.reply });
         if (chatHistory.length > 10) chatHistory.splice(0, chatHistory.length - 10);
-        setState('happy', { durationMs: 6500, showLine: false, customLine: res.reply });
+        setState('happy', { durationMs: 6500, showLine: false, customLine: res.reply, sound: renderMode === 'sheet' ? 'nya' : '' });
       } else {
         const errCode = res?.error || '';
         const msg = errCode === 'no_llm_profile' || errCode === 'no_llm_model' ? t.chatNoProfile : (errCode === 'ai_module_disabled' || errCode === 'pet_ai_disabled' ? t.chatNeedAi : `喵呜…(${errCode || 'timeout'})`);
-        setState('oops', { durationMs: 4000, showLine: false, customLine: msg });
+        setState('oops', { durationMs: 4000, showLine: false, customLine: msg, sound: renderMode === 'sheet' ? 'alert' : '' });
       }
     }
 
     function openMenu(clientX, clientY) {
       closeChat();
       while (menuEl.firstChild) menuEl.firstChild.remove();
-      const t = pickMenuText(cfg.language || cfg.lang);
+      const t = pickMenuText(cfg.language || cfg.lang, activePetId);
       const items = [
         [t.chat, () => openChat()],
         [t.pat, () => handleClick()],
         [t.play, () => {
           isEdgeSnapped = '';
-          const pool = IDLE_VARIETY.filter((s) => availableStates.has(s));
-          const pick = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 'float';
-          setState(pick, { durationMs: 5500, showLine: true });
+          if (renderMode === 'sheet') {
+            const pool = (getHakimiApi()?.IDLE_ACTIONS || []).filter((s) => availableStates.has(s));
+            const pick = pool[Math.floor(Math.random() * pool.length)] || 'move_step';
+            if (pick.startsWith('move_')) startHakimiStroll(pick, 5000);
+            else setState(pick, { durationMs: 5000, showLine: true, sound: pick === 'eat_token' ? 'nom' : 'nya' });
+          } else {
+            const pool = IDLE_VARIETY.filter((s) => availableStates.has(s));
+            const pick = pool.length ? pool[Math.floor(Math.random() * pool.length)] : 'float';
+            setState(pick, { durationMs: 5500, showLine: true });
+          }
         }],
         [t.float, () => {
           isEdgeSnapped = '';
-          setState('float', { durationMs: 5500, showLine: true });
+          if (renderMode === 'sheet') setState('eat_token', { durationMs: 4800, showLine: true, sound: 'nom' });
+          else setState('float', { durationMs: 5500, showLine: true });
         }],
         [t.quota, () => {
           isEdgeSnapped = '';
@@ -460,7 +525,7 @@
         }],
         [t.sleep, () => {
           isEdgeSnapped = '';
-          if (currentState === 'sleeping') setState('stretch', { durationMs: 3200, showLine: true });
+          if (currentState === 'sleeping' || currentState === 'sleep') setState('stretch', { durationMs: 3200, showLine: true, sound: renderMode === 'sheet' ? 'nya' : '' });
           else setState('sleeping', { showLine: true });
         }],
         [t.hide, () => {
@@ -493,70 +558,34 @@
     const onPointerDown = (ev) => {
       if (ev.button !== 0) return;
       closeMenu();
-      dragState = {
-        id: ev.pointerId,
-        startX: ev.clientX,
-        startY: ev.clientY,
-        origX: posX,
-        origY: posY,
-        lastX: ev.clientX,
-        dir: 0,
-        flips: 0,
-        moved: false,
-      };
+      dragState = { id: ev.pointerId, startX: ev.clientX, startY: ev.clientY, origX: posX, origY: posY, lastX: ev.clientX, dir: 0, flips: 0, moved: false };
       try { wrapEl.setPointerCapture?.(ev.pointerId); } catch {}
     };
 
     const onPointerMove = (ev) => {
       if (!dragState || ev.pointerId !== dragState.id) return;
-      const dx = ev.clientX - dragState.startX;
-      const dy = ev.clientY - dragState.startY;
-      if (!dragState.moved && Math.hypot(dx, dy) > 6) {
-        dragState.moved = true;
-        isEdgeSnapped = '';
-        wrapEl.classList.add('is-dragging');
-        setState('float');
-      }
+      const dx = ev.clientX - dragState.startX, dy = ev.clientY - dragState.startY;
+      if (!dragState.moved && Math.hypot(dx, dy) > 6) { dragState.moved = true; isEdgeSnapped = ''; wrapEl.classList.add('is-dragging'); setState('float'); }
       if (dragState.moved) {
         const stepX = ev.clientX - dragState.lastX;
-        if (Math.abs(stepX) > 10) {
-          const d = stepX > 0 ? 1 : -1;
-          if (dragState.dir && d !== dragState.dir) dragState.flips += 1;
-          dragState.dir = d;
-          dragState.lastX = ev.clientX;
-        }
+        if (Math.abs(stepX) > 10) { const d = stepX > 0 ? 1 : -1; if (dragState.dir && d !== dragState.dir) dragState.flips += 1; dragState.dir = d; dragState.lastX = ev.clientX; }
         const c = clampPosition(dragState.origX + dx, dragState.origY + dy);
-        posX = c.x;
-        posY = c.y;
-        applyTransform();
+        posX = c.x; posY = c.y; applyTransform();
       }
     };
 
     const onPointerUp = (ev) => {
       if (!dragState || ev.pointerId !== dragState.id) return;
-      const ds = dragState;
-      dragState = null;
+      const ds = dragState; dragState = null;
       wrapEl.classList.remove('is-dragging');
       try { wrapEl.releasePointerCapture?.(ev.pointerId); } catch {}
-      if (!ds.moved) {
-        handleClick();
-        return;
-      }
+      if (!ds.moved) { handleClick(ev); return; }
       savePosition();
-      const vw = Math.max(320, Number(W.innerWidth) || 1280);
-      const sz = getSize();
-      if (ds.flips >= 5) {
-        isSulking = true;
-        setState(availableStates.has('dizzy') ? 'dizzy' : 'annoyed', { durationMs: 4200, showLine: true });
-      } else if (posX <= 6 && availableStates.has('edge_left')) {
-        isEdgeSnapped = 'left';
-        setState('edge_left');
-      } else if (posX >= vw - sz - 6 && availableStates.has('edge_right')) {
-        isEdgeSnapped = 'right';
-        setState('edge_right');
-      } else {
-        setState('idle');
-      }
+      const vw = Math.max(320, Number(W.innerWidth) || 1280), { w } = getDims();
+      if (ds.flips >= 5) { isSulking = true; setState(availableStates.has('dizzy') ? 'dizzy' : 'annoyed', { durationMs: 4200, showLine: true, sound: renderMode === 'sheet' ? 'hiss' : '' }); }
+      else if (renderMode !== 'sheet' && posX <= 6 && availableStates.has('edge_left')) { isEdgeSnapped = 'left'; setState('edge_left'); }
+      else if (renderMode !== 'sheet' && posX >= vw - w - 6 && availableStates.has('edge_right')) { isEdgeSnapped = 'right'; setState('edge_right'); }
+      else setState('idle', { sound: renderMode === 'sheet' ? 'land' : '' });
     };
 
     const onPointerEnter = () => { if (!dragState) { if (isEdgeSnapped === 'left' && availableStates.has('edge_left_peek')) setState('edge_left_peek'); else if (isEdgeSnapped === 'right' && availableStates.has('edge_right_peek')) setState('edge_right_peek'); } };
@@ -572,43 +601,31 @@
       if (chatEl.classList.contains('is-open') && !path.includes(chatEl) && !chatEl.contains(ev.target)) closeChat();
     };
 
-    const onResize = () => {
-      const c = clampPosition(posX, posY);
-      posX = c.x;
-      posY = c.y;
-      applyTransform();
-    };
-
+    const onResize = () => { const c = clampPosition(posX, posY); posX = c.x; posY = c.y; applyTransform(); };
     let lastRebindTs = 0;
     const onImgError = async () => {
       if (destroyed) return;
       const now = Date.now();
       if (now - lastRebindTs < 2500) return;
       lastRebindTs = now;
-      const res = await callRpc({ action: 'get-manifest' });
+      const res = await callRpc({ action: 'get-manifest', petId: activePetId });
       if (destroyed || !res?.ok || !res.assetBaseUrl || !res.token) return;
-      assetBaseUrl = res.assetBaseUrl;
-      assetToken = res.token;
+      assetBaseUrl = res.assetBaseUrl; assetToken = res.token;
       if (Array.isArray(res.states)) availableStates = new Set(res.states);
       const st = resolveState(currentState === 'boot' ? 'idle' : currentState);
-      if (st) imgEl.src = assetUrl(st);
+      if (st && renderMode !== 'sheet') imgEl.src = assetUrl(st);
     };
-
-    wrapEl.addEventListener('pointerdown', onPointerDown);
-    imgEl.addEventListener('error', onImgError);
-    wrapEl.addEventListener('pointermove', onPointerMove);
-    wrapEl.addEventListener('pointerup', onPointerUp);
-    wrapEl.addEventListener('pointercancel', onPointerUp);
-    wrapEl.addEventListener('pointerenter', onPointerEnter);
-    wrapEl.addEventListener('pointerleave', onPointerLeave);
-    wrapEl.addEventListener('contextmenu', onContextMenu, true);
-    wrapEl.addEventListener('dblclick', onDblClick);
-    menuEl.addEventListener('pointerdown', onMenuPointerDown);
-    chatEl.addEventListener('pointerdown', onMenuPointerDown);
-    chatInp.addEventListener('keydown', onChatKeyDown);
-    chatSend.addEventListener('click', onChatSendClick);
-    D.addEventListener('pointerdown', onDocPointerDown);
-    W.addEventListener('resize', onResize);
+    const bindEv = (on) => {
+      const m = on ? 'addEventListener' : 'removeEventListener';
+      wrapEl[m]('pointerdown', onPointerDown); imgEl[m]('error', onImgError);
+      wrapEl[m]('pointermove', onPointerMove); wrapEl[m]('pointerup', onPointerUp); wrapEl[m]('pointercancel', onPointerUp);
+      wrapEl[m]('pointerenter', onPointerEnter); wrapEl[m]('pointerleave', onPointerLeave);
+      wrapEl[m]('contextmenu', onContextMenu, true); wrapEl[m]('dblclick', onDblClick);
+      menuEl[m]('pointerdown', onMenuPointerDown); chatEl[m]('pointerdown', onMenuPointerDown);
+      chatInp[m]('keydown', onChatKeyDown); chatSend[m]('click', onChatSendClick);
+      D[m]('pointerdown', onDocPointerDown); W[m]('resize', onResize);
+    };
+    bindEv(true);
 
     function scheduleProactiveChat() {
       clearTimeout(proactiveTimer);
@@ -646,21 +663,45 @@
     }
 
     async function boot() {
+      stopWalk();
+      if (sheetEngine) {
+        try { sheetEngine.destroy(); } catch {}
+        sheetEngine = null;
+      }
+      activePetId = cfg.spritePet === 'hakimi' ? 'hakimi' : 'gemini';
       initPosition();
-      const res = await callRpc({ action: 'get-manifest' });
+      const res = await callRpc({ action: 'get-manifest', petId: activePetId });
       if (destroyed) return;
       if (!res?.ok || !res.character || !res.assetBaseUrl || !res.token) {
         currentState = 'error';
-        showBubble(pickMenuText(cfg.language || cfg.lang).missing, 6000);
+        showBubble(pickMenuText(cfg.language || cfg.lang, activePetId).missing, 6000);
         return;
       }
       character = res.character;
       assetBaseUrl = res.assetBaseUrl;
       assetToken = res.token;
       availableStates = new Set(Array.isArray(res.states) ? res.states : ['idle']);
+      renderMode = res.renderMode === 'sheet' && res.sheetManifest ? 'sheet' : 'webp';
+      wrapEl.classList.toggle('is-sheet', renderMode === 'sheet');
+      if (renderMode === 'sheet') {
+        const mkSheet = W.__agPrismHakimiSheetEngine || root.__agPrismHakimiSheetEngine;
+        if (typeof mkSheet === 'function') {
+          sheetEngine = mkSheet({
+            window: W,
+            document: D,
+            canvas: canvasEl,
+            assetUrl,
+            sheetManifest: res.sheetManifest,
+            getAudioEnabled: () => cfg.spritePetAudio === 'on' || cfg.spritePetAudio === true,
+          });
+        }
+      }
+      const clamped = clampPosition(posX, posY);
+      posX = clamped.x;
+      posY = clamped.y;
       applyTransform();
       const greetState = pickTimeGreetingState();
-      setState(greetState, { durationMs: 4800, showLine: true, customLine: pickLine(greetState) || character.greeting });
+      setState(greetState, { durationMs: 4800, showLine: true, customLine: pickLine(greetState) || character.greeting, sound: renderMode === 'sheet' ? 'nya' : '' });
       if (!destroyed && !hostPollTimer) hostPollTimer = setInterval(pollHostState, 2000);
       scheduleProactiveChat();
     }
@@ -670,15 +711,21 @@
     const api = {
       sync(nextCfg) {
         if (destroyed || !nextCfg || typeof nextCfg !== 'object') return;
-        if (nextCfg.spritePet && nextCfg.spritePet !== 'gemini') {
+        if (nextCfg.spritePet && nextCfg.spritePet !== 'gemini' && nextCfg.spritePet !== 'hakimi') {
           api.destroy();
           return;
         }
+        const prevPet = activePetId;
         const prevScale = cfg.spritePetScale;
         const prevAi = cfg.spritePetAi;
         const prevInt = cfg.spritePetAiInterval;
         cfg = Object.assign({}, cfg, nextCfg);
+        const nextPet = cfg.spritePet === 'hakimi' ? 'hakimi' : 'gemini';
         wrapEl.classList.toggle('is-still', cfg.motionLevel === 'off');
+        if (nextPet !== prevPet) {
+          void boot();
+          return;
+        }
         if (prevScale !== cfg.spritePetScale) {
           const c = clampPosition(posX, posY);
           posX = c.x;
@@ -695,16 +742,22 @@
       getStatus() {
         return {
           status: destroyed ? 'destroyed' : currentState,
-          petId: 'gemini',
+          petId: activePetId,
+          renderMode,
           stateCount: availableStates.size,
         };
       },
       getDebugState() {
-        return { destroyed, currentState, isEdgeSnapped, posX, posY };
+        return { destroyed, petId: activePetId, renderMode, currentState, isEdgeSnapped, posX, posY };
       },
       destroy() {
         if (destroyed) return;
         destroyed = true;
+        stopWalk();
+        if (sheetEngine) {
+          try { sheetEngine.destroy(); } catch {}
+          sheetEngine = null;
+        }
         clearTimeout(revertTimer);
         clearTimeout(idleTimer);
         clearTimeout(poseTimer);
@@ -715,21 +768,7 @@
           try { waiter.resolve({ ok: false, error: 'destroyed' }); } catch {}
         }
         pendingRpc.clear();
-        wrapEl.removeEventListener('pointerdown', onPointerDown);
-        imgEl.removeEventListener('error', onImgError);
-        wrapEl.removeEventListener('pointermove', onPointerMove);
-        wrapEl.removeEventListener('pointerup', onPointerUp);
-        wrapEl.removeEventListener('pointercancel', onPointerUp);
-        wrapEl.removeEventListener('pointerenter', onPointerEnter);
-        wrapEl.removeEventListener('pointerleave', onPointerLeave);
-        wrapEl.removeEventListener('contextmenu', onContextMenu, true);
-        wrapEl.removeEventListener('dblclick', onDblClick);
-        menuEl.removeEventListener('pointerdown', onMenuPointerDown);
-        chatEl.removeEventListener('pointerdown', onMenuPointerDown);
-        chatInp.removeEventListener('keydown', onChatKeyDown);
-        chatSend.removeEventListener('click', onChatSendClick);
-        D.removeEventListener('pointerdown', onDocPointerDown);
-        W.removeEventListener('resize', onResize);
+        bindEv(false);
         try { hostEl.remove(); } catch {}
       },
     };

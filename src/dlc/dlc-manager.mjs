@@ -47,7 +47,7 @@ export {
 };
 const MAX_DLC_ROOT_ENTRIES = 512;
 
-export const DLC_MANIFEST_URL = 'https://rmvdesi.github.io/obsidian-prism/dlc/manifest.json';
+export const DLC_MANIFEST_URL = 'https://20181112523.github.io/milet-obsidian-prism/dlc/manifest.json';
 export const PERIODIC_CONSOLE_UPSTREAM = Object.freeze({ repo: 'RMvdesi/prism-periodic-console', license: 'GPL-3.0-only' });
 
 export const CLASSIC_THEME_MANIFEST = Object.freeze({
@@ -68,8 +68,14 @@ export const PERIODIC_KEYBOARD_3D_PACK = Object.freeze({
   name: '3D Periodic Keyboard', version: '1.1.0', minPrismVersion: '1.0.9', license: 'GPL-3.0-only',
   highResource: true, estimatedBytes: 1510000, localZipSupported: true,
 });
+export const PET_HAKIMI_PACK = Object.freeze({
+  id: 'pet-hakimi', kind: 'ui-addon', parentModule: 'mascot',
+  name: 'Hakimi HD Pet Pack', version: '1.0.0', minPrismVersion: '1.1.0', license: 'MIT',
+  highResource: false, estimatedBytes: 18500000, localZipSupported: true,
+  description: '360x240 HD-lite 18-action sprite-sheet pet pack with 7 interactive WAV sound effects.',
+});
 export const THEME_BOREALIS_PACK = OFFICIAL_THEME_PACK_META['theme-borealis'];
-export const BUILTIN_DLC_CATALOG = Object.freeze([WALLPAPER_SCENE_ENGINE_PACK, PERIODIC_KEYBOARD_3D_PACK, THEME_BOREALIS_PACK]);
+export const BUILTIN_DLC_CATALOG = Object.freeze([WALLPAPER_SCENE_ENGINE_PACK, PERIODIC_KEYBOARD_3D_PACK, PET_HAKIMI_PACK, THEME_BOREALIS_PACK]);
 
 const fail = (error, extra) => (extra ? { ok: false, error, ...extra } : { ok: false, error });
 const strT = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -105,7 +111,7 @@ const setInstallState = (key, id, phase, rec = 0, tot = 0, pct = 0, error = '', 
 };
 
 export function getDefaultDlcBaseDir(homeDir = os.homedir()) {
-  return path.join(path.resolve(homeDir), '.gemini', 'antigravity', 'sidecar_data', 'obsidian-prism');
+  return path.join(path.resolve(homeDir), '.gemini', 'antigravity', 'sidecar_data', 'milet-obsidian-prism');
 }
 
 export function getDlcRootDir(opts = {}) {

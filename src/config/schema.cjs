@@ -234,7 +234,7 @@ const CONFIG_SCHEMA = {
   ptSidebarBeamSpeed: Object.freeze({ type: 'enum', values: Object.freeze(['25', '50', '75', '100', '125', '150', '175', '200']), default: '100', dockOnly: true }),
   ptSidebarHideSpinner: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'off', coerceBoolToOnOff: true, dockOnly: true }),
   ptProgressOrb: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'off', coerceBoolToOnOff: true, dockOnly: true }),
-  spritePet: Object.freeze({ type: 'enum', values: Object.freeze(['off', 'gemini']), default: 'off', dockOnly: true }),
+  spritePet: Object.freeze({ type: 'enum', values: Object.freeze(['off', 'gemini', 'hakimi']), default: 'off', dockOnly: true }),
   spritePetScale: Object.freeze({ type: 'enum', values: Object.freeze(['sm', 'md', 'lg']), default: 'md', optional: true, inValidators: false, dockOnly: true }),
   spritePetAudio: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'off', optional: true, inValidators: false, coerceBoolToOnOff: true, dockOnly: true }),
   spritePetDir: Object.freeze({ type: 'string', default: '', maxLength: 260, optional: true, inValidators: false, dockOnly: true }),

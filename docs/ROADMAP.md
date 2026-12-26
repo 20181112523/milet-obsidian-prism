@@ -96,6 +96,7 @@ To prevent channel collisions and core bundle bloat, every injected module is go
 | `Ch28` | `sideStage` | Side Stage Fullscreen | `runtime` | `sideStage`, `sideStageMiniPod`, `language`, `motionLevel`, `performanceMode` | `81,920 B` (`80 KB`) | `on` (`0 B` when `off`) |
 | `Ch29` | `nativeSkin` | Native Zone Theme Skin *(Deferred / Post-Beta M6)* | `runtime` | `nativeSkin`, `palette`, `themeOverride`, `lightPreset`, `accentTone`, `cornerStyle` | `0 B` active (`49,152 B` / `48 KB` reserved) | `off` (Deferred / withdrawn from active injection) |
 | `Ch30` | `themePack` | Theme Pack Engine (Borealis & Declarative Themes) | `addon` | `themeId`, `borealisHomePreset`, `themeOverride`, `language`, `motionLevel`, `performanceMode` | `1,966,080 B` (`1,920 KB`) | `off` for `classic` (`0 B`) |
+| `Ch31` | `spritePet` | Gemini / Hakimi HD Sprite Pet Companion (`pet-hakimi` optional MIT DLC) | `addon` | `spritePet`, `spritePetScale`, `spritePetAudio`, `spritePetDir`, `spritePetAi`, `language`, `motionLevel`, `performanceMode` | `49,152 B` (`48 KB`) | `off` (`0 B`; `gemini` built-in, `hakimi` via `pet-hakimi` DLC) |
 
 ### `Ch18+` Reserved Channel Slot Registry / `Ch18+` 预留通道槽位表 & 准入规则
 

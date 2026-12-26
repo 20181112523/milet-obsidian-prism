@@ -137,7 +137,7 @@ function moduleEnabled(id, cfg) {
 
 function dlcStatus(id, cfg, mem, dlcs, packOverride = null) {
   const pack = packOverride || findDlc(dlcs, id);
-  const rawKind = pack?.kind || (id === 'wallpaper-scene-engine' ? 'engine-dlc' : id === 'periodic-keyboard-3d' ? 'ui-addon' : '');
+  const rawKind = pack?.kind || (id === 'wallpaper-scene-engine' ? 'engine-dlc' : (id === 'periodic-keyboard-3d' || id === 'pet-hakimi') ? 'ui-addon' : '');
   const kind = rawKind || 'engine';
   const parentModule = DLC_PARENTS[id] || trim(pack?.parentModule) || (isDlcKind(rawKind) ? DLC_PARADIGM_REGISTRY[rawKind]?.parentModule : '') || '';
   const installed = Boolean(pack), corrupted = installed && (pack?.corrupted === true || pack?.verified === false);
@@ -147,6 +147,7 @@ function dlcStatus(id, cfg, mem, dlcs, packOverride = null) {
   if (verified && !sleeping && !disabled) {
     if (kind === 'theme') enabled = cfg.themeId === resolveThemeIdFromPackId(id, pack) || cfg.themeId === id;
     else if (parentModule === 'periodicModelPicker' && id === 'periodic-keyboard-3d') enabled = parentOn && cfg.periodicModelPicker === 'keyboard3d';
+    else if (parentModule === 'mascot' && id === 'pet-hakimi') enabled = parentOn && cfg.spritePet === 'hakimi';
     else enabled = parentOn;
   }
   return {
@@ -566,9 +567,15 @@ function enableMod(baseDir, moduleId, currentCfg, opts, wakeDlc = null) {
       const s = trim(v);
       return Boolean(s && s !== 'off' && (s === 'dual' || schema.normalizeMascotConfigValue(s) !== null));
     };
-    const wantGemini = trim(memCfg.spritePet) === 'gemini' || trim(cfg.spritePet) === 'gemini';
-    if (wantGemini) {
-      nextCfg.spritePet = 'gemini';
+    const wantSprite = wakeDlc?.asHakimi
+      ? 'hakimi'
+      : (trim(memCfg.spritePet) === 'hakimi' || trim(cfg.spritePet) === 'hakimi')
+        ? 'hakimi'
+        : (trim(memCfg.spritePet) === 'gemini' || trim(cfg.spritePet) === 'gemini')
+          ? 'gemini'
+          : '';
+    if (wantSprite) {
+      nextCfg.spritePet = wantSprite;
       nextCfg.mascot = 'off';
       nextCfg.features = withFeat(cfg, 'mascot', true);
       restoredKeys.push('spritePet', 'features.mascot');
@@ -618,19 +625,27 @@ export function setModuleDlcEnabled(baseDir, dlcId, enabled, currentCfg = null, 
   if (enabled && status.corrupted) throw modErr('DLC_CORRUPTED', 'The requested DLC is corrupted and must be reinstalled');
   const { parentModule, kind } = status;
   if (enabled && isManageableParent(parentModule) && !moduleEnabled(parentModule, cfg)) {
-    const res = enableMod(baseDir, parentModule, cfg, opts, { id, as3d: id === 'periodic-keyboard-3d' });
+    const res = enableMod(baseDir, parentModule, cfg, opts, {
+      id,
+      as3d: id === 'periodic-keyboard-3d',
+      asHakimi: id === 'pet-hakimi',
+    });
     return { ...res, id, kind, enabled: true, disabled: false, sleeping: false, autoEnabledParent: parentModule };
   }
-  const nextCfg = { ...cfg }, isKbd3d = id === 'periodic-keyboard-3d' && parentModule === 'periodicModelPicker';
+  const nextCfg = { ...cfg };
+  const isKbd3d = id === 'periodic-keyboard-3d' && parentModule === 'periodicModelPicker';
+  const isHakimi = id === 'pet-hakimi' && parentModule === 'mascot';
   const themeTid = kind === 'theme' ? resolveThemeIdFromPackId(id, pack) : id;
   if (enabled) {
     delete mem.disabledDlcs[id];
     delete mem.sleepingDlcs[id];
     if (isKbd3d) nextCfg.periodicModelPicker = 'keyboard3d';
+    else if (isHakimi) { nextCfg.spritePet = 'hakimi'; nextCfg.mascot = 'off'; }
     else if (kind === 'theme') nextCfg.themeId = themeTid;
   } else {
     mem.disabledDlcs[id] = true;
     if (isKbd3d && cfg.periodicModelPicker === 'keyboard3d') nextCfg.periodicModelPicker = 'standard';
+    else if (isHakimi && cfg.spritePet === 'hakimi') nextCfg.spritePet = 'gemini';
     else if (kind === 'theme' && (cfg.themeId === themeTid || cfg.themeId === id)) nextCfg.themeId = 'classic';
   }
   writeState(root, memPath, mem, nextCfg);

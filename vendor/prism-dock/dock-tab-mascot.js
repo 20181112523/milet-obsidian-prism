@@ -82,22 +82,33 @@ function renderMascot(ct,x){
   syR(cur());
   const gS=kit.section(x,{id:'mascot-squad',title:tr(x,'masGrpRoster'),children:[rb,gr],attrs:{'data-prism-group':'mascot-squad','data-dock-section':'mascot-squad'}});
   const patchSp=(p)=>{try{try{gW(x)?.__agPrismSpritePet?.sync?.(p);}catch{}if(typeof x?.patchConfig==='function'){const r=x.patchConfig(p,{rerender:false});if(r?.catch)r.catch((e)=>err(x,e));return;}const st=gR(x,'__agPrismDockStore','store');for(const[k,v]of Object.entries(p))st?.setConfigKey?.(k,v,x);}catch(e){err(x,e);}};
-  const spOn=gC(x).spritePet==='gemini';
+  const spPetCur=gC(x).spritePet==='hakimi'?'hakimi':(gC(x).spritePet==='gemini'?'gemini':'off');
+  const spOn=spPetCur==='gemini'||spPetCur==='hakimi';
+  const callDockFn=typeof gB(x)?.callD==='function'?(a,p)=>gB(x).callD(x,a,p):(typeof x?.callDock==='function'?(a,p)=>x.callDock(a,p):null);
+  let hkIns=0;const HK='pet-hakimi',hkB=M(x,'div',{class:'dock-btn-row','data-testid':'prism-hakimi-dlc-card'}),swP=(v)=>{syR('off');patchSp({spritePet:v,mascot:'off'});syncEngineSel('gemini');};
+  const spPackRow=kit.segmentRow(x,{key:'spritePetPack',title:'Pack',value:spPetCur==='hakimi'?'hakimi':'gemini',reset:false,options:[['gemini','Gemini'],['hakimi','Hakimi']],onChange:(v)=>v==='hakimi'&&!hkIns?x?.toast?.(tr(x,'dlcStateNotInstalled'),'info'):swP(v)});
+  const loadHk=()=>callDockFn&&void callDockFn('dlc-state',{showDownloadableContent:true}).then((d)=>drawHk([...(d?.installed||[]),...(d?.packs||[])].find((p)=>p?.id===HK)),()=>drawHk());
+  const drawHk=(pk)=>{
+    kit.clr(hkB);const ins=!!pk?.installed&&!pk.corrupted&&pk.verified!==false;hkIns=ins?1:0;
+    const di=tr(x,'dlcInstalling'),btn=(c,t,f)=>M(x,'button',{type:'button',class:c+' dock-btn-sm',text:t,on:{click:f}}),fin=(r)=>{x?.refresh?.(r?.config?{config:r.config}:{});loadHk();};
+    hkB.appendChild(!ins?btn('btn-primary',`Hakimi · ${tr(x,'dock.sys.install')} (~20MB)`,(e)=>{
+      const b=e.currentTarget;if(!callDockFn)return;b.disabled=true;let on=1,pt=0;const sp=()=>{on=0;clearTimeout(pt);};x?.onTabCleanup?.(sp);
+      const pl=async()=>{if(!on)return;try{const s=await callDockFn('dlc-install-status',{id:HK});if(on&&s?.phase&&s.phase!=='idle')b.textContent=`${di} ${s.phase==='downloading'?Math.min(100,Math.round(+s.percent||0)):100}%`;}catch{}if(on)pt=setTimeout(pl,250);};
+      pt=setTimeout(pl,250);
+      void callDockFn('dlc-install',{packId:HK}).then((r)=>{sp();b.disabled=false;if(r?.ok){hkIns=1;swP('hakimi');x?.toast?.(tr(x,'dock.sys.dlcInstalledToast')+(r.restartRequired?' (Restart)':''),'ok');fin(r);}else err(x,r);},(e2)=>{sp();b.disabled=false;err(x,e2);});
+    }):btn('btn-danger-quiet',`Hakimi · ${tr(x,'dock.sys.uninstall')}`,()=>callDockFn&&void callDockFn('dlc-uninstall',{packId:HK}).then((r)=>{if(r?.ok){hkIns=0;if(gC(x).spritePet==='hakimi')swP('gemini');x?.toast?.(tr(x,'dock.sys.dlcRemoved'),'ok');fin(r);}else err(x,r);})));
+  };
+  loadHk();
   const spScale=kit.segmentRow(x,{key:'spritePetScale',title:tr(x,'spPetScale'),value:gC(x).spritePetScale||'md',reset:false,options:[['sm','S'],['md','M'],['lg','L']],onChange:(v)=>patchSp({spritePetScale:v})});
-  const spDirInp=M(x,'input',{type:'text',class:'dock-input',value:String(gC(x).spritePetDir||''),placeholder:'assets/pets/gemini','data-prism-key':'spritePetDir','data-field-id':'spritePetDir',style:{width:'100%',boxSizing:'border-box',marginTop:'4px'},on:{change:(e)=>{const val=String(e?.target?.value||'').trim();patchSp({spritePetDir:val});},keydown:(e)=>{if(e?.key==='Enter'){e.preventDefault();e.target?.blur?.();}}}});
-  const spDirRow=M(x,'div',{class:'ctrl-row is-stacked','data-prism-control':'spritePetDir','data-prism-key':'spritePetDir','data-field-id':'spritePetDir'},[M(x,'div',{class:'ctrl-label-wrap'},[M(x,'span',{class:'ctrl-label',text:tr(x,'spPetDir')})]),spDirInp]);
-  const spHint=M(x,'p',{class:'ctrl-desc',text:tr(x,'spPetDesc'),style:{margin:'0 0 8px'}});
-  const gSpPet=kit.section(x,{id:'sprite-pet',title:tr(x,'spPetTitle'),children:[spHint,spScale,spDirRow],attrs:{'data-prism-group':'sprite-pet','data-dock-section':'sprite-pet','data-testid':'prism-sprite-pet-card'}});
+  const spAudio=kit.toggleRow(x,{key:'spritePetAudio',title:tr(x,'spPetAudio'),checked:gC(x).spritePetAudio==='on'||gC(x).spritePetAudio===true,reset:false,onChange:(on)=>patchSp({spritePetAudio:on?'on':'off'})});
+  const spDirInp=M(x,'input',{type:'text',class:'dock-input',value:String(gC(x).spritePetDir||''),placeholder:'assets/pets/gemini',style:{width:'100%'},on:{change:(e)=>patchSp({spritePetDir:String(e?.target?.value||'').trim()})}});
+  const spDirRow=M(x,'div',{class:'ctrl-row is-stacked'},[M(x,'span',{class:'ctrl-label',text:tr(x,'spPetDir')}),spDirInp]);
+  const gSpPet=kit.section(x,{id:'sprite-pet',title:tr(x,'spPetTitle'),children:[M(x,'p',{class:'ctrl-desc',text:tr(x,'spPetDesc')}),spPackRow,hkB,spScale,spAudio,spDirRow],attrs:{'data-prism-group':'sprite-pet','data-dock-section':'sprite-pet','data-testid':'prism-sprite-pet-card'}});
   const spAiBody=M(x,'div',{class:'prism-sp-ai-body',style:{display:'flex',flexDirection:'column',gap:'8px'}});
   const gSpAi=kit.section(x,{id:'sprite-pet-ai',title:tr(x,'spPetAiTitle'),children:[spAiBody],attrs:{'data-prism-group':'sprite-pet-ai','data-dock-section':'sprite-pet-ai','data-testid':'prism-sprite-pet-ai-card'}});
-  const openAiTab=()=>{if(typeof x?.shuttle?.open==='function')x.shuttle.open({tab:'ai'});else x?.switchTab?.('ai');};
-  const renderAiGate=(msg)=>{
-    kit.clr(spAiBody);
-    spAiBody.appendChild(M(x,'div',{class:'ctrl-row'},[M(x,'div',{class:'ctrl-label-wrap'},[M(x,'p',{class:'ctrl-desc',text:msg})]),M(x,'div',{class:'ctrl-action'},[M(x,'button',{type:'button',class:'btn-subtle dock-btn',text:tr(x,'spPetAiGoAi'),on:{click:(e)=>{e?.stopPropagation?.();openAiTab();}}})])]));
-  };
+  const renderAiGate=(msg)=>{kit.clr(spAiBody);spAiBody.appendChild(M(x,'div',{class:'ctrl-row'},[M(x,'div',{class:'ctrl-label-wrap'},[M(x,'p',{class:'ctrl-desc',text:msg})]),M(x,'div',{class:'ctrl-action'},[M(x,'button',{type:'button',class:'btn-subtle dock-btn',text:tr(x,'spPetAiGoAi'),on:{click:(e)=>{e?.stopPropagation?.();x?.shuttle?.open?x.shuttle.open({tab:'ai'}):x?.switchTab?.('ai');}}})])]));};
   const cfgNow=gC(x),hidTabs=String(cfgNow?.hiddenDockTabs||'').split(',').map((s)=>s.trim()).filter(Boolean);
   const aiModOn=cfgNow?.features?.ai!==false&&!hidTabs.includes('ai');
-  const callDockFn=typeof gB(x)?.callD==='function'?(a,p)=>gB(x).callD(x,a,p):(typeof x?.callDock==='function'?(a,p)=>x.callDock(a,p):null);
   if(!aiModOn){
     renderAiGate(tr(x,'spPetAiNeedAi'));
   }else if(callDockFn){
@@ -107,21 +118,18 @@ function renderMascot(ct,x){
       const profs=Array.isArray(stRes?.profiles)?stRes.profiles.filter((p)=>p&&p.enabled!==false):[];
       if(!profs.length){renderAiGate(tr(x,'spPetAiNeedAi'));return;}
       kit.clr(spAiBody);
-      const c2=gC(x);
+      const c2=gC(x),FW={width:'100%',boxSizing:'border-box',marginTop:'4px'};
       const aiSw=kit.toggleRow(x,{key:'spritePetAi',title:tr(x,'spPetAiEnable'),checked:c2.spritePetAi==='on'||c2.spritePetAi===true,reset:false,onChange:(on)=>patchSp({spritePetAi:on?'on':'off'})});
-      const sel=M(x,'select',{class:'dock-select','data-prism-key':'spritePetAiProfile',style:{width:'100%',marginTop:'4px'},on:{change:(e)=>patchSp({spritePetAiProfile:String(e?.target?.value||'')})}},profs.map((p)=>M(x,'option',{value:p.id,text:`${p.name||p.id}${p.defaultModel?` (${p.defaultModel})`:''}`})));
+      const sel=M(x,'select',{class:'dock-select','data-prism-key':'spritePetAiProfile',style:FW,on:{change:(e)=>patchSp({spritePetAiProfile:String(e?.target?.value||'')})}},profs.map((p)=>M(x,'option',{value:p.id,text:`${p.name||p.id}${p.defaultModel?` (${p.defaultModel})`:''}`})));
       const curPid=String(c2.spritePetAiProfile||'');
       sel.value=profs.some((p)=>p.id===curPid)?curPid:profs[0].id;
-      const selRow=M(x,'div',{class:'ctrl-row is-stacked'},[M(x,'div',{class:'ctrl-label-wrap'},[M(x,'span',{class:'ctrl-label',text:tr(x,'aiBindAccount')})]),sel]);
+      const mkSt=(lk,el)=>M(x,'div',{class:'ctrl-row is-stacked'},[M(x,'div',{class:'ctrl-label-wrap'},[M(x,'span',{class:'ctrl-label',text:tr(x,lk)})]),el]);
       const defMdl=(profs.find((p)=>p.id===sel.value)||profs[0])?.defaultModel||'';
-      const mdlInp=M(x,'input',{type:'text',class:'dock-input',value:String(c2.spritePetAiModel||''),placeholder:defMdl||tr(x,'aiModelPh'),'data-prism-key':'spritePetAiModel',style:{width:'100%',boxSizing:'border-box',marginTop:'4px'},on:{change:(e)=>patchSp({spritePetAiModel:String(e?.target?.value||'').trim()})}});
-      const mdlRow=M(x,'div',{class:'ctrl-row is-stacked'},[M(x,'div',{class:'ctrl-label-wrap'},[M(x,'span',{class:'ctrl-label',text:tr(x,'aiCustomModel')})]),mdlInp]);
-      const intSel=M(x,'select',{class:'dock-select','data-prism-key':'spritePetAiInterval',style:{width:'100%',marginTop:'4px'},on:{change:(e)=>patchSp({spritePetAiInterval:String(e?.target?.value||'off')})}},[['off',tr(x,'aiOff')],['1','1 min'],['5','5 min'],['15','15 min'],['30','30 min'],['60','60 min']].map(([v,lbl])=>M(x,'option',{value:v,text:lbl})));
+      const mdlInp=M(x,'input',{type:'text',class:'dock-input',value:String(c2.spritePetAiModel||''),placeholder:defMdl||tr(x,'aiModelPh'),'data-prism-key':'spritePetAiModel',style:FW,on:{change:(e)=>patchSp({spritePetAiModel:String(e?.target?.value||'').trim()})}});
+      const intSel=M(x,'select',{class:'dock-select','data-prism-key':'spritePetAiInterval',style:FW,on:{change:(e)=>patchSp({spritePetAiInterval:String(e?.target?.value||'off')})}},[['off',tr(x,'aiOff')],['1','1 min'],['5','5 min'],['15','15 min'],['30','30 min'],['60','60 min']].map(([v,lbl])=>M(x,'option',{value:v,text:lbl})));
       intSel.value=String(c2.spritePetAiInterval||'off');
-      const intRow=M(x,'div',{class:'ctrl-row is-stacked'},[M(x,'div',{class:'ctrl-label-wrap'},[M(x,'span',{class:'ctrl-label',text:tr(x,'spPetAiInt')})]),intSel]);
-      const prmInp=M(x,'textarea',{class:'dock-input',rows:2,value:String(c2.spritePetAiPrompt||''),placeholder:'Gemini cat-girl companion...','data-prism-key':'spritePetAiPrompt',style:{width:'100%',boxSizing:'border-box',marginTop:'4px',resize:'vertical'},on:{change:(e)=>patchSp({spritePetAiPrompt:String(e?.target?.value||'').trim().slice(0,500)})}});
-      const prmRow=M(x,'div',{class:'ctrl-row is-stacked'},[M(x,'div',{class:'ctrl-label-wrap'},[M(x,'span',{class:'ctrl-label',text:tr(x,'spPetAiPrompt')})]),prmInp]);
-      spAiBody.appendChild(aiSw);spAiBody.appendChild(selRow);spAiBody.appendChild(mdlRow);spAiBody.appendChild(intRow);spAiBody.appendChild(prmRow);
+      const prmInp=M(x,'textarea',{class:'dock-input',rows:2,value:String(c2.spritePetAiPrompt||''),placeholder:'Pet companion...','data-prism-key':'spritePetAiPrompt',style:{...FW,resize:'vertical'},on:{change:(e)=>patchSp({spritePetAiPrompt:String(e?.target?.value||'').trim().slice(0,500)})}});
+      for(const n of[aiSw,mkSt('aiBindAccount',sel),mkSt('aiCustomModel',mdlInp),mkSt('spPetAiInt',intSel),mkSt('spPetAiPrompt',prmInp)])spAiBody.appendChild(n);
     },()=>{if(ct.__agSpAiSeq===seqAi)renderAiGate(tr(x,'spPetAiNeedAi'));});
   }else{
     renderAiGate(tr(x,'spPetAiNeedAi'));
@@ -167,23 +175,22 @@ function renderMascot(ct,x){
   const tpH=tr(x,'tpSwitchHint');
   const ft=M(x,'footer',{class:'prism-quiet-strip','data-prism-group':'mascot-footer','data-dock-section':'mascot-footer','data-prism-key':'mascot-disable','data-field-id':'mascot-disable'},[M(x,'p',{class:'prism-quiet-note',text:tr(x,'masFooterNote')+(tpH&&tpH!=='tpSwitchHint'?' · '+tpH:'')}),db]);
   const spM=gSp(x),bSnap=readBond(x),mCur=cur();
-  const activeLabel=spOn?'Gemini':(mCur==='off'?tr(x,'masOff'):tr(x,'masCrab'));
+  const activeLabel=spPetCur==='hakimi'?'Hakimi':(spOn?'Gemini':(mCur==='off'?tr(x,'masOff'):tr(x,'masCrab')));
   const mSt=spM?.renderSwissStatusHeader?spM.renderSwissStatusHeader(x,{text:`${tr(x,'swStatMascotReady','Mascot Stage')} \u00b7 ${activeLabel}`,meta:`Lv.${bSnap.lv} \u00b7 ${bSnap.done}/${bSnap.total}`,active:spOn||mCur!=='off',testId:'prism-mascot-status-bar'}):null;
   const builtInPane=M(x,'div',{class:'mascot-mode-pane','data-mascot-mode':'builtin',style:{display:'flex',flexDirection:'column',gap:'12px'}},[gS,gCdx,gT]);
   const geminiPane=M(x,'div',{class:'mascot-mode-pane','data-mascot-mode':'gemini',style:{display:'flex',flexDirection:'column',gap:'12px'}},[gSpPet,gSpAi]);
-  let modeBtns=[];
   const applyMode=(md)=>{
     const m=md==='gemini'?'gemini':'builtin';
-    if(x&&x.state)x.state.mascotMode=m;
+    if(x?.state)x.state.mascotMode=m;
     builtInPane.hidden=m!=='builtin';builtInPane.style.display=m==='builtin'?'flex':'none';
     geminiPane.hidden=m!=='gemini';geminiPane.style.display=m==='gemini'?'flex':'none';
     for(const b of modeBtns){const a=b.getAttribute('data-mode-id')===m;b.classList?.toggle?.('is-active',a);b.setAttribute('aria-selected',a?'true':'false');}
   };
-  modeBtns=[['builtin',tr(x,'masGrpRoster')],['gemini',tr(x,'spPetTitle')]].map(([id,lbl])=>M(x,'button',{type:'button',class:'dock-seg-btn',role:'tab',text:lbl,'data-mode-id':id,'data-testid':`prism-mascot-mode-${id}`,on:{click:(e)=>{e?.stopPropagation?.();applyMode(id);}}}));
+  const modeBtns=[['builtin',tr(x,'masGrpRoster')],['gemini',tr(x,'spPetTitle')]].map(([id,lbl])=>M(x,'button',{type:'button',class:'dock-seg-btn',role:'tab',text:lbl,'data-mode-id':id,'data-testid':`prism-mascot-mode-${id}`,on:{click:(e)=>{e?.stopPropagation?.();applyMode(id);}}}));
   const curEngine=spOn?'gemini':(mCur!=='off'?'builtin':'off');
   const engineRow=kit.segmentRow(x,{key:'mascotEngine',title:tr(x,'tabMascot'),value:curEngine,reset:false,options:[['builtin',tr(x,'tabMascot')],['gemini','Gemini'],['off',tr(x,'aiOff')]],onChange:(v)=>{
     if(!masSup)return;
-    if(v==='gemini'){syR('off');patchSp({spritePet:'gemini',mascot:'off'});applyMode('gemini');}
+    if(v==='gemini'){const nextSp=gC(x).spritePet==='hakimi'?'hakimi':'gemini';syR('off');patchSp({spritePet:nextSp,mascot:'off'});applyMode('gemini');}
     else if(v==='builtin'){const nxt=cur()==='off'?'crab':cur();try{gW(x)?.__agPrismSpritePet?.destroy?.();}catch{}syR(nxt);patchSp({mascot:nxt,spritePet:'off'});applyMode('builtin');}
     else{try{gW(x)?.__agPrismSpritePet?.destroy?.();}catch{}syR('off');patchSp({mascot:'off',spritePet:'off'});}
   }});
@@ -201,11 +208,12 @@ function renderMascot(ct,x){
 }
 function getMascotSearchItems(x){
   const gRst=tr(x,'masGrpRoster'),gCdx=tr(x,'masCodexTitle'),gTav=tr(x,'masTavernTitle'),gDis=tr(x,'masDisableBtn');
+  const mkI=(id,k,lb,dk,sel,kw)=>({id,tab:'mascot',key:k,fieldId:k,sectionId:k,sectionLabel:lb,section:lb,group:k,title:lb,description:tr(x,dk),selector:sel,keywords:kw.split(' ')});
   return'crab|masCrab|masCrabSub|crab cat dual;minis|masMinis|masMinisSub|minis mini;quad|masQuad|masQuadSub|quad dragon whale;quad-minis|masQuadMinis|masQuadMinisSub|quad-minis full;off|masOff|masOffSub|off resting'.split(';').map((r)=>{const[id,tk,sk,kw]=r.split('|');return{id:`mascot:${id}`,tab:'mascot',key:'mascot',fieldId:`mascot-${id}`,sectionId:'mascot-squad',sectionLabel:gRst,section:gRst,value:id,group:'mascot-squad',title:tr(x,tk),description:tr(x,sk),selector:`[data-mascot-preset="${id}"]`,keywords:[...kw.split(' '),'mascot',id]};}).concat([
-    {id:'mascot:codex',tab:'mascot',key:'mascot-codex',fieldId:'mascot-codex',sectionId:'mascot-codex',sectionLabel:gCdx,section:gCdx,group:'mascot-codex',title:gCdx,description:tr(x,'masCodexDesc'),selector:'[data-testid="prism-mascot-codex-open"]',keywords:'bond codex level xp mascot'.split(' ')},
-    {id:'mascot:star-tavern',tab:'mascot',key:'mascot-tavern',fieldId:'mascot-tavern',sectionId:'mascot-tavern',sectionLabel:gTav,section:gTav,group:'mascot-tavern',title:gTav,description:tr(x,'masTavernDesc'),selector:'[data-testid="prism-mascot-tavern-open"]',keywords:'tavern stage star pixel mascot'.split(' ')},
-    {id:'mascot:disable-tab',tab:'mascot',key:'mascot-disable',fieldId:'mascot-disable',sectionId:'mascot-footer',sectionLabel:gDis,section:gDis,group:'mascot-footer',title:gDis,description:tr(x,'masFooterNote'),selector:'[data-prism-action="disable-mascot"]',keywords:'disable hide cache mascot'.split(' ')},
-    {id:'mascot:sprite-pet',tab:'mascot',key:'spritePet',fieldId:'spritePet',sectionId:'sprite-pet',sectionLabel:tr(x,'spPetTitle'),section:tr(x,'spPetTitle'),group:'sprite-pet',title:tr(x,'spPetTitle'),description:tr(x,'spPetDesc'),selector:'[data-testid="prism-sprite-pet-card"]',keywords:'gemini pet sprite webp mascot'.split(' ')},
+    mkI('mascot:codex','mascot-codex',gCdx,'masCodexDesc','[data-testid="prism-mascot-codex-open"]','bond codex level xp mascot'),
+    mkI('mascot:star-tavern','mascot-tavern',gTav,'masTavernDesc','[data-testid="prism-mascot-tavern-open"]','tavern stage star pixel mascot'),
+    mkI('mascot:disable-tab','mascot-disable',gDis,'masFooterNote','[data-prism-action="disable-mascot"]','disable hide cache mascot'),
+    {...mkI('mascot:sprite-pet','sprite-pet',tr(x,'spPetTitle'),'spPetDesc','[data-testid="prism-sprite-pet-card"]','gemini hakimi pet sprite webp mascot'),key:'spritePet',fieldId:'spritePet'},
   ]);
 }
 return{render:renderMascot,getSearchItems:getMascotSearchItems};

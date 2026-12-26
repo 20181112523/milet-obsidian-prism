@@ -23,6 +23,7 @@ export const LOCAL_BRIDGE_RECEIPT = 'Local WebEngine bridge mode.\n';
 export const OFFICIAL_PACK_KINDS = Object.freeze({
   'wallpaper-scene-engine': Object.freeze({ kind: 'engine-dlc', parentModule: 'wallpaper' }),
   'periodic-keyboard-3d': Object.freeze({ kind: 'ui-addon', parentModule: 'periodicModelPicker' }),
+  'pet-hakimi': Object.freeze({ kind: 'ui-addon', parentModule: 'mascot' }),
   ...Object.fromEntries(
     Object.entries(OFFICIAL_THEME_PACKS).map(([id, meta]) => [id, Object.freeze({ kind: 'theme', parentModule: meta.parentModule || 'appearance' })])
   ),
@@ -67,6 +68,9 @@ function isAllowedExternalUrl(raw) {
     const parsed = new URL(raw);
     if (parsed.username || parsed.password) return false;
     if (raw === 'http://www.w3.org/2000/svg' || raw === 'http://www.w3.org/1999/xlink' || raw === 'http://www.w3.org/1999/xhtml') return true;
+    if (parsed.origin === 'https://20181112523.github.io') {
+      return parsed.pathname.startsWith('/milet-obsidian-prism/') && !/%(?:2f|5c)/i.test(parsed.pathname);
+    }
     if (parsed.origin === 'https://rmvdesi.github.io') {
       return parsed.pathname.startsWith('/obsidian-prism/') && !/%(?:2f|5c)/i.test(parsed.pathname);
     }
@@ -216,7 +220,7 @@ const compareSemver = (a, b) => (a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2]);
 const uiAddon = Object.freeze({
   kind: 'ui-addon',
   parentModule: 'periodicModelPicker',
-  allowedExtensions: freezeList(['.js', '.css', '.json', '.png', '.webp', '.woff2', '.glsl', '.md', '.txt']),
+  allowedExtensions: freezeList(['.js', '.css', '.json', '.png', '.webp', '.wav', '.woff2', '.glsl', '.md', '.txt']),
   officialPackIds: freezeList(Object.keys(OFFICIAL_PACK_KINDS).filter((id) => OFFICIAL_PACK_KINDS[id].kind === 'ui-addon')),
   officialTrustedReleases: Object.freeze({
     'periodic-keyboard-3d': Object.freeze({

@@ -15,6 +15,7 @@ const STANDALONE_MEM_CACHE = new Map();
 const MAX_STANDALONE_CACHE_ENTRIES = 16;
 
 const CH31_FILES = Object.freeze([
+  'vendor/sprite-pet/hakimi-sheet-engine.js',
   'vendor/sprite-pet/sprite-pet-client.js',
 ]);
 
@@ -43,7 +44,9 @@ const SPRITE_PET_CLEANUP_SNIPPET = `
         const key = '__agPrismSpritePet' + suffix;
         try { delete host[key]; } catch {}
         try { delete globalThis[key]; } catch {}
-      }`;
+      }
+      try { delete host.__agPrismHakimiSheetEngine; } catch {}
+      try { delete globalThis.__agPrismHakimiSheetEngine; } catch {}`;
 
 const SPRITE_PET_REMOVE_EXPRESSION = `(() => {${SPRITE_PET_CLEANUP_SNIPPET}
   return { ok: true, status: 'off' };
@@ -51,7 +54,7 @@ const SPRITE_PET_REMOVE_EXPRESSION = `(() => {${SPRITE_PET_CLEANUP_SNIPPET}
 
 function shouldEnableSpritePet(cfg) {
   if (!cfg || typeof cfg !== 'object') return false;
-  return cfg.features?.mascot !== false && cfg.spritePet === 'gemini';
+  return cfg.features?.mascot !== false && (cfg.spritePet === 'gemini' || cfg.spritePet === 'hakimi');
 }
 
 let cachedWrapper = '';
@@ -62,7 +65,7 @@ function getMinifiedCh31Wrapper() {
   try {
 ${CHANNEL_MAIN_FRAME_HOST_GUARD}
     const rootWin = typeof window !== 'undefined' ? window : globalThis;
-    const isChannelOn = (c) => Boolean(c && c.features?.mascot !== false && c.spritePet === 'gemini');
+    const isChannelOn = (c) => Boolean(c && c.features?.mascot !== false && (c.spritePet === 'gemini' || c.spritePet === 'hakimi'));
     const cleanupChannel = () => {${SPRITE_PET_CLEANUP_SNIPPET}};
     const getLiveCfg = () => {
       try {

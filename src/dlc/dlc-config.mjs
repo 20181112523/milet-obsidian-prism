@@ -94,11 +94,12 @@ export function prepareThemeUninstall(id, packKind, opts, humanErrorFn) {
 export function revertDlcConfig(id, kind, opts = {}) {
   const configDir = opts.geminiConfigDir || opts.configDir || (opts.baseDir ? path.join(opts.baseDir, 'config') : path.join(opts.homeDir || os.homedir(), '.gemini', 'config'));
   const configPath = opts.configJsonPath || opts.configPath || path.join(configDir, 'config.json');
-  const key = kind === 'theme' ? 'themeId' : 'periodicModelPicker';
+  const isHakimi = kind === 'ui-addon' && id === 'pet-hakimi';
+  const key = kind === 'theme' ? 'themeId' : (isHakimi ? 'spritePet' : 'periodicModelPicker');
   const themeTarget = kind === 'theme' ? resolveThemeIdFromPackId(id) : id;
-  const target = kind === 'theme' ? id : 'keyboard3d';
-  const fallback = kind === 'theme' ? 'classic' : 'standard';
-  if (kind === 'ui-addon' && id !== 'periodic-keyboard-3d') return { configPath, reverted: false };
+  const target = kind === 'theme' ? id : (isHakimi ? 'hakimi' : 'keyboard3d');
+  const fallback = kind === 'theme' ? 'classic' : (isHakimi ? 'gemini' : 'standard');
+  if (kind === 'ui-addon' && id !== 'periodic-keyboard-3d' && !isHakimi) return { configPath, reverted: false };
   try {
     if (!fs.existsSync(configPath)) return { configPath, reverted: false };
     assertNoSymlink(configPath);

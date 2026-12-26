@@ -3,20 +3,46 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { DEFAULT_ROOT_DIR, SPRITE_PET_MAX_PAYLOAD_BYTES } from './constants.mjs';
 import { formatJsonArgForEval } from './fs-atomic.mjs';
 import { createLlmProfilesService } from './llm-profiles-service.mjs';
 import { callSubagentLlmTurn } from './subagent-llm-client.mjs';
+import { getDlcRootDir } from '../dlc/dlc-manager.mjs';
 import fsSafe from '../utils/fs-safe.cjs';
 
 const DEFAULT_PET_SYSTEM_PROMPT = '你是桌面猫耳娘宠物 Gemini，性格俏皮可爱、回复简短自然（1-2句话，不超过60字），偶尔带“喵～”。';
+const DEFAULT_HAKIMI_SYSTEM_PROMPT = '你是桌面猫猫宠物哈基米（Hakimi），性格灵动俏皮又有点傲娇，回复简短自然（1-2句话，不超过60字），偶尔带“喵呜～”。';
+
+const HAKIMI_DEFAULT_LINES = Object.freeze({
+  idle: Object.freeze(['喵呜～在看着你写代码哦', '（耳朵抖了抖）', '今天也要顺顺利利喵～']),
+  click_happy: Object.freeze(['呼噜噜～好舒服喵！', '再摸一下也可以啦～', '心情值 +10 喵！']),
+  click_shy: Object.freeze(['呜…别突然戳脸颊啦！', '才、才没有害羞呢喵…']),
+  click_tickle: Object.freeze(['哈哈哈哈痒死了喵！', '别挠肚皮啦～']),
+  click_tsundere: Object.freeze(['哼，别晃来晃去的喵！', '下次轻一点哦！']),
+  click_wave: Object.freeze(['哈喽主人～喵呜！', '随时待命喵～']),
+  drag: Object.freeze(['哇哇哇拎起后颈皮啦！', '带我去哪儿喵？']),
+  eat_token: Object.freeze(['啊呜！Token 真好吃喵～', '能量补给完毕！']),
+  move_step: Object.freeze(['巡逻一圈喵～', '溜达溜达～']),
+  move_run: Object.freeze(['冲刺喵！', '哒哒哒～']),
+  move_crab: Object.freeze(['螃蟹横走模式启动！']),
+  work_think: Object.freeze(['让我想想喵…', '大脑高速运转中～']),
+  work_tool: Object.freeze(['调用工具干活中喵！', '敲敲打打～']),
+  work_wait: Object.freeze(['等待结果中…']),
+  work_success: Object.freeze(['搞定啦！太棒了喵～', '任务达成 ✨']),
+  work_result: Object.freeze(['结果出炉啦喵～']),
+  work_error: Object.freeze(['呜哇好像报错了，快看看喵！']),
+  sleep: Object.freeze(['呼…zzZ', '小憩一会儿喵…']),
+  drowsy: Object.freeze(['有点犯困了喵…']),
+});
 
 const LOOPBACK_HOST = '127.0.0.1';
 const LOOPBACK_HOST_HEADER_RE = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?$/i;
 const SAFE_WEBP_FILE_RE = /^[a-z0-9_-]{1,64}\.webp$/i;
+const SAFE_HAKIMI_ASSET_RE = /^(?:sheets\/[a-z0-9_-]{1,64}\.(?:webp|png)|sounds\/[a-z0-9_-]{1,64}\.wav)$/i;
 const MAX_MANIFEST_BYTES = 256 * 1024;
-const MAX_ASSET_BYTES = 2 * 1024 * 1024;
+const MAX_ASSET_BYTES = 4 * 1024 * 1024;
 
 let sharedServer = null;
 let sharedServerPort = 0;
@@ -61,17 +87,62 @@ export function resolveSpritePetDir({ rootDir = DEFAULT_ROOT_DIR, customDir = ''
   return null;
 }
 
+function isHakimiDlcDir(dirPath) {
+  if (!dirPath || typeof dirPath !== 'string') return false;
+  try {
+    const stat = fs.lstatSync(dirPath);
+    if (!stat.isDirectory() || stat.isSymbolicLink()) return false;
+    const mStat = fs.lstatSync(path.join(dirPath, 'sheets', 'manifest.json'));
+    const rStat = fs.lstatSync(path.join(dirPath, 'sheets', 'rest.png'));
+    return mStat.isFile() && !mStat.isSymbolicLink() && rStat.isFile() && !rStat.isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+export function resolveHakimiPetDir({ rootDir = DEFAULT_ROOT_DIR, dlcDir = '', customDir = '' } = {}) {
+  const candidates = [];
+  if (typeof dlcDir === 'string' && dlcDir.trim()) {
+    candidates.push({ dir: path.join(path.resolve(dlcDir.trim()), 'pet-hakimi'), sourceKind: 'dlc' });
+  }
+  const defaultDlcRoot = getDlcRootDir({ homeDir: os.homedir() });
+  candidates.push({ dir: path.join(defaultDlcRoot, 'pet-hakimi'), sourceKind: 'dlc' });
+  if (rootDir) {
+    const baseDlcRoot = getDlcRootDir({ baseDir: rootDir });
+    if (baseDlcRoot !== defaultDlcRoot) {
+      candidates.push({ dir: path.join(baseDlcRoot, 'pet-hakimi'), sourceKind: 'dlc' });
+    }
+  }
+  const rawCustom = typeof customDir === 'string' ? customDir.trim() : '';
+  if (rawCustom && rawCustom.length <= 260 && !/[\0\r\n]/.test(rawCustom)) {
+    const resolved = path.resolve(rawCustom);
+    candidates.push({ dir: resolved, sourceKind: 'custom' });
+  }
+  for (const cand of candidates) {
+    if (isHakimiDlcDir(cand.dir)) return cand;
+  }
+  return null;
+}
+
 export function normalizeSpritePetAssetPath(raw) {
-  if (typeof raw !== 'string' || !raw || raw.length > 80) return '';
-  if (!SAFE_WEBP_FILE_RE.test(raw)) return '';
-  return raw;
+  if (typeof raw !== 'string' || !raw || raw.length > 96) return '';
+  if (SAFE_WEBP_FILE_RE.test(raw) || SAFE_HAKIMI_ASSET_RE.test(raw)) return raw;
+  return '';
+}
+
+function assetContentType(fileName) {
+  const low = String(fileName || '').toLowerCase();
+  if (low.endsWith('.png')) return 'image/png';
+  if (low.endsWith('.wav')) return 'audio/wav';
+  return 'image/webp';
 }
 
 function resolveContainedRegularFile(rootDir, fileName, maxBytes) {
   const root = path.resolve(rootDir);
   const rootStat = fs.lstatSync(root);
   if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) throw new Error('unsafe_root');
-  const full = path.join(root, fileName);
+  const relParts = String(fileName).split('/');
+  const full = path.join(root, ...relParts);
   const st = fs.lstatSync(full);
   if (st.isSymbolicLink()) throw new Error('asset_symlink');
   if (!st.isFile() || st.nlink > 1) throw new Error('asset_file_invalid');
@@ -146,7 +217,7 @@ export async function ensureSpritePetAssetServer(petDir) {
         return;
       }
       res.writeHead(200, {
-        'Content-Type': 'image/webp',
+        'Content-Type': assetContentType(fileName),
         'Content-Length': String(resolved.size),
         'Cache-Control': 'private, max-age=3600',
         'Access-Control-Allow-Origin': '*',
@@ -193,7 +264,49 @@ export function stopSpritePetAssetServer() {
   }
 }
 
-export function readSpritePetManifest({ rootDir = DEFAULT_ROOT_DIR, customDir = '' } = {}) {
+export function readSpritePetManifest({ rootDir = DEFAULT_ROOT_DIR, customDir = '', petId = 'gemini', dlcDir = '' } = {}) {
+  const wantedPet = petId === 'hakimi' ? 'hakimi' : 'gemini';
+  if (wantedPet === 'hakimi') {
+    const found = resolveHakimiPetDir({ rootDir, dlcDir, customDir });
+    if (!found) return { ok: false, error: 'hakimi_dlc_not_installed' };
+    try {
+      const { realFile } = resolveContainedRegularFile(found.dir, 'sheets/manifest.json', MAX_MANIFEST_BYTES);
+      const rawBuf = fsSafe.readBoundedRegularFileSync(realFile, MAX_MANIFEST_BYTES);
+      const sheetManifest = JSON.parse(rawBuf.toString('utf8'));
+      const clips = sheetManifest?.clips && typeof sheetManifest.clips === 'object' ? sheetManifest.clips : {};
+      const states = Object.keys(clips);
+      return {
+        ok: true,
+        petId: 'hakimi',
+        renderMode: 'sheet',
+        petDir: found.dir,
+        sourceKind: found.sourceKind,
+        character: {
+          name: typeof sheetManifest.name === 'string' ? sheetManifest.name : 'Hakimi',
+          accent: typeof sheetManifest.accent === 'string' ? sheetManifest.accent : '#a6baff',
+          greeting: '喵呜～哈基米上线！',
+          lines: HAKIMI_DEFAULT_LINES,
+        },
+        sheetManifest: {
+          cols: Number(sheetManifest.cols) || 8,
+          rows: Number(sheetManifest.rows) || 6,
+          framesPerSheet: Number(sheetManifest.framesPerSheet) || 48,
+          frames: Number(sheetManifest.frames) || 96,
+          frameW: Number(sheetManifest.frameW) || 360,
+          frameH: Number(sheetManifest.frameH) || 240,
+          aspect: Number(sheetManifest.aspect) || 1.5,
+          restFile: typeof sheetManifest.restFile === 'string' ? sheetManifest.restFile : 'rest.png',
+          drowsyFile: typeof sheetManifest.drowsyFile === 'string' ? sheetManifest.drowsyFile : 'drowsy.png',
+          sleepFile: typeof sheetManifest.sleepFile === 'string' ? sheetManifest.sleepFile : 'sleep.png',
+          sounds: Array.isArray(sheetManifest.sounds) ? sheetManifest.sounds : [],
+          clips,
+        },
+        states,
+      };
+    } catch (err) {
+      return { ok: false, error: err?.message === 'asset_too_large' ? 'manifest_too_large' : 'manifest_read_failed' };
+    }
+  }
   const found = resolveSpritePetDir({ rootDir, customDir });
   if (!found) return { ok: false, error: 'pet_assets_not_found' };
   try {
@@ -209,6 +322,7 @@ export function readSpritePetManifest({ rootDir = DEFAULT_ROOT_DIR, customDir = 
     return {
       ok: true,
       petId: 'gemini',
+      renderMode: 'webp',
       petDir: found.dir,
       sourceKind: found.sourceKind,
       character: {
@@ -247,9 +361,12 @@ export async function handleSpritePetRpcBinding(rpc, entry, payload, executionCo
   const cfg = rpc?.getCdp?.()?.readConfig?.() || {};
   const rootDir = rpc?.channelOrchestrator?.rootDir || DEFAULT_ROOT_DIR;
   const customDir = typeof cfg.spritePetDir === 'string' ? cfg.spritePetDir : '';
+  const petId = (parsed.petId === 'hakimi' || parsed.petId === 'gemini')
+    ? parsed.petId
+    : (cfg.spritePet === 'hakimi' ? 'hakimi' : 'gemini');
   const action = typeof parsed.action === 'string' ? parsed.action : '';
   if (action === 'get-manifest') {
-    const res = readSpritePetManifest({ rootDir, customDir });
+    const res = readSpritePetManifest({ rootDir, customDir, petId });
     if (!res.ok) return await reply(res);
     try {
       const srv = await ensureSpritePetAssetServer(res.petDir);
@@ -260,11 +377,11 @@ export async function handleSpritePetRpcBinding(rpc, entry, payload, executionCo
     }
   }
   if (action === 'status') {
-    const res = readSpritePetManifest({ rootDir, customDir });
+    const res = readSpritePetManifest({ rootDir, customDir, petId });
     return await reply(
       res.ok
-        ? { ok: true, available: true, sourceKind: res.sourceKind, stateCount: Array.isArray(res.states) ? res.states.length : 0 }
-        : { ok: true, available: false, error: res.error },
+        ? { ok: true, available: true, petId: res.petId, sourceKind: res.sourceKind, stateCount: Array.isArray(res.states) ? res.states.length : 0 }
+        : { ok: true, available: false, petId, error: res.error },
     );
   }
   if (action === 'chat') {
@@ -302,7 +419,8 @@ export async function handleSpritePetRpcBinding(rpc, entry, payload, executionCo
       }
     }
     history.push({ role: 'user', content: userMsg });
-    const systemPrompt = (typeof cfg.spritePetAiPrompt === 'string' && cfg.spritePetAiPrompt.trim()) || DEFAULT_PET_SYSTEM_PROMPT;
+    const defaultPrompt = petId === 'hakimi' ? DEFAULT_HAKIMI_SYSTEM_PROMPT : DEFAULT_PET_SYSTEM_PROMPT;
+    const systemPrompt = (typeof cfg.spritePetAiPrompt === 'string' && cfg.spritePetAiPrompt.trim()) || defaultPrompt;
     try {
       const turn = await callSubagentLlmTurn({
         profile,

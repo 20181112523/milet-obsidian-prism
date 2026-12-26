@@ -13,6 +13,7 @@ const SPRITE_PET_SPECS = Object.freeze([
     label: 'Gemini Sprite Pet Companion',
     configKeys: ['spritePet', 'spritePetScale', 'spritePetAudio', 'spritePetDir', 'spritePetAi', 'spritePetAiProfile', 'spritePetAiModel', 'spritePetAiInterval', 'language', 'motionLevel', 'performanceMode'],
     files: [
+      'vendor/sprite-pet/hakimi-sheet-engine.js',
       'vendor/sprite-pet/sprite-pet-client.js',
     ],
     mountGlobal: '__agPrismSpritePet',
@@ -28,11 +29,11 @@ const SPRITE_PET_SPECS = Object.freeze([
       cdpBuildFn: 'buildSpritePetChannel',
       cdpRemoveConst: 'SPRITE_PET_REMOVE_EXPRESSION',
     },
-    defaultShouldEnable: (cfg) => cfg?.features?.mascot !== false && cfg?.spritePet === 'gemini',
+    defaultShouldEnable: (cfg) => cfg?.features?.mascot !== false && (cfg?.spritePet === 'gemini' || cfg?.spritePet === 'hakimi'),
     cfgSig: (cfg) => {
       if (cfg?.features?.mascot === false) return 'off';
       const pet = typeof cfg?.spritePet === 'string' ? cfg.spritePet : 'off';
-      if (pet !== 'gemini') return 'off';
+      if (pet !== 'gemini' && pet !== 'hakimi') return 'off';
       return `${pet}:${String(cfg?.spritePetScale || 'md')}:${cfg?.spritePetAudio === 'on' || cfg?.spritePetAudio === true ? 'on' : 'off'}:${String(cfg?.spritePetDir || '')}:${cfg?.spritePetAi === 'on' || cfg?.spritePetAi === true ? 'on' : 'off'}:${String(cfg?.spritePetAiInterval || 'off')}:${String(cfg?.spritePetAiProfile || '')}:${String(cfg?.spritePetAiModel || '')}:${resolveChannelLocaleSig(cfg)}:${String(cfg?.motionLevel || 'standard')}:${String(cfg?.performanceMode || 'balanced')}`;
     },
   }),

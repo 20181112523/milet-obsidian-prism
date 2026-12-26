@@ -21,15 +21,18 @@ export const BLOCKED_DLC_EXTENSIONS = Object.freeze([
 export const ENGINE_DLC_ALLOWED_EXTENSIONS = DLC_PARADIGM_REGISTRY['engine-dlc'].allowedExtensions;
 
 export const TRUSTED_DLC_HOSTS = Object.freeze([
-  'rmvdesi.github.io', 'github.com', 'raw.githubusercontent.com',
+  '20181112523.github.io', 'rmvdesi.github.io', 'github.com', 'raw.githubusercontent.com',
   'objects.githubusercontent.com', 'release-assets.githubusercontent.com', 'github-releases.githubusercontent.com',
 ]);
 const TRUSTED_HOST_SET = new Set(TRUSTED_DLC_HOSTS);
-const REDIRECT_ONLY_CDN_HOSTS = new Set(TRUSTED_DLC_HOSTS.slice(3));
+const REDIRECT_ONLY_CDN_HOSTS = new Set([
+  'objects.githubusercontent.com', 'release-assets.githubusercontent.com', 'github-releases.githubusercontent.com',
+]);
 const HOST_PREFIX_ALLOWLIST = Object.freeze({
+  '20181112523.github.io': ['/milet-obsidian-prism/'],
   'rmvdesi.github.io': ['/obsidian-prism/', '/prism-periodic-console/', '/prism-borealis-console/', '/borealis/'],
-  'github.com': ['/rmvdesi/obsidian-prism/', '/rmvdesi/prism-periodic-console/', '/rmvdesi/prism-borealis-console/', '/rmvdesi/borealis/'],
-  'raw.githubusercontent.com': ['/rmvdesi/obsidian-prism/', '/rmvdesi/prism-periodic-console/', '/rmvdesi/prism-borealis-console/', '/rmvdesi/borealis/'],
+  'github.com': ['/20181112523/milet-obsidian-prism/', '/rmvdesi/obsidian-prism/', '/rmvdesi/prism-periodic-console/', '/rmvdesi/prism-borealis-console/', '/rmvdesi/borealis/'],
+  'raw.githubusercontent.com': ['/20181112523/milet-obsidian-prism/', '/rmvdesi/obsidian-prism/', '/rmvdesi/prism-periodic-console/', '/rmvdesi/prism-borealis-console/', '/rmvdesi/borealis/'],
 });
 
 const EXPLICIT_PORT_RE = /^https:\/\/[^/?#]*:\d+(?:[/?#]|$)/i;
