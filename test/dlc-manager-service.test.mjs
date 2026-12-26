@@ -1165,7 +1165,7 @@ test('Stable signed builds validate each native binary before use and share one 
   for (const [file, consumer] of [
     ['signed-wgc-bridge/obsidian-prism-wgc-bridge.exe', 'id: wgc-trust'],
     ['signed-watcher/obsidian-prism-watcher.exe', '--prebuilt-watcher'],
-    ['obsidian-prism-installer.exe', 'name: windows-installer'],
+    ['milet-obsidian-prism-installer.exe', 'name: windows-installer'],
   ]) {
     const check = steps.findIndex(s => s.includes("Get-AuthenticodeSignature -LiteralPath 'dist/" + file + "'"));
     assert.ok(check > 0 && check < steps.findIndex(s => s.includes(consumer)), file);

@@ -105,7 +105,7 @@ jobs:
       # Critical order:
       #   1) Build & sign obsidian-prism-wgc-bridge.exe FIRST -> register signed SHA-256 into src/config/dlc-trust-roots.cjs -> package wallpaper-scene-engine DLC;
       #   2) Build & sign obsidian-prism-watcher.exe;
-      #   3) Build obsidian-prism-installer.exe embedding signed watcher.exe & updated dlc-trust-roots.cjs -> sign installer.exe.
+      #   3) Build milet-obsidian-prism-installer.exe embedding signed watcher.exe & updated dlc-trust-roots.cjs -> sign installer.exe.
       - name: Build unsigned obsidian-prism-wgc-bridge.exe
         run: dotnet publish tools/wgc-scene-bridge/ObsidianPrismWgcBridge.csproj -c Release -r win-x64 -o dist/unsigned/wgc-bridge
 
@@ -205,14 +205,14 @@ jobs:
 
       - name: "[SignPath Step 5/6] Build installer.exe embedding signed watcher.exe"
         if: ${{ steps.signing.outputs.enabled == 'true' }}
-        run: node scripts/build-installer.mjs --prebuilt-watcher dist/signed-watcher/obsidian-prism-watcher.exe --out dist/unsigned/obsidian-prism-installer.exe
+        run: node scripts/build-installer.mjs --prebuilt-watcher dist/signed-watcher/obsidian-prism-watcher.exe --out dist/unsigned/milet-obsidian-prism-installer.exe
       - name: "[SignPath Step 5.5/6] Upload unsigned installer.exe artifact"
         id: upload-unsigned-installer
         if: ${{ steps.signing.outputs.enabled == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: unsigned-installer
-          path: dist/unsigned/obsidian-prism-installer.exe
+          path: dist/unsigned/milet-obsidian-prism-installer.exe
           retention-days: 1
       - name: "[SignPath Step 6/6] Sign installer.exe via SignPath Foundation"
         if: ${{ steps.signing.outputs.enabled == 'true' }}
@@ -227,11 +227,11 @@ jobs:
           wait-for-completion: true
           output-artifact-directory: dist
 
-      - name: Verify production signature on obsidian-prism-installer.exe
+      - name: Verify production signature on milet-obsidian-prism-installer.exe
         if: ${{ steps.signing.outputs.enabled == 'true' && !contains(github.ref_name, '-') }}
         shell: pwsh
         run: |
-          $signature = Get-AuthenticodeSignature -LiteralPath 'dist/obsidian-prism-installer.exe' -ErrorAction Stop
+          $signature = Get-AuthenticodeSignature -LiteralPath 'dist/milet-obsidian-prism-installer.exe' -ErrorAction Stop
           if ($signature.Status -ne 'Valid' -or !$signature.SignerCertificate) {
             throw "Invalid production signature ($($signature.Status))"
           }
@@ -239,7 +239,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: windows-installer
-          path: dist/obsidian-prism-installer.exe
+          path: dist/milet-obsidian-prism-installer.exe
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
@@ -339,7 +339,7 @@ jobs:
             printf '%s\n\n' "$SECTION_BODY"
             cat <<'EOF'
           ### Standalone Installers / 独立安装包
-          - **Windows (`x64`)**: `obsidian-prism-installer.exe`
+          - **Windows (`x64`)**: `milet-obsidian-prism-installer.exe`
           - **macOS (`Universal: Apple Silicon + Intel`)**: `Obsidian-Prism-macOS-universal.dmg`
           - **Linux (`Portable Archive`)**: `obsidian-prism-linux-portable.tar.gz`
           EOF
@@ -362,7 +362,7 @@ jobs:
             exit 1
           fi
           FILES=(
-            windows-installer/obsidian-prism-installer.exe
+            windows-installer/milet-obsidian-prism-installer.exe
             macos-dmg/Obsidian-Prism-macOS-universal.dmg
             linux-portable/obsidian-prism-linux-portable.tar.gz
             wgc-bridge-exe/obsidian-prism-wgc-bridge.exe

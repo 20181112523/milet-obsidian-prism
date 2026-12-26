@@ -1,5 +1,4 @@
-// Obsidian Prism Auto-Update Service (sidecars/daemon/update-service.mjs)
-// Pure Node >= 22 built-ins; all network traffic stays in the sidecar daemon.
+// Obsidian Prism Auto-Update Service (Node >= 22 sidecar)
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -318,7 +317,7 @@ export class UpdateService {
   _selectReleaseAssets(rel) {
     const assets = Array.isArray(rel?.assets) ? rel.assets : [];
     const winAsset =
-      assets.find((a) => String(a?.name || '').toLowerCase() === 'obsidian-prism-installer.exe') || null;
+      assets.find((a) => /^(milet-)?obsidian-prism-installer\.exe$/i.test(a?.name || '')) || null;
     const macAsset =
       assets.find((a) => String(a?.name || '') === 'Obsidian-Prism-macOS-universal.dmg') ||
       assets.find((a) => /\.dmg$/i.test(String(a?.name || ''))) ||
@@ -732,7 +731,7 @@ export class UpdateService {
         if (this.platform === 'linux') {
           stageAndSpawnLinuxUpgrade({ buf, tmpDir, targetDir: this.targetDir, lstatSyncFn: this.lstatSyncFn, spawnFn: this.spawnFn });
         } else {
-          const exePath = path.join(tmpDir, 'obsidian-prism-installer.exe');
+          const exePath = path.join(tmpDir, /^milet-/i.test(sel.targetAsset?.name || '') ? 'milet-obsidian-prism-installer.exe' : 'obsidian-prism-installer.exe');
           const fd = fs.openSync(exePath, 'wx', 0o700);
           try { fs.writeFileSync(fd, buf); } finally { fs.closeSync(fd); }
 

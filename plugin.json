@@ -1,7 +1,7 @@
 {
   "name": "milet-obsidian-prism",
   "displayName": "Milet Obsidian Prism",
-  "description": "Optical UI & Motion Suite for Antigravity — unified 4-tier spring choreography, daylight crystal themes, 512K telemetry vial, and effort slider.",
+  "description": "Personal fork of RMvdesi/obsidian-prism for Antigravity — customized with usage stats dashboard, Gemini/Hakimi sprite pets, PowerTools-style telemetry bar, beams, prompt enhancer hub, and Direct-API subagents.",
   "version": "1.2.0",
   "logo": "assets/logo.svg"
 }
