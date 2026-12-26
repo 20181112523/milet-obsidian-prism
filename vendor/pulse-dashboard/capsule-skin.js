@@ -358,16 +358,16 @@
   };
 
   const paintFallbackDom = (it, sn, clr, opts) => {
-    const { win, str, mSet, qm, isLe, cardOpen } = opts;
+    const { win, str, mSet, qm, isLe, cardOpen, uiModel } = opts;
     const sr = it.sr, fbEl = it.host, sp = sn?.speed || {}, ctx = sp.context || {}, gE = (id) => sr.getElementById(id), tId = (id, v) => sT(gE(id), v), C2 = 'context-';
     sOpt(fbEl, 'data-ag-prism-cid', !clr && !isLe && it.cid);
     const mT = ctx.maxTokens > 0 ? ctx.maxTokens : null, uT = isN(ctx.usedTokens) ? ctx.usedTokens : null;
     const uf = isN(ctx.usedFraction) ? mx(0, mn(1, ctx.usedFraction)) : (uT !== null && mT ? mn(1, uT / mT) : null);
     const uT0 = uT ?? (uf != null && mT ? rd(uf * mT) : null), pct = uf != null ? rd(uf * 100) : null;
-    const okS = (v) => (isS(v) && (v = v.trim()) && v !== '—' ? v : ''), f = (k) => okS(ctx[k]) || okS(sp[k]);
+    const okS = (v) => (isS(v) && (v = v.trim()) && v !== '—' ? v : ''), isP = (v) => /^model_placeholder_/i.test(v), noP = (v) => (isP(v) ? '' : v), f = (k) => okS(ctx[k]) || okS(sp[k]);
     const rm = f('routedModel'), sm = f('selectedModel'), me = f('modelEnum');
-    const mm = ctx.routeMismatch === true || sp.routeMismatch === true;
-    const ca = sp.cache, qModel = okS(ctx.model) || okS(sp.model) || sm || rm || '—', dModel = rm || sm || qModel, subs = Number(sp.taskUsage?.subagents || 0);
+    const rmD = noP(rm), smD = noP(sm), mm = (ctx.routeMismatch === true || sp.routeMismatch === true) && !isP(rm);
+    const ca = sp.cache, trajModel = noP(okS(ctx.model)) || noP(okS(sp.model)) || smD || rmD || '—', qModel = noP(okS(uiModel)) || trajModel, dModel = rmD || smD || trajModel, subs = Number(sp.taskUsage?.subagents || 0);
     const rTip = routeTip(rm, sm, me, qModel);
     const tot = sp.taskUsage?.total?.totalTokens ?? sp.tokens?.totalTokens ?? ca?.totalTokens ?? sp.totalTokens ?? 0;
     const ch = isN(sp.avgCacheRate) ? sp.avgCacheRate : isN(ca?.hitRate) ? ca.hitRate : isN(sp.cacheHitRate) ? sp.cacheHitRate : null;
@@ -392,8 +392,8 @@
     tId(C2 + 'summary', pct != null ? str.summary(pct, mx(0, 100 - pct)) : '—');
     tId(C2 + 'tokens', uT0 != null && mT != null ? `${fmtTok(uT0)} / ${fmtTok(mT)} tok` : uT0 != null ? `${fmtTok(uT0)} tok` : '—');
     const mEl = gE(C2 + 'model'), mmEl = gE(C2 + 'route-mm');
-    sT(mEl, mm && rm ? `${sm && sm !== rm ? `${sm} \u2192 ` : ''}\u26a1 ${rm}` : dModel);
-    sOpt(mEl, 'data-mismatch', mm && rm && '1'); sOpt(mEl, 'title', rTip);
+    sT(mEl, mm && rmD ? `${smD && smD !== rmD ? `${smD} \u2192 ` : ''}\u26a1 ${rmD}` : dModel);
+    sOpt(mEl, 'data-mismatch', mm && rmD && '1'); sOpt(mEl, 'title', rTip);
     if (mmEl) { mmEl.hidden = !mm; sOpt(mmEl, 'title', mm && rTip); }
     if (it.xC) { sOpt(it.xC, 'data-route-mismatch', mm && '1'); sOpt(it.xC, 'title', mm && !cardOpen && rTip); }
     const nE = gE(C2 + 'note'), isAk = sn?.isUsingLocalGeminiApiKey === true;

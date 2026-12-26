@@ -1116,9 +1116,11 @@ const execWithLs = async (activeLs, retry = false) => {
       if (!tb && params.force === true) tb = await fetchDebugTokenBreakdown(activeLs, params.cascadeId);
       attachTbToGms(gms, tb);
     }
+    const rawTotalGm = numVal(page && page.numTotalGeneratorMetadata);
     const out = {
       generatorMetadata: gms,
-      ...(numVal(page && page.numTotalGeneratorMetadata) !== undefined ? { numTotalGeneratorMetadata: numVal(page.numTotalGeneratorMetadata) } : {}),
+      rawCount: rawItems.length,
+      ...(rawTotalGm !== undefined ? { numTotalGeneratorMetadata: rawTotalGm } : {}),
       ...(numVal(page && page.numTotalSteps) !== undefined ? { numTotalSteps: numVal(page.numTotalSteps) } : {}),
     };
     return gms.length >= 128 ? { ok: true, packed: JSON.stringify(out) } : { ok: true, data: out };
@@ -1281,10 +1283,14 @@ const execWithLs = async (activeLs, retry = false) => {
       attachTbToGms(gms, trajTb);
     }
     const trajMeta = projectTrajMeta(rawTm), parentReferences = projectParentRefs(rawRefs);
+    const rawTotalGms = numVal(t && t.numTotalGeneratorMetadata);
+    const resolvedTotalGms = forkBase > 0
+      ? gms.length
+      : (rawTotalGms !== undefined && rawGms.length >= rawTotalGms ? gms.length : rawTotalGms);
     const dataObj = {
       status: rawStatus,
       numTotalSteps: forkBase > 0 ? steps.length : numVal(t && t.numTotalSteps),
-      numTotalGeneratorMetadata: forkBase > 0 ? gms.length : numVal(t && t.numTotalGeneratorMetadata),
+      numTotalGeneratorMetadata: resolvedTotalGms,
       ...(forkBase > 0 ? { rawTotalSteps: totalSteps } : {}),
       lastStepSig,
       ...(contextWindowUsage ? { contextWindowUsage } : {}),

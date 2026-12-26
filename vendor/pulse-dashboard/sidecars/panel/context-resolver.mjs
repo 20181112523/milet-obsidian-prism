@@ -65,14 +65,15 @@ export function extractCheckpointPayload(step) {
 }
 
 export function findPostChatCompaction(response, trajectory, steps, lastChatInfo, lastActiveAt) {
-  const totalSteps = Number(steps?.length) || 0;
+  const stepCount = Array.isArray(steps) ? steps.length : 0;
+  const totalSteps = Math.max(stepCount, safeNonNegInt(response?.numTotalSteps) || 0);
   let latestCp = null;
-  if (totalSteps > 0) {
+  if (stepCount > 0) {
     const lowerBound =
       lastChatInfo?.anchorStepIndex !== null && lastChatInfo?.anchorStepIndex !== undefined
         ? Math.max(0, lastChatInfo.anchorStepIndex)
-        : Math.max(0, totalSteps - 64);
-    for (let i = totalSteps - 1; i >= lowerBound; i--) {
+        : Math.max(0, stepCount - 64);
+    for (let i = stepCount - 1; i >= lowerBound; i--) {
       const step = steps[i];
       const cp = extractCheckpointPayload(step);
       if (!cp) continue;
@@ -133,7 +134,7 @@ export function findPostChatCompaction(response, trajectory, steps, lastChatInfo
   }
 
   if (maxCompactedIdx !== null) {
-    const stepAt = maxCompactedIdx < totalSteps ? steps[maxCompactedIdx] : null;
+    const stepAt = maxCompactedIdx < stepCount ? steps[maxCompactedIdx] : null;
     const stepTimeIso = firstValidIso(stepAt?.metadata?.completedAt, stepAt?.metadata?.startedAt, stepAt?.metadata?.createdAt, lastActiveAt);
     const stepMs = stepTimeIso ? Date.parse(stepTimeIso) : NaN;
     let idxAfter = false;
@@ -275,6 +276,9 @@ export function resolveContextMetrics(response, trajectory, steps, lastChatInfo,
     modelEnum: routingMeta.modelEnum ?? null,
     routeMismatch: routingMeta.routeMismatch === true,
   } : {};
+  const stepCount = Array.isArray(steps) ? steps.length : 0;
+  const totalSteps = Math.max(stepCount, safeNonNegInt(response?.numTotalSteps) || 0);
+  const stepsOmitted = stepCount === 0 && totalSteps > 0;
   const rawIndices =
     response?.compactedAtStepIndices ??
     response?.compactionInfo?.compactedAtStepIndices ??
@@ -374,7 +378,7 @@ export function resolveContextMetrics(response, trajectory, steps, lastChatInfo,
       latestCompaction &&
       !cwuAfterCompact &&
       !cwuSharpDrop &&
-      (cwuLastStepIdx === null || cwuLastStepIdx < latestCompaction.stepIndex)
+      ((!stepsOmitted && cwuLastStepIdx === null) || (cwuLastStepIdx !== null && cwuLastStepIdx < latestCompaction.stepIndex))
     );
 
     if (!blockFailedCwu && !chatStrictlyNewer && !cwuBeforeCompaction && (cwuAfterCompact || !lastChatHasCw || latestCompaction !== null || cwuNewerStep || cwuSameStep || cwuSharpDrop)) {
@@ -415,7 +419,7 @@ export function resolveContextMetrics(response, trajectory, steps, lastChatInfo,
       );
     }
     const prevUsed = tokenCountFn(lastChatCw?.estimatedTokensUsed) ?? tokenCountFn(fallbackCw?.estimatedTokensUsed);
-    const est = estimatePostCompactionTokens(latestCompaction, Number(steps?.length) || 0, prevUsed, fallbackMax);
+    const est = estimatePostCompactionTokens(latestCompaction, totalSteps, prevUsed, fallbackMax);
     return buildCtx(
       { estimatedTokensUsed: est, maxContextTokens: hostFallbackMax },
       {

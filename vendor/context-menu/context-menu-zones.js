@@ -139,11 +139,12 @@
     if (ce) {
       const draftDom = getDraftDom(win, env);
       const rawVal = (ce.tagName === 'TEXTAREA' || ce.tagName === 'INPUT') ? ce.value : ce.textContent;
-      const val = draftDom?.readEditorPlainText ? draftDom.readEditorPlainText(ce) : String(rawVal ?? '').trim();
+      const cln = (s) => String(s ?? '').replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').trim();
+      const val = draftDom?.readEditorPlainText ? draftDom.readEditorPlainText(ce) : cln(rawVal);
       return {
         zone: 'composer', kind: 'composer', target, editor: ce,
         isLexical: ce.getAttribute?.('contenteditable') === 'true',
-        selectedText, hasSelection: Boolean(selectedText), hasText: Boolean(val),
+        selectedText, hasSelection: Boolean(selectedText), hasText: Boolean(cln(val) || cln(rawVal)),
         savedRange: env.savedRange || null,
         ...meta,
       };
@@ -277,7 +278,7 @@
     const ev = new CE('paste', { bubbles: true, cancelable: true, clipboardData: dt });
     if (!ev.clipboardData) { try { Object.defineProperty(ev, 'clipboardData', { value: dt, configurable: true }); } catch {} }
     ed.dispatchEvent?.(ev);
-    return Boolean(ev.defaultPrevented || ed.getAttribute?.('data-lexical-editor') === 'true');
+    return Boolean(ev.defaultPrevented);
   }
 
   // DOM Ranges are live. Snapshot their endpoints before awaiting clipboard permission or data.
@@ -527,22 +528,39 @@
         {
           id: 'clearComposer', label: t('clearComposer'), disabled: !ctx.hasText,
           run: () => {
+            if (ed) { try { getStrictFocus(win, env)?.allowReturnFocus?.(doc, ed, 280); ed.focus?.({ preventScroll: true }); } catch {} }
             const dd = getDraftDom(win, env);
-            if (typeof dd?.writeEditorPlainText === 'function') return Boolean(dd.writeEditorPlainText(win, doc, ed, ''));
+            if (typeof dd?.writeEditorPlainText === 'function') return Boolean(dd.writeEditorPlainText(win, doc, ed, '', { user: true }));
             if (ed) {
               if (ed.tagName === 'TEXTAREA' || ed.tagName === 'INPUT') { setFieldVal(win, ed, '', 0); return true; }
+              const isEmp = () => !String(ed.__lexicalTextContent || ed.textContent || '').replace(/[\u200B-\u200D\u2060\uFEFF]/g, '').trim();
               const lex = ed.__lexicalEditor;
-              const selCmd = findLexCmd(lex, 'SELECT_ALL_COMMAND'), insCmd = findLexCmd(lex, 'CONTROLLED_TEXT_INSERTION_COMMAND');
-              if (lex && typeof lex.dispatchCommand === 'function' && selCmd && insCmd && lex.dispatchCommand(selCmd, null) && lex.dispatchCommand(insCmd, '')) return true;
+              if (lex && typeof lex.dispatchCommand === 'function') {
+                const run = () => {
+                  const cc = findLexCmd(lex, 'CLEAR_EDITOR_COMMAND');
+                  if (cc) lex.dispatchCommand(cc, undefined);
+                  if (!isEmp()) {
+                    const sc = findLexCmd(lex, 'SELECT_ALL_COMMAND'), rc = findLexCmd(lex, 'REMOVE_TEXT_COMMAND'), ic = findLexCmd(lex, 'CONTROLLED_TEXT_INSERTION_COMMAND');
+                    if (sc) lex.dispatchCommand(sc, null);
+                    if (rc) lex.dispatchCommand(rc, undefined);
+                    if (!isEmp() && ic) lex.dispatchCommand(ic, '');
+                  }
+                };
+                try { if (typeof lex.update === 'function') lex.update(run, { discrete: true }); else run(); } catch {}
+                if (isEmp()) return true;
+              }
               try {
                 if (typeof doc?.execCommand === 'function') {
                   if (typeof doc?.createRange === 'function' && typeof win?.getSelection === 'function') {
                     const r = doc.createRange(); r.selectNodeContents?.(ed);
                     const sel = win.getSelection(); sel?.removeAllRanges?.(); sel?.addRange?.(r);
                   }
-                  if (doc.execCommand('delete')) return true;
+                  try { doc.execCommand('selectAll', false); } catch {}
+                  doc.execCommand('delete');
+                  if (isEmp()) return true;
                 }
               } catch {}
+              if (lex) return false;
               ed.textContent = '';
               fireInputEv(ed, win, '');
             }

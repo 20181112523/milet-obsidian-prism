@@ -115,11 +115,24 @@ losttime|1647000|追忆似水年华|追憶似水年華|失われた時を求め�
     const s = toNum(ts.seconds);
     return s > 0 ? s * 1000 + fl(toNum(ts.nanos) / 1e6) : 0;
   };
+  const PH_RE = /^model_placeholder_/i;
+  const ROLLUP_ALIAS = {
+    model_openai_gpt_oss_120b_medium: 'GPT-OSS 120B (Medium)',
+    ...Object.fromEntries(
+      '318,319,320:Gemini 3.8 Flash:High,Medium,Low|381:Gemini Flash Next:|427,437,438:Gemini Carbon:High,Medium,Low|532,533,534,535:Gemini Neon:High,Medium,Low,XHigh|556,557,558,559:Gemini Helium:High,Medium,Low,XHigh|525,526,527,528:Gemini Hydrogen:High,Medium,Low,XHigh|537,667:Orchestrator:Neon,Carbon|400,401,402:Claude Opus 5.5:Low,Medium,High|403,404,405:Claude Sonnet 5.5:Low,Medium,High|35:Claude Sonnet 4.6:Thinking|26:Claude Opus 4.6:Thinking'
+        .split('|')
+        .flatMap((row) => {
+          const [ids, base, effs] = row.split(':'), es = effs.split(',');
+          return ids.split(',').map((id, i) => [`model_placeholder_m${id}`, es[i] ? `${base} (${es[i]})` : base]);
+        })
+    ),
+  };
   const cleanM = (val) => {
-    const d = S(val?.responseModelFull || val?.responseModel || val?.modelDisplayName || val?.selectedModel || val?.modelName || '').trim();
-    if (d) return d;
+    const cs = [val?.responseModelFull, val?.responseModel, val?.modelDisplayName, val?.selectedModel, val?.modelName].map((x) => S(x || '').trim()).filter(Boolean);
     const m = val?.model, ms = isS(m) ? m.trim() : '';
-    return ms ? (/^\d+$/.test(ms) ? 'Model #' + ms : ms) : m ? 'Model #' + m : 'unknown';
+    if (ms && !/^\d+$/.test(ms)) cs.push(ms);
+    const hit = cs.find((s) => !PH_RE.test(s) || ROLLUP_ALIAS[s.toLowerCase()]);
+    return hit || cs[0] || (ms ? 'Model #' + ms : m ? 'Model #' + m : 'unknown');
   };
   const eqId = (a, b) => !!(a && b && S(a).trim().toLowerCase() === S(b).trim().toLowerCase());
   const pickS = (...a) => S(a.find(Boolean) || '').trim();
@@ -215,7 +228,6 @@ losttime|1647000|追忆似水年华|追憶似水年華|失われた時を求め�
   const durSec = (d) => (!d ? 0 : isObj(d) ? toNum(d.seconds) + toNum(d.nanos) / 1e9 : toNum(d));
   const tsSec = (ts) => (!ts ? 0 : isS(ts) ? (fin(Date.parse(ts)) ? Date.parse(ts) / 1000 : toNum(ts)) : durSec(ts));
   const Q_IDX = { exhaust: 5, tight: 6, ok: 7, idle: 8 };
-  const ROLLUP_ALIAS = { model_placeholder_m318: 'Gemini 3.8 Flash (High)', model_placeholder_m319: 'Gemini 3.8 Flash (Medium)', model_placeholder_m320: 'Gemini 3.8 Flash (Low)', model_placeholder_m427: 'Gemini Carbon (High)', model_placeholder_m535: 'Gemini Neon (XHigh)', model_placeholder_m35: 'Claude Sonnet 4.6 (Thinking)', model_placeholder_m26: 'Claude Opus 4.6 (Thinking)', model_openai_gpt_oss_120b_medium: 'GPT-OSS 120B (Medium)' };
   const capW = (w) => (w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : '');
   const fmtEff = (e) => (!e || e === 'n' || e === 'tiered' || e === 'default' ? '' : e === 'xhigh' ? 'XHigh' : e === 'extra-high' ? 'Extra High' : capW(e));
   const normRollupModel = (raw) => {
@@ -228,10 +240,12 @@ losttime|1647000|追忆似水年华|追憶似水年華|失われた時を求め�
     const n = cl.toLowerCase().replace(/^model[-_]+(?!placeholder)/, '').replace(/(\d)[._-](\d)/g, '$1.$2').replace(/[\s()_]+/g, '-').replace(/(?:^|-)tiered(?=-|$)/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '');
     let m = n.match(/^gemini-(3(?:\.\d+)?|2\.5)-(flash-lite|flash|pro|ultra|lite)(?:-(n|xhigh|extra-high|extra|high|medium|low|thinking|default))?(?:-[a-z])?$/);
     if (m) { const f = m[2].split('-').map(capW).join(' '), e = fmtEff(m[3]); return `Gemini ${m[1]} ${f}${e ? ` (${e})` : ''}`; }
-    m = n.match(/^gemini-(?:4-)?(neon|carbon|argon|hydrogen|helium|pro|flash|ultra|lite)(?:-(?:[a-z]-)?(xhigh|extra-high|extra|high|medium|low|thinking|default|n)(?:-[a-z])?|-[a-z])?$/);
-    if (m) { const e = fmtEff(m[2]); return `Gemini ${capW(m[1])}${e ? ` (${e})` : ''}`; }
+    m = n.match(/^gemini-(?:4-)?(neon|carbon|argon|hydrogen|helium|pro|flash(?:-next)?|ultra|lite)(?:-(?:[a-z]-)?(xhigh|extra-high|extra|high|medium|low|thinking|default|n)(?:-[a-z])?|-[a-z])?$/);
+    if (m) { const e = fmtEff(m[2]); return `Gemini ${m[1].split('-').map(capW).join(' ')}${e ? ` (${e})` : ''}`; }
     m = n.match(/^gemini-4(?:\.\d+)?(?:-(n|xhigh|extra-high|extra|high|medium|low|thinking|default))?$/);
     if (m) { const e = fmtEff(m[1]); return `Gemini 4${e ? ` (${e})` : ''}`; }
+    m = n.match(/^(?:gemini-pro-)?orchestrator(?:-(neon|carbon|argon|hydrogen|helium))?$/);
+    if (m) return `Orchestrator${m[1] ? ` (${capW(m[1])})` : ''}`;
     m = n.match(/^claude-(sonnet|opus|haiku)-(\d+(?:\.\d+)?)(?:-(thinking|extra-high|xhigh|high|medium|low|max))?(?:-\d{8})?$/);
     if (m) { const e = fmtEff(m[3]); return `Claude ${capW(m[1])} ${m[2]}${e ? ` (${e})` : ''}`; }
     return t;

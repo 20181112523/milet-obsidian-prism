@@ -334,6 +334,7 @@ export async function fetchFullGeneratorMetadata(client, id) {
   let curOffset = 0;
   let totalGm = null;
   let totalSteps = 0;
+  let reachedEnd = false;
   while (true) {
     const page = await client.call('GetCascadeTrajectoryGeneratorMetadata', {
       cascadeId: id,
@@ -347,14 +348,21 @@ export async function fetchFullGeneratorMetadata(client, id) {
     if (page?.numTotalSteps !== undefined && page?.numTotalSteps !== null) {
       totalSteps = Math.max(totalSteps, Number(page.numTotalSteps) || 0);
     }
-    if (!chunk.length) break;
-    allItems.push(...chunk);
-    curOffset += chunk.length;
-    if (totalGm !== null && curOffset >= totalGm) break;
+    const rawStep = page?.rawCount !== undefined && page?.rawCount !== null ? Number(page.rawCount) : chunk.length;
+    if (!Number.isFinite(rawStep) || rawStep <= 0) {
+      if (totalGm === null || curOffset >= totalGm) reachedEnd = true;
+      break;
+    }
+    if (chunk.length) allItems.push(...chunk);
+    curOffset += rawStep;
+    if (totalGm !== null && curOffset >= totalGm) {
+      reachedEnd = true;
+      break;
+    }
   }
   return {
     numTotalSteps: totalSteps,
-    numTotalGeneratorMetadata: totalGm !== null ? totalGm : allItems.length,
+    numTotalGeneratorMetadata: reachedEnd ? allItems.length : (totalGm !== null ? totalGm : allItems.length),
     trajectory: { cascadeId: id, steps: [], generatorMetadata: allItems },
   };
 }

@@ -79,11 +79,16 @@
 
   function openSidebarTarget(ctx, rawRef, omni) {
     if (typeof omni?.openFile === 'function' && rawRef) {
-      return omni.openFile(rawRef, { target: 'workbench' });
+      return omni.openFile(rawRef, { mode: 'workbench' });
     }
     if (typeof ctx?.node?.click === 'function') {
-      ctx.node.click();
-      return true;
+      ctx.node.setAttribute?.('data-ag-bypass-inline-diff', '1');
+      try {
+        ctx.node.click();
+        return true;
+      } finally {
+        ctx.node.removeAttribute?.('data-ag-bypass-inline-diff');
+      }
     }
     return false;
   }
@@ -258,7 +263,8 @@
     const insCmd = findLexCmd(lex, 'CONTROLLED_TEXT_INSERTION_COMMAND');
     let deleted = false;
     if (lex && typeof lex.dispatchCommand === 'function' && insCmd) {
-      deleted = Boolean(lex.dispatchCommand(insCmd, ''));
+      const runIns = () => { deleted = Boolean(lex.dispatchCommand(insCmd, '')); };
+      if (typeof lex.update === 'function') lex.update(runIns, { discrete: true }); else runIns();
     }
     if (!deleted) {
       // Preserve adjacent spaces when the browser normalizes a plain contenteditable deletion.

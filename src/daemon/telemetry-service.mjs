@@ -80,7 +80,18 @@ export async function fetchBackendTrajectorySummaries(tel, client, usageCore, fo
   }
   try {
     const listBody = client?.server?.mode === 'renderer-proxy' ? { maxEntries: 4096 } : {};
-    const raw = await client.call('GetAllCascadeTrajectories', listBody);
+    // Cold boot can replace the renderer document while list-summaries is in flight.
+    let raw;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        raw = await client.call('GetAllCascadeTrajectories', listBody);
+        break;
+      } catch (err) {
+        if (!force || attempt >= 3 || entry?.session?.closed || !/renderer_(?:context|document)_replaced/.test(err?.message)) throw err;
+        await new Promise(resolve => setTimeout(resolve, 50 * attempt));
+        if (entry?.session?.closed) throw err;
+      }
+    }
     const mapOrList = raw?.trajectorySummaries;
     if (!mapOrList || typeof mapOrList !== 'object') throw new Error('missing summaries');
     const entries = Array.isArray(mapOrList)
@@ -587,9 +598,10 @@ export async function fetchUsageRollupBatch(tel, rawItems, opts = {}) {
             if (page?.numTotalGeneratorMetadata !== undefined && page?.numTotalGeneratorMetadata !== null) {
               totalGm = Number(page.numTotalGeneratorMetadata);
             }
-            if (!chunk.length) break;
-            deltaItems.push(...chunk);
-            curOffset += chunk.length;
+            const rawStep = page?.rawCount !== undefined && page?.rawCount !== null ? Number(page.rawCount) : chunk.length;
+            if (!Number.isFinite(rawStep) || rawStep <= 0) break;
+            if (chunk.length) deltaItems.push(...chunk);
+            curOffset += rawStep;
             if (totalGm !== null && curOffset >= totalGm) break;
           }
           if (totalGm !== null && totalGm < gmOffset) {
@@ -602,7 +614,7 @@ export async function fetchUsageRollupBatch(tel, rawItems, opts = {}) {
               id, mode: 'full', subagent, ...(parentId ? { parentId } : {}), ...(workspace ? { workspace } : {}), record: fullRec,
             });
           } else {
-            const nextGmCount = totalGm !== null ? Math.max(gmOffset + deltaItems.length, totalGm) : gmOffset + deltaItems.length;
+            const nextGmCount = totalGm !== null ? Math.max(curOffset, totalGm) : curOffset;
             const deltaSummary = {
               ...summaryStub,
               lastModifiedTime: lastModifiedSec > 0 ? { seconds: lastModifiedSec } : { seconds: Math.floor(Date.now() / 1000) },

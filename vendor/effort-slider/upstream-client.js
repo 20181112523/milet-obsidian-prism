@@ -12,7 +12,11 @@ if (!_MS && typeof require === "function") try { _MS = require("./model-sync-hel
 var _A_HP = "data-ces-hide-panel", _A_EG = "data-ces-effort-group-item", _A_HI = "data-ces-has-icon", _A_L2 = "data-ag-cs-orch-l2", _A_L3 = "data-ag-cs-orch-l3", _A_SUB = "data-ag-cs-model-submenu", _A_OR = "data-ces-orch-row", _A_SEL = "data-ces-model-selected", _A_OT = "data-ces-orch-tunable", PANEL_SHELL_ATTR = "data-ces-panel-shell", _S_MP = '[data-testid="model-selector-panel"]', _S_EG = '[data-testid="model-selector-effort-group"]', _S_ER = '[data-testid="model-selector-effort-group-row"]', _S_EH = '[data-testid="model-selector-effort-header"]', _S_EOPT = '[data-testid="model-selector-effort-option"]', _S_MI = '[data-testid="model-selector-item"]', _S_MO = '[data-testid="model-selector-orchestrator"]';
 var AG_EFFORT_ORDER = ["off", "minimal", "low", "medium", "high", "xhigh", "max"];
 var AG_EFFORT_LABELS = { off: "Off", minimal: "Minimal", low: "Low", medium: "Medium", high: "High", xhigh: "Extra High", max: "Max" };
-var AG_MODEL_LABEL_RE = /^(.*?)\s*\((off|minimal|low|medium|high|xhigh|extra(?:\s+high)?|max)(?:\s+thinking)?\)\s*$/i;
+var AG_MODEL_LABEL_RE = /^(.*?)\s*[\(\uff08](off|minimal|low|medium|med|high|xhigh|extra(?:\s+high)?|max|超高|极高|極高|特高|很高|高|中|中等|低|极低|極低|最小|最低|极简|極簡|最高|最大|极限|極限|关闭|關閉|关|關|不推理)(?:\s+thinking|(?:思考|推理|强度|強度))?[\)\uff09]\s*$/i;
+var _AG_BARE_EFF_RE = /^(.*?)\s+(extra\s+high|xhigh|extra|max|high|medium|med|low|minimal|off|超高思考|极高思考|極高思考|特高|超高|极高|極高|很高|高思考|高推理|高强度|高強度|高|中等思考|中思考|中等|中推理|中|低思考|低推理|低|极低思考|極低思考|最低思考|极低|極低|最小|最低|极简|極簡|最高|最大|极限|極限|关闭|關閉|不推理)(?:\s+thinking)?$/i;
+var _AG_LBL_PFX_RE = /^(?:(?:select\s+model|选择模型|選擇模型)\s*[,，]\s*(?:current|当前|目前)\s*[:：]|(?:select\s+model|current|选择模型|選擇模型|当前|目前)\s*[:：])\s*/i;
+var _AG_LBL_TAIL_RE = /\s*[.。·•]\s*(?:applies\s+to|适用于|適用於).*$/i;
+var _S_EDIT = 'button[aria-label="Edit Model"],button[aria-label="编辑模型"],button[aria-label="編輯模型"]';
 var _EFF_ALIAS = Object.create(null);
 "xhigh:xhigh|extra|extra high|超高|极高|極高|特高|很高;high:high|高;medium:medium|med|中|中等;low:low|低;minimal:minimal|极低|極低|最小|最低|极简|極簡;max:max|最高|最大|极限|極限;off:off|关闭|關閉|关|關|不推理|无|無|none|disabled;auto:auto|自动|自動;adaptive:adaptive|自适应|自適應;thinking:thinking|深度思考|思考中|思考;fixed:fixed|固定".split(";").forEach(function (g) {
 var p = g.split(":"), k = p[0], vs = p[1].split("|");
@@ -607,15 +611,17 @@ evs.forEach((e) => d.addEventListener(e[0], e[1], true));
 return { stop: () => { clr(); ac?.(); ac = null; evs.forEach((e) => d.removeEventListener(e[0], e[1], true)); } };
 }
 var INFERENCE_LABELS = ["推理等级", "Reasoning effort", "Reasoning Effort", "Thinking effort", "推理强度"];
+function _stripModelChrome(s) { return String(s || "").trim().replace(_AG_LBL_PFX_RE, "").replace(_AG_LBL_TAIL_RE, "").trim(); }
 function parseModelLabel(label) {
 if (!label || typeof label !== "string") return null;
-var match = AG_MODEL_LABEL_RE.exec(label.trim());
+var clean = _stripModelChrome(label);
+var match = AG_MODEL_LABEL_RE.exec(clean) || _AG_BARE_EFF_RE.exec(clean);
 if (!match) return null;
-var base = match[1].trim(), effort = match[2].toLowerCase().replace(/\s+/g, " ");
-if (effort === "extra" || effort === "extra high") effort = "xhigh";
+var base = match[1].trim(), effort = _normEffTxt(match[2]);
+if (!base || AG_EFFORT_ORDER.indexOf(effort) === -1) return null;
 return { base: base, effort: effort, effortLabel: AG_EFFORT_LABELS[effort] || match[2] };
 }
-var _AG_TRIG_SEL = '[data-testid="model-selector-trigger"],button[aria-label^="Select model"]';
+var _AG_TRIG_SEL = '[data-testid="model-selector-trigger"],button[aria-label^="Select model"],button[aria-label^="选择模型"],button[aria-label^="選擇模型"]';
 var _AG_PANE_SEL = '[data-testid="agent-input-box"],[data-testid="conversation-view"],.surface-composer-card,[data-tiling-pane]';
 var _lastTrigStateByDoc = typeof WeakMap === "function" ? new WeakMap() : null;
 var _isSubTrigger = (el) => Boolean(el?.closest?.('[data-testid="subagent-tab-conversation"]'));
@@ -811,12 +817,11 @@ return hit;
 var _NOISE_RE = /\b(?:new|notice|beta|preview|recommended|default)\b|默认|自动/gi;
 function _parseOrchText(raw, idx) {
 if (!raw || !(idx instanceof Map)) return null;
-var om = /^(?:orchestrator|编排|调度器)\s+(.+)$/i.exec(String(raw).replace(/^(?:Select model|Current|选择模型|選擇模型)\s*[:：]\s*/i, "").replace(/\s*[·•]\s*[^·•]+$/, "").trim());
+var om = /^(?:orchestrator|编排|編排|调度器|調度器)\s+(.+)$/i.exec(_stripModelChrome(raw).replace(/\s*[·•]\s*[^·•]+$/, "").trim());
 var s = om ? om[1].replace(_NOISE_RE, " ").replace(/\s+/g, " ").trim() : "";
 if (!s) return null;
-var bp = parseModelLabel(s), m = bp ? null : /^(.*?)\s+(extra\s+high|xhigh|extra|max|high|medium|med|low|minimal|off)(?:\s+thinking)?$/i.exec(s);
-var base = bp ? bp.base : (m ? m[1].trim() : ""), eff = bp ? bp.effort : (m ? _normEffTxt(m[2]) : "");
-return base && eff ? (_luEff(idx, base)?.get(eff) || null) : null;
+var bp = parseModelLabel(s);
+return bp ? (_luEff(idx, bp.base)?.get(bp.effort) || null) : null;
 }
 function _orchDef(c) { return _resOrch(c)?.def || c?.orchDef || null; }
 function _resOrch(ctx, ovr) {
@@ -871,7 +876,7 @@ isOpen: Boolean(op?.open || ip?.open)
 function resolveModelEffortProfile(ctx, targetModelOrBase, _effMap, planOvr) {
 if (!ctx) return null;
 var selected = ctx.selectedModel, modelObj = null, baseName = "", activeEffort = "";
-if (typeof targetModelOrBase === "string" && targetModelOrBase) baseName = targetModelOrBase;
+if (typeof targetModelOrBase === "string" && targetModelOrBase) { var _sp = parseModelLabel(targetModelOrBase); if (_sp) { baseName = _sp.base; activeEffort = _sp.effort; } else baseName = _stripModelChrome(targetModelOrBase); }
 else if (targetModelOrBase && typeof targetModelOrBase === "object") modelObj = targetModelOrBase;
 else modelObj = selected;
 var isOrch = _isOrch(modelObj || baseName), idx = ctx.effortIndex, orchTune = false;
@@ -1717,7 +1722,7 @@ var d = _orchDef(c) || c.orchPlanners[0];
 return _okOpt(d) ? { opt: d, base: (parseModelLabel(d.label) || {}).base || d.label, fam: true } : null;
 }
 var ps = c.orchPlanners, es = _slug(cl), bp = parseModelLabel(cl), bc = bp ? bp.base : cl, sp;
-if (!bp) while ((sp = bc.lastIndexOf(" ")) > 0 && /^(?:off|minimal|low|medium|high|xhigh|extra|max)$/i.test(bc.slice(sp + 1))) bc = bc.slice(0, sp).trim();
+if (!bp) while ((sp = bc.lastIndexOf(" ")) > 0 && AG_EFFORT_ORDER.indexOf(_normEffTxt(bc.slice(sp + 1))) !== -1) bc = bc.slice(0, sp).trim();
 var bs = _slug(bc);
 var mb = "", bl = 0, fb = null, i, p, ep;
 for (i = 0; i < ps.length; i += 1) {
@@ -1817,7 +1822,7 @@ m.setAttribute(_A_SUB, "1"); m.setAttribute(_A_L2, "1"); m.removeAttribute(_A_HP
 for (var w of ovs) if (w && w !== m) { w.setAttribute(_A_SUB, "1"); w.removeAttribute(_A_L3); w.removeAttribute(_A_HP); }
 } catch (e) {}
 function rAct(t) {
-if (_isTrigLocked(doc, _resolveCurTrigger()) || !t || typeof t.closest !== "function" || t.closest('button[aria-label="Edit Model"],a[href]')) return null;
+if (_isTrigLocked(doc, _resolveCurTrigger()) || !t || typeof t.closest !== "function" || t.closest(_S_EDIT + ",a[href]")) return null;
 var it = t.closest(_SUB_IT);
 if (!it || !m.contains(it)) it = t.closest("button,[tabindex]");
 if (!it || it === m || _isBox(it) || !m.contains(it) || _isDis(t, it)) return null;
@@ -1916,7 +1921,7 @@ function _bindPnl(panel) {
 if (!panel || panel.__cesAgBound) return;
 panel.__cesAgBound = true;
 function rKeep(target) {
-if (_isTrigLocked(doc, _resolveCurTrigger()) || !target || typeof target.closest !== "function" || target.closest('.ces-ag-section,.ces-set,button[aria-label="Edit Model"]')) return null;
+if (_isTrigLocked(doc, _resolveCurTrigger()) || !target || typeof target.closest !== "function" || target.closest('.ces-ag-section,.ces-set,' + _S_EDIT)) return null;
 var menuItem = target.closest('[role^="menuitem"]');
 if (_isDis(target, menuItem)) return null;
 var oe = target.closest(_S_MO) || (menuItem?.querySelector?.(_S_MO));
@@ -2134,7 +2139,7 @@ if(ot&&_okOpt(ot)&&or!==dE){lk={o:true,b:ob,t:ot,u:Date.now()+300};qM(()=>{if(!_
 onMC=(ev)=>{
 var t=ev?.target,cTr=_resolveCurTrigger();if(!t?.closest||_isTrigLocked(doc,cTr)||_isDis(t))return;
 if(t.closest(_S_EOPT+","+_S_OE)){lk=null;return;}
-if(t.closest('button[aria-label="Edit Model"],a[href]'))return;
+if(t.closest(_S_EDIT+",a[href]"))return;
 var oR=t.closest(_S_OR+"[data-model-base]");if(oR){qO(getLiveContext(),(oR.getAttribute("data-model-base")||"").trim());return;}
 var pnl=findAntigravityPanel(doc);
 if(pnl&&!pnl.contains(t)){

@@ -1262,3 +1262,121 @@ test('13. #463 regression: composer paste/clear work independently without Ch25 
   assert.equal(toasts.length, 1);
   assert.equal(toasts[0][1], 'warn');
 });
+
+test('14. #1077 regression: collapsed Lexical clear (CLEAR_EDITOR / SELECT_ALL+REMOVE_TEXT), ultra hover focus safety, non-poisoning failure & retryable menu', () => {
+  const draftDomPath = path.join(ROOT, 'vendor', 'composer-drafts', 'composer-drafts-dom.js');
+  const draftDomSrc = fs.readFileSync(draftDomPath, 'utf8');
+  const loadDraftDom = (win = {}) => {
+    const sb = { window: win, globalThis: win, module: { exports: {} }, exports: {}, console, Promise, Set, Map, RegExp, Object, String, Boolean, Array };
+    vm.createContext(sb);
+    vm.runInContext(draftDomSrc, sb, { filename: 'composer-drafts-dom.js' });
+    return win.__agPrismComposerDraftsDom;
+  };
+  const zones = loadZones();
+  const makeLexEd = (initialText, cmds, handler) => {
+    const updates = [];
+    const ed = makeNode('div', { contenteditable: 'true', 'data-lexical-editor': 'true' }, initialText);
+    ed.__lexicalTextContent = initialText;
+    ed.focus = () => { if (ed.ownerDocument) ed.ownerDocument.activeElement = ed; };
+    ed.__lexicalEditor = {
+      _commands: new Map(cmds.map((c) => [c, []])),
+      focus: () => ed.focus(),
+      update(fn, opts) { updates.push(opts); fn(); },
+      dispatchCommand(cmd, payload) { return handler(cmd, payload, ed); },
+    };
+    return { ed, updates };
+  };
+
+  // (a) Collapsed cursor + menu button holding activeElement (keyboard nav / 115ms closing window) clears via CLEAR_EDITOR_COMMAND
+  {
+    const { doc } = makeDoc();
+    const dd = loadDraftDom({});
+    const menuBtn = makeNode('button', { role: 'menuitem' }, 'Clear');
+    doc.activeElement = menuBtn;
+    const clearCmd = { type: 'CLEAR_EDITOR_COMMAND' };
+    const { ed, updates } = makeLexEd('draft without selection', [clearCmd], (cmd, _p, el) => {
+      if (cmd === clearCmd) { el.textContent = ''; el.__lexicalTextContent = ''; return true; }
+      return false;
+    });
+    ed.ownerDocument = doc;
+    makeNode('div', { 'data-testid': 'agent-input-box' }).appendChild(ed);
+    const win = { __agPrismComposerDraftsDom: dd };
+    const ctx = zones.detectContextZone(ed, '', { doc, win });
+    assert.equal(ctx.hasText, true);
+    const clearItem = zones.buildMenuSpec(ctx, { doc, win }).items.find((it) => it.id === 'clearComposer');
+    assert.equal(clearItem.disabled, false);
+    assert.equal(clearItem.run(), true);
+    assert.equal(ed.textContent, '');
+    assert.equal(ed.__lexicalTextContent, '');
+    assert.deepEqual(updates.map((o) => o && o.discrete), [true]);
+  }
+
+  // (b) Only SELECT_ALL_COMMAND + REMOVE_TEXT_COMMAND registered (no CLEAR_EDITOR_COMMAND) still clears collapsed editor
+  {
+    const { doc } = makeDoc();
+    const dd = loadDraftDom({});
+    const selCmd = { type: 'SELECT_ALL_COMMAND' };
+    const remCmd = { type: 'REMOVE_TEXT_COMMAND' };
+    const seq = [];
+    const { ed, updates } = makeLexEd('hello remove-text', [selCmd, remCmd], (cmd, _p, el) => {
+      seq.push(cmd.type);
+      if (cmd === remCmd && seq.includes('SELECT_ALL_COMMAND')) { el.textContent = ''; el.__lexicalTextContent = ''; return true; }
+      return true;
+    });
+    ed.ownerDocument = doc;
+    doc.activeElement = makeNode('button', { role: 'menuitem' }, 'Clear');
+    const win = { __agPrismComposerDraftsDom: dd };
+    assert.equal(dd.writeEditorPlainText(win, doc, ed, '', { user: true }), true);
+    assert.equal(ed.textContent, '');
+    assert.equal(ed.__lexicalTextContent, '');
+    assert.deepEqual(seq, ['SELECT_ALL_COMMAND', 'REMOVE_TEXT_COMMAND']);
+    assert.deepEqual(updates.map((o) => o && o.discrete), [true]);
+  }
+
+  // (c) Fake paste defaultPrevented / unresponsive Lexical never lies or poisons __lexicalTextContent; menu stays enabled & retryable
+  {
+    const { doc } = makeDoc();
+    const dd = loadDraftDom({});
+    let pasteCalls = 0;
+    const { ed } = makeLexEd('keep my text', [{ type: 'NOOP_CMD' }], () => false);
+    ed.ownerDocument = doc;
+    ed.dispatchEvent = (ev) => { pasteCalls += 1; ev.preventDefault?.(); };
+    class FakeDT { setData() {} }
+    class FakeCE { constructor(t, i) { this.type = t; this.clipboardData = i?.clipboardData; this.defaultPrevented = false; } preventDefault() { this.defaultPrevented = true; } }
+    const win = { DataTransfer: FakeDT, ClipboardEvent: FakeCE, __agPrismComposerDraftsDom: dd };
+    doc.activeElement = makeNode('button', { role: 'menuitem' }, 'Clear');
+    assert.equal(dd.writeEditorPlainText(win, doc, ed, '', { user: true }), false);
+    assert.equal(pasteCalls, 0, 'empty clear must never dispatch blank paste');
+    assert.equal(ed.__lexicalTextContent, 'keep my text', 'failed clear must not poison __lexicalTextContent');
+    assert.equal(ed.textContent, 'keep my text');
+    // Even if __lexicalTextContent were cleared externally while DOM retains text, both readEditorPlainText and menu stay retryable
+    ed.__lexicalTextContent = '';
+    makeNode('div', { 'data-testid': 'agent-input-box' }).appendChild(ed);
+    assert.equal(dd.readEditorPlainText(ed), 'keep my text');
+    const ctxRetry = zones.detectContextZone(ed, '', { doc, win });
+    assert.equal(ctxRetry.hasText, true);
+    assert.equal(zones.buildMenuSpec(ctxRetry, { doc, win }).items.find((it) => it.id === 'clearComposer').disabled, false);
+  }
+
+  // (d) Plain textarea & non-Lexical contenteditable clear cleanly
+  {
+    const { doc } = makeDoc();
+    const dd = loadDraftDom({});
+    const ta = makeNode('textarea', { value: 'plain ta text' });
+    ta.setSelectionRange = () => {};
+    assert.equal(dd.writeEditorPlainText({}, doc, ta, '', { user: true }), true);
+    assert.equal(ta.value, '');
+
+    const ce = makeNode('div', { contenteditable: 'true' }, 'plain ce text');
+    ce.ownerDocument = doc;
+    doc.activeElement = makeNode('button', { role: 'menuitem' }, 'Clear');
+    assert.equal(dd.writeEditorPlainText({}, doc, ce, '', { user: true }), true);
+    assert.equal(ce.textContent, '');
+  }
+
+  // (e) context-menu-btw.js hover uses setActive(idx, 0) so hovering a menu item never steals composer focus
+  const btwSrc = fs.readFileSync(path.join(ROOT, 'context-menu-btw.js'), 'utf8');
+  assert.ok(btwSrc.includes('const setActive = (idx, fo = 1) =>'), 'setActive must gate focus behind fo flag');
+  assert.equal(/btn\.onmouseenter\s*=\s*\(\)\s*=>\s*\{\s*setActive\(idx\)/.test(btwSrc), false, 'onmouseenter must pass fo=0 to avoid stealing editor focus');
+  assert.equal((btwSrc.match(/setActive\(idx, 0\)/g) || []).length, 2, 'both submenu and leaf hover handlers must pass fo=0');
+});

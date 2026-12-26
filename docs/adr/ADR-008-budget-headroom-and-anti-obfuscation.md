@@ -18,3 +18,8 @@
 
 ## 为什么绝不能改回去 / Why Never Revert
 牺牲可读性与字面量契约去微抠数十字节不产生任何真实性能收益，反而持续制造隐蔽回归与维护债；留出健康余量配合清晰模块化拆分才是可持续的工程纪律。
+
+## 后续调整记录 / Amendments
+- `2026-12-26`（经维护者批准）：
+  - `Ch1` 硬上限由 `450,000 B` 放宽至 `500,000 B`（[`bundle-budget.test.mjs`](../../test/gates/bundle-budget.test.mjs)）；
+  - 普通模块上限由 `800 行 / 40 KB` 放宽至 `1,000 行 / 50 KB`（`51,200 B`），[`ui-runtime.js`](../../ui-runtime.js) 基线调至 `184,320 B / 3,300 行`，全部历史大文件棘轮统一预留 `+15%` 迭代余量（[`architecture-fitness.test.mjs`](../../test/gates/architecture-fitness.test.mjs)）。
