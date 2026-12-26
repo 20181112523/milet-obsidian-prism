@@ -8,6 +8,8 @@ import {
   OFFICIAL_THEME_PACKS,
   PERIODIC_3D_MIN_VERSION,
   PERIODIC_3D_TRUSTED_FILES,
+  PET_HAKIMI_MIN_VERSION,
+  PET_HAKIMI_TRUSTED_FILES,
   WGC_BRIDGE_REL,
   WGC_TRUSTED_EXE_SHA256,
   buildDlcIntegritySignPayload,
@@ -226,6 +228,10 @@ const uiAddon = Object.freeze({
     'periodic-keyboard-3d': Object.freeze({
       minVersion: PERIODIC_3D_MIN_VERSION,
       files: PERIODIC_3D_TRUSTED_FILES,
+    }),
+    'pet-hakimi': Object.freeze({
+      minVersion: PET_HAKIMI_MIN_VERSION,
+      files: PET_HAKIMI_TRUSTED_FILES,
     }),
   }),
   staticSecurityScan(relPath, buffer) {

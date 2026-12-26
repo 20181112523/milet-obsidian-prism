@@ -31,6 +31,60 @@ const PERIODIC_3D_TRUSTED_FILES = Object.freeze({
   ]),
 });
 
+
+const PET_HAKIMI_MIN_VERSION = '1.0.0';
+
+const PET_HAKIMI_TRUSTED_FILES = Object.freeze({
+  'sheets/click_happy_0.webp': Object.freeze(['f940e553f637e344f7806d83fe8149b187e6579e7ca3b7dd56df9b71fab80dd3']),
+  'sheets/click_happy_1.webp': Object.freeze(['bba6d8b9cb78fa97dede29fd748ed3693f3116ffdb0b3d48555111c915a85d7b']),
+  'sheets/click_shy_0.webp': Object.freeze(['3cf4d402fd3990cbcd0d3607139fa10cb9cb8cace60c1385703c18ee4968a05e']),
+  'sheets/click_shy_1.webp': Object.freeze(['c5d513c7c18fe64233e5b0ee0670b68139b3894de9b0dd164352cb0712ee4e54']),
+  'sheets/click_tickle_0.webp': Object.freeze(['54ef829866ba6eddef6431adebd82e55b57d5f3c53578c9fc8d3682145c48a8a']),
+  'sheets/click_tickle_1.webp': Object.freeze(['4f7d17777fee9e297878a0665420fc1cef475c3826d91b2fdb1a64405321fd2b']),
+  'sheets/click_tsundere_0.webp': Object.freeze(['1fbaa5fc6e188d02eec70e7c6f7298be42110c86eb0a5d65d5312e0b6b8a5e6d']),
+  'sheets/click_tsundere_1.webp': Object.freeze(['75c95f64ceb4d38340c4116f552e66ee1dafce0371cb62c7ddbf60ce4206cde4']),
+  'sheets/click_wave_0.webp': Object.freeze(['3c8397ec85f8f38af63bf979ce642b9452d8a97fb6c424173044ba9c04ae8401']),
+  'sheets/click_wave_1.webp': Object.freeze(['b326e327eccbb574ddb573bd62d518988a14dff94d068368f07f25467e8e1838']),
+  'sheets/drag_0.webp': Object.freeze(['30c2303362a08f16ee5ee43c43543c663d671304906b10281f8cf62948f6e7ee']),
+  'sheets/drag_1.webp': Object.freeze(['1c46570c5aac9286d89358eb4fb681a3cf1b8bf200ca4bd2376f3c6c427818d8']),
+  'sheets/drowsy.png': Object.freeze(['16a70f4af8f00140e83dc705f8c78a502df00fffebea94cfbfaf1c64ed973f71']),
+  'sheets/eat_token_0.webp': Object.freeze(['dd8297242fb5a81bf24911541a224da0a0a6ed16b97a492f88be1853d87e07e5']),
+  'sheets/eat_token_1.webp': Object.freeze(['6b841696f56554da2bd21afaf5125261aa25ad173b2c6191c13b7cdba946da7e']),
+  'sheets/idle_0.webp': Object.freeze(['cb741057683e473c0552adcf8eaa280b82560503ecf293e49451999964a10905']),
+  'sheets/idle_1.webp': Object.freeze(['019a9aec0cf866bfb5a11de994fcb027c95d4dcc5df552e82071e8a8fca3799b']),
+  'sheets/manifest.json': Object.freeze(['1dd4bf16e69c982e11d70ab44f570aec71fb54b629add861881ec3e1f3aa782a']),
+  'sheets/move_crab_0.webp': Object.freeze(['0d636eee3776c7ce1b353abbe9633ebfbace6a2d3ab7fa7257436729df86f49e']),
+  'sheets/move_crab_1.webp': Object.freeze(['150d46f97068cab78b6df9d82075c7f06403bdf486dae95c9270100cbb3960e7']),
+  'sheets/move_run_0.webp': Object.freeze(['c202d0b452c9f3b0e8486b26c4afd8339ec74dacfcefda5a30842f82da407f48']),
+  'sheets/move_run_1.webp': Object.freeze(['c202d0b452c9f3b0e8486b26c4afd8339ec74dacfcefda5a30842f82da407f48']),
+  'sheets/move_step_0.webp': Object.freeze(['443c00e2137721bf263264f226778b2cdbb4e9352537a1e787d23f3326e6d401']),
+  'sheets/move_step_1.webp': Object.freeze(['b75898eca7fdb17ece075d315dd1d421de6945db7e4d1a0f0b3f66677708d2cb']),
+  'sheets/rest.png': Object.freeze(['aecc854eef403583184e362ec659aa8b6664a9830b2bcc2f7bd547b99cf3c9cf']),
+  'sheets/sleep.png': Object.freeze(['8895ed5d547e57f8931b7566894647381844bc7cdad01705d6244032e126487d']),
+  'sheets/turn_0.webp': Object.freeze(['2cd58349eafb827d8255960d7143f3b8febacd72ddb2e3964463b888768328b3']),
+  'sheets/turn_1.webp': Object.freeze(['79209bb39207a55a6dc9a8fb20032ea0b4d8eb1f6bb2c6e1c0980096f29069f4']),
+  'sheets/work_error_0.webp': Object.freeze(['4561e7dac0b450881a53e58a8cc2ead27f2c06f083e728559bbd96ee6e184872']),
+  'sheets/work_error_1.webp': Object.freeze(['36f8216a3f475b914aa099c39bd34cec3fb11653f65ef1df3ed210de233b9e38']),
+  'sheets/work_result_0.webp': Object.freeze(['5602a7c0b072a9340b6ab3f539db816fc63ef2b88fa517c64a2c0f3f977f8850']),
+  'sheets/work_result_1.webp': Object.freeze(['f2af07ead7dcf8191ccc7a334866f84efdab548357c0674f94062d47aeb13f73']),
+  'sheets/work_success_0.webp': Object.freeze(['fefa60929ffe74c59be5c65800b6dbc8fba15636daff5b25fc997d2ce26484cb']),
+  'sheets/work_success_1.webp': Object.freeze(['873a8acd7102ea6711b9f92e9e03d65c59ff9536ccb04a967964e3ebb99159cb']),
+  'sheets/work_think_0.webp': Object.freeze(['1c57277be4da47e8fc60d5856e3320f31680a54456d0dcddc97772d5b0806672']),
+  'sheets/work_think_1.webp': Object.freeze(['56c919b68be4b428315ad2027aa455910f15a4e0f2854ff965489572282df26d']),
+  'sheets/work_tool_0.webp': Object.freeze(['16d56115d801cd2484926c4c9b2aac12ba6b07c264d689a30fdd22a20566e032']),
+  'sheets/work_tool_1.webp': Object.freeze(['77cb9d6a001b608c849d1e5c97263b25c12a63d481c16a2f520a2242ebd00146']),
+  'sheets/work_wait_0.webp': Object.freeze(['b3eefa9c065819f04fec69eb05e54b933e28bef8bd1aec9aa29cf799a6900de1']),
+  'sheets/work_wait_1.webp': Object.freeze(['8681982fa70d87dc14d0743202a93eac8f91b7cc672b9ff364f20b9050c29abf']),
+  'sounds/alert.wav': Object.freeze(['76a5198a492431d88e273d1367a3e5971db4947d20355491da2d33eeff52de1b']),
+  'sounds/bonk.wav': Object.freeze(['7b2a3e153e4f9fbd3ead2669c51b7327d92da05f0ec41b1f061233b8a9120642']),
+  'sounds/hiss.wav': Object.freeze(['42a95bba6aa51ac7bbb4affeecb1fde16e1f1eb327898257cfd6004690d48d65']),
+  'sounds/land.wav': Object.freeze(['fb2becea6777b83df022750d2f09dad70cac0c21fee4e43a10339893068cb930']),
+  'sounds/nom.wav': Object.freeze(['406d71c6122f1904198e83b8b63eac61c6c8945a5abf0999a4d53ba66716c289']),
+  'sounds/nya.wav': Object.freeze(['2a9e5daf551f288bd4db9df5470c768c2f2515203c93623a45e02ac2ddaee8b9']),
+  'sounds/palm.wav': Object.freeze(['ec3acd2c41e9f6de8ac07236d58f04466609fd5ee8044674d93e4301fef0d79f']),
+  'THIRD_PARTY_LICENSES.txt': Object.freeze(['d6599257f140a9fad8cdb9b52ee3501da9fb0d37aad489c3b9d93fd8e58964b2']),
+});
+
 /**
  * 校验文件摘要是否命中多版本 SHA-256 白名单（兼容单字符串与字符串数组）。
  */
@@ -115,6 +169,8 @@ function buildDlcIntegritySignPayload(manifest) {
 module.exports = {
   PERIODIC_3D_MIN_VERSION,
   PERIODIC_3D_TRUSTED_FILES,
+  PET_HAKIMI_MIN_VERSION,
+  PET_HAKIMI_TRUSTED_FILES,
   WGC_BRIDGE_REL,
   WGC_TRUSTED_EXE_SHA256,
   DLC_OFFICIAL_ED25519_PUBKEYS,
