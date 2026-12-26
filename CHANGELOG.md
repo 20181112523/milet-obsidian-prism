@@ -5,6 +5,38 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [1.2.0] - 2026-12-26
+
+> **Obsidian Prism `v1.2.0`** adds the usage stats dashboard, Gemini / Hakimi sprite pet companions, PowerTools-style telemetry status bar, composer and sidebar beams, Prompt Enhancer hub, toggleable Direct-API external subagent, composer Git branch bar, and curated bundled wallpapers. DLC and release links now point to this repository.
+>
+> **Obsidian Prism `v1.2.0`** 新增使用统计面板、Gemini / Hakimi 精灵桌宠、PowerTools 风格遥测状态栏、输入框与侧栏光束、提示词增强中枢、可开关的 Direct-API 外部子代理、输入框 Git 分支条与内置精选壁纸；DLC 与发布链接改为指向本仓库。
+
+---
+
+### English Summary
+
+- **Stats Dashboard**: usage stats dashboard stage with a Prism Dock stats tab, plus a pricing store and manual pricing refresh RPC.
+- **Sprite Pet**: Gemini WebP desktop pet with LLM chat and Mascot selector; optional `pet-hakimi` HD sprite pet DLC.
+- **Telemetry**: PowerTools-style status bar with token breakdown and subagent context; minimal bar aligned with the model selector.
+- **Beams**: progress orb, sidebar beam and composer working beam with a Dock Beams tab; fixed composer beam WebGL disposal and conversation scoping.
+- **Prompt Enhancer and Suggester**: magnetic composer hub with shared LLM profiles, `allowPrivateIp` opt-in, Lexical reference preservation, and compact 2-turn suggester context.
+- **AI**: toggleable Direct-API external subagent and custom LLM provider protocols.
+- **Workspace**: read-only composer Git branch bar, paste-to-txt collapse, conversation markdown export, and drag-folder project creation.
+- **Wallpaper and Effort Slider**: bundled curated wallpapers, smooth optics sliders, Orchestrator lightning effect, and model menu overlay layering fixes.
+
+### 中文更新摘要
+
+- **统计面板**：新增使用统计面板与 Prism Dock 统计标签页，并提供价格库与手动刷新价格接口。
+- **精灵桌宠**：Gemini WebP 桌宠接入 LLM 对话与 Mascot 选择器；新增可选的 `pet-hakimi` 高清桌宠 DLC。
+- **遥测**：PowerTools 风格状态栏，含 token 拆分与子代理上下文，极简状态栏与模型选择器对齐。
+- **光束**：新增进度球、侧栏光束与输入框工作光束及 Dock 光束标签页，修复输入框光束 WebGL 释放与会话作用域问题。
+- **提示词增强与建议器**：输入框磁吸中枢，复用共享 LLM 配置，支持 `allowPrivateIp` 显式开启、保留 Lexical 引用，建议器采用精简两轮上下文。
+- **AI**：可开关的 Direct-API 外部子代理，支持自定义 LLM 供应商协议。
+- **工作区**：只读输入框 Git 分支条、长文本粘贴折叠为 txt、对话 Markdown 导出、拖入文件夹创建项目。
+- **壁纸与强度滑块**：内置精选壁纸、平滑光学滑块、Orchestrator 闪电效果，并修复模型菜单浮层层级问题。
+
+---
+
 ## [1.1.1] - 2026-12-20
 
 > **Obsidian Prism `v1.1.1` (Stable)** consolidates the entire `v1.1.0-beta.1` through `v1.1.0-beta.6` release cycle together with **Antigravity `v2.33.0–v2.42.0` compatibility** and the post-`v1.1.0` DLC reliability, true-cover gallery, and macOS symlink hotfixes (superseding the withdrawn `v1.1.0` release): the official **Borealis `4×2` Ceramic Theme DLC** ([`RMvdesi/prism-borealis-console`](https://github.com/RMvdesi/prism-borealis-console), Ed25519 V2 manifest signing) and **Multi-Theme Product Cover Gallery** (built-in zero-latency dual-polarity WebP covers, standalone recognition, in-gallery README previews, and optional theme pack auto-updates), the unified right-hand **Prism Dock v3** (`Ch20`) with a lightweight default **2D Flat Periodic Model Picker** (`-80%+` payload, **`Gemini Helium 2He` `501.6nm`**, optional `periodic-keyboard-3d` DLC), graduated **Interaction & Workflow Suite (`Ch27 codexFlow` + `Ch28 sideStage`)**, **All-Scene Inline Diff (`Ch6`)**, **4-Zone Context Menu & Share Cards (`Ch16`)**, **Side Preview (`Ch2`)**, **Native-Style Silent Context Guard (`Ch24`)**, and **Prompt Studio (`Ch11/Ch23`)**, promoted **Static/Video/Live Scene Wallpaper (`Ch7`)**, full **11-locale coverage** (adding `vi`, `pt-BR`, and on-demand `zh-TW`), **zero-stall telemetry with 3-tier model routing & `2.41.3+` 60s manual quota refresh**, **zero-resident Windows Watcher**, **3-tier memory watermark / `GOMEMLIMIT` & hardened offline session archive interlocking**, **bounded-I/O memory fuses**, **Windows NTFS Junction compatibility (`#492`)**, and **opt-in plaintext HTTP & SSRF isolation**.
