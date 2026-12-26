@@ -720,7 +720,318 @@
           "bytes": 1258
         }
       ]
+    },
+    {
+      "id": "pet-hakimi-hd",
+      "kind": "ui-addon",
+      "parentModule": "mascot",
+      "name": "Hakimi Original HD Pet Pack",
+      "version": "1.0.0",
+      "license": "MIT",
+      "minPrismVersion": "1.1.0",
+      "highResource": true,
+      "url": "https://20181112523.github.io/milet-obsidian-prism/dlc/pet-hakimi-hd-v1.0.0.zip",
+      "sha256": "48ba40218b8005ab21a5257b6a8111841d008ea2e3156ab97bcd9a5f0e7c0003",
+      "sizeBytes": 44715785,
+      "bytes": 44715785,
+      "files": [
+        "sheets/click_happy_0.webp",
+        "sheets/click_happy_1.webp",
+        "sheets/click_shy_0.webp",
+        "sheets/click_shy_1.webp",
+        "sheets/click_tickle_0.webp",
+        "sheets/click_tickle_1.webp",
+        "sheets/click_tsundere_0.webp",
+        "sheets/click_tsundere_1.webp",
+        "sheets/click_wave_0.webp",
+        "sheets/click_wave_1.webp",
+        "sheets/drag_0.webp",
+        "sheets/drag_1.webp",
+        "sheets/drowsy.png",
+        "sheets/eat_token_0.webp",
+        "sheets/eat_token_1.webp",
+        "sheets/idle_0.webp",
+        "sheets/idle_1.webp",
+        "sheets/manifest.json",
+        "sheets/move_crab_0.webp",
+        "sheets/move_crab_1.webp",
+        "sheets/move_run_0.webp",
+        "sheets/move_run_1.webp",
+        "sheets/move_step_0.webp",
+        "sheets/move_step_1.webp",
+        "sheets/rest.png",
+        "sheets/sleep.png",
+        "sheets/turn_0.webp",
+        "sheets/turn_1.webp",
+        "sheets/work_error_0.webp",
+        "sheets/work_error_1.webp",
+        "sheets/work_result_0.webp",
+        "sheets/work_result_1.webp",
+        "sheets/work_success_0.webp",
+        "sheets/work_success_1.webp",
+        "sheets/work_think_0.webp",
+        "sheets/work_think_1.webp",
+        "sheets/work_tool_0.webp",
+        "sheets/work_tool_1.webp",
+        "sheets/work_wait_0.webp",
+        "sheets/work_wait_1.webp",
+        "sounds/alert.wav",
+        "sounds/bonk.wav",
+        "sounds/hiss.wav",
+        "sounds/land.wav",
+        "sounds/nom.wav",
+        "sounds/nya.wav",
+        "sounds/palm.wav",
+        "THIRD_PARTY_LICENSES.txt"
+      ],
+      "entries": [
+        {
+          "path": "dlc.manifest.json",
+          "sha256": "f92ead273cb631a94bfcca6d449e78dc63871fb78117f30346036220a072de23",
+          "bytes": 5098
+        },
+        {
+          "path": "sheets/click_happy_0.webp",
+          "sha256": "41b1689dea833974cadcfa6dcd68be6455d640c51fe0fe79e47a7f1b99d9567c",
+          "bytes": 1322012
+        },
+        {
+          "path": "sheets/click_happy_1.webp",
+          "sha256": "ce2ee1dd7849f62dc444badd26dcc1870bc9b20b52aae664bd4f28f518b091f5",
+          "bytes": 1205720
+        },
+        {
+          "path": "sheets/click_shy_0.webp",
+          "sha256": "960f3b281d0d54b6923c01231491c2908b7949ea59d09ae01f9b1676f6f6ebf0",
+          "bytes": 1133898
+        },
+        {
+          "path": "sheets/click_shy_1.webp",
+          "sha256": "98bfb1f7fb0c83766de2ba1d5e504d752f7f65f96c28e76db2072007fed14ece",
+          "bytes": 1166752
+        },
+        {
+          "path": "sheets/click_tickle_0.webp",
+          "sha256": "e7d8de89ec2c1136666b8693f120aabc731133d1350c4c999002d5d6e53f703f",
+          "bytes": 1296676
+        },
+        {
+          "path": "sheets/click_tickle_1.webp",
+          "sha256": "40ed88c08bcab57efb46fa44c7147df780840aeed5b5108075629b86d6d8d495",
+          "bytes": 1169974
+        },
+        {
+          "path": "sheets/click_tsundere_0.webp",
+          "sha256": "d20adb57281994547e8645de1a3a815929dda0659a9b632903ff14b6e5867845",
+          "bytes": 960520
+        },
+        {
+          "path": "sheets/click_tsundere_1.webp",
+          "sha256": "98172f1232df9cb5eef305507782e3a61e0b01e11fe16358d54eebecda39454c",
+          "bytes": 1037906
+        },
+        {
+          "path": "sheets/click_wave_0.webp",
+          "sha256": "bd1b6ebbbf620273453a89847b6e29be84892e5762b7210249310ebc6248cada",
+          "bytes": 1383168
+        },
+        {
+          "path": "sheets/click_wave_1.webp",
+          "sha256": "b752a9a6f21680832724c1ac013fd3c40d7f68bbd8f9e2129ab8f90768e0cf3f",
+          "bytes": 1236818
+        },
+        {
+          "path": "sheets/drag_0.webp",
+          "sha256": "803295d6772b0f325ace2f3f611fda23872ed3c4bceefd9095e786d9198dfa97",
+          "bytes": 1159870
+        },
+        {
+          "path": "sheets/drag_1.webp",
+          "sha256": "cd1f43e86eb04ea8542545ece0b01b2ce52088164625c8785f9f4f9c4ce308f8",
+          "bytes": 1186980
+        },
+        {
+          "path": "sheets/drowsy.png",
+          "sha256": "3f45b28696e687695125b0de44dcebf3ef8cc1607e05b851224a06a20e07c76e",
+          "bytes": 150552
+        },
+        {
+          "path": "sheets/eat_token_0.webp",
+          "sha256": "d548da8a47ad444477b434ed92102eef4c882b143af0b03f2afbc9b9423967ab",
+          "bytes": 1167068
+        },
+        {
+          "path": "sheets/eat_token_1.webp",
+          "sha256": "e52affdb94b69b9d34eb53f95dadf3acd07230653fb0b801c52bc278b10ff38f",
+          "bytes": 1414916
+        },
+        {
+          "path": "sheets/idle_0.webp",
+          "sha256": "c7775831b4fd4d2185642e25422efc1382ed330f7dfef2057475e0415f8e3842",
+          "bytes": 1164120
+        },
+        {
+          "path": "sheets/idle_1.webp",
+          "sha256": "115abef8c3d8c84b35034ed1ee5df2ce725e2dfa77dd865aa17b6526dfdf7b46",
+          "bytes": 1180894
+        },
+        {
+          "path": "sheets/manifest.json",
+          "sha256": "adee005ececa1e206af59aeda1ceeb5aa32483964ec4795d1c58f4b15f77c4c7",
+          "bytes": 3118
+        },
+        {
+          "path": "sheets/move_crab_0.webp",
+          "sha256": "8b91b1e6ea00e5abe7541e4d6712799f6a76114c88237b4848cfd7aa38da62bf",
+          "bytes": 1194774
+        },
+        {
+          "path": "sheets/move_crab_1.webp",
+          "sha256": "de5900309b7dcf92a982c8b399f564dfeb9b6bad2f046b75b935cdd14b2b7d4f",
+          "bytes": 1212490
+        },
+        {
+          "path": "sheets/move_run_0.webp",
+          "sha256": "f3e7bb6d8fd7c154df803b0d899848a1a25dd7e6e92406b339b904fb582fd0c6",
+          "bytes": 884580
+        },
+        {
+          "path": "sheets/move_run_1.webp",
+          "sha256": "f3e7bb6d8fd7c154df803b0d899848a1a25dd7e6e92406b339b904fb582fd0c6",
+          "bytes": 884580
+        },
+        {
+          "path": "sheets/move_step_0.webp",
+          "sha256": "c510239d1d320c7c53ca70d2f3274f6235359fe2febc3f5570fe703039ae85ed",
+          "bytes": 1106628
+        },
+        {
+          "path": "sheets/move_step_1.webp",
+          "sha256": "521b8a73cbb4d7c43f628c3a4560ab4e17d187c48a2af7d0b52dffad4b18b685",
+          "bytes": 1120048
+        },
+        {
+          "path": "sheets/rest.png",
+          "sha256": "e86dbabd057cb2b547d93317f2f1d10e6215c93b9290015a89853a3cd2cbf9be",
+          "bytes": 152580
+        },
+        {
+          "path": "sheets/sleep.png",
+          "sha256": "86c43288331cf85e674c197e54f82d9a806b2b82718ec4dbf7656739857ac121",
+          "bytes": 150395
+        },
+        {
+          "path": "sheets/turn_0.webp",
+          "sha256": "3b210e7ab175c427eb38e6b530789f44be52b6ebb7bb243be9b457e35f716e61",
+          "bytes": 1080190
+        },
+        {
+          "path": "sheets/turn_1.webp",
+          "sha256": "3d112cd149ce2d9d27c2f0f3d8ce698acbe2e84a2859e14f3ea396fcd12cb496",
+          "bytes": 1134712
+        },
+        {
+          "path": "sheets/work_error_0.webp",
+          "sha256": "20e9c00093984d10ea33c708585e94dd1caa790760dbd62d512edc4cb73d9ddf",
+          "bytes": 1170340
+        },
+        {
+          "path": "sheets/work_error_1.webp",
+          "sha256": "1f5b7d582dc95d66c9ccce58259abe2e3499d4bfde2ee760eab62bb4cd2770a5",
+          "bytes": 1377266
+        },
+        {
+          "path": "sheets/work_result_0.webp",
+          "sha256": "ca7cd6a58c8ca81ca2f6493495e025217aa41a55fb79006bd4f74c848be62cf7",
+          "bytes": 1324630
+        },
+        {
+          "path": "sheets/work_result_1.webp",
+          "sha256": "85ed8d2f62a6bc94c6951f745c7178fe8167cf247686a905abfc26a289993446",
+          "bytes": 1249996
+        },
+        {
+          "path": "sheets/work_success_0.webp",
+          "sha256": "c7bbd5128a53837b79b507d734b261c67bd38f19ddcf7973276a1330136e83d8",
+          "bytes": 2076322
+        },
+        {
+          "path": "sheets/work_success_1.webp",
+          "sha256": "2aaeabe6bec21793fc879e5ff735fa4218df6399d6bd7d099b1738cd46f0d4fc",
+          "bytes": 1623264
+        },
+        {
+          "path": "sheets/work_think_0.webp",
+          "sha256": "72623e1bf1f8448983e56d10b44a23b43ca0feb61793a6449449a1e01fe674d1",
+          "bytes": 1280214
+        },
+        {
+          "path": "sheets/work_think_1.webp",
+          "sha256": "440188ba9a5b755c9bcbf2ff749abf447282cc8cafcb357d46c279f1b6b13460",
+          "bytes": 1168980
+        },
+        {
+          "path": "sheets/work_tool_0.webp",
+          "sha256": "f001f593c8702b9ce8dd9650f0181ed458a094d5a78d59320ef4eb27e693a067",
+          "bytes": 1551484
+        },
+        {
+          "path": "sheets/work_tool_1.webp",
+          "sha256": "97e68361bebb1ed79a66ee05ade378065f539f0ddb51e549bfb66cb34b05a63a",
+          "bytes": 1441440
+        },
+        {
+          "path": "sheets/work_wait_0.webp",
+          "sha256": "6fde4f45a846dfce93d9d0ca2a921013bfbf89aaa5580cb35e1c55a25bcbe81d",
+          "bytes": 1315082
+        },
+        {
+          "path": "sheets/work_wait_1.webp",
+          "sha256": "c0bf2a2c703126b46091f67c7bf6bbc240badc1406eaf8347414e46977c80d9c",
+          "bytes": 1323590
+        },
+        {
+          "path": "sounds/alert.wav",
+          "sha256": "76a5198a492431d88e273d1367a3e5971db4947d20355491da2d33eeff52de1b",
+          "bytes": 42380
+        },
+        {
+          "path": "sounds/bonk.wav",
+          "sha256": "7b2a3e153e4f9fbd3ead2669c51b7327d92da05f0ec41b1f061233b8a9120642",
+          "bytes": 21212
+        },
+        {
+          "path": "sounds/hiss.wav",
+          "sha256": "42a95bba6aa51ac7bbb4affeecb1fde16e1f1eb327898257cfd6004690d48d65",
+          "bytes": 30032
+        },
+        {
+          "path": "sounds/land.wav",
+          "sha256": "fb2becea6777b83df022750d2f09dad70cac0c21fee4e43a10339893068cb930",
+          "bytes": 12392
+        },
+        {
+          "path": "sounds/nom.wav",
+          "sha256": "406d71c6122f1904198e83b8b63eac61c6c8945a5abf0999a4d53ba66716c289",
+          "bytes": 22976
+        },
+        {
+          "path": "sounds/nya.wav",
+          "sha256": "2a9e5daf551f288bd4db9df5470c768c2f2515203c93623a45e02ac2ddaee8b9",
+          "bytes": 24740
+        },
+        {
+          "path": "sounds/palm.wav",
+          "sha256": "ec3acd2c41e9f6de8ac07236d58f04466609fd5ee8044674d93e4301fef0d79f",
+          "bytes": 54728
+        },
+        {
+          "path": "THIRD_PARTY_LICENSES.txt",
+          "sha256": "d6599257f140a9fad8cdb9b52ee3501da9fb0d37aad489c3b9d93fd8e58964b2",
+          "bytes": 1258
+        }
+      ]
     }
   ],
-  "updatedAt": "2026-12-25T14:15:49.572Z"
+  "updatedAt": "2026-12-26T12:25:28.513Z"
 }
