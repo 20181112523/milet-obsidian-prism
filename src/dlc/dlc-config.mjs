@@ -4,6 +4,7 @@ import path from 'node:path';
 import { resolveThemeIdFromPackId } from '../channels/theme-pack-reader.cjs';
 import { assertNoSymlink } from '../security/net-guard.mjs';
 import { writeFileAtomicSync } from '../utils/fs-atomic.cjs';
+import prismDataPaths from '../utils/prism-data-paths.cjs';
 
 function isSceneSource(slot) {
   const source = slot?.source && typeof slot.source === 'object' ? slot.source : slot;
@@ -11,8 +12,14 @@ function isSceneSource(slot) {
 }
 
 export function revertWallpaperConfig(id, opts = {}) {
-  const configDir = opts.geminiConfigDir || path.join(opts.homeDir || os.homedir(), '.gemini', 'config');
+  const configDir = opts.geminiConfigDir
+    ? path.join(opts.geminiConfigDir, prismDataPaths.PRISM_DATA_SUBDIR)
+    : prismDataPaths.resolvePrismDataDir({ homeDir: opts.homeDir });
   let wallpaperConfigPath = opts.wallpaperConfigPath || path.join(configDir, 'obsidian-prism-wallpaper.json');
+  if (!fs.existsSync(wallpaperConfigPath) && opts.geminiConfigDir) {
+    const legacyPath = path.join(opts.geminiConfigDir, 'obsidian-prism-wallpaper.json');
+    if (fs.existsSync(legacyPath)) wallpaperConfigPath = legacyPath;
+  }
   if (!fs.existsSync(wallpaperConfigPath) && opts.configDir) wallpaperConfigPath = path.join(opts.configDir, 'obsidian-prism-wallpaper.json');
   const reverted = [];
   try {

@@ -653,7 +653,10 @@ namespace AgyClaudeStyle.Installer
             {
                 Directory.CreateDirectory(hostCfgDir);
                 if (IsReparsePoint(hostCfgDir)) return;
-                string backupPath = Path.Combine(hostCfgDir, "obsidian-prism-config.backup.json");
+                string dataDir = Path.Combine(hostCfgDir, "milet-obsidian-prism");
+                Directory.CreateDirectory(dataDir);
+                if (IsReparsePoint(dataDir)) return;
+                string backupPath = Path.Combine(dataDir, "obsidian-prism-config.backup.json");
                 if (IsReparsePoint(backupPath)) return;
                 string tmpPath = backupPath + ".tmp." + Process.GetCurrentProcess().Id;
                 File.Copy(chosen, tmpPath, true);
@@ -674,7 +677,9 @@ namespace AgyClaudeStyle.Installer
             }
             string hostCfgDir = CdpHelper.ResolveHostGeminiConfigDir(pluginDir);
             if (string.IsNullOrEmpty(hostCfgDir) || IsReparsePoint(hostCfgDir)) return false;
-            string backupPath = Path.Combine(hostCfgDir, "obsidian-prism-config.backup.json");
+            string newBackupPath = Path.Combine(hostCfgDir, "milet-obsidian-prism", "obsidian-prism-config.backup.json");
+            string legacyBackupPath = Path.Combine(hostCfgDir, "obsidian-prism-config.backup.json");
+            string backupPath = IsValidConfigJsonFile(newBackupPath) ? newBackupPath : legacyBackupPath;
             if (!IsValidConfigJsonFile(backupPath) || string.IsNullOrEmpty(installCfg)) return false;
             try
             {
@@ -712,9 +717,17 @@ namespace AgyClaudeStyle.Installer
                     "obsidian-prism-sidebar.json", "obsidian-prism-sidebar.json.lock", "obsidian-prism-wallpaper.json",
                     "obsidian-prism-suggester.json", "llm-profiles.json", "project-partitions.json",
                     "obsidian-prism-proxy.json", "obsidian-prism-network-proxy.json", "obsidian-prism-we-props.json",
+                    "obsidian-prism-drafts.json", "obsidian-prism-mascot-bond.json", ".obsidian-prism-master.json",
                 };
-                foreach (string f in exactFiles) SafeDeleteFileNoReparsePoint(Path.Combine(hostCfgDir, f));
-                try { foreach (string f in Directory.GetFiles(hostCfgDir, "obsidian-prism-sidebar.json.v1*.bak")) SafeDeleteFileNoReparsePoint(f); } catch { }
+                string prismDataDir = Path.Combine(hostCfgDir, "milet-obsidian-prism");
+                foreach (string targetDir in new string[] { prismDataDir, hostCfgDir })
+                {
+                    if (!Directory.Exists(targetDir) || IsReparsePoint(targetDir)) continue;
+                    foreach (string f in exactFiles) SafeDeleteFileNoReparsePoint(Path.Combine(targetDir, f));
+                    try { foreach (string f in Directory.GetFiles(targetDir, "obsidian-prism-sidebar.json.v1*.bak")) SafeDeleteFileNoReparsePoint(f); } catch { }
+                    try { foreach (string f in Directory.GetFiles(targetDir, "obsidian-prism-we-props.json.corrupt.*")) SafeDeleteFileNoReparsePoint(f); } catch { }
+                }
+                try { if (Directory.Exists(prismDataDir) && !IsReparsePoint(prismDataDir) && Directory.GetFileSystemEntries(prismDataDir).Length == 0) Directory.Delete(prismDataDir, false); } catch { }
 
                 string sidecarPluginDir = !string.IsNullOrEmpty(geminiRoot) ? Path.Combine(geminiRoot, "antigravity", "sidecar_data", "obsidian-prism") : null;
                 string envTel = Environment.GetEnvironmentVariable("AG_PRISM_TELEMETRY_DIR");

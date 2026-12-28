@@ -4,6 +4,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
+import prismDataPaths from '../../src/utils/prism-data-paths.cjs';
 import { createLlmProfilesService, validateOutboundProfileUrl } from '../../src/daemon/llm-profiles-service.mjs';
 import { cleanProfileInput, parseModels, requestModelsViaProxy, resolveConfiguredProxy, resolveConfiguredProxyMode } from '../../src/daemon/llm-profiles-ops.mjs';
 import { assertNoSymlink, atomicWriteFileExclusiveSync, BLOCKED_AI_PORTS, isBlockedSsrfHost, isClashFakeIp, isExplicitLoopbackHost, isLanModelEndpoint, isPrivateOrReservedIp, isRemoteInsecureHttpWithCredentials, REMOTE_HTTP_CREDENTIALS_ERROR, verifyOutboundUrlSafety } from '../../src/security/net-guard.mjs';
@@ -82,7 +83,7 @@ export class PromptEnhancerService {
   constructor(o = {}) {
     const exp = o.configDir ? path.resolve(o.configDir) : o.configFile ? path.dirname(path.resolve(o.configFile)) : '';
     this.configDir = exp || o.llmProfilesService?.configDir || path.join(os.homedir(), '.gemini', 'config', 'plugins', 'obsidian-prism');
-    this.legacyConfigDir = o.legacyConfigDir ? path.resolve(o.legacyConfigDir) : exp || path.join(os.homedir(), '.gemini', 'config');
+    this.legacyConfigDir = o.legacyConfigDir ? path.resolve(o.legacyConfigDir) : exp || prismDataPaths.resolvePrismDataDir();
     this.configFile = o.configFile ? path.resolve(o.configFile) : path.join(this.configDir, 'obsidian-prism-prompt-enhancer.json');
     this._fetchImpl = typeof o.fetchImpl === 'function' ? o.fetchImpl : null;
     this._requestImpl = typeof o.requestImpl === 'function' ? o.requestImpl : null;

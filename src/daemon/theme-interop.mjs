@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { assertNotSymlinkSync, writeFileAtomicSync } from './fs-atomic.mjs';
 import fsSafe from '../utils/fs-safe.cjs';
+import prismDataPaths from '../utils/prism-data-paths.cjs';
 import { PKG_VERSION } from './constants.mjs';
 
 const VALID_BOREALIS_PRESETS = new Set(['terracotta', 'porcelain', 'lilac_mint', 'deep_night']);
@@ -24,6 +25,18 @@ function resolveGeminiConfigDir(opts = {}) {
   return dir;
 }
 
+function resolvePrismMasterDir(opts = {}) {
+  if (typeof opts.prismDataDir === 'string' && opts.prismDataDir.trim()) {
+    const dir = prismDataPaths.resolveTrustedPathUnderGeminiConfig(opts.prismDataDir.trim(), { homeDir: opts.homeDir });
+    assertNotSymlinkSync(dir, 'prism data dir');
+    return dir;
+  }
+  const hostDir = resolveGeminiConfigDir(opts);
+  const dir = path.join(hostDir, prismDataPaths.PRISM_DATA_SUBDIR);
+  assertNotSymlinkSync(dir, 'prism data dir');
+  return dir;
+}
+
 function readThemeState(target, label) {
   assertNotSymlinkSync(target, label);
   if (!fs.existsSync(target)) return null;
@@ -34,7 +47,7 @@ function readThemeState(target, label) {
 
 export function readActivePrismMasterSignal(opts = {}) {
   try {
-    const target = path.join(resolveGeminiConfigDir(opts), MASTER_SIGNAL_NAME);
+    const target = path.join(resolvePrismMasterDir(opts), MASTER_SIGNAL_NAME);
     const data = readThemeState(target, 'prism master signal');
     if (data?.master !== 'obsidian-prism' || data.active !== true || !data.instanceId) return null;
     return Date.parse(data.expiresAt) > (opts.now ?? Date.now()) ? data : null;
@@ -47,8 +60,10 @@ export function writePrismMasterSignal(opts = {}) {
   const { instanceId, renew = false, now = Date.now() } = opts;
   if (typeof instanceId !== 'string' || !instanceId) return { ok: false };
   try {
-    const dir = resolveGeminiConfigDir(opts);
-    if (!fs.existsSync(dir)) return { ok: false, skipped: true };
+    const hostDir = resolveGeminiConfigDir(opts);
+    if (!fs.existsSync(hostDir)) return { ok: false, skipped: true };
+    const dir = resolvePrismMasterDir(opts);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     const target = path.join(dir, MASTER_SIGNAL_NAME);
     assertNotSymlinkSync(target, 'prism master signal');
     if (renew) {
@@ -74,7 +89,7 @@ export function writePrismMasterSignal(opts = {}) {
 
 export function clearPrismMasterSignal(opts = {}) {
   try {
-    const dir = resolveGeminiConfigDir(opts);
+    const dir = resolvePrismMasterDir(opts);
     const target = path.join(dir, MASTER_SIGNAL_NAME);
     const previous = readThemeState(target, 'prism master signal');
     if (!opts.instanceId || previous?.instanceId !== opts.instanceId || previous.master !== 'obsidian-prism') {

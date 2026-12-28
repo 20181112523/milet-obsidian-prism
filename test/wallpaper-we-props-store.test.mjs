@@ -62,7 +62,7 @@ test('obsidian-prism-we-props.json 路径解析、原子落盘、跨深浅槽持
     );
     assert.equal(
       resolveWePropsStorePath({ homeDir }),
-      path.join(homeDir, '.gemini', 'config', WE_PROPS_STORE_FILENAME)
+      path.join(homeDir, '.gemini', 'config', 'milet-obsidian-prism', WE_PROPS_STORE_FILENAME)
     );
 
     const store = createWePropsStore({ configPath, sidecarDataDir });

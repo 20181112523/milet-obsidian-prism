@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import prismDataPaths from '../../src/utils/prism-data-paths.cjs';
 
 const BUNDLED_WALLPAPERS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'wallpapers');
 
@@ -423,7 +424,7 @@ function resolveSafeConfigPathOverride(rawCandidate) {
 }
 
 export function resolveWallpaperConfigPath(opts = {}) {
-  const defaultPath = path.join(resolveTrustedGeminiSubdir('config'), WALLPAPER_CONFIG_FILENAME);
+  const defaultPath = path.join(resolveTrustedGeminiSubdir('config'), prismDataPaths.PRISM_DATA_SUBDIR, WALLPAPER_CONFIG_FILENAME);
   if (opts && typeof opts.configPath === 'string' && opts.configPath.trim()) {
     const trimmed = opts.configPath.trim();
     if (!CONTROL_CHAR_RE.test(trimmed) && !URL_SCHEME_RE.test(trimmed) && !isUncOrDevicePath(trimmed)) {

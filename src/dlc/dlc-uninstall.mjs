@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { assertNoSymlink } from '../security/net-guard.mjs';
+import prismDataPaths from '../utils/prism-data-paths.cjs';
 import { humanError } from './dlc-errors.mjs';
 import { DLC_PARADIGM_REGISTRY } from './dlc-paradigm.mjs';
 import { recordMigrationTombstone } from './dlc-migration.mjs';
@@ -19,8 +20,14 @@ export function finalizeUninstallSyncOrTail(id, opts, rmRes, runtimeStopped, win
   if (fallback.error) {
     return { ok: false, id, removed: true, verifiedRemoved, freedBytes: rmRes.freedBytes, code: 'dlc_config_fallback_failed', error: fallback.error, fallback, humanError: humanError('dlc_config_fallback_failed', id, opts.locale) };
   }
-  const cfgDir = opts.geminiConfigDir || path.join(opts.homeDir || os.homedir(), '.gemini', 'config');
-  const prefsPath = opts.wePropsConfigPath || path.join(cfgDir, 'obsidian-prism-we-props.json');
+  const cfgDir = opts.geminiConfigDir
+    ? path.join(opts.geminiConfigDir, prismDataPaths.PRISM_DATA_SUBDIR)
+    : prismDataPaths.resolvePrismDataDir({ homeDir: opts.homeDir });
+  let prefsPath = opts.wePropsConfigPath || path.join(cfgDir, 'obsidian-prism-we-props.json');
+  if (!opts.wePropsConfigPath && !fs.existsSync(prefsPath) && opts.geminiConfigDir) {
+    const legacyPrefs = path.join(opts.geminiConfigDir, 'obsidian-prism-we-props.json');
+    if (fs.existsSync(legacyPrefs)) prefsPath = legacyPrefs;
+  }
   let prefsPurged = false;
   if (opts.purgePrefs === true && fs.existsSync(prefsPath)) {
     try { assertNoSymlink(prefsPath); fs.unlinkSync(prefsPath); prefsPurged = true; } catch (err) {

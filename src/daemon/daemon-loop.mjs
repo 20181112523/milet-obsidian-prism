@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import * as conversationArchive from '../../sidecars/daemon/conversation-archive.mjs';
 import { invalidateAllProxyFetchCaches } from '../../sidecars/daemon/proxy-fetch.mjs';
 import { refreshLegacyLlmState } from './prism-dock-actions.mjs';
+import prismDataPaths from '../utils/prism-data-paths.cjs';
 import { NETWORK_PROXY_FILENAME } from './network-proxy-store.mjs';
 import { DEFAULT_ROOT_DIR, resolvePortFileCandidates, discoverActivePort, isPluginEnabledInHostConfig } from './constants.mjs';
 import { HOST_FSM_STATES, ENTRY_FSM_STATES, transitionEntryState } from './session-fsm.mjs';
@@ -708,7 +709,7 @@ export class DaemonLoop {
         this.fsw?.unref?.();
       } catch {}
 
-      const rawLegacyDir = this._legacyConfigDir || path.join(os.homedir(), '.gemini', 'config');
+      const rawLegacyDir = this._legacyConfigDir || prismDataPaths.resolvePrismDataDir();
       this._resetLegacyWatchState();
       try {
         const safeLegacyDir = resolveSafeWatchDir(rawLegacyDir);

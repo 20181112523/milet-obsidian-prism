@@ -16,6 +16,8 @@ const {
   isExpectedDaemonProcess,
 } = require('./cdp');
 
+const { PRISM_DATA_SUBDIR } = require('./src/utils/prism-data-paths.cjs');
+
 const USAGE_ROLLUP_CACHE_FILENAME = 'obsidian-prism-usage-rollup-cache.json';
 const REDLINE_DIR_SEGMENTS = new Set([
   'conversations_archive',
@@ -46,6 +48,7 @@ const PURGE_EXACT_FILES = sharedPurgeDataFiles || [
   'obsidian-prism-we-props.json',
   'obsidian-prism-drafts.json',
   'obsidian-prism-mascot-bond.json',
+  '.obsidian-prism-master.json',
 ];
 
 function parseCliArgs(argv = process.argv.slice(2)) {
@@ -189,23 +192,31 @@ function purgeUserPluginData(opts = {}) {
   const hostConfigDir = resolveHostConfigDir(opts);
   const geminiRoot = hostConfigDir ? path.dirname(hostConfigDir) : null;
 
-  if (hostConfigDir && !hasRedlineSegment(hostConfigDir) && fs.existsSync(hostConfigDir)) {
+  const purgeDirFiles = (dir, removeIfEmpty = false) => {
+    if (!dir || hasRedlineSegment(dir) || !fs.existsSync(dir)) return;
     try {
-      const dirStat = fs.lstatSync(hostConfigDir);
-      if (!dirStat.isSymbolicLink() && dirStat.isDirectory()) {
-        for (const name of PURGE_EXACT_FILES) {
-          const fp = path.join(hostConfigDir, name);
+      const dirStat = fs.lstatSync(dir);
+      if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) return;
+      for (const name of PURGE_EXACT_FILES) {
+        const fp = path.join(dir, name);
+        if (safeUnlinkNoSymlink(fp)) purgedPaths.push(fp);
+      }
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isSymbolicLink() || !entry.isFile()) continue;
+        if (/^obsidian-prism-sidebar\.json\.v1.*\.bak$/i.test(entry.name) || /^obsidian-prism-we-props\.json\.corrupt\./i.test(entry.name)) {
+          const fp = path.join(dir, entry.name);
           if (safeUnlinkNoSymlink(fp)) purgedPaths.push(fp);
         }
-        for (const entry of fs.readdirSync(hostConfigDir, { withFileTypes: true })) {
-          if (entry.isSymbolicLink() || !entry.isFile()) continue;
-          if (/^obsidian-prism-sidebar\.json\.v1.*\.bak$/i.test(entry.name)) {
-            const fp = path.join(hostConfigDir, entry.name);
-            if (safeUnlinkNoSymlink(fp)) purgedPaths.push(fp);
-          }
-        }
+      }
+      if (removeIfEmpty && fs.readdirSync(dir).length === 0) {
+        fs.rmdirSync(dir);
+        purgedPaths.push(dir);
       }
     } catch {}
+  };
+  if (hostConfigDir) {
+    purgeDirFiles(path.join(hostConfigDir, PRISM_DATA_SUBDIR), true);
+    purgeDirFiles(hostConfigDir, false);
   }
 
   const usageCacheEnv = opts.usageCachePath !== undefined ? opts.usageCachePath : process.env.PRISM_USAGE_CACHE_PATH;

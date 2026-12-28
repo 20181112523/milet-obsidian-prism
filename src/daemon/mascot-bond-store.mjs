@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { assertNotSymlinkSync, writeFileAtomicSync } from './fs-atomic.mjs';
 
 const require = createRequire(import.meta.url);
-const { resolveTrustedWindowsGeminiRootJunction } = require('../utils/fs-safe.cjs');
+const { resolvePrismDataDir, resolveTrustedPathUnderGeminiConfig } = require('../utils/prism-data-paths.cjs');
 
 export const MASCOT_BOND_FILENAME = 'obsidian-prism-mascot-bond.json';
 const MAX_BOND_FILE_BYTES = 128 * 1024;
@@ -138,15 +138,13 @@ export function resolveMascotBondFilePath(opts = {}) {
   if (explicit) return path.resolve(explicit);
   const dir = typeof opts?.configDir === 'string' && opts.configDir.trim()
     ? path.resolve(opts.configDir.trim())
-    : path.join(os.homedir(), '.gemini', 'config');
+    : resolvePrismDataDir({ homeDir: opts?.homeDir });
   return path.join(dir, MASCOT_BOND_FILENAME);
 }
 
 function resolveSafeMascotBondFilePath(filePath, opts = {}) {
   const homeDir = typeof opts?.homeDir === 'string' && opts.homeDir.trim() ? opts.homeDir.trim() : undefined;
-  const rawDir = path.dirname(filePath);
-  const trustedDir = resolveTrustedWindowsGeminiRootJunction(rawDir, homeDir ? { homeDir } : undefined);
-  return trustedDir ? path.join(trustedDir, path.basename(filePath)) : filePath;
+  return resolveTrustedPathUnderGeminiConfig(filePath, homeDir ? { homeDir } : undefined);
 }
 
 function serializeSnapshot(snap) {

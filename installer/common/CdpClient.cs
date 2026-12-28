@@ -2215,15 +2215,20 @@ namespace AgyClaudeStyle
                         }
                     }
                 }
-                string cacheFile = Path.Combine(cfgDir, "obsidian-prism-thought-cache.json");
-                if (!IsUnsafeReparsePoint(cacheFile) && File.Exists(cacheFile))
+                foreach (string cacheFile in new string[] {
+                    Path.Combine(cfgDir, "milet-obsidian-prism", "obsidian-prism-thought-cache.json"),
+                    Path.Combine(cfgDir, "obsidian-prism-thought-cache.json"),
+                })
                 {
-                    try
+                    if (!IsUnsafeReparsePoint(cacheFile) && File.Exists(cacheFile))
                     {
-                        ClearReadOnlyAndHiddenAttributes(cacheFile);
-                        File.Delete(cacheFile);
+                        try
+                        {
+                            ClearReadOnlyAndHiddenAttributes(cacheFile);
+                            File.Delete(cacheFile);
+                        }
+                        catch { }
                     }
-                    catch { }
                 }
                 return true;
             }

@@ -1,5 +1,5 @@
 // Obsidian Prism -- Conversation Markdown Exporter (src/daemon/conversation-export.mjs)
-// Read-only transcript.jsonl / transcript_full.jsonl parser (zero SQLite / state.vscdb access).
+// Read-only transcript.jsonl / transcript_full.jsonl parser (zero host SQLite DB access).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

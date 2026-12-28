@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { assertNotSymlinkSync, writeFileAtomicSync } from './fs-atomic.mjs';
 import { withCrossProcessConfigLock } from './llm-legacy-sync.mjs';
+import prismDataPaths from '../utils/prism-data-paths.cjs';
 import { maskDockProxyUrl, parseProxyUrl, validateProxyUrl } from '../../sidecars/daemon/proxy-fetch-transport.mjs';
 
 export const NETWORK_PROXY_FILENAME = 'obsidian-prism-proxy.json';
@@ -20,7 +21,7 @@ const isPlainObject = (v) => Boolean(v && typeof v === 'object' && !Array.isArra
 const nonEmptyPath = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '');
 
 export function resolveNetworkProxyPaths({ configDir, legacyConfigDir, proxyConfigFile, thoughtConfigFile } = {}) {
-  const defaultConfigDir = path.join(os.homedir(), '.gemini', 'config');
+  const defaultConfigDir = prismDataPaths.resolvePrismDataDir();
   const explicitProxy = nonEmptyPath(proxyConfigFile);
   const explicitThought = nonEmptyPath(thoughtConfigFile);
   let proxyFile;

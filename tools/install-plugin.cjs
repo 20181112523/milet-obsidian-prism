@@ -32,6 +32,8 @@ const {
 } = require(path.join(ROOT_DIR, "cdp.js"));
 const im = require(path.join(ROOT_DIR, "src", "platform", "install-manifest.cjs"));
 const repoSync = require(path.join(ROOT_DIR, "src", "platform", "repo-sync.cjs"));
+const prismDataPaths = require(path.join(ROOT_DIR, "src", "utils", "prism-data-paths.cjs"));
+const { PRISM_DATA_SUBDIR } = prismDataPaths;
 const { formatInstallSelfCheckSummaryLocalized } = require(path.join(ROOT_DIR, "src", "utils", "install-summary-i18n.cjs"));
 
 function resolveDefaultPluginVersion(sourceDir = ROOT_DIR) {
@@ -449,10 +451,14 @@ function syncHostPluginRegistry(configDir, enable, pluginId = "milet-obsidian-pr
         }
       }
     }
-    const cachePath = path.join(configDir, "obsidian-prism-thought-cache.json");
-    const cacheStat = assertNotSymbolicLink(cachePath, "thought cache file");
-    if (cacheStat && cacheStat.isFile()) {
-      try { fs.unlinkSync(cachePath); } catch {}
+    for (const cachePath of [
+      path.join(configDir, PRISM_DATA_SUBDIR, "obsidian-prism-thought-cache.json"),
+      path.join(configDir, "obsidian-prism-thought-cache.json"),
+    ]) {
+      const cacheStat = assertNotSymbolicLink(cachePath, "thought cache file");
+      if (cacheStat && cacheStat.isFile()) {
+        try { fs.unlinkSync(cachePath); } catch {}
+      }
     }
     return true;
   } catch {
@@ -1547,7 +1553,16 @@ async function installPlugin(opts = {}) {
   if (fs.existsSync(targetCfg)) {
     preservedConfig = true;
   } else {
-    const backupCfgPath = hostConfigDir ? path.join(hostConfigDir, "obsidian-prism-config.backup.json") : null;
+    const backupCandidates = hostConfigDir
+      ? [
+          path.join(hostConfigDir, PRISM_DATA_SUBDIR, "obsidian-prism-config.backup.json"),
+          path.join(hostConfigDir, "obsidian-prism-config.backup.json"),
+        ]
+      : [];
+    const backupCfgPath = backupCandidates.find((p) => {
+      const st = assertNotSymbolicLink(p, "backup config.json");
+      return Boolean(st && st.isFile());
+    }) || null;
     const backupStat = backupCfgPath ? assertNotSymbolicLink(backupCfgPath, "backup config.json") : null;
     if (backupStat && backupStat.isFile()) {
       try {
@@ -1597,7 +1612,7 @@ async function installPlugin(opts = {}) {
       assertNotSymbolicLink(targetCfg, "target config.json");
       const parsedCfg = JSON.parse(fs.readFileSync(targetCfg, "utf8"));
       if (parsedCfg && typeof parsedCfg === "object" && parsedCfg.thoughtTranslate === undefined) {
-        const prismThoughtCfg = path.join(os.homedir(), ".gemini", "config", "obsidian-prism-thought.json");
+        const prismThoughtCfg = prismDataPaths.resolvePrismDataFile("obsidian-prism-thought.json");
         if (fs.existsSync(prismThoughtCfg)) {
           parsedCfg.thoughtTranslate = "ai";
           parsedCfg.thoughtTrigger = parsedCfg.thoughtTrigger || "preload";
@@ -1953,7 +1968,9 @@ async function uninstallPlugin(opts = {}) {
       if (cfgStat && cfgStat.isFile()) {
         const rawCfg = fs.readFileSync(targetCfg, "utf8");
         if (isValidConfigJsonContent(rawCfg)) {
-          const backupCfgPath = path.join(hostConfigDir, "obsidian-prism-config.backup.json");
+          const dataDir = path.join(hostConfigDir, PRISM_DATA_SUBDIR);
+          fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+          const backupCfgPath = path.join(dataDir, "obsidian-prism-config.backup.json");
           atomicWriteFileSync(backupCfgPath, rawCfg, { encoding: "utf8", mode: 0o600 });
           backedUpConfig = backupCfgPath;
         }
@@ -1979,18 +1996,25 @@ async function uninstallPlugin(opts = {}) {
     if (hostConfigDir) {
       try {
         assertNotSymbolicLink(hostConfigDir, "host config directory");
-        // PURGE_DATA_FILES (includes obsidian-prism-storage-guard-state.json)
-        for (const name of im.PURGE_DATA_FILES) {
-          const fp = path.join(hostConfigDir, name);
-          if (safeUnlinkNoSymlink(fp, name)) purgedPaths.push(fp);
-        }
-        if (fs.existsSync(hostConfigDir)) {
-          for (const entry of fs.readdirSync(hostConfigDir, { withFileTypes: true })) {
+        const prismDataDir = path.join(hostConfigDir, PRISM_DATA_SUBDIR);
+        for (const dir of [prismDataDir, hostConfigDir]) {
+          if (!fs.existsSync(dir)) continue;
+          const dStat = assertNotSymbolicLink(dir, "config data directory");
+          if (!dStat || !dStat.isDirectory()) continue;
+          // PURGE_DATA_FILES (includes obsidian-prism-storage-guard-state.json)
+          for (const name of im.PURGE_DATA_FILES) {
+            const fp = path.join(dir, name);
+            if (safeUnlinkNoSymlink(fp, name)) purgedPaths.push(fp);
+          }
+          for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
             if (entry.isSymbolicLink() || !entry.isFile()) continue;
-            if (/^obsidian-prism-sidebar\.json\.v1.*\.bak$/i.test(entry.name)) {
-              const fp = path.join(hostConfigDir, entry.name);
+            if (/^obsidian-prism-sidebar\.json\.v1.*\.bak$/i.test(entry.name) || /^obsidian-prism-we-props\.json\.corrupt\./i.test(entry.name)) {
+              const fp = path.join(dir, entry.name);
               if (safeUnlinkNoSymlink(fp, entry.name)) purgedPaths.push(fp);
             }
+          }
+          if (dir === prismDataDir && fs.readdirSync(dir).length === 0) {
+            try { fs.rmdirSync(dir); purgedPaths.push(dir); } catch {}
           }
         }
         const geminiRoot = path.dirname(path.resolve(hostConfigDir));

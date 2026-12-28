@@ -13,6 +13,7 @@ import { execFile as cpExecFile } from 'node:child_process';
 import { resolveWindowsWatcherExePath, decodeBase64Utf8Path } from '../../src/security/win-picker.mjs';
 import _sl from '../../src/utils/service-locale.cjs';
 import _sm from '../../src/utils/service-messages-core.cjs';
+import prismDataPaths from '../../src/utils/prism-data-paths.cjs';
 const sbMsg = _sm.getSidebarMessage;
 
 import {
@@ -250,11 +251,7 @@ export function validateSparkBoxName(rawName, lang = 'en') {
 }
 
 function resolveDefaultConfigDir() {
-  const envDir = process.env.AG_PRISM_GEMINI_CONFIG_DIR;
-  if (typeof envDir === 'string' && envDir.trim()) {
-    return path.resolve(envDir.trim());
-  }
-  return path.join(os.homedir(), '.gemini', 'config');
+  return prismDataPaths.resolvePrismDataDir();
 }
 
 function resolveDefaultSparkRoot() {

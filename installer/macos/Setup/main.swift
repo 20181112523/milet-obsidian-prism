@@ -1972,7 +1972,10 @@ enum InstallerCore {
         do {
             try fm.createDirectory(atPath: hostCfgDir, withIntermediateDirectories: true, attributes: nil)
             guard !isSymbolicLink(hostCfgDir) else { return }
-            let backupPath = (hostCfgDir as NSString).appendingPathComponent("obsidian-prism-config.backup.json")
+            let dataDir = (hostCfgDir as NSString).appendingPathComponent("milet-obsidian-prism")
+            try fm.createDirectory(atPath: dataDir, withIntermediateDirectories: true, attributes: nil)
+            guard !isSymbolicLink(dataDir) else { return }
+            let backupPath = (dataDir as NSString).appendingPathComponent("obsidian-prism-config.backup.json")
             guard !isSymbolicLink(backupPath) else { return }
             let tmpPath = backupPath + ".tmp.\(getpid())"
             if fm.fileExists(atPath: tmpPath) { try? fm.removeItem(atPath: tmpPath) }
@@ -1994,7 +1997,9 @@ enum InstallerCore {
               !hostCfgDir.isEmpty, !isSymbolicLink(hostCfgDir) else {
             return false
         }
-        let backupPath = (hostCfgDir as NSString).appendingPathComponent("obsidian-prism-config.backup.json")
+        let newBackupPath = ((hostCfgDir as NSString).appendingPathComponent("milet-obsidian-prism") as NSString).appendingPathComponent("obsidian-prism-config.backup.json")
+        let legacyBackupPath = (hostCfgDir as NSString).appendingPathComponent("obsidian-prism-config.backup.json")
+        let backupPath = isValidConfigJsonFile(newBackupPath) ? newBackupPath : legacyBackupPath
         guard isValidConfigJsonFile(backupPath), !isSymbolicLink(installCfg) else { return false }
         do {
             try fm.copyItem(atPath: backupPath, toPath: installCfg)
@@ -2026,22 +2031,39 @@ enum InstallerCore {
                 "obsidian-prism-sidebar.json.lock",
                 "obsidian-prism-wallpaper.json",
                 "obsidian-prism-suggester.json",
+                "llm-profiles.json",
+                "project-partitions.json",
+                "obsidian-prism-proxy.json",
+                "obsidian-prism-network-proxy.json",
+                "obsidian-prism-we-props.json",
+                "obsidian-prism-drafts.json",
+                "obsidian-prism-mascot-bond.json",
+                ".obsidian-prism-master.json",
             ]
-            for name in exactFiles {
-                let fp = (cfgDir as NSString).appendingPathComponent(name)
-                if fm.fileExists(atPath: fp) && !isSymbolicLink(fp) {
-                    try? fm.removeItem(atPath: fp)
+            let prismDataDir = (cfgDir as NSString).appendingPathComponent("milet-obsidian-prism")
+            for targetDir in [prismDataDir, cfgDir] {
+                guard fm.fileExists(atPath: targetDir), !isSymbolicLink(targetDir) else { continue }
+                for name in exactFiles {
+                    let fp = (targetDir as NSString).appendingPathComponent(name)
+                    if fm.fileExists(atPath: fp) && !isSymbolicLink(fp) {
+                        try? fm.removeItem(atPath: fp)
+                    }
                 }
-            }
-            if let entries = try? fm.contentsOfDirectory(atPath: cfgDir) {
-                for name in entries {
-                    if name.hasPrefix("obsidian-prism-sidebar.json.v1") && name.hasSuffix(".bak") {
-                        let fp = (cfgDir as NSString).appendingPathComponent(name)
-                        if !isSymbolicLink(fp) {
-                            try? fm.removeItem(atPath: fp)
+                if let entries = try? fm.contentsOfDirectory(atPath: targetDir) {
+                    for name in entries {
+                        if (name.hasPrefix("obsidian-prism-sidebar.json.v1") && name.hasSuffix(".bak"))
+                            || name.hasPrefix("obsidian-prism-we-props.json.corrupt.") {
+                            let fp = (targetDir as NSString).appendingPathComponent(name)
+                            if !isSymbolicLink(fp) {
+                                try? fm.removeItem(atPath: fp)
+                            }
                         }
                     }
                 }
+            }
+            if fm.fileExists(atPath: prismDataDir), !isSymbolicLink(prismDataDir),
+               let rem = try? fm.contentsOfDirectory(atPath: prismDataDir), rem.isEmpty {
+                try? fm.removeItem(atPath: prismDataDir)
             }
 
             let envTel = ProcessInfo.processInfo.environment["AG_PRISM_TELEMETRY_DIR"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

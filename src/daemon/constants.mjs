@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import prismDataPaths from '../utils/prism-data-paths.cjs';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -150,7 +151,7 @@ export function resolveStorageGuardStatePath(customPath = null) {
   if (envPath) {
     return path.resolve(envPath);
   }
-  return path.join(os.homedir(), '.gemini', 'config', 'obsidian-prism-storage-guard-state.json');
+  return prismDataPaths.resolvePrismDataFile('obsidian-prism-storage-guard-state.json');
 }
 
 export function resolveUsageCachePath(customPath = null) {
@@ -164,7 +165,7 @@ export function resolveUsageCachePath(customPath = null) {
   if (envPath) {
     return path.resolve(envPath);
   }
-  return path.join(os.homedir(), '.gemini', 'config', 'obsidian-prism-usage-rollup-cache.json');
+  return prismDataPaths.resolvePrismDataFile('obsidian-prism-usage-rollup-cache.json');
 }
 
 export function resolvePortFileCandidates() {

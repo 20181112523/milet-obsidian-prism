@@ -6,6 +6,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
+import prismDataPaths from '../utils/prism-data-paths.cjs';
 import {
   assertNoSymlink,
   atomicWriteFileExclusiveSync,
@@ -328,7 +329,7 @@ export class LlmProfilesService {
       ? path.resolve(opts.legacyConfigDir)
       : opts.configDir || opts.filePath
         ? path.dirname(this.filePath)
-        : path.join(homeDir, '.gemini', 'config');
+        : prismDataPaths.resolvePrismDataDir({ homeDir });
     this._legacySearchDirs = [...new Set([this.legacyConfigDir, path.dirname(this.filePath)])];
     this._fetchImpl = typeof opts.fetchImpl === 'function' ? opts.fetchImpl : null;
     this._dnsLookup = typeof opts.dnsLookup === 'function' ? opts.dnsLookup : null;

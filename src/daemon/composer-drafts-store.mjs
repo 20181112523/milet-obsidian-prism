@@ -8,6 +8,7 @@ import { writeFileAtomicAsync } from './fs-atomic.mjs';
 
 const require = createRequire(import.meta.url);
 const fsSafe = require('../utils/fs-safe.cjs');
+const prismDataPaths = require('../utils/prism-data-paths.cjs');
 
 export const DRAFTS_STORE_FILENAME = 'obsidian-prism-drafts.json';
 export const DRAFTS_MAX_CHARS = 32768;
@@ -29,7 +30,7 @@ const resolveTargetPath = (options = {}) => {
   return typeof custom === 'string' && custom.trim() ? path.resolve(custom.trim()) : resolveComposerDraftsStorePath();
 };
 export function normalizeClientId(raw) { return typeof raw === 'string' && CLIENT_ID_RE.test(raw) ? raw : ''; }
-export function resolveComposerDraftsStorePath() { return path.join(os.homedir(), '.gemini', 'config', DRAFTS_STORE_FILENAME); }
+export function resolveComposerDraftsStorePath() { return prismDataPaths.resolvePrismDataFile(DRAFTS_STORE_FILENAME); }
 export function normalizeScopeKey(raw) {
   const s = String(raw == null ? '' : raw).trim();
   return (!s || s.length > 256 || /[\u0000\r\n]/.test(s) || !SCOPE_RE.test(s)) ? '' : s;
@@ -81,13 +82,10 @@ function serializeEntries(entries) {
 }
 
 function resolveSafeDraftsDir(dir, homeDir) {
-  return fsSafe.resolveTrustedWindowsGeminiRootJunction(dir, homeDir ? { homeDir } : undefined) || dir;
+  return prismDataPaths.resolveTrustedPathUnderGeminiConfig(dir, homeDir ? { homeDir } : undefined);
 }
 function resolveSafeDraftsFilePath(filePath, homeDir) {
-  const resolved = path.resolve(String(filePath || ''));
-  const dir = path.dirname(resolved);
-  const trusted = fsSafe.resolveTrustedWindowsGeminiRootJunction(dir, homeDir ? { homeDir } : undefined);
-  return trusted ? path.join(trusted, path.basename(resolved)) : resolved;
+  return prismDataPaths.resolveTrustedPathUnderGeminiConfig(filePath, homeDir ? { homeDir } : undefined);
 }
 function checkStat(st, isDir, target) {
   if (st.isSymbolicLink() || (isDir ? !st.isDirectory() : !st.isFile())) {

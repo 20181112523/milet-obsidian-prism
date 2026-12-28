@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import prismDataPaths from '../../src/utils/prism-data-paths.cjs';
 import { createLlmProfilesService } from '../../src/daemon/llm-profiles-service.mjs';
 import { assertNoSymlink, atomicWriteFileExclusiveSync } from '../../src/security/net-guard.mjs';
 import { normalizeTargetLang } from '../thought-translator/translator-service.mjs';
@@ -221,11 +222,12 @@ const cloneCfg = (cfg) => ({ ...cfg, modelsByProfile: { ...(cfg.modelsByProfile 
 export class PromptSuggesterService {
   constructor(options = {}) {
     const exp = options.configDir ? path.resolve(options.configDir) : options.configFile ? path.dirname(path.resolve(options.configFile)) : '';
-    const baseCfg = path.join(os.homedir(), '.gemini', 'config');
-    this.configDir = exp || baseCfg;
+    const baseCfg = prismDataPaths.resolveHostGeminiConfigDir();
+    const dataDir = prismDataPaths.resolvePrismDataDir();
+    this.configDir = exp || dataDir;
     this.configFile = options.configFile ? path.resolve(options.configFile) : path.join(this.configDir, 'obsidian-prism-suggester.json');
     this._profilesConfigDir = options.llmProfilesService?.configDir || exp || path.join(baseCfg, 'plugins', 'obsidian-prism');
-    this._legacyConfigDir = options.legacyConfigDir ? path.resolve(options.legacyConfigDir) : exp || baseCfg;
+    this._legacyConfigDir = options.legacyConfigDir ? path.resolve(options.legacyConfigDir) : exp || dataDir;
     this._explicitLlmProfiles = Boolean(options.llmProfilesService);
     this._llmProfilesService = options.llmProfilesService || null;
     this._explicitTranslator = Boolean(options.translatorService);

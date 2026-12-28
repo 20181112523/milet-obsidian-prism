@@ -1065,9 +1065,13 @@ enum CdpHelper {
                 }
             }
             // Remove thought cache; keep user secret file.
-            let cacheFile = (cfgDir as NSString).appendingPathComponent("obsidian-prism-thought-cache.json")
-            if !isSymbolicLinkOrUnsafePath(cacheFile) && fm.fileExists(atPath: cacheFile) {
-                try? fm.removeItem(atPath: cacheFile)
+            for cacheFile in [
+                ((cfgDir as NSString).appendingPathComponent("milet-obsidian-prism") as NSString).appendingPathComponent("obsidian-prism-thought-cache.json"),
+                (cfgDir as NSString).appendingPathComponent("obsidian-prism-thought-cache.json"),
+            ] {
+                if !isSymbolicLinkOrUnsafePath(cacheFile) && fm.fileExists(atPath: cacheFile) {
+                    try? fm.removeItem(atPath: cacheFile)
+                }
             }
             return true
         } catch {

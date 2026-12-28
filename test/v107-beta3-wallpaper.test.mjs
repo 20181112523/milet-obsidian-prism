@@ -1503,7 +1503,7 @@ test('red-team #229 [P0-2, P2-1]: handleHttpRequest prevents read-time TOCTOU (m
 
 test('red-team #229 [P0-3]: PRISM_WALLPAPER_CONFIG_PATH boundary enforcement, nlink>1 copyFileSync guard, and caught config-write-failed errors', async () => {
   const tmpDir = mkTempDir('prism-wp-rt-p03-');
-  const defaultExpected = path.join(os.homedir(), '.gemini', 'config', WALLPAPER_CONFIG_FILENAME);
+  const defaultExpected = path.join(os.homedir(), '.gemini', 'config', 'milet-obsidian-prism', WALLPAPER_CONFIG_FILENAME);
   const prevEnv = process.env.PRISM_WALLPAPER_CONFIG_PATH;
   try {
     // 1) Disallowed PRISM_WALLPAPER_CONFIG_PATH values must safely fall back to defaultPath

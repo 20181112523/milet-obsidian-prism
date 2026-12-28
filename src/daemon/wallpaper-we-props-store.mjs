@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { assertNotSymlinkSync, writeFileAtomicSync } from './fs-atomic.mjs';
+import prismDataPaths from '../utils/prism-data-paths.cjs';
 import { normalizePropertyValues } from './wallpaper-we-properties.mjs';
 import { resolveWallpaperConfigPath } from '../../vendor/wallpaper/media-security.mjs';
 
@@ -86,7 +87,7 @@ export function resolveWePropsStorePath({ configPath, homeDir } = {}) {
     return path.join(path.dirname(resolveWallpaperConfigPath({ configPath })), WE_PROPS_STORE_FILENAME);
   }
   if (typeof homeDir === 'string' && homeDir.trim()) {
-    return path.join(path.resolve(homeDir.trim()), '.gemini', 'config', WE_PROPS_STORE_FILENAME);
+    return prismDataPaths.resolvePrismDataFile(WE_PROPS_STORE_FILENAME, { homeDir });
   }
   return path.join(path.dirname(resolveWallpaperConfigPath({})), WE_PROPS_STORE_FILENAME);
 }

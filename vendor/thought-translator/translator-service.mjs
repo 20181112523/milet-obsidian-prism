@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import prismDataPaths from '../../src/utils/prism-data-paths.cjs';
 import {
   BLOCKED_AI_PORTS,
   parseIpv4Octets,
@@ -983,7 +984,7 @@ function adaptProxyTransportResponse(res) {
 export class ThoughtTranslatorService {
   constructor(opts = {}) {
     const home = opts.homeDir || os.homedir();
-    const cfgDir = opts.configDir || path.join(home, '.gemini', 'config');
+    const cfgDir = opts.configDir || prismDataPaths.resolvePrismDataDir({ homeDir: home });
     this.configFile = opts.configFile || path.join(cfgDir, 'obsidian-prism-thought.json');
     this.cacheFile = opts.cacheFile || path.join(cfgDir, 'obsidian-prism-thought-cache.json');
     this._hasCustomFetch = typeof opts.fetchImpl === 'function';
