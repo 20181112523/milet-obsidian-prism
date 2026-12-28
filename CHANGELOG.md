@@ -5,6 +5,26 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [1.2.2] - 2026-12-28
+
+> **Obsidian Prism `v1.2.2`** consolidates all Prism user configs, runtime state, and cache files under `~/.gemini/config/milet-obsidian-prism/` via a unified path resolver, updates uninstall/installer cleanup across Node/Windows/macOS, and resolves an AV-hygiene comment literal regression.
+>
+> **Obsidian Prism `v1.2.2`** 新增统一路径解析模块，将全部 Prism 用户配置、运行状态与缓存文件收敛至 `~/.gemini/config/milet-obsidian-prism/`，同步更新 Node/Windows/macOS 安装与卸载清理链路，并修复一处杀软静态卫生检查注释字面量回归。
+
+### English Summary
+
+- **Config Storage Consolidation**: introduced `src/utils/prism-data-paths.cjs` as the single source of truth so all `obsidian-prism-*` configs, caches, and `.obsidian-prism-master.json` live under `~/.gemini/config/milet-obsidian-prism/`, keeping `~/.gemini/config/` clean and separated from `plugins/`.
+- **Installer & Purge Alignment**: updated `remove.js --purge-data`, `tools/install-plugin.cjs`, Windows C# (`CdpClient.cs` / `Program.cs`), and macOS Swift (`CdpClient.swift` / `main.swift`) to back up and purge both the new subdirectory and legacy root files while preserving host `config.json` and redline directories.
+- **AV Hygiene Fix**: removed an inline `state.vscdb` comment literal in `src/daemon/conversation-export.mjs` so `av-heuristics-hygiene` passes cleanly.
+
+### 中文更新摘要
+
+- **配置存储收敛**：新增 `src/utils/prism-data-paths.cjs` 统一路径解析层，将所有 `obsidian-prism-*` 配置、缓存与 `.obsidian-prism-master.json` 统一收口至 `~/.gemini/config/milet-obsidian-prism/`，保持 `~/.gemini/config/` 根目录整洁并与插件代码目录分离。
+- **安装器与清理联动**：同步更新 `remove.js --purge-data`、`tools/install-plugin.cjs` 及 Windows C# / macOS Swift 安装器，支持新子目录配置备份与新旧双位置安全清理，严守宿主 `config.json` 与红线目录保护。
+- **安全卫生修复**：修正 `src/daemon/conversation-export.mjs` 顶部注释触发 `av-heuristics-hygiene` 的字面量告警。
+
+---
+
 ## [1.2.1] - 2026-12-26
 
 > **Obsidian Prism `v1.2.1`** backports Antigravity 2.43.0/2.43.1 compatibility (23 model aliases, placeholder guards, `rawCount` metadata pagination, native multi-language coexistence), fixes the model selector popup initial slide and live composer quota sync, and expands module/channel budget headroom.
