@@ -43,6 +43,25 @@ export const TIMING_SENSITIVE_TESTS = new Set([
   'v107-bundle-cache.test.mjs',
 ]);
 
+export const FORK_CORE_TESTS = Object.freeze([
+  'atomic-write-failure.test.mjs',
+  'av-heuristics-hygiene.test.mjs',
+  'composer-git-bar.test.mjs',
+  'config-snapshot.test.mjs',
+  'hakimi-pet-dlc.test.mjs',
+  'install-manifest-atomic.test.mjs',
+  'llm-custom-provider-migration.test.mjs',
+  'llm-profiles-service.test.mjs',
+  'mascot-bond-codex.test.mjs',
+  'prism-data-paths.test.mjs',
+  'subagent-direct-api.test.mjs',
+  'theme-decoupling-and-interop.test.mjs',
+  'v108-linux-support.test.mjs',
+  'version-sync.test.mjs',
+  'wallpaper-we-props-store.test.mjs',
+  'win-gemini-root-junction.test.mjs',
+]);
+
 function collectTests(dir, filterFn = () => true) {
   if (!fs.existsSync(dir)) return [];
   return fs
@@ -65,12 +84,17 @@ export function buildTestPlan(argv = process.argv.slice(2), envOpts = {}) {
   const allMode = args.has('--all');
   const fastMode = !allMode && args.has('--fast');
   const gatesOnly = !allMode && args.has('--gates');
-  const skipGates = !allMode && args.has('--no-gates');
+  const forkCoreOnly = !allMode && args.has('--fork-core');
+  const skipGates = !allMode && (args.has('--no-gates') || forkCoreOnly);
 
   const gateFiles = skipGates ? [] : collectTests(path.join(ROOT, 'test', 'gates'));
+  const forkCoreSet = forkCoreOnly ? new Set(FORK_CORE_TESTS) : null;
   const rootTestFiles = gatesOnly
     ? []
-    : collectTests(path.join(ROOT, 'test'), (name) => !fastMode || !SLOW_INTEGRATION_TESTS.has(name));
+    : collectTests(path.join(ROOT, 'test'), (name) => {
+        if (forkCoreSet) return forkCoreSet.has(name);
+        return !fastMode || !SLOW_INTEGRATION_TESTS.has(name);
+      });
 
   const stage1Root = [];
   const stage2Files = [];
