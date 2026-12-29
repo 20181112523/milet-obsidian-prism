@@ -690,3 +690,64 @@ test('10. Wave R Track 3: wallpaper-runtime binds PRISM_EVS only on window (no d
     assert.equal(winListeners.get(ev)?.size || 0, 0, `destroy() must unbind ${ev} from window`);
   }
 });
+
+test('9. Non-conversation full pages (Plugins /customizations & Automations /sidecars) classify as scene="page" so WP_BLEED_CLEAR never pulls them into the drag titlebar', () => {
+  const layoutMod = require(path.join(WP_DIR, 'optics-layout.js'));
+  const makeBox = (rect, childrenMap = {}) => ({
+    hidden: false,
+    style: {},
+    getBoundingClientRect: () => rect,
+    matches: () => false,
+    querySelector: (sel) => childrenMap[sel] || null,
+  });
+
+  // 1) Plugins page (/customizations) with an open subagent composer in the right side panel
+  const subagentInput = makeBox({ left: 1020, top: 760, width: 380, height: 96, right: 1400, bottom: 856 });
+  const mainBodyPlugins = makeBox({ left: 280, top: 46, width: 1160, height: 854, right: 1440, bottom: 900 });
+  const docPlugins = {
+    documentElement: { getAttribute: () => '' },
+    querySelector: (sel) => {
+      if (sel === '[data-main-content-body]') return mainBodyPlugins;
+      if (sel === '[data-testid="agent-input-box"]') return subagentInput;
+      return null;
+    },
+  };
+  const mPlugins = layoutMod.measureLayoutMetrics(docPlugins, { innerWidth: 1440, innerHeight: 900, location: { pathname: '/customizations' } });
+  assert.equal(mPlugins.scene, 'page', 'Plugins page (/customizations) must classify as scene="page" even when side panel has an agent-input-box');
+
+  // 2) Automations page (/sidecars)
+  const mAutomations = layoutMod.measureLayoutMetrics(docPlugins, { innerWidth: 1440, innerHeight: 900, location: { pathname: '/sidecars' } });
+  assert.equal(mAutomations.scene, 'page', 'Automations page (/sidecars) must classify as scene="page"');
+
+  // 3) Conversation page (/c/abc) still classifies as scene="conv" (preserves WP_BLEED_CLEAR)
+  const convView = makeBox({ left: 280, top: 46, width: 1160, height: 854, right: 1440, bottom: 900 });
+  const mainBodyConv = makeBox({ left: 280, top: 46, width: 1160, height: 854, right: 1440, bottom: 900 }, {
+    '[data-testid="conversation-view"]': convView,
+  });
+  const docConv = {
+    documentElement: { getAttribute: () => '' },
+    querySelector: (sel) => (sel === '[data-main-content-body]' ? mainBodyConv : null),
+  };
+  const mConv = layoutMod.measureLayoutMetrics(docConv, { innerWidth: 1440, innerHeight: 900, location: { pathname: '/c/abc' } });
+  assert.equal(mConv.scene, 'conv', 'Conversation page (/c/abc) must remain scene="conv"');
+
+  // 4) Home / New Conversation page (/) with .agy-home AND home composer agent-input-box still classifies as scene="home"
+  const homeEl = makeBox({ left: 280, top: 0, width: 1160, height: 900, right: 1440, bottom: 900 });
+  const homeInput = makeBox({ left: 420, top: 440, width: 760, height: 112, right: 1180, bottom: 552 });
+  const mainBodyHome = makeBox({ left: 280, top: 46, width: 1160, height: 854, right: 1440, bottom: 900 }, {
+    '[data-testid="agent-input-box"]': homeInput,
+  });
+  const docHome = {
+    documentElement: { getAttribute: () => '' },
+    querySelector: (sel) => {
+      if (sel === '[data-main-content-body]') return mainBodyHome;
+      if (sel === '.agy-home') return homeEl;
+      return null;
+    },
+  };
+  const mHome = layoutMod.measureLayoutMetrics(docHome, { innerWidth: 1440, innerHeight: 900, location: { pathname: '/' } });
+  assert.equal(mHome.scene, 'home', 'Home / New Conversation page with .agy-home + home composer must remain scene="home"');
+
+  // 5) Outer shell transition must use margin-inline (never shorthand margin) so margin-top never sinks/bounces on route switch
+  assert.ok(opticsCss.WALLPAPER_CSS.includes('transition:opacity .28s,margin-inline .42s'), 'Outer shell transition must animate margin-inline only, never margin-top');
+});

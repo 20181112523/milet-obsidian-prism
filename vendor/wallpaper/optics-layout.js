@@ -99,10 +99,12 @@
     // Phase 1 (DOM Read Batch): query target nodes & batch getBoundingClientRect() once per element before any updates
     const auxSplit = getSplitChildDivs(doc, 'aux-pane-split');
     const sbSplit = getSplitChildDivs(doc, 'sidebar-split');
-    const convSeat = q('[data-ag-cs-conv-seat="1"]');
-    const convView = q('[data-testid="conversation-view"]');
-    const convScroll = q('[data-testid="autoscroll-viewport"]');
-    const convInput = q('[data-testid="agent-input-box"]');
+    const mainBodyEl = q('[data-main-content-body]');
+    const qMain = (sel) => (mainBodyEl && typeof mainBodyEl.querySelector === 'function' ? (mainBodyEl.matches?.(sel) ? mainBodyEl : mainBodyEl.querySelector(sel)) : q(sel));
+    const convSeat = qMain('[data-ag-cs-conv-seat="1"]');
+    const convView = qMain('[data-testid="conversation-view"]');
+    const convScroll = qMain('[data-testid="autoscroll-viewport"]');
+    const convInput = qMain('[data-testid="agent-input-box"]');
     const homeMarkerEl = q('.agy-home') || q('[data-ag-cs-home-studio]') || q('[data-testid="home-greeting"]');
     const sidePanelEl = q('[data-side-panel-body]');
     const auxTargetEl = auxSplit.last || sidePanelEl;
@@ -147,16 +149,19 @@
     // Phase 2 (Pure Geometry Computation)
     const pathname = String((win && win.location && win.location.pathname) || '');
     const isConvRoute = /^\/c\//.test(pathname);
+    const isHomeVisible = isVisibleWithRect(homeMarkerEl, homeMarkerRect) || homeModeAttr;
     const hasConvView = Boolean(
       isConvRoute ||
         isVisibleWithRect(convSeat, convRect) ||
         isVisibleWithRect(convView, convViewRect) ||
         isVisibleWithRect(convScroll, convScrollRect) ||
-        isVisibleWithRect(convInput, convInputRect)
+        (!isHomeVisible && isVisibleWithRect(convInput, convInputRect))
     );
     let scene = 'conv';
-    if (!hasConvView && (isVisibleWithRect(homeMarkerEl, homeMarkerRect) || homeModeAttr)) {
+    if (!hasConvView && isHomeVisible) {
       scene = 'home';
+    } else if (!hasConvView && ((pathname && pathname !== '/') || Boolean(mainBodyEl))) {
+      scene = 'page';
     }
 
     const auxRightOpen = Boolean(

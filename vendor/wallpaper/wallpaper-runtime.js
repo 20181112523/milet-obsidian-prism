@@ -227,7 +227,14 @@
       if(rt.peekActive){const hk=parseHotkeySpec(rt.state.peekHotkey);if(k===hk.key||k==='alt'||k==='shift'||k==='control'||k==='meta')setPeek(false);}
       if(rt.state.enabled&&(ev.ctrlKey||ev.metaKey||ev.altKey))scheduleLayoutRefresh(120);
     };
-    const DOC_EVENTS = [['visibilitychange', onVisibilityChange], ['pointerdown', onDocPointerDown, { passive: true }], ['dblclick', onDocDblClick], ['keydown', onKeyDown], ['keyup', onKeyUp]];
+    const onDocClick = () => {
+      if (!alive()) return;
+      const raf = getRaf();
+      const syncNow = () => { if (alive()) { refreshLayout(); if (rt.lastLayoutChanged) dom.applyCssVars({ batch: false }); } };
+      if (isFn(raf)) raf(syncNow);
+      else scheduleLayoutRefresh(16, true);
+    };
+    const DOC_EVENTS = [['visibilitychange', onVisibilityChange], ['pointerdown', onDocPointerDown, { passive: true }], ['click', onDocClick, { passive: true }], ['dblclick', onDocDblClick], ['keydown', onKeyDown], ['keyup', onKeyUp]];
     const WIN_EVENTS = [['blur', onWindowBlur], ['focus', onWindowFocus], ['resize', onWindowResize, { passive: true }], ['popstate', onRouteChange], ['hashchange', onRouteChange], ['message', onWindowMessage], ['ag-prism-theme-switch', onThemeSwitch], ['ag-prism-rm-change', onPerfOrRmChange], ['ag-prism-perf-mode-change', onPerfOrRmChange], ['ag-prism-composer-geom-dirty', onComposerGeomDirty]];
     const toggleAllEv = (m) => { try { for (const [ev, fn, opt] of DOC_EVENTS) doc[m]?.(ev, fn, opt); } catch {} try { for (const [ev, fn, opt] of WIN_EVENTS) win[m]?.(ev, fn, opt); } catch {} };
 
