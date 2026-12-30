@@ -11,6 +11,7 @@
   const AUX_PANE_ANCHOR_SEL = '[data-testid="aux-pane-split"], [data-side-panel-body], [data-side-panel-maximized]';
   const AUX_DUAL_SWITCH_EXTS = new Set(['md', 'mdx', 'json', 'jsonc', 'yaml', 'yml', 'png', 'jpg', 'jpeg', 'webp', 'gif']);
   const AUTO_DATA_EXTS = new Set(['json', 'jsonc', 'yaml', 'yml']);
+  const AUTO_OFFICE_EXTS = new Set(['xlsx', 'docx']);
   const ARTIFACT_OPT_IN_EXTS = new Set(['svg', 'json', 'jsonc', 'yaml', 'yml', 'png', 'jpg', 'jpeg', 'webp', 'gif']);
   const AUX_NON_FILE_SEL = '[data-testid="conversation-view"],[data-testid="subagent-tab-conversation"],[data-testid="side-question-panel"],[data-testid="autoscroll-viewport"],[data-testid="agent-response"],[data-testid="user-message"],[data-testid="overview-panel"],[data-testid="overview-panel-host"],aside,.agy-home,.ag-omni-menu,.xterm';
   const ARTIFACT_SHELL_SEL = '[data-testid="artifact-view"], [data-testid="commentable-content"]';
@@ -167,7 +168,7 @@
     function isAutoPreviewFilePath(filePath, isArt) {
       if (isArt) return false;
       const ext = getFileExt(filePath);
-      return Boolean(ext && (AUTO_PREVIEW_EXTS.has(ext) || AUTO_DATA_EXTS.has(ext)));
+      return Boolean(ext && (AUTO_PREVIEW_EXTS.has(ext) || AUTO_DATA_EXTS.has(ext) || AUTO_OFFICE_EXTS.has(ext)));
     }
 
     function isNodeAncestorOf(ancestor, node) {
@@ -405,7 +406,7 @@
       const ext = getFileExt(filePath);
       if (!ext) return false;
       if (isArt) return ARTIFACT_OPT_IN_EXTS.has(ext);
-      return Boolean(AUTO_PREVIEW_EXTS.has(ext) || AUX_DUAL_SWITCH_EXTS.has(ext));
+      return Boolean(AUTO_PREVIEW_EXTS.has(ext) || AUX_DUAL_SWITCH_EXTS.has(ext) || AUTO_OFFICE_EXTS.has(ext));
     }
 
     function isAutoPreviewAuxShell(shell) {
@@ -463,6 +464,11 @@
       }
       if (!isAutoPreviewFilePath(rec.filePath, rec.isArtifact)) {
         if (rec.activeMode === 'workbench') await rec.switchMode(false, { auto: true, gen: opGen });
+        return;
+      }
+      if (AUTO_OFFICE_EXTS.has(getFileExt(rec.filePath))) {
+        rec.sizeBlocked = false;
+        await rec.switchMode(true, { auto: true, gen: opGen });
         return;
       }
       let size = readSyncFileSizeHint(rec.viewEl, rec.hostEl);
@@ -595,7 +601,11 @@
           const opGen = opts.gen ?? rec.gen;
           if (!isAuto) rec.userToggled = true;
           if (toWorkbench) {
-            const meta = await ensureServerMeta();
+            const cachedMeta = getServerMeta();
+            if (cachedMeta?.baseUrl && cachedMeta?.token) {
+              rec.layer.setAttribute('data-active-mode', 'workbench');
+            }
+            const meta = cachedMeta?.baseUrl && cachedMeta?.token ? cachedMeta : await ensureServerMeta();
             if (isRecStale(rec, opGen)) return;
             if (isAuto && rec.userToggled) return;
             if (!meta) { if (!isAuto) void openFile(rec.filePath, { mode: 'workbench' }); return; }

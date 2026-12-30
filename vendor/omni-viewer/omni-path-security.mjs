@@ -74,6 +74,8 @@ export const MIME_BY_EXT = Object.freeze({
   '.yml': 'text/yaml; charset=utf-8',
   '.yaml': 'text/yaml; charset=utf-8',
   '.jsonc': 'application/json; charset=utf-8',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 });
 
 export const KIND_BY_EXT = Object.freeze({
@@ -119,6 +121,8 @@ export const KIND_BY_EXT = Object.freeze({
   '.jsonc': 'data',
   '.yaml': 'data',
   '.yml': 'data',
+  '.xlsx': 'xlsx',
+  '.docx': 'docx',
 });
 
 export const BLOCKED_EXTERNAL_EXEC_EXTS = new Set([
@@ -396,6 +400,8 @@ export function detectPreviewKind(filePath, mime = '') {
   if (lowMime === 'application/pdf') return 'pdf';
   if (lowMime === 'text/markdown' || lowMime === 'text/x-markdown') return 'markdown';
   if (lowMime === 'application/json' || lowMime === 'text/yaml' || lowMime === 'application/yaml' || lowMime === 'application/x-yaml') return 'data';
+  if (lowMime === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') return 'xlsx';
+  if (lowMime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'docx';
   if (lowMime.startsWith('font/')) return 'font';
   return 'text';
 }

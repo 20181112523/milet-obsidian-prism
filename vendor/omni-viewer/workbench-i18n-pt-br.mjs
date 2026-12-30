@@ -63,4 +63,9 @@ export const WORKBENCH_I18N_PT_BR = Object.freeze({
   exportMenu: 'Copiar / Exportar',
   consoleErrors: 'Erros do console',
   clearErrors: 'Limpar',
+  openExternal: 'Abrir no app padrão',
+  copyCell: 'Copiar célula',
+  sheetsUnit: 'planilhas',
+  officeColsTruncated: 'Primeiras 256 colunas',
+  officeReadOnlyHint: 'Somente leitura',
 });

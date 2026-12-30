@@ -63,4 +63,9 @@ export const WORKBENCH_I18N_TR = Object.freeze({
   exportMenu: 'Kopyala / Disa aktar',
   consoleErrors: 'Konsol hatalari',
   clearErrors: 'Temizle',
+  openExternal: 'Varsayılan uygulamada aç',
+  copyCell: 'Hücreyi kopyala',
+  sheetsUnit: 'sayfa',
+  officeColsTruncated: 'İlk 256 sütun',
+  officeReadOnlyHint: 'Salt okunur',
 });

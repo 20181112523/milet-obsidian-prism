@@ -107,6 +107,7 @@
     mmd: 'mermaid', mermaid: 'mermaid',
     md: 'markdown', mdx: 'markdown',
     json: 'data', jsonc: 'data', yaml: 'data', yml: 'data',
+    xlsx: 'xlsx', docx: 'docx',
   };
   const AUX_PANE_ANCHOR_SEL = '[data-testid="aux-pane-split"], [data-side-panel-body], [data-side-panel-maximized]';
 

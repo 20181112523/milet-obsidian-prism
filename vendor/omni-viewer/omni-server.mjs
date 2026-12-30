@@ -22,6 +22,8 @@ import {
   parseHttpByteRange,
   buildFallbackViewerHtml,
 } from './omni-path-security.mjs';
+import { parseXlsxPreview } from './omni-office-xlsx.mjs';
+import { parseDocxPreview } from './omni-office-docx.mjs';
 
 export { isBlockedUncPath, isSensitiveFilePath, detectPreviewKind, lookupMimeType, parseRawPathInput };
 
@@ -503,6 +505,7 @@ export class OmniServer {
         const previewKind = detectPreviewKind(absPath, MIME_BY_EXT[ext] || '');
         const forceBinary =
           previewKind === 'video' || previewKind === 'audio' || previewKind === 'pdf' || previewKind === 'font' ||
+          previewKind === 'xlsx' || previewKind === 'docx' ||
           (previewKind === 'image' && ext !== '.svg');
         const isBinary = forceBinary || sliceRes.hasNullByte;
         const mime = lookupMimeType(absPath, isBinary);
@@ -565,6 +568,47 @@ export class OmniServer {
         });
       }
 
+      if (pathname === '/office/xlsx' || pathname === '/office/docx') {
+        const rawPath = u.searchParams.get('path') || '';
+        const parsed = parseRawPathInput(rawPath);
+        if (parsed.blockedUnc) return this._sendJson(res, 403, { ok: false, error: 'Blocked remote UNC path' });
+        const absPath = parsed.cleanPath;
+        if (!absPath) return this._sendJson(res, 400, { ok: false, error: 'Missing path parameter' });
+
+        let realTarget;
+        try {
+          const resolved = await resolveSafeFileRealPath(absPath, { allowDir: false });
+          realTarget = resolved.realTarget;
+        } catch (err) {
+          const code = err?.statusCode || (err?.code === 'ENOENT' ? 404 : 400);
+          return this._sendJson(res, code, { ok: false, error: err?.message || 'File unavailable' });
+        }
+
+        const wantExt = pathname === '/office/xlsx' ? '.xlsx' : '.docx';
+        if (path.extname(realTarget).toLowerCase() !== wantExt) {
+          return this._sendJson(res, 400, { ok: false, error: `Unsupported file extension; expected ${wantExt}` });
+        }
+
+        try {
+          const data = wantExt === '.xlsx'
+            ? await parseXlsxPreview(realTarget, {
+                sheet: u.searchParams.get('sheet') ?? '',
+                page: u.searchParams.get('page') ?? 1,
+                pageSize: u.searchParams.get('pageSize') ?? 200,
+                query: u.searchParams.get('q') ?? '',
+              })
+            : await parseDocxPreview(realTarget);
+          return this._sendJson(res, 200, data);
+        } catch (err) {
+          const code = err?.statusCode || 422;
+          return this._sendJson(res, code, {
+            ok: false,
+            code: err?.code || 'OFFICE_PARSE_ERROR',
+            error: err?.message || 'Failed to parse Office document',
+          });
+        }
+      }
+
       if (pathname === '/viewer') {
         const rawPath = u.searchParams.get('path') || '';
         const reqKind = (u.searchParams.get('kind') || 'auto').trim().toLowerCase();
@@ -612,6 +656,39 @@ export class OmniServer {
           sandboxUrl = `${this.baseUrl}/sandbox/${sandboxTok}/${mountId}/${encodeURIComponent(path.basename(realTargetPath))}`;
         }
 
+        let initialOfficeData = null;
+        let initialMeta = null;
+        if ((resolvedKind === 'xlsx' || resolvedKind === 'docx') && realTargetPath && st) {
+          const ext = path.extname(realTargetPath).toLowerCase();
+          initialMeta = {
+            ok: true,
+            path: absPath,
+            name: path.basename(absPath),
+            ext,
+            size: st.size,
+            mtimeMs: st.mtimeMs,
+            mime: lookupMimeType(absPath, true),
+            isBinary: true,
+            previewKind: resolvedKind,
+          };
+          if (ext === (resolvedKind === 'xlsx' ? '.xlsx' : '.docx')) {
+            try {
+              const parsedOffice = resolvedKind === 'xlsx'
+                ? await parseXlsxPreview(realTargetPath, { sheet: 0, page: 1, pageSize: 200, query: '' })
+                : await parseDocxPreview(realTargetPath);
+              if (Buffer.byteLength(JSON.stringify(parsedOffice), 'utf8') <= 2 * 1024 * 1024) {
+                initialOfficeData = parsedOffice;
+              }
+            } catch (err) {
+              initialOfficeData = {
+                ok: false,
+                code: err?.code || 'OFFICE_PARSE_ERROR',
+                error: err?.message || 'Failed to parse Office document',
+              };
+            }
+          }
+        }
+
         const theme = u.searchParams.get('theme') === 'light' ? 'light' : 'dark';
         const rawPal = u.searchParams.get('palette') || 'obsidian';
         const palette = rawPal === 'warm' || rawPal === 'host' ? rawPal : 'obsidian';
@@ -649,6 +726,8 @@ export class OmniServer {
             ? `${this.baseUrl}/sandbox-init?token=${encodeURIComponent(this.token)}&path=${encodeURIComponent(absPath)}`
             : '',
           sandboxUrl,
+          meta: initialMeta,
+          initialOfficeData,
           theme,
           palette,
           lightPreset,

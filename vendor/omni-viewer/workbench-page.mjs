@@ -7,6 +7,7 @@ import { createWorkbenchSvgTools } from './workbench-svg-safe.mjs';
 import { createWorkbenchMdStage } from './workbench-md-stage.mjs';
 import { createWorkbenchSvgStage } from './workbench-svg-stage.mjs';
 import { createWorkbenchDataStage } from './workbench-data-stage.mjs';
+import { createWorkbenchOfficeStage } from './workbench-office-stage.mjs';
 
 const EXT_KIND_MAP = Object.freeze({
   mp4: 'video', webm: 'video', mov: 'video', m4v: 'video', mkv: 'video', ogv: 'video', avi: 'video',
@@ -17,9 +18,10 @@ const EXT_KIND_MAP = Object.freeze({
   ttf: 'font', otf: 'font', woff: 'font', woff2: 'font', mmd: 'mermaid', mermaid: 'mermaid',
   md: 'markdown', mdx: 'markdown',
   json: 'data', jsonc: 'data', yaml: 'data', yml: 'data',
+  xlsx: 'xlsx', docx: 'docx',
 });
 
-const SUPPORTED_KINDS = new Set(['video', 'audio', 'svg', 'image', 'html', 'pdf', 'table', 'font', 'mermaid', 'markdown', 'data', 'text']);
+const SUPPORTED_KINDS = new Set(['video', 'audio', 'svg', 'image', 'html', 'pdf', 'table', 'font', 'mermaid', 'markdown', 'data', 'xlsx', 'docx', 'text']);
 
 export function detectWorkbenchKind(filePath = '', mime = '') {
   const cleanPath = String(filePath || '').split(/[?#]/)[0].trim();
@@ -36,6 +38,8 @@ export function detectWorkbenchKind(filePath = '', mime = '') {
   if (m === 'application/pdf') return 'pdf';
   if (m === 'text/markdown' || m === 'text/x-markdown') return 'markdown';
   if (m === 'application/json' || m === 'text/yaml' || m === 'application/yaml' || m === 'application/x-yaml') return 'data';
+  if (m === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') return 'xlsx';
+  if (m === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') return 'docx';
   if (m === 'text/csv' || m === 'text/tab-separated-values' || m.includes('jsonl') || m.includes('ndjson')) return 'table';
   if (m.startsWith('font/') || m.includes('opentype') || m.includes('truetype') || m.includes('font-woff')) return 'font';
   return 'text';
@@ -254,6 +258,11 @@ export const WORKBENCH_I18N = {
   exportMenu: ['复制 / 导出', '複製 / 匯出', 'Copy / Export', 'コピー / 書き出し', '복사 / 내보내기', 'Copiar / Exportar', 'Copier / Exporter', 'Kopieren / Export'],
   consoleErrors: ['控制台报错', '主控台錯誤', 'Console Errors', 'コンソールエラー', '콘솔 오류', 'Errores de consola', 'Erreurs console', 'Konsolenfehler'],
   clearErrors: ['清空', '清空', 'Clear', 'クリア', '지우기', 'Limpiar', 'Effacer', 'Leeren'],
+  openExternal: ['使用系统默认程序打开', '使用系統預設程式開啟', 'Open in Default App', '既定のアプリで開く', '기본 앱으로 열기', 'Abrir en app predeterminada', 'Ouvrir avec l’app par défaut', 'In Standard-App öffnen'],
+  copyCell: ['复制单元格', '複製儲存格', 'Copy Cell', 'セルをコピー', '셀 복사', 'Copiar celda', 'Copier la cellule', 'Zelle kopieren'],
+  sheetsUnit: ['工作表', '工作表', 'sheets', 'シート', '시트', 'hojas', 'feuilles', 'Blätter'],
+  officeColsTruncated: ['仅预览前 256 列', '僅預覽前 256 欄', 'First 256 cols shown', '先頭256列のみ表示', '처음 256열만 표시', 'Primeras 256 columnas', '256 premières colonnes', 'Erste 256 Spalten'],
+  officeReadOnlyHint: ['只读速览', '唯讀速覽', 'Read-only', '読み取り専用', '읽기 전용', 'Solo lectura', 'Lecture seule', 'Schreibgeschützt'],
 };
 for (const extra of [WORKBENCH_I18N_TR, WORKBENCH_I18N_VI, WORKBENCH_I18N_PT_BR]) for (const [k, v] of Object.entries(extra)) if (WORKBENCH_I18N[k]) WORKBENCH_I18N[k].push(v);
 
@@ -316,6 +325,7 @@ function bootPrismWorkbench(INIT_STATE, I18N_TABLE) {
     rawContent: INIT_STATE.rawContent || hashQs.get('raw') || urlQs.get('raw') || '',
     sandboxUrl: INIT_STATE.sandboxUrl || '',
     meta: INIT_STATE.meta || null,
+    initialOfficeData: INIT_STATE.initialOfficeData || null,
     textBuffer: '',
     truncated: false,
     nextOffset: 0,
@@ -504,6 +514,10 @@ function bootPrismWorkbench(INIT_STATE, I18N_TABLE) {
     onStateChange: emitState,
   });
   const dataStageApi = createWorkbenchDataStage({ el, tr, copyPlainText, formatBytes, onStartCapture: emitAnnotate });
+  const officeStageApi = createWorkbenchOfficeStage({
+    el, tr, copyPlainText, showToast, formatBytes, buildApiUrl,
+    onOpenExternal: () => postToParent({ type: 'ag-prism-workbench-aux-action', action: 'open-external', path: state.path }),
+  });
 
   // ── Engine 2 & 5: Pan-Zoom Vector / Bitmap / Mermaid Stage ───────────────
   function mountPanZoomStage({ isVector, svgMarkup, imgUrl, rawSource }) {
@@ -1529,8 +1543,9 @@ function bootPrismWorkbench(INIT_STATE, I18N_TABLE) {
     titleEl.title = state.path || displayTitle;
     if (typeof document !== 'undefined') document.title = displayTitle;
 
-    // Fetch /meta when path is given and not pure in-memory payload
-    if (state.path && !state.rawContent) {
+    // Fetch /meta when path is given and not pure in-memory payload (skip when SSR meta already provided for Office)
+    const skipMetaFetch = Boolean(state.meta && (state.kind === 'xlsx' || state.kind === 'docx'));
+    if (state.path && !state.rawContent && !skipMetaFetch) {
       stageEl.replaceChildren(el('div', 'wb-empty', tr('loading')));
       try {
         const res = await fetch(buildApiUrl('/meta', { headBytes: 262144, offset: 0 }));
@@ -1604,6 +1619,10 @@ function bootPrismWorkbench(INIT_STATE, I18N_TABLE) {
       state.cleanupFn = mountHtmlOrPdfStage(true);
     } else if (state.kind === 'table') {
       state.cleanupFn = mountTableStage();
+    } else if (state.kind === 'xlsx') {
+      state.cleanupFn = officeStageApi.mountXlsxStage({ state, toolsEl, stageEl, setMetaPills });
+    } else if (state.kind === 'docx') {
+      state.cleanupFn = officeStageApi.mountDocxStage({ state, toolsEl, stageEl, setMetaPills });
     } else if (state.kind === 'font') {
       state.cleanupFn = mountFontStage();
     } else if (state.kind === 'markdown' || state.kind === 'data') {
@@ -1740,6 +1759,7 @@ function bootPrismWorkbench(INIT_STATE, I18N_TABLE) {
       if (typeof d.path === 'string' && d.path !== state.path) {
         state.path = d.path;
         state.meta = null;
+        state.initialOfficeData = null;
         state.name = d.title || '';
         state.rawContent = '';
         state.sandboxUrl = '';
@@ -1878,6 +1898,7 @@ export function renderWorkbenchHtml(ctx = {}) {
     rawContent: typeof ctx.rawContent === 'string' ? ctx.rawContent : '',
     sandboxUrl: typeof ctx.sandboxUrl === 'string' ? ctx.sandboxUrl : '',
     meta: ctx.meta && typeof ctx.meta === 'object' ? ctx.meta : null,
+    initialOfficeData: ctx.initialOfficeData && typeof ctx.initialOfficeData === 'object' ? ctx.initialOfficeData : null,
   };
 
   const inlineJs = [
@@ -1890,6 +1911,7 @@ export function renderWorkbenchHtml(ctx = {}) {
     createWorkbenchMdStage.toString().replace(/^export\s+/, ''),
     createWorkbenchSvgStage.toString().replace(/^export\s+/, ''),
     createWorkbenchDataStage.toString().replace(/^export\s+/, ''),
+    createWorkbenchOfficeStage.toString().replace(/^export\s+/, ''),
     bootPrismWorkbench.toString(),
     `bootPrismWorkbench(${serializeSafeJson(initPayload)}, ${serializeSafeJson(WORKBENCH_I18N)});`,
   ].join('\n');

@@ -63,4 +63,9 @@ export const WORKBENCH_I18N_VI = Object.freeze({
   exportMenu: 'Sao chép / Xuất',
   consoleErrors: 'Lỗi console',
   clearErrors: 'Xóa',
+  openExternal: 'Mở bằng app mặc định',
+  copyCell: 'Sao chép ô',
+  sheetsUnit: 'trang tính',
+  officeColsTruncated: 'Hiển thị 256 cột đầu',
+  officeReadOnlyHint: 'Chỉ đọc',
 });

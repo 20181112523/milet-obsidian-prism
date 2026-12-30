@@ -604,4 +604,41 @@ html[data-ag-theme-id="borealis"] .wb-md-table td { border-color: var(--wb-borde
 html[data-ag-theme-id="borealis"] ::-webkit-scrollbar { width: 5px; height: 5px; }
 html[data-ag-theme-id="borealis"] ::-webkit-scrollbar-track { background: transparent; }
 html[data-ag-theme-id="borealis"] ::-webkit-scrollbar-thumb { background: var(--ag-borealis-scroll-thumb, rgba(160,165,175,0.28)); border-radius: 999px; }
+
+/* Office (.xlsx / .docx) Read-Only Preview Stage */
+.wb-office-tabs {
+  display: flex; align-items: center; gap: 4px; padding: 5px 10px;
+  background: var(--wb-panel); border-bottom: 1px solid var(--wb-border);
+  overflow-x: auto; flex-shrink: 0;
+}
+.wb-office-tabs[hidden] { display: none !important; }
+.wb-office-tab {
+  height: 24px; padding: 0 10px; border-radius: var(--wb-r-sm);
+  border: 1px solid transparent; background: transparent; color: var(--wb-muted);
+  font: 500 11.5px/1 var(--wb-font-sans); cursor: pointer; white-space: nowrap; flex-shrink: 0;
+}
+.wb-office-tab:hover { background: rgba(255,255,255,0.06); color: var(--wb-fg); }
+html[data-wb-theme="light"] .wb-office-tab:hover { background: rgba(15,23,42,0.05); }
+.wb-office-tab[data-active="1"] {
+  background: var(--wb-surface); color: var(--wb-accent-ink);
+  border-color: var(--wb-border-strong); font-weight: 600;
+}
+.wb-office-cellbar {
+  display: flex; align-items: center; gap: 8px; padding: 4px 10px; min-height: 28px;
+  background: var(--wb-surface); border-bottom: 1px solid var(--wb-border); flex-shrink: 0;
+}
+.wb-office-cell-ref {
+  font-family: var(--wb-font-mono); font-size: 11px; font-weight: 600;
+  color: var(--wb-accent-ink); min-width: 40px; flex-shrink: 0;
+}
+.wb-office-cell-val {
+  flex: 1 1 auto; min-width: 0; font-size: 11.5px; color: var(--wb-fg-sec);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.wb-table td[data-selected="1"] {
+  background: var(--wb-accent-soft) !important;
+  outline: 1.5px solid var(--wb-accent); outline-offset: -1.5px;
+}
+.wb-office-u { text-decoration: underline; text-underline-offset: 2px; }
+.wb-office-open-ext { gap: 5px; }
 `;
