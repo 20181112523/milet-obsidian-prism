@@ -159,6 +159,14 @@ function buildZone1(c,br,ctx){
   const rC=(x,rm)=>mkC({kind:'recent',sourceKind:'local',id:x.id,path:x.path||'',title:x.name||br.baseName(x.path),thumb:x.kind==='video'?'':br.buildThumbUrl(c,wp,cfg,'/api/wallpaper/media/recent/'+encodeURIComponent(x.id)),badge:tx(c,x.kind==='video'?'wpTypeVideo':'wpTypeImage'),sel:src.kind==='local'&&br.normPath(src.path||'')===br.normPath(x.path||''),fav:fav.has('recent:'+x.id),tid:rm?'recent-'+x.id:'',onSel:async()=>{ui.autoScanTried=false;onClearScene();await cw('select-recent',{id:x.id,slot:eff,slotKey:eff,autoEnable:true,...preP()},{skipRefresh:true});br.syncActiveSelection?.(c);},onFav:()=>void cw('toggle-favorite',{key:'recent:'+x.id}),...(rm?{onRm:()=>void removeRecentWithUndo(c,br,x,eff)}:null)},sr);
   const goP=(el)=>{const p=S(el.value||'').trim();if(!p)return void c.toast?.(tx(c,'wpPathPlaceholder'),'warn');void saveSrc({kind:'local',path:p});};
   const pInp=mkInp(src.kind==='local'?S(src.path||''):'',tx(c,'wpPathPlaceholder'),'local-path',goP);
+  const pFold=mk('details',{class:'wp-path-fold',...td('path-fold')},[mk('summary',{class:'wp-path-fold-summary'},[sp('',tx(c,'wpManualPathToggle')),sp('wp-path-fold-chevron','\u25b8',{'aria-hidden':'true'})]),dv('wp-path-fold-body',[pInp,bt('s',tx(c,'wpApplyPath'),()=>goP(pInp),'apply-path-btn')])]);
+  const onPick=async()=>{
+    onClearScene();
+    const r=await cw('pick-media',{autoEnable:true,...preP(),slot:eff,slotKey:eff},{silentError:true,skipRefresh:true});
+    if(r&&r.ok!==false){if(!r.canceled){br.syncActiveSelection?.(c);c.refresh?.();}return;}
+    if(r?.manualRequired||r?.code==='manual-input-required'){pFold.open=true;pFold.setAttribute?.('open','');c.toast?.(tx(c,'wpPathPlaceholder'),'warn');try{pInp.focus?.();pInp.select?.();}catch{}return;}
+    if(r)showErr(c,r);
+  };
   const shownInGrids=new Set([...its.filter((x)=>x&&x.type!=='web').map((x)=>'steam:'+S(x.id||''))]);
   const defW=(br.GOLDEN_WORLDS||[]).find((w)=>w&&w.id==='obsidian-facets');
   const bList=[...(defW?[wC(defW,'builtin-obsidian-facets')]:[]),...(A(wp.bundledWallpapers)&&wp.bundledWallpapers.length?wp.bundledWallpapers:(A(cfg.bundledWallpapers)?cfg.bundledWallpapers:[])).filter((x)=>x&&x.path).map((x)=>mkC({kind:'bundled',sourceKind:'local',id:x.id,path:x.path,title:x.title||br.baseName(x.path),thumb:x.previewUrl||'',badge:tx(c,x.kind==='video'?'wpTypeVideo':'wpTypeImage'),sel:src.kind==='local'&&br.normPath(src.path||'')===br.normPath(x.path||''),tid:'bundled-'+x.id,onSel:()=>void saveSrc({kind:'local',path:x.path})},sr))];
@@ -166,7 +174,7 @@ function buildZone1(c,br,ctx){
   return mk('section',{class:'dock-group wp-zone wp-zone-light',...td('zone-light')},[
     dv('wp-zone-head',[dv('wp-zone-title-wrap',[mk('h3',{class:'wp-zone-title',text:lt(c,'z1Title')}),mk('p',{class:'wp-zone-sub',text:lt(c,'z1Sub')})])]),
     ...(bList.length?[sub(tx(c,'wpCuratedWorlds'),dv('wp-gallery-grid',bList,'bundled-grid'),{'data-dock-section':'wp-bundled','data-prism-control':'wp.bundled'})]:[]),
-    sub(tx(c,'wpLocalImport'),[bt('btn-primary wp-pick-primary',tx(c,'wpPickFile'),()=>{onClearScene();void cw('pick-media',{autoEnable:true,...preP(),slot:eff,slotKey:eff});},'pick-btn'),mk('details',{class:'wp-path-fold',...td('path-fold')},[mk('summary',{class:'wp-path-fold-summary'},[sp('',tx(c,'wpManualPathToggle')),sp('wp-path-fold-chevron','\u25b8',{'aria-hidden':'true'})]),dv('wp-path-fold-body',[pInp,bt('s',tx(c,'wpApplyPath'),()=>goP(pInp),'apply-path-btn')])])],{'data-dock-section':'wp-local','data-prism-control':'wp.local'}),
+    sub(tx(c,'wpLocalImport'),[bt('btn-primary wp-pick-primary',tx(c,'wpPickFile'),()=>void onPick(),'pick-btn'),pFold],{'data-dock-section':'wp-local','data-prism-control':'wp.local'}),
     dv('wp-subblock',[dv('group-head',[mk('h4',{class:'wp-subhead-title',text:tx(c,'wpRecentTitle')}),br.makeSeg(c,'recent-filter',ui.localFilter,[['all',tx(c,'wpRecentTitle')],['favorites','\u2605']],(v)=>{ui.localFilter=v;c.refresh?.();},true)]),rList.length?dv('wp-gallery-grid',rList,'recent-grid'):dv('empty-state-muted',null,{text:tx(c,ui.localFilter==='favorites'?'wpEmptyFav':'wpEmptyRecent')})],{'data-dock-section':'wp-recent','data-prism-control':'wp.recent'}),
   ]);
 }

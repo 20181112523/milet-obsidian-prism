@@ -6198,3 +6198,80 @@ test('Borealis Dock compatibility retains transparent wrappers and distinct nest
   assert.ok(!compatSrc.includes('$Dbridge-fallback,$Dtab-ai $Dsubblock,$8>$Pfold-body)'), 'Borealis :is() card rule must not include (0,3,0) $8>$Pfold-body selector that overrides transparent wrapper sections');
   assert.ok(compatSrc.includes('$Ddlc-node .micro-badge'), 'Borealis Dock compat must style nested .dock-dlc-node .micro-badge distinctly from ^wl well');
 });
+
+test('Wallpaper Choose File gracefully expands Enter Path fold on manual-input-required instead of showing Unexpected reply error', async () => {
+  const { doc, sandbox } = loadDockScripts([
+    'dock-i18n-cjk.js', 'dock-i18n-latin.js', 'dock-i18n-v2-cjk.js', 'dock-i18n-v2-latin.js',
+    'dock-bridges.js', 'dock-store.js', 'dock-ui-kit.js',
+    'dock-wp-gallery-filter.js', 'dock-wp-gallery.js', 'dock-tab-wallpaper.js',
+  ]);
+  const toasts = [];
+  const humanErrors = [];
+  let refreshes = 0;
+  let pickResp = { ok: false, code: 'manual-input-required', error: 'manual-input-required', manualRequired: true };
+  const state = {
+    open: true,
+    activeTab: 'wallpaper',
+    lang: 'en',
+    config: { language: 'en' },
+    wallpaper: { enabled: false, slots: { dark: { source: { kind: 'builtin', builtinId: 'obsidian-facets' } } }, library: { recent: [], favorites: [] } },
+  };
+  const bridges = sandbox.__agPrismDockBridges;
+  const ctx = {
+    doc,
+    win: sandbox,
+    lang: 'en',
+    state,
+    store: sandbox.__agPrismDockStore,
+    uiKit: sandbox.__agPrismDockUiKit,
+    bridges,
+    el: bridges.createEl(doc),
+    t: bridges.createTranslator(state, { doc, win: sandbox }),
+    toast(msg, tone) { toasts.push({ msg, tone }); },
+    showHumanError(err) { humanErrors.push(err); },
+    refresh() { refreshes += 1; },
+    callWallpaper: async (act) => (act === 'pick-media' ? pickResp : { ok: true, config: state.wallpaper }),
+    callDock: async () => ({ ok: true, packs: [] }),
+  };
+
+  const host = doc.createElement('div');
+  sandbox.__agPrismDockModules.wallpaper.render(host, ctx);
+  await new Promise((r) => setTimeout(r, 15));
+
+  const pickBtn = host.querySelector('[data-testid="prism-wp-pick-btn"]');
+  const pathFold = host.querySelector('[data-testid="prism-wp-path-fold"]');
+  const pathInput = host.querySelector('[data-testid="prism-wp-local-path"]');
+  assert.ok(pickBtn && pathFold && pathInput, 'Local Media picker button, Enter Path fold, and input must render');
+  let focused = false;
+  pathInput.focus = () => { focused = true; };
+
+  // 1) manual-input-required -> opens path fold, focuses input, shows warn toast, 0 generic error
+  pickBtn.click();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(pathFold.open, true, 'manual-input-required must expand the Enter Path details fold');
+  assert.equal(focused, true, 'manual-input-required must focus the manual path input');
+  assert.equal(humanErrors.length, 0, 'manual-input-required must not trigger generic showHumanError toast');
+  assert.equal(toasts.some((x) => x.tone === 'warn'), true, 'manual-input-required must show a warn hint toast');
+  assert.equal(refreshes, 0, 'manual-input-required must not force a rerender that resets the expanded fold');
+
+  // 2) canceled -> no error, no unnecessary refresh
+  toasts.length = 0;
+  pickResp = { ok: true, canceled: true, config: state.wallpaper };
+  pickBtn.click();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(humanErrors.length, 0);
+  assert.equal(refreshes, 0);
+
+  // 3) real picker failure -> calls showHumanError
+  pickResp = { ok: false, code: 'picker-failed', error: 'Dialog crashed' };
+  pickBtn.click();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(humanErrors.length, 1);
+  assert.equal(humanErrors[0].code, 'picker-failed');
+
+  // 4) successful pick -> refreshes gallery
+  pickResp = { ok: true, canceled: false, path: 'C:\\wallpapers\\sky.png', config: state.wallpaper };
+  pickBtn.click();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(refreshes, 1, 'successful pick-media must refresh gallery');
+});
