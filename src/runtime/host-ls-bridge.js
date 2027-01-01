@@ -4,7 +4,7 @@
   const KEY = '__agPrismHostLsBridge';
   if (g[KEY] && g[KEY].version >= 1 && typeof g[KEY].callLs === 'function') return;
 
-  const ALLOWED_METHODS = new Set(['getCodeActionDiff', 'getTurnDiff', 'forkConversation', 'getCascadeTrajectory']);
+  const ALLOWED_METHODS = new Set(['getCodeActionDiff', 'getTurnDiff', 'forkConversation', 'getCascadeTrajectory', 'getAllCascadeTrajectories', 'deleteCascadeTrajectory']);
   const LS_TTL_MS = 15000;
   let cachedLsBox = null;
   let lastMissAt = 0;

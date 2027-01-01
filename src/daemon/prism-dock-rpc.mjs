@@ -12,7 +12,14 @@ import { handleCustomCssSettingAction } from './custom-css-loader.mjs';
 import { resolveCoverAssetPayloadAsync } from './theme-asset-rpc.mjs';
 import { getPendingThemeUpdates } from './theme-auto-updater.mjs';
 import { exportConversationMarkdown } from './conversation-export.mjs';
-import { inspectWorkspacesGit, listRecentCommits } from './git-context.mjs';
+import {
+  inspectWorkspacesGit,
+  listRecentCommits,
+  inspectGitStatus,
+  listGitBranchesAndWorktrees,
+  inspectWorktreesSummary,
+  removeGitWorktree,
+} from './git-context.mjs';
 import { handleStatsDashboardAction } from './stats-dashboard-rpc.mjs';
 import { CHANNEL_STATIC_SPECS, MODULE_OVERHEAD_DEFINITIONS, resolveDockBaseDir, refreshLlmCacheFromLegacy, REFRESH_DOCK_AI, buildRefreshLegacyAiExpr } from './prism-dock-legacy-sync.mjs';
 export { refreshLlmCacheFromLegacy, REFRESH_DOCK_AI };
@@ -355,6 +362,18 @@ async function dispatchPrismDockAction(act, payload, ctx, baseDir, configDir) {
     }
     case 'git-log': {
       return listRecentCommits(String(payload.workspacePath || '').trim(), { limit: payload.limit });
+    }
+    case 'git-status': {
+      return inspectGitStatus(String(payload.workspacePath || '').trim(), { force: payload.force === true });
+    }
+    case 'git-branches': {
+      return listGitBranchesAndWorktrees(String(payload.workspacePath || '').trim());
+    }
+    case 'git-worktrees': {
+      return inspectWorktreesSummary(String(payload.workspacePath || '').trim());
+    }
+    case 'git-worktree-remove': {
+      return removeGitWorktree(String(payload.workspacePath || '').trim(), String(payload.worktreePath || '').trim(), { force: payload.force !== false });
     }
     case 'stats-dashboard-open':
       return await openAuxDockBundle(ctx, buildStatsDashboardBundleExpression({ rootDir: baseDir }), { prefix: 'stats_dashboard', readyKey: 'hasStatsDashboard' });
