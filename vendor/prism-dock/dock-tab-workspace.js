@@ -26,8 +26,9 @@ const pOrd=(r)=>{const o=[];for(const k of toL(r))if(ORDS.includes(k)&&!o.includ
 const syTel=(c)=>{try{c?.win?.__agPrismTelemetry?.sync?.(gC(c));}catch{}try{c?.win?.__agCsPulseBridgeInst?.sync?.();}catch{}};
 const syNs=(c)=>{try{c?.win?.__agPrismNativeSkin?.sync?.(gC(c));}catch{}};
 const syGb=(c,ov)=>{try{c?.win?.__agPrismComposerGitBar?.sync?.({...gC(c),...(ov||{})});}catch{}};
-const pGp=(r)=>{if(A(r))return r.filter((x)=>x&&typeof x==='object').map((x)=>({title:S(x.title||''),content:S(x.content||'')})).slice(0,8);if(typeof r==='string'&&r.trim()){try{const a=JSON.parse(r);if(A(a))return pGp(a);}catch{}}return[];};
-const sGp=(a)=>{const cl=a.map((x)=>({title:S(x.title||'').replace(/[\0\r\n]/g,'').trim().slice(0,32),content:S(x.content||'').replace(/\0/g,'').trim().slice(0,1000)})).filter((x)=>x.title&&x.content).slice(0,8);return cl.length?JSON.stringify(cl):'';};
+const dGp=(c)=>{const h=c?.win?.__agPrismComposerGitBarHelpers||(typeof globalThis!=='undefined'?globalThis.__agPrismComposerGitBarHelpers:null),lg=c?.lang||gC(c)?.language||'auto';if(Fn(h?.getDefaultQuickPrompts)){const rl=Fn(h.resolveLocale)?h.resolveLocale(lg,c?.win):lg;return h.getDefaultQuickPrompts(rl);}return[];};
+const pGp=(r,c)=>{if(r===void 0||r===null||(typeof r==='string'&&!r.trim()))return dGp(c);if(A(r))return r.filter((x)=>x&&typeof x==='object').map((x)=>({title:S(x.title||''),content:S(x.content||'')})).slice(0,16);if(typeof r==='string'){try{const a=JSON.parse(r);if(A(a))return pGp(a,c);}catch{}}return dGp(c);};
+const sGp=(a)=>JSON.stringify(a.map((x)=>({title:S(x.title||'').replace(/[\0\r\n]/g,'').trim().slice(0,32),content:S(x.content||'').replace(/\0/g,'').trim().slice(0,1000)})).filter((x)=>x.title&&x.content).slice(0,16));
 const pt=(c,p)=>{try{const r=c?.patchConfig?.(p);if(r?.catch)r.catch((e)=>sE(c,e));}catch(e){sE(c,e);}};
 const segR=(c,k,tk,os,cur,fn,lkV,onI,ov,desc)=>{
   const tl=tr(c,tk),kt=kO(c),ops=os.map(([v,lk])=>[v,tr(c,lk)]);
@@ -162,9 +163,9 @@ function renderWorkspace(ct,c){
   const sbOv=cfg.motionLevel==='off'?tr(c,'ovMotion'):(cfg.performanceMode==='performance'||cfg.performanceMode==='eco'?tr(c,'ovPerf'):'');
   const cOn=rB(cfg,'composerRestyle',true),phR=segR(c,'placeholderStyle','wsPlaceholderStyle',[['studio','wsStudio'],['host','wsHost']],cfg.placeholderStyle==='host'?'host':'studio');sDis(phR,!cOn);
   const gbOn=rOO(cfg,'composerGitBar','on')==='on';
-  let gpList=pGp(cfg.composerGitPrompts);
-  const gpCnt=M('span',{class:'micro-badge',text:`${gpList.length}/8`}),gpBody=M('div',{style:'display:flex;flex-direction:column;gap:6px;padding-top:8px'});
-  const gpSave=()=>{const raw=sGp(gpList);gpCnt.textContent=`${gpList.length}/8`;pt(c,{composerGitPrompts:raw});syGb(c,{composerGitPrompts:raw});};
+  let gpList=pGp(cfg.composerGitPrompts,c);
+  const gpCnt=M('span',{class:'micro-badge',text:`${gpList.length}/16`}),gpBody=M('div',{style:'display:flex;flex-direction:column;gap:6px;padding-top:8px'});
+  const gpSave=()=>{const raw=sGp(gpList);gpCnt.textContent=`${gpList.length}/16`;pt(c,{composerGitPrompts:raw});syGb(c,{composerGitPrompts:raw});};
   const openGpModal=(idx)=>{
     const isEdit=idx>=0&&idx<gpList.length,cur=isEdit?gpList[idx]:{title:'',content:''};
     const tIn=M('input',{type:'text',class:'prism-input',value:cur.title,maxlength:'32',placeholder:tr(c,'wsGitPromptTitlePh'),style:'width:100%;box-sizing:border-box;padding:7px 9px;font-size:12.5px'});
@@ -181,7 +182,7 @@ function renderWorkspace(ct,c){
             const tv=S(tIn.value||'').replace(/[\0\r\n]/g,'').trim().slice(0,32),bv=S(bIn.value||'').replace(/\0/g,'').trim().slice(0,1000);
             if(!tv){tIn.focus?.();return false;}
             if(!bv){bIn.focus?.();return false;}
-            if(isEdit)gpList[idx]={title:tv,content:bv};else if(gpList.length<8)gpList.push({title:tv,content:bv});
+            if(isEdit)gpList[idx]={title:tv,content:bv};else if(gpList.length<16)gpList.push({title:tv,content:bv});
             gpSave();drawGp();
             if(Fn(cls))cls(true);else c?.closeModal?.();
             c?.toast?.(tr(c,'saved')||'Saved','ok');
@@ -207,7 +208,7 @@ function renderWorkspace(ct,c){
         ]),
       ]));
     });
-    gpBody.appendChild(M('button',{type:'button',class:'prism-btn-ghost',text:`+ ${tr(c,'wsGitPromptAdd')}`,disabled:gpList.length>=8,style:'align-self:flex-start;font-size:12px;padding:4px 10px',on:{click:(e)=>{e?.stopPropagation?.();if(gpList.length<8)openGpModal(-1);}}}));
+    gpBody.appendChild(M('button',{type:'button',class:'prism-btn-ghost',text:`+ ${tr(c,'wsGitPromptAdd')}`,disabled:gpList.length>=16,style:'align-self:flex-start;font-size:12px;padding:4px 10px',on:{click:(e)=>{e?.stopPropagation?.();if(gpList.length<16)openGpModal(-1);}}}));
   };
   drawGp();
   const gpFold=M('details',{'data-prism-key':'composerGitPrompts','data-testid':'prism-ws-git-prompts-fold',style:'padding:6px 2px 2px'},[

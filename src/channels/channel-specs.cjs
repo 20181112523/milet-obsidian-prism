@@ -136,7 +136,7 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
       'vendor/inline-diff/inline-diff-client.js',
     ],
     mountGlobal: '__agPrismInlineDiff', bindingConst: 'INLINE_DIFF_BINDING',
-    probeHashKey: '', respectSkippedByLiveCfg: true, tracksSkippedNonHost: true, budgetBytes: 144 * 1024,
+    probeHashKey: '', respectSkippedByLiveCfg: true, tracksSkippedNonHost: true, budgetBytes: 156 * 1024,
     probeExpr: 'hasInlineDiff: Boolean(window.__agPrismInlineDiff && !window.__agPrismInlineDiff.getDebugState?.()?.destroyed && window.__agPrismComposerGitBar)',
     fieldOverrides: {
       sigField: 'lastInlineDiffHash', scriptSigField: 'lastInlineDiffScriptHash',

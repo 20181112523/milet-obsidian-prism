@@ -25,6 +25,7 @@ const {
   createComposerGitBarController,
   formatBranchLabel,
   pickDefaultTargetBranch,
+  getDefaultQuickPrompts,
   parseCustomPrompts,
   buildCommitPrompt,
   buildMergePrompt,
@@ -161,13 +162,27 @@ test('parseWorktreePorcelain, listGitBranchesAndWorktrees, and inspectWorktreesS
 });
 
 test('prompt builders & composerGitPrompts schema enforce caps and skill alignment', () => {
-  const ten = Array.from({ length: 10 }, (_, i) => ({ title: `T${i}`, content: `Body ${i}` }));
-  const parsed = parseCustomPrompts(ten);
-  assert.equal(parsed.length, 8);
+  const defaults = parseCustomPrompts('', 'zh-CN');
+  assert.equal(defaults.length, 8);
+  assert.equal(parseCustomPrompts('[]', 'zh-CN').length, 0);
+  const nonCjk = ['en', 'es', 'fr', 'de', 'tr', 'vi', 'pt-BR'];
+  for (const loc of ['zh-CN', 'zh-TW', 'ja', 'ko', ...nonCjk]) {
+    const list = getDefaultQuickPrompts(loc);
+    assert.equal(list.length, 8);
+    if (nonCjk.includes(loc)) {
+      for (const item of list) {
+        assert.doesNotMatch(`${item.title}${item.content}`, /[\u4e00-\u9fff]/, `CJK leak in ${loc}`);
+      }
+    }
+  }
 
-  assert.equal(validateConfigEntry('composerGitPrompts', JSON.stringify(ten)), true);
-  const reconciled = reconcileConfigAliases({ composerGitPrompts: JSON.stringify(ten) });
-  assert.equal(JSON.parse(reconciled.composerGitPrompts).length, 8);
+  const twenty = Array.from({ length: 20 }, (_, i) => ({ title: `T${i}`, content: `Body ${i}` }));
+  const parsed = parseCustomPrompts(twenty);
+  assert.equal(parsed.length, 16);
+
+  assert.equal(validateConfigEntry('composerGitPrompts', JSON.stringify(twenty)), true);
+  const reconciled = reconcileConfigAliases({ composerGitPrompts: JSON.stringify(twenty) });
+  assert.equal(JSON.parse(reconciled.composerGitPrompts).length, 16);
 
   const commitP = buildCommitPrompt('feat/x', true);
   assert.match(commitP, /Conventional Commits/);

@@ -9,17 +9,17 @@
 
   // 0:loading|1:originTitle|2:originBranch|3:liveBranch|4:same|5:diff|6:noOrigin|7:refresh|8:copy|9:copied|10:logTitle|11:noCommits|12:mergeTitle|13:sourceBr|14:targetBr|15:commitTip|16:dirtyTitle|17:cleanTree|18:diffBtn|19:mergeRun|20:sameBrWarn|21:wtWarn|22:rescueTip|23:rescuing|24:wtTitle|25:wtEmpty|26:wtNewChat|27:wtRunning|28:wtDone|29:wtNoTask|30:promptsTitle|31:promptsEmpty|32:swapBr|33:goConfig|34:searchBr|35:wtDel|36:wtDelCurTip|37:close|38:binaryFile|39:noDiff|40:stMod|41:stNew|42:stAdd|43:stDel|44:stRen|45:stConf|46:wtDelConfirm|47:confirmDel|48:cancel
   const I18N = {
-    'zh-CN': '读取中…|创建会话时的分支|创建时分支|当前实时分支|一致|已变更|未记录|刷新|复制|已复制|最新提交记录|暂无提交|合并分支 (AI)|源分支|目标分支|提交当前工作区改动 (AI)|工作区改动文件|工作区干净|查看|发起合并 (AI)|源分支与目标分支相同|所选分支已在其他工作树检出，合并将针对对应工作树执行|点击启动 AI 冲突救援 (/resolve-merge-conflicts)|救援中…|工作树与会话进度|暂无额外工作树|新会话|运行中|已完成|暂无关联会话|自定义提示词|尚未配置自定义提示词|交换分支|前往配置 →|搜索分支…|删除|当前正处于此工作树，无法删除|关闭|二进制文件无法预览差异|无文本差异|修改|未跟踪|新增|删除|重命名|冲突|确认删除工作树及关联的 {n} 个会话？|确认删除|取消',
-    'zh-TW': '讀取中…|建立會話時的分支|建立時分支|目前即時分支|一致|已變更|未記錄|重新整理|複製|已複製|最新提交記錄|暫無提交|合併分支 (AI)|來源分支|目標分支|提交目前工作區變更 (AI)|工作區變更檔案|工作區乾淨|檢視|發起合併 (AI)|來源與目標分支相同|所選分支已在其他工作樹檢出，合併將針對對應工作樹執行|點擊啟動 AI 衝突救援 (/resolve-merge-conflicts)|救援中…|工作樹與會話進度|暫無額外工作樹|新會話|執行中|已完成|暫無關聯會話|自訂提示詞|尚未設定自訂提示詞|交換分支|前往設定 →|搜尋分支…|刪除|目前正處於此工作樹，無法刪除|關閉|二進位檔案無法預覽差異|無文字差異|修改|未追蹤|新增|刪除|重新命名|衝突|確定刪除此工作樹及關聯的 {n} 個會話？|確認刪除|取消',
-    en: 'Loading...|Initial Branch|Initial|Live|Same|Changed|None|Refresh|Copy|Copied|Recent Commits|No commits|Merge Branches (AI)|Source|Target|Commit changes (AI)|Changed Files|Workspace is clean|View|Start Merge (AI)|Source and target are identical|Branch is checked out in another worktree; merge will target that worktree|Click to start AI conflict rescue (/resolve-merge-conflicts)|Rescuing...|Worktrees & Sessions|No linked worktrees|New Chat|Running|Done|No sessions yet|Custom Prompts|No custom prompts configured yet|Swap|Configure ->|Filter branches...|Delete|Cannot delete active worktree|Close|Binary file cannot preview diff|No text diff|Mod|New|Add|Del|Ren|Conf|Delete worktree & {n} linked session(s)?|Confirm Delete|Cancel',
-    ja: '読込中…|作成時ブランチ|作成時|現在|一致|変更|なし|更新|コピー|済|最新コミット|なし|ブランチ統合 (AI)|マージ元|マージ先|変更をコミット (AI)|変更ファイル|変更なし|表示|マージ実行 (AI)|元と先が同じブランチです|他ワークツリーでチェックアウト中のため対象ワークツリーで処理します|クリックで AI 競合レスキュー (/resolve-merge-conflicts)|レスキュー中…|ワークツリーと進捗|追加ワークツリーなし|新規チャット|実行中|完了|関連セッションなし|カスタムプロンプト|カスタムプロンプト未設定|入替|設定へ →|ブランチ検索…|削除|現在のワークツリーは削除できません|閉じる|バイナリファイルは差分表示不可|差分なし|変更|未追跡|追加|削除|改名|競合|ワークツリーと関連 {n} 件の会話を削除しますか？|削除する|キャンセル',
-    ko: '로딩…|생성 시 브랜치|생성 시|현재|일치|변경|없음|새로고침|복사|복사됨|최근 커밋|없음|브랜치 병합 (AI)|소스|대상|변경 커밋 (AI)|변경된 파일|변경 없음|보기|병합 시작 (AI)|소스와 대상이 같습니다|다른 워크트리에 체크아웃되어 있어 해당 워크트리에서 처리합니다|클릭하여 AI 충돌 복구 (/resolve-merge-conflicts)|복구 중…|워크트리 및 세션|추가 워크트리 없음|새 대화|실행 중|완료|연결된 세션 없음|사용자 프롬프트|등록된 프롬프트가 없습니다|교체|설정 이동 →|브랜치 검색…|삭제|현재 워크트리는 삭제할 수 없습니다|닫기|바이너리 파일은 차이를 표시할 수 없음|차이 없음|수정|미추적|추가|삭제|이름변경|충돌|워크트리와 연결된 {n}개 세션을 삭제할까요?|삭제 확인|취소',
-    es: 'Cargando...|Rama inicial|Inicial|Actual|Igual|Cambiada|Sin datos|Actualizar|Copiar|Copiado|Commits|Sin commits|Fusionar ramas (IA)|Origen|Destino|Commit (IA)|Archivos modificados|Limpio|Ver|Iniciar fusión (IA)|Origen y destino son iguales|Rama abierta en otro worktree; se gestionará en ese worktree|Clic para rescate de conflictos IA (/resolve-merge-conflicts)|Rescatando...|Worktrees y sesiones|Sin worktrees adicionales|Nuevo chat|Activo|Listo|Sin sesiones|Prompts personalizados|Aún no hay prompts configurados|Cambiar|Configurar ->|Filtrar ramas...|Eliminar|No se puede eliminar el worktree activo|Cerrar|Archivo binario sin vista diff|Sin diff|Mod|Nuevo|Añad|Elim|Ren|Conf|¿Eliminar worktree y {n} sesión(es)?|Eliminar|Cancelar',
-    fr: 'Chargement...|Branche initiale|Initiale|Actuelle|Identique|Modifiée|Aucun|Actualiser|Copier|Copié|Commits|Aucun|Fusionner branches (IA)|Source|Cible|Commit (IA)|Fichiers modifiés|Propre|Voir|Lancer fusion (IA)|Source et cible identiques|Branche active dans un autre worktree ; fusion ciblée sur ce worktree|Cliquer pour secours conflits IA (/resolve-merge-conflicts)|Secours...|Worktrees et sessions|Aucun worktree lié|Nouveau chat|En cours|Terminé|Aucune session|Prompts personnalisés|Aucun prompt configuré|Inverser|Configurer ->|Filtrer branches...|Supprimer|Impossible de supprimer le worktree actif|Fermer|Fichier binaire sans aperçu diff|Aucun diff|Mod|Nouv|Ajout|Suppr|Ren|Conf|Supprimer worktree et {n} session(s) ?|Supprimer|Annuler',
-    de: 'Lade...|Start-Branch|Start|Aktuell|Gleich|Geändert|Keine|Aktualisieren|Kopieren|Kopiert|Commits|Keine|Branches mergen (KI)|Quelle|Ziel|Commit (KI)|Geänderte Dateien|Sauber|Ansehen|Merge starten (KI)|Quelle und Ziel sind gleich|Branch in anderem Worktree aktiv; Merge zielt auf dieses Worktree|Klicken für KI-Konfliktrettung (/resolve-merge-conflicts)|Rettung...|Worktrees & Sitzungen|Keine weiteren Worktrees|Neuer Chat|Aktiv|Fertig|Keine Sitzungen|Eigene Prompts|Noch keine Prompts konfiguriert|Tauschen|Konfigurieren ->|Branches filtern...|Löschen|Aktives Worktree kann nicht gelöscht werden|Schließen|Binärdatei ohne Diff-Vorschau|Kein Diff|Geänd|Neu|Hinz|Entf|Umben|Konfl|Worktree & {n} Sitzung(en) löschen?|Löschen|Abbrechen',
-    tr: 'Yükleniyor...|Başlangıç dalı|Başlangıç|Anlık|Aynı|Değişti|Yok|Yenile|Kopyala|Kopyalandı|Commitler|Yok|Dal Birleştir (AI)|Kaynak|Hedef|Commit (AI)|Değişen Dosyalar|Temiz|Görüntüle|Birleştir (AI)|Kaynak ve hedef aynı|Dal başka bir worktree içinde açık; işlem o worktree üzerinde yapılacak|AI çakışma kurtarma için tıkla (/resolve-merge-conflicts)|Kurtarılıyor...|Worktree ve Oturumlar|Ek worktree yok|Yeni Sohbet|Çalışıyor|Bitti|Henüz oturum yok|Özel İstemler|Henüz özel istem yok|Değiştir|Ayarlara Git ->|Dal ara...|Sil|Aktif worktree silinemez|Kapat|İkili dosya diff önizlenemez|Diff yok|Değ|Yeni|Ekl|Sil|Ad|Çakış|Worktree ve {n} oturum silinsin mi?|Sil|İptal',
-    vi: 'Đang tải...|Nhánh lúc tạo|Lúc tạo|Hiện tại|Giống|Đã đổi|Không|Làm mới|Chép|Đã chép|Commit mới|Trống|Gộp nhánh (AI)|Nguồn|Đích|Commit (AI)|Tệp thay đổi|Sạch|Xem|Bắt đầu gộp (AI)|Nhánh nguồn và đích trùng nhau|Nhánh đang mở ở worktree khác; thao tác sẽ nhắm vào worktree đó|Nhấn để AI cứu xung đột (/resolve-merge-conflicts)|Đang cứu...|Worktree & Phiên|Không có worktree phụ|Chat mới|Đang chạy|Xong|Chưa có phiên|Prompt tùy chỉnh|Chưa cấu hình prompt tùy chỉnh|Đổi|Cấu hình ->|Lọc nhánh...|Xóa|Không thể xóa worktree đang mở|Đóng|Tệp nhị phân không thể xem diff|Không có diff|Sửa|Mới|Thêm|Xóa|Đổi|Xung|Xóa worktree và {n} phiên liên kết?|Xóa|Hủy',
-    'pt-BR': 'Carregando...|Branch inicial|Inicial|Atual|Igual|Alterada|Nenhum|Atualizar|Copiar|Copiado|Commits|Nenhum|Mesclar branches (IA)|Origem|Destino|Commit (IA)|Arquivos alterados|Limpo|Ver|Iniciar merge (IA)|Origem e destino iguais|Branch ativa em outro worktree; o merge usará esse worktree|Clique para resgate de conflitos IA (/resolve-merge-conflicts)|Resgatando...|Worktrees e sessões|Sem worktrees extras|Novo chat|Ativo|Concluído|Sem sessões|Prompts personalizados|Nenhum prompt configurado|Trocar|Configurar ->|Filtrar branches...|Excluir|Não é possível excluir o worktree ativo|Fechar|Arquivo binário sem diff|Sem diff|Mod|Novo|Add|Del|Ren|Conf|Excluir worktree e {n} sessão(ões)?|Excluir|Cancelar',
+    'zh-CN': '读取中…|创建会话时的分支|创建时分支|当前实时分支|一致|已变更|未记录|刷新|复制|已复制|最新提交记录|暂无提交|合并分支 (AI)|源分支|目标分支|提交当前工作区改动 (AI)|工作区改动文件|工作区干净|查看|发起合并 (AI)|源分支与目标分支相同|所选分支已在其他工作树检出，合并将针对对应工作树执行|点击启动 AI 冲突救援 (/resolve-merge-conflicts)|救援中…|工作树与会话进度|暂无额外工作树|新会话|运行中|已完成|暂无关联会话|快捷提示词|暂无快捷提示词|交换分支|前往配置 →|搜索分支…|删除|当前正处于此工作树，无法删除|关闭|二进制文件无法预览差异|无文本差异|修改|未跟踪|新增|删除|重命名|冲突|确认删除工作树及关联的 {n} 个会话？|确认删除|取消',
+    'zh-TW': '讀取中…|建立會話時的分支|建立時分支|目前即時分支|一致|已變更|未記錄|重新整理|複製|已複製|最新提交記錄|暫無提交|合併分支 (AI)|來源分支|目標分支|提交目前工作區變更 (AI)|工作區變更檔案|工作區乾淨|檢視|發起合併 (AI)|來源與目標分支相同|所選分支已在其他工作樹檢出，合併將針對對應工作樹執行|點擊啟動 AI 衝突救援 (/resolve-merge-conflicts)|救援中…|工作樹與會話進度|暫無額外工作樹|新會話|執行中|已完成|暫無關聯會話|快捷提示詞|暫無快捷提示詞|交換分支|前往設定 →|搜尋分支…|刪除|目前正處於此工作樹，無法刪除|關閉|二進位檔案無法預覽差異|無文字差異|修改|未追蹤|新增|刪除|重新命名|衝突|確定刪除此工作樹及關聯的 {n} 個會話？|確認刪除|取消',
+    en: 'Loading...|Initial Branch|Initial|Live|Same|Changed|None|Refresh|Copy|Copied|Recent Commits|No commits|Merge Branches (AI)|Source|Target|Commit changes (AI)|Changed Files|Workspace is clean|View|Start Merge (AI)|Source and target are identical|Branch is checked out in another worktree; merge will target that worktree|Click to start AI conflict rescue (/resolve-merge-conflicts)|Rescuing...|Worktrees & Sessions|No linked worktrees|New Chat|Running|Done|No sessions yet|Quick Prompts|No quick prompts configured|Swap|Configure ->|Filter branches...|Delete|Cannot delete active worktree|Close|Binary file cannot preview diff|No text diff|Mod|New|Add|Del|Ren|Conf|Delete worktree & {n} linked session(s)?|Confirm Delete|Cancel',
+    ja: '読込中…|作成時ブランチ|作成時|現在|一致|変更|なし|更新|コピー|済|最新コミット|なし|ブランチ統合 (AI)|マージ元|マージ先|変更をコミット (AI)|変更ファイル|変更なし|表示|マージ実行 (AI)|元と先が同じブランチです|他ワークツリーでチェックアウト中のため対象ワークツリーで処理します|クリックで AI 競合レスキュー (/resolve-merge-conflicts)|レスキュー中…|ワークツリーと進捗|追加ワークツリーなし|新規チャット|実行中|完了|関連セッションなし|クイックプロンプト|クイックプロンプトなし|入替|設定へ →|ブランチ検索…|削除|現在のワークツリーは削除できません|閉じる|バイナリファイルは差分表示不可|差分なし|変更|未追跡|追加|削除|改名|競合|ワークツリーと関連 {n} 件の会話を削除しますか？|削除する|キャンセル',
+    ko: '로딩…|생성 시 브랜치|생성 시|현재|일치|변경|없음|새로고침|복사|복사됨|최근 커밋|없음|브랜치 병합 (AI)|소스|대상|변경 커밋 (AI)|변경된 파일|변경 없음|보기|병합 시작 (AI)|소스와 대상이 같습니다|다른 워크트리에 체크아웃되어 있어 해당 워크트리에서 처리합니다|클릭하여 AI 충돌 복구 (/resolve-merge-conflicts)|복구 중…|워크트리 및 세션|추가 워크트리 없음|새 대화|실행 중|완료|연결된 세션 없음|빠른 프롬프트|빠른 프롬프트가 없습니다|교체|설정 이동 →|브랜치 검색…|삭제|현재 워크트리는 삭제할 수 없습니다|닫기|바이너리 파일은 차이를 표시할 수 없음|차이 없음|수정|미추적|추가|삭제|이름변경|충돌|워크트리와 연결된 {n}개 세션을 삭제할까요?|삭제 확인|취소',
+    es: 'Cargando...|Rama inicial|Inicial|Actual|Igual|Cambiada|Sin datos|Actualizar|Copiar|Copiado|Commits|Sin commits|Fusionar ramas (IA)|Origen|Destino|Commit (IA)|Archivos modificados|Limpio|Ver|Iniciar fusión (IA)|Origen y destino son iguales|Rama abierta en otro worktree; se gestionará en ese worktree|Clic para rescate de conflictos IA (/resolve-merge-conflicts)|Rescatando...|Worktrees y sesiones|Sin worktrees adicionales|Nuevo chat|Activo|Listo|Sin sesiones|Prompts rápidos|No hay prompts rápidos|Cambiar|Configurar ->|Filtrar ramas...|Eliminar|No se puede eliminar el worktree activo|Cerrar|Archivo binario sin vista diff|Sin diff|Mod|Nuevo|Añad|Elim|Ren|Conf|¿Eliminar worktree y {n} sesión(es)?|Eliminar|Cancelar',
+    fr: 'Chargement...|Branche initiale|Initiale|Actuelle|Identique|Modifiée|Aucun|Actualiser|Copier|Copié|Commits|Aucun|Fusionner branches (IA)|Source|Cible|Commit (IA)|Fichiers modifiés|Propre|Voir|Lancer fusion (IA)|Source et cible identiques|Branche active dans un autre worktree ; fusion ciblée sur ce worktree|Cliquer pour secours conflits IA (/resolve-merge-conflicts)|Secours...|Worktrees et sessions|Aucun worktree lié|Nouveau chat|En cours|Terminé|Aucune session|Prompts rapides|Aucun prompt rapide|Inverser|Configurer ->|Filtrer branches...|Supprimer|Impossible de supprimer le worktree actif|Fermer|Fichier binaire sans aperçu diff|Aucun diff|Mod|Nouv|Ajout|Suppr|Ren|Conf|Supprimer worktree et {n} session(s) ?|Supprimer|Annuler',
+    de: 'Lade...|Start-Branch|Start|Aktuell|Gleich|Geändert|Keine|Aktualisieren|Kopieren|Kopiert|Commits|Keine|Branches mergen (KI)|Quelle|Ziel|Commit (KI)|Geänderte Dateien|Sauber|Ansehen|Merge starten (KI)|Quelle und Ziel sind gleich|Branch in anderem Worktree aktiv; Merge zielt auf dieses Worktree|Klicken für KI-Konfliktrettung (/resolve-merge-conflicts)|Rettung...|Worktrees & Sitzungen|Keine weiteren Worktrees|Neuer Chat|Aktiv|Fertig|Keine Sitzungen|Schnell-Prompts|Keine Schnell-Prompts|Tauschen|Konfigurieren ->|Branches filtern...|Löschen|Aktives Worktree kann nicht gelöscht werden|Schließen|Binärdatei ohne Diff-Vorschau|Kein Diff|Geänd|Neu|Hinz|Entf|Umben|Konfl|Worktree & {n} Sitzung(en) löschen?|Löschen|Abbrechen',
+    tr: 'Yükleniyor...|Başlangıç dalı|Başlangıç|Anlık|Aynı|Değişti|Yok|Yenile|Kopyala|Kopyalandı|Commitler|Yok|Dal Birleştir (AI)|Kaynak|Hedef|Commit (AI)|Değişen Dosyalar|Temiz|Görüntüle|Birleştir (AI)|Kaynak ve hedef aynı|Dal başka bir worktree içinde açık; işlem o worktree üzerinde yapılacak|AI çakışma kurtarma için tıkla (/resolve-merge-conflicts)|Kurtarılıyor...|Worktree ve Oturumlar|Ek worktree yok|Yeni Sohbet|Çalışıyor|Bitti|Henüz oturum yok|Hızlı İstemler|Hızlı istem yok|Değiştir|Ayarlara Git ->|Dal ara...|Sil|Aktif worktree silinemez|Kapat|İkili dosya diff önizlenemez|Diff yok|Değ|Yeni|Ekl|Sil|Ad|Çakış|Worktree ve {n} oturum silinsin mi?|Sil|İptal',
+    vi: 'Đang tải...|Nhánh lúc tạo|Lúc tạo|Hiện tại|Giống|Đã đổi|Không|Làm mới|Chép|Đã chép|Commit mới|Trống|Gộp nhánh (AI)|Nguồn|Đích|Commit (AI)|Tệp thay đổi|Sạch|Xem|Bắt đầu gộp (AI)|Nhánh nguồn và đích trùng nhau|Nhánh đang mở ở worktree khác; thao tác sẽ nhắm vào worktree đó|Nhấn để AI cứu xung đột (/resolve-merge-conflicts)|Đang cứu...|Worktree & Phiên|Không có worktree phụ|Chat mới|Đang chạy|Xong|Chưa có phiên|Prompt nhanh|Chưa có prompt nhanh|Đổi|Cấu hình ->|Lọc nhánh...|Xóa|Không thể xóa worktree đang mở|Đóng|Tệp nhị phân không thể xem diff|Không có diff|Sửa|Mới|Thêm|Xóa|Đổi|Xung|Xóa worktree và {n} phiên liên kết?|Xóa|Hủy',
+    'pt-BR': 'Carregando...|Branch inicial|Inicial|Atual|Igual|Alterada|Nenhum|Atualizar|Copiar|Copiado|Commits|Nenhum|Mesclar branches (IA)|Origem|Destino|Commit (IA)|Arquivos alterados|Limpo|Ver|Iniciar merge (IA)|Origem e destino iguais|Branch ativa em outro worktree; o merge usará esse worktree|Clique para resgate de conflitos IA (/resolve-merge-conflicts)|Resgatando...|Worktrees e sessões|Sem worktrees extras|Novo chat|Ativo|Concluído|Sem sessões|Prompts rápidos|Nenhum prompt rápido|Trocar|Configurar ->|Filtrar branches...|Excluir|Não é possível excluir o worktree ativo|Fechar|Arquivo binário sem diff|Sem diff|Mod|Novo|Add|Del|Ren|Conf|Excluir worktree e {n} sessão(ões)?|Excluir|Cancelar',
   };
 
   const B = `[${BAR_ATTR}="1"]`, P = `#${POP_ID}`, ELP = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', MF = 'var(--muted-foreground,#9ca3af)';
@@ -113,14 +113,138 @@
     return txtFn(40);
   }
 
-  function parseCustomPrompts(raw) {
+  const DEF_PROMPTS_I18N = {
+    'zh-CN': [
+      'Markdown 输出|请使用 Markdown 格式输出。',
+      'HTML 输出|请使用 HTML 格式输出。',
+      '代码块输出|请使用代码块输出，并标注对应的语言类型。',
+      'Mermaid 流程图|请使用 Mermaid 绘制流程图。',
+      '简洁回答|请用简洁语言回答，避免冗长解释。',
+      '快速实现（免测试）|请快速实现，以编译或构建通过为准，测试由我自行执行。',
+      '精简业务注释|不要添加补丁式、过程式注释，只保留必要的业务逻辑注释，避免代码中积累无意义的历史修改痕迹。',
+      '克制稳定 UI|编写前端或 UI 页面时，不要擅自添加解释性、说明式组件，严格围绕实际需求设计。弹窗、Popover 等浮层组件应尽量保持尺寸稳定，避免因内容或状态变化导致宽高频繁变化，减少布局抖动和视觉不适。',
+    ],
+    'zh-TW': [
+      'Markdown 輸出|請使用 Markdown 格式輸出。',
+      'HTML 輸出|請使用 HTML 格式輸出。',
+      '程式碼區塊輸出|請使用程式碼區塊輸出，並標註對應的語言類型。',
+      'Mermaid 流程圖|請使用 Mermaid 繪製流程圖。',
+      '簡潔回答|請用簡潔語言回答，避免冗長解釋。',
+      '快速實作（免測試）|請快速實作，以編譯或建置通過為準，測試由我自行執行。',
+      '精簡業務註解|不要加入補丁式、過程式註解，只保留必要的業務邏輯註解，避免程式碼中累積無意義的歷史修改痕跡。',
+      '克制穩定 UI|撰寫前端或 UI 頁面時，不要擅自加入解釋性、說明式元件，嚴格圍繞實際需求設計。彈窗、Popover 等浮層元件應盡量保持尺寸穩定，避免因內容或狀態變化導致寬高頻繁變動，減少版面抖動與視覺不適。',
+    ],
+    en: [
+      'Markdown Output|Please output in Markdown format.',
+      'HTML Output|Please output in HTML format.',
+      'Code Block Output|Please output using fenced code blocks with the language specified.',
+      'Mermaid Flowchart|Please draw a flowchart using Mermaid.',
+      'Concise Reply|Please answer concisely and avoid verbose explanations.',
+      'Fast Impl (No Tests)|Please implement quickly; passing build/compile is sufficient, I will run tests myself.',
+      'Minimal Business Comments|Avoid patch-style or procedural comments; keep only essential business-logic comments without historical edit noise.',
+      'Restrained Stable UI|Do not add unsolicited explanatory UI elements; design strictly for the actual requirements. Keep modals and popovers stable in size across content or state changes to avoid layout jitter.',
+    ],
+    ja: [
+      'Markdown 出力|Markdown 形式で出力してください。',
+      'HTML 出力|HTML 形式で出力してください。',
+      'コードブロック出力|言語を指定したコードブロックで出力してください。',
+      'Mermaid フロー図|Mermaid でフローチャートを作成してください。',
+      '簡潔に回答|冗長な説明を避け、簡潔に回答してください。',
+      '高速実装（テスト省略）|ビルド・コンパイルが通るレベルで素早く実装してください。テストは自分で実行します。',
+      '業務コメントのみ|修正履歴や手順的なコメントは避け、必要なビジネスロジックのコメントのみ残してください。',
+      '節度ある安定した UI|不要な説明コンポーネントを勝手に追加せず要件通りに設計し、モーダルや Popover のサイズを一定に保ってレイアウトのガタつきを防いでください。',
+    ],
+    ko: [
+      'Markdown 출력|Markdown 형식으로 출력해 주세요.',
+      'HTML 출력|HTML 형식으로 출력해 주세요.',
+      '코드 블록 출력|언어 태그를 명시한 코드 블록으로 출력해 주세요.',
+      'Mermaid 순서도|Mermaid로 순서도를 그려 주세요.',
+      '간결한 답변|장황한 설명을 피하고 간결하게 답변해 주세요.',
+      '빠른 구현(테스트 생략)|컴파일/빌드 통과 기준으로 빠르게 구현해 주세요. 테스트는 직접 실행하겠습니다.',
+      '핵심 주석만 유지|임시/과정성 주석은 피하고 필수 비즈니스 로직 주석만 남겨 주세요.',
+      '절제된 안정 UI|요구사항에 없는 설명용 UI를 임의로 추가하지 말고, 모달·팝오버 크기를 일정하게 유지해 레이아웃 흔들림을 줄여 주세요.',
+    ],
+    es: [
+      'Salida Markdown|Responde en formato Markdown.',
+      'Salida HTML|Responde en formato HTML.',
+      'Bloque de código|Responde usando bloques de código con el lenguaje indicado.',
+      'Diagrama Mermaid|Dibuja un diagrama de flujo con Mermaid.',
+      'Respuesta concisa|Responde de forma concisa, sin explicaciones extensas.',
+      'Implementación rápida|Implementa rápido; basta con que compile o construya bien, yo haré las pruebas.',
+      'Comentarios mínimos|Evita comentarios de parche o proceso; conserva solo comentarios esenciales de lógica de negocio.',
+      'UI sobria y estable|No añadas componentes explicativos innecesarios. Mantén tamaño estable en modales y popovers para evitar saltos de diseño.',
+    ],
+    fr: [
+      'Sortie Markdown|Veuillez répondre au format Markdown.',
+      'Sortie HTML|Veuillez répondre au format HTML.',
+      'Bloc de code|Utilisez des blocs de code en précisant le langage.',
+      'Organigramme Mermaid|Dessinez un organigramme avec Mermaid.',
+      'Réponse concise|Répondez de manière concise, sans explications superflues.',
+      'Implémentation rapide|Implémentez vite ; la compilation/build suffit, je ferai les tests moi-même.',
+      'Commentaires métier|Évitez les commentaires de patch ou de suivi ; ne gardez que les commentaires métier essentiels.',
+      'UI sobre et stable|N’ajoutez pas de composants explicatifs non demandés. Gardez des modales et popovers de taille stable pour éviter tout saut visuel.',
+    ],
+    de: [
+      'Markdown-Ausgabe|Bitte im Markdown-Format ausgeben.',
+      'HTML-Ausgabe|Bitte im HTML-Format ausgeben.',
+      'Codeblock-Ausgabe|Bitte als Codeblock mit angegebener Sprache ausgeben.',
+      'Mermaid-Flussdiagramm|Bitte ein Flussdiagramm mit Mermaid erstellen.',
+      'Kurz antworten|Bitte knapp antworten und lange Erklärungen vermeiden.',
+      'Schnell umsetzen|Bitte zügig umsetzen; Build/Compile genügt, Tests führe ich selbst aus.',
+      'Nur Fachkommentare|Keine Patch- oder Verlaufskommentare; nur notwendige Geschäftslogik kommentieren.',
+      'Ruhige stabile UI|Keine ungefragten Erklärungselemente einbauen. Modals und Popover größenstabil halten, um Layout-Sprünge zu vermeiden.',
+    ],
+    tr: [
+      'Markdown Çıktı|Lütfen Markdown formatında çıktı ver.',
+      'HTML Çıktı|Lütfen HTML formatında çıktı ver.',
+      'Kod Bloğu Çıktısı|Lütfen dil türünü belirterek kod bloğu içinde çıktı ver.',
+      'Mermaid Akış Şeması|Lütfen Mermaid kullanarak bir akış şeması çiz.',
+      'Kısa Yanıt|Uzun açıklamalardan kaçınarak kısa ve öz yanıt ver.',
+      'Hızlı Uygulama|Hızlıca uygula; derleme/build geçmesi yeterli, testleri kendim yapacağım.',
+      'Yalnızca İş Yorumları|Yama veya süreç yorumları ekleme; yalnızca gerekli iş mantığı yorumlarını bırak.',
+      'Sade ve Dengeli UI|İstenmeyen açıklayıcı bileşenler ekleme. Modal ve popover boyutlarını sabit tutarak yerleşim titremesini önle.',
+    ],
+    vi: [
+      'Xuất Markdown|Hãy xuất kết quả theo định dạng Markdown.',
+      'Xuất HTML|Hãy xuất kết quả theo định dạng HTML.',
+      'Xuất khối mã|Hãy xuất bằng khối mã có ghi rõ ngôn ngữ.',
+      'Sơ đồ Mermaid|Hãy vẽ lưu đồ bằng Mermaid.',
+      'Trả lời ngắn gọn|Hãy trả lời ngắn gọn, tránh giải thích dài dòng.',
+      'Làm nhanh (bỏ test)|Hãy triển khai nhanh miễn build/biên dịch đạt; tôi sẽ tự chạy test.',
+      'Chỉ giữ chú thích nghiệp vụ|Không thêm chú thích kiểu vá lỗi hay lịch sử; chỉ giữ chú thích logic nghiệp vụ cần thiết.',
+      'UI gọn và ổn định|Không tự ý thêm thành phần giải thích thừa. Giữ kích thước modal/popover ổn định để tránh giật bố cục.',
+    ],
+    'pt-BR': [
+      'Saída Markdown|Por favor, responda em formato Markdown.',
+      'Saída HTML|Por favor, responda em formato HTML.',
+      'Bloco de código|Responda usando blocos de código com a linguagem indicada.',
+      'Fluxograma Mermaid|Desenhe um fluxograma usando Mermaid.',
+      'Resposta concisa|Responda de forma concisa, sem explicações longas.',
+      'Implementação rápida|Implemente rápido; passar no build/compilação basta, eu mesmo farei os testes.',
+      'Comentários essenciais|Evite comentários de remendo ou histórico; mantenha apenas comentários essenciais de regra de negócio.',
+      'UI sóbria e estável|Não adicione componentes explicativos sem pedido. Mantenha modais e popovers com tamanho estável para evitar saltos de layout.',
+    ],
+  };
+
+  function getDefaultQuickPrompts(locale) {
+    const pack = DEF_PROMPTS_I18N[locale] || DEF_PROMPTS_I18N.en;
+    return pack.map((s) => {
+      const idx = s.indexOf('|');
+      return { title: s.slice(0, idx), content: s.slice(idx + 1) };
+    });
+  }
+
+  function parseCustomPrompts(raw, locale = 'en') {
+    if (raw === undefined || raw === null || (typeof raw === 'string' && !raw.trim())) {
+      return getDefaultQuickPrompts(locale);
+    }
     let arr = null;
     if (Array.isArray(raw)) arr = raw;
-    else if (typeof raw === 'string' && raw.trim()) { try { arr = JSON.parse(raw); } catch { arr = null; } }
-    if (!Array.isArray(arr)) return [];
+    else if (typeof raw === 'string') { try { arr = JSON.parse(raw); } catch { arr = null; } }
+    if (!Array.isArray(arr)) return getDefaultQuickPrompts(locale);
     const out = [];
     for (const it of arr) {
-      if (out.length >= 8) break;
+      if (out.length >= 16) break;
       if (!it || typeof it !== 'object') continue;
       const title = String(it.title || '').replace(/[\0\r\n]/g, '').trim().slice(0, 32);
       const content = String(it.content || '').replace(/\0/g, '').trim().slice(0, 1000);
@@ -210,7 +334,7 @@
 
   const helpers = Object.freeze({
     SID, BAR_ATTR, POP_ID, RESCUE_TAG, I18N, CSS,
-    formatBranchLabel, statusCodeLabel, pickDefaultTargetBranch, parseCustomPrompts, normPathKey, pathToFileUri, resolveLocale, mkIcon,
+    formatBranchLabel, statusCodeLabel, pickDefaultTargetBranch, getDefaultQuickPrompts, parseCustomPrompts, normPathKey, pathToFileUri, resolveLocale, mkIcon,
     buildCommitPrompt, buildMergePrompt, buildRescuePrompt,
   });
   G.__agPrismComposerGitBarHelpers = helpers;

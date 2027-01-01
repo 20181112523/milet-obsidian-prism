@@ -8,7 +8,7 @@
   if (!H) return;
   const {
     SID, BAR_ATTR, POP_ID, RESCUE_TAG, I18N, CSS,
-    formatBranchLabel, statusCodeLabel, pickDefaultTargetBranch, parseCustomPrompts, normPathKey, pathToFileUri, resolveLocale, mkIcon,
+    formatBranchLabel, statusCodeLabel, pickDefaultTargetBranch, getDefaultQuickPrompts, parseCustomPrompts, normPathKey, pathToFileUri, resolveLocale, mkIcon,
     buildCommitPrompt, buildMergePrompt, buildRescuePrompt,
   } = H;
 
@@ -32,14 +32,45 @@
 
   function insertComposerPrompt(doc, win, text) {
     const ed = getComposerEditor(doc);
-    if (!ed) return false;
-    ed.focus();
+    if (!ed || !text) return false;
+    try { (win?.__agPrismStrictInputFocus || G.__agPrismStrictInputFocus)?.allowReturnFocus?.(doc, ed, 320); } catch {}
+    try { ed.focus(); } catch {}
+    const EvC = win?.Event || G.Event;
     try {
-      const sel = win?.getSelection?.();
-      if (sel) { const r = doc.createRange(); r.selectNodeContents(ed); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); }
+      const sel = doc?.getSelection?.() || win?.getSelection?.();
+      if (sel && isFn(doc?.createRange)) {
+        const r = doc.createRange();
+        r.selectNodeContents(ed);
+        r.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(r);
+        if (isFn(EvC)) doc.dispatchEvent(new EvC('selectionchange'));
+      }
     } catch {}
-    const payload = ((ed.textContent || '').trim() ? '\n' : '') + text;
-    try { if (doc.execCommand?.('insertText', false, payload)) return true; } catch {}
+    const cur = String(ed.textContent || '');
+    const payload = (cur.trim() ? (/\n$/.test(cur) ? '' : '\n') : '') + text;
+    try {
+      const DT = win?.DataTransfer || G.DataTransfer, CEv = win?.ClipboardEvent || G.ClipboardEvent;
+      if (isFn(DT) && isFn(CEv)) {
+        const dt = new DT();
+        if (isFn(dt.setData)) dt.setData('text/plain', payload);
+        const ev = new CEv('paste', { bubbles: true, cancelable: true, clipboardData: dt });
+        if (ev.clipboardData !== dt) { try { Object.defineProperty(ev, 'clipboardData', { value: dt, configurable: true }); } catch {} }
+        ed.dispatchEvent(ev);
+        if (ev.defaultPrevented) return true;
+      }
+    } catch {}
+    try {
+      if (isFn(doc?.execCommand)) {
+        const lines = payload.split('\n');
+        let ok = true;
+        for (let i = 0; i < lines.length; i++) {
+          if (i > 0 && !doc.execCommand('insertLineBreak', false, '')) { ok = false; break; }
+          if (lines[i] && !doc.execCommand('insertText', false, lines[i])) { ok = false; break; }
+        }
+        if (ok) return true;
+      }
+    } catch {}
     try { const EV = win?.InputEvent || G.InputEvent; if (isFn(EV)) ed.dispatchEvent(new EV('beforeinput', { inputType: 'insertText', data: payload, bubbles: true, cancelable: true })); return true; } catch { return false; }
   }
 
@@ -102,7 +133,8 @@
     const win = opts.win || (typeof window !== 'undefined' ? window : null);
     let enabled = opts.composerGitBar === 'on' || opts.composerGitBar === true;
     let lang = opts.language || 'auto';
-    let customPrompts = parseCustomPrompts(opts.composerGitPrompts);
+    let rawPrompts = opts.composerGitPrompts;
+    let customPrompts = parseCustomPrompts(rawPrompts, resolveLocale(lang, win));
     let dead = false, ac = null, mo = null, tm = 0;
     let lastKey = '', lastAt = 0, lastRenderSig = '', inflight = null, state = null, statusState = null;
     let popEl = null, popTrigger = null, popKind = '', rescueState = null;
@@ -552,7 +584,7 @@
       const ui = openCard(anchor, 'p', 'spark', txt(30));
       if (!ui) return;
       ui.card.textContent = '';
-      if (customPrompts.length) { ui.badge.textContent = `${customPrompts.length}/8`; ui.badge.style.display = ''; }
+      if (customPrompts.length) { ui.badge.textContent = `${customPrompts.length}/16`; ui.badge.style.display = ''; }
       if (!customPrompts.length) {
         const emp = mk('div', 'gp-empty');
         emp.appendChild(mk('span', '', txt(31)));
@@ -733,7 +765,8 @@
       if (c && typeof c === 'object') {
         if ('composerGitBar' in c) enabled = c.composerGitBar === 'on' || c.composerGitBar === true;
         if ('language' in c || 'lang' in c) lang = c.language || c.lang || 'auto';
-        if ('composerGitPrompts' in c) customPrompts = parseCustomPrompts(c.composerGitPrompts);
+        if ('composerGitPrompts' in c) rawPrompts = c.composerGitPrompts;
+        customPrompts = parseCustomPrompts(rawPrompts, loc());
       }
       if (enabled) { start(); renderBar(); void refreshContext(false); } else stop();
     }
@@ -750,8 +783,8 @@
     inst = createComposerGitBarController({ composerGitBar: liveCfg.composerGitBar, composerGitPrompts: liveCfg.composerGitPrompts, language: liveCfg.language || liveCfg.lang || 'auto' });
   }
   const api = inst
-    ? Object.assign(inst, { createComposerGitBarController, formatBranchLabel, statusCodeLabel, pickDefaultTargetBranch, parseCustomPrompts, buildCommitPrompt, buildMergePrompt, buildRescuePrompt })
-    : { createComposerGitBarController, formatBranchLabel, statusCodeLabel, pickDefaultTargetBranch, parseCustomPrompts, buildCommitPrompt, buildMergePrompt, buildRescuePrompt };
+    ? Object.assign(inst, { createComposerGitBarController, formatBranchLabel, statusCodeLabel, pickDefaultTargetBranch, getDefaultQuickPrompts, parseCustomPrompts, buildCommitPrompt, buildMergePrompt, buildRescuePrompt })
+    : { createComposerGitBarController, formatBranchLabel, statusCodeLabel, pickDefaultTargetBranch, getDefaultQuickPrompts, parseCustomPrompts, buildCommitPrompt, buildMergePrompt, buildRescuePrompt };
   G.__agPrismComposerGitBar = api;
   if (typeof window !== 'undefined' && window && window !== G) window.__agPrismComposerGitBar = api;
   if (typeof module === 'object' && module.exports) module.exports = api;

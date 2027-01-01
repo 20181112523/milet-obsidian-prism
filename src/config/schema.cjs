@@ -74,7 +74,7 @@ function normalizeComposerGitPrompts(raw) {
   if (typeof raw === 'string') {
     const t = raw.trim();
     if (!t) return '';
-    if (t.length > 12000 || t.includes('\0')) return null;
+    if (t.length > 24000 || t.includes('\0')) return null;
     try { arr = JSON.parse(t); } catch { return null; }
   } else if (Array.isArray(raw)) {
     arr = raw;
@@ -84,14 +84,14 @@ function normalizeComposerGitPrompts(raw) {
   if (!Array.isArray(arr)) return null;
   const out = [];
   for (const item of arr) {
-    if (out.length >= 8) break;
+    if (out.length >= 16) break;
     if (!item || typeof item !== 'object') continue;
     const title = String(item.title ?? '').replace(/[\0\r\n]/g, '').trim().slice(0, 32);
     const content = String(item.content ?? '').replace(/\0/g, '').trim().slice(0, 1000);
     if (!title || !content) continue;
     out.push({ title, content });
   }
-  return out.length ? JSON.stringify(out) : '';
+  return JSON.stringify(out);
 }
 
 function normalizeHiddenDockTabs(raw) {
@@ -184,7 +184,7 @@ const CONFIG_SCHEMA = {
   composerPasteCollapse: Object.freeze({ type: 'enum', values: Object.freeze(['off', '300', '500', '1000', '2000', '5000']), default: '500', dockOnly: true }),
   conversationExport: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'off', coerceBoolToOnOff: true, dockOnly: true }),
   composerGitBar: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'on', coerceBoolToOnOff: true, dockOnly: true }),
-  composerGitPrompts: Object.freeze({ type: 'string', default: '', maxLength: 12000, customValidate: normalizeComposerGitPrompts, dockOnly: true }),
+  composerGitPrompts: Object.freeze({ type: 'string', default: '', maxLength: 24000, customValidate: normalizeComposerGitPrompts, dockOnly: true }),
   projectPartitions: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'off', coerceBoolToOnOff: true }),
   smoothCaret: Object.freeze({ type: 'boolean', default: true, stringBoolMode: 'notOff' }),
   scrollBottomMotion: Object.freeze({ type: 'enum', values: Object.freeze(['smooth', 'instant']), default: 'smooth' }),
