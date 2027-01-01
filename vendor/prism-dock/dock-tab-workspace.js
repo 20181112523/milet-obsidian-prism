@@ -25,6 +25,9 @@ const pMets=(r)=>{const s=new Set(toL(r));return METS.filter((k)=>s.has(k));};
 const pOrd=(r)=>{const o=[];for(const k of toL(r))if(ORDS.includes(k)&&!o.includes(k))o.push(k);for(const k of ORDS)if(!o.includes(k))o.push(k);return o;};
 const syTel=(c)=>{try{c?.win?.__agPrismTelemetry?.sync?.(gC(c));}catch{}try{c?.win?.__agCsPulseBridgeInst?.sync?.();}catch{}};
 const syNs=(c)=>{try{c?.win?.__agPrismNativeSkin?.sync?.(gC(c));}catch{}};
+const syGb=(c,ov)=>{try{c?.win?.__agPrismComposerGitBar?.sync?.({...gC(c),...(ov||{})});}catch{}};
+const pGp=(r)=>{if(A(r))return r.filter((x)=>x&&typeof x==='object').map((x)=>({title:S(x.title||''),content:S(x.content||'')})).slice(0,8);if(typeof r==='string'&&r.trim()){try{const a=JSON.parse(r);if(A(a))return pGp(a);}catch{}}return[];};
+const sGp=(a)=>{const cl=a.map((x)=>({title:S(x.title||'').replace(/[\0\r\n]/g,'').trim().slice(0,32),content:S(x.content||'').replace(/\0/g,'').trim().slice(0,1000)})).filter((x)=>x.title&&x.content).slice(0,8);return cl.length?JSON.stringify(cl):'';};
 const pt=(c,p)=>{try{const r=c?.patchConfig?.(p);if(r?.catch)r.catch((e)=>sE(c,e));}catch(e){sE(c,e);}};
 const segR=(c,k,tk,os,cur,fn,lkV,onI,ov,desc)=>{
   const tl=tr(c,tk),kt=kO(c),ops=os.map(([v,lk])=>[v,tr(c,lk)]);
@@ -158,8 +161,65 @@ function renderWorkspace(ct,c){
   eSub=subP(c,'effortSliderModule',eV==='off'&&nPk(cfg.periodicModelPicker)==='off',[swR(c,'effortMemory','wsEffortMemory',rOO(cfg,'effortMemory','on')==='on',1)]);
   const sbOv=cfg.motionLevel==='off'?tr(c,'ovMotion'):(cfg.performanceMode==='performance'||cfg.performanceMode==='eco'?tr(c,'ovPerf'):'');
   const cOn=rB(cfg,'composerRestyle',true),phR=segR(c,'placeholderStyle','wsPlaceholderStyle',[['studio','wsStudio'],['host','wsHost']],cfg.placeholderStyle==='host'?'host':'studio');sDis(phR,!cOn);
+  const gbOn=rOO(cfg,'composerGitBar','on')==='on';
+  let gpList=pGp(cfg.composerGitPrompts);
+  const gpCnt=M('span',{class:'micro-badge',text:`${gpList.length}/8`}),gpBody=M('div',{style:'display:flex;flex-direction:column;gap:6px;padding-top:8px'});
+  const gpSave=()=>{const raw=sGp(gpList);gpCnt.textContent=`${gpList.length}/8`;pt(c,{composerGitPrompts:raw});syGb(c,{composerGitPrompts:raw});};
+  const openGpModal=(idx)=>{
+    const isEdit=idx>=0&&idx<gpList.length,cur=isEdit?gpList[idx]:{title:'',content:''};
+    const tIn=M('input',{type:'text',class:'prism-input',value:cur.title,maxlength:'32',placeholder:tr(c,'wsGitPromptTitlePh'),style:'width:100%;box-sizing:border-box;padding:7px 9px;font-size:12.5px'});
+    const bIn=M('textarea',{class:'prism-input',rows:'5',maxlength:'1000',placeholder:tr(c,'wsGitPromptBodyPh'),style:'width:100%;box-sizing:border-box;padding:7px 9px;font-size:12.5px;resize:vertical;min-height:108px'});
+    bIn.value=cur.content;
+    const form=M('div',{style:'display:flex;flex-direction:column;gap:8px;margin-top:4px'},[tIn,bIn]);
+    if(Fn(c?.openModal)){
+      c.openModal({
+        title:isEdit?tr(c,'swActionEdit'):tr(c,'wsGitPromptAdd'),
+        content:form,
+        actions:[
+          {label:tr(c,'confirmCancel')},
+          {label:tr(c,'save')||'Save',primary:true,onClick:(cls)=>{
+            const tv=S(tIn.value||'').replace(/[\0\r\n]/g,'').trim().slice(0,32),bv=S(bIn.value||'').replace(/\0/g,'').trim().slice(0,1000);
+            if(!tv){tIn.focus?.();return false;}
+            if(!bv){bIn.focus?.();return false;}
+            if(isEdit)gpList[idx]={title:tv,content:bv};else if(gpList.length<8)gpList.push({title:tv,content:bv});
+            gpSave();drawGp();
+            if(Fn(cls))cls(true);else c?.closeModal?.();
+            c?.toast?.(tr(c,'saved')||'Saved','ok');
+            return true;
+          }},
+        ],
+      });
+      setTimeout(()=>{try{tIn.focus?.();}catch{}},40);
+    }
+  };
+  const drawGp=()=>{
+    kit.clr(gpBody);
+    gpBody.appendChild(M('div',{class:'ctrl-desc',text:tr(c,'wsGitPromptsHint')}));
+    gpList.forEach((it,idx)=>{
+      gpBody.appendChild(M('div',{style:'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--border,rgba(255,255,255,.1));border-radius:8px;background:rgba(128,128,128,.06)'},[
+        M('div',{style:'min-width:0;flex:1;display:flex;flex-direction:column;gap:2px'},[
+          M('div',{text:it.title,style:'font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'}),
+          M('div',{text:it.content,style:'font-size:11px;opacity:.68;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'}),
+        ]),
+        M('div',{style:'display:flex;align-items:center;gap:4px;flex-shrink:0'},[
+          M('button',{type:'button',class:'dock-btn is-sm',text:tr(c,'swActionEdit'),on:{click:(e)=>{e?.stopPropagation?.();openGpModal(idx);}}}),
+          M('button',{type:'button',class:'dock-btn is-sm',text:tr(c,'wsGitPromptDel'),on:{click:(e)=>{e?.stopPropagation?.();gpList.splice(idx,1);gpSave();drawGp();}}}),
+        ]),
+      ]));
+    });
+    gpBody.appendChild(M('button',{type:'button',class:'prism-btn-ghost',text:`+ ${tr(c,'wsGitPromptAdd')}`,disabled:gpList.length>=8,style:'align-self:flex-start;font-size:12px;padding:4px 10px',on:{click:(e)=>{e?.stopPropagation?.();if(gpList.length<8)openGpModal(-1);}}}));
+  };
+  drawGp();
+  const gpFold=M('details',{'data-prism-key':'composerGitPrompts','data-testid':'prism-ws-git-prompts-fold',style:'padding:6px 2px 2px'},[
+    M('summary',{style:'display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none;font-size:12.5px;font-weight:500;padding:4px 2px;user-select:none'},[
+      M('span',{text:`\u25b8 ${tr(c,'wsGitPrompts')}`}),
+      gpCnt,
+    ]),
+    gpBody,
+  ]);
+  const gbSub=subP(c,'composerGitBar',!gbOn,[gpFold]);
   rt.appendChild(pnl('models',[
-    card('composer','models','wsGrpModelInput',[pH,segR(c,'effortSliderModule','wsEffortModule',AOO_OPS,eV,(n)=>sCol(eSub,n==='off'&&nPk(gC(c).periodicModelPicker)==='off'),'',0,'',tr(c,'modDescEffortSlider')),eSub,swR(c,'composerRestyle','wsComposerRestyle',cOn,0,(n)=>sDis(phR,!n)),phR,swR(c,'smoothCaret','wsSmoothCaret',rB(cfg,'smoothCaret',true),0),swR(c,'composerDrafts','wsComposerDrafts',rOO(cfg,'composerDrafts','off')==='on',1,0,0,tr(c,'wsComposerDraftsDesc')),segR(c,'composerPasteCollapse','wsPasteCollapse',[['off','wsOff'],['300','300'],['500','500'],['1000','1000'],['2000','2000'],['5000','5000']],/^(300|500|1000|2000|5000)$/.test(cfg.composerPasteCollapse)?cfg.composerPasteCollapse:'off',0,'',0,'',tr(c,'wsPasteCollapseDesc')),swR(c,'composerGitBar','wsComposerGitBar',rOO(cfg,'composerGitBar','off')==='on',1),rSl(c,'models-ext')]),
+    card('composer','models','wsGrpModelInput',[pH,segR(c,'effortSliderModule','wsEffortModule',AOO_OPS,eV,(n)=>sCol(eSub,n==='off'&&nPk(gC(c).periodicModelPicker)==='off'),'',0,'',tr(c,'modDescEffortSlider')),eSub,swR(c,'composerRestyle','wsComposerRestyle',cOn,0,(n)=>sDis(phR,!n)),phR,swR(c,'smoothCaret','wsSmoothCaret',rB(cfg,'smoothCaret',true),0),swR(c,'composerDrafts','wsComposerDrafts',rOO(cfg,'composerDrafts','off')==='on',1,0,0,tr(c,'wsComposerDraftsDesc')),segR(c,'composerPasteCollapse','wsPasteCollapse',[['off','wsOff'],['300','300'],['500','500'],['1000','1000'],['2000','2000'],['5000','5000']],/^(300|500|1000|2000|5000)$/.test(cfg.composerPasteCollapse)?cfg.composerPasteCollapse:'off',0,'',0,'',tr(c,'wsPasteCollapseDesc')),swR(c,'composerGitBar','wsComposerGitBar',gbOn,1,(n)=>{sCol(gbSub,!n);syGb(c,{composerGitBar:n?'on':'off'});}),gbSub,rSl(c,'models-ext')]),
     card('interact','interact','wsGrpInteract',[segR(c,'scrollBottomMotion','wsScrollMotion',[['smooth','wsSmooth'],['instant','wsInstant']],cfg.scrollBottomMotion==='instant'?'instant':'smooth',0,'',0,sbOv),swR(c,'contextMenu','wsContextMenu',rB(cfg,'contextMenu',true),0),swR(c,'inlineDiff','wsInlineDiff',rOO(cfg,'inlineDiff','on')==='on',1,0,0,tr(c,'wsInlineDiffDesc')),swR(c,'strictInputFocus','wsStrictInputFocus',rOO(cfg,'strictInputFocus','on')==='on',1,0,0,tr(c,'wsStrictInputFocusDesc')),swR(c,'conversationExport','wsConvExport',rOO(cfg,'conversationExport','on')==='on',1)]),
   ]));
 

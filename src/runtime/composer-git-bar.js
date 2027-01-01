@@ -4,83 +4,18 @@
   const G = root || (typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : null);
   if (!G) return;
 
-  const SID = 'ag-prism-git-bar-css', BAR_ATTR = 'data-ag-prism-git-bar', POP_ID = 'ag-prism-git-popover', SVG_NS = 'http://www.w3.org/2000/svg';
+  const H = G.__agPrismComposerGitBarHelpers || (typeof require === 'function' ? require('./composer-git-bar-helpers.js') : null);
+  if (!H) return;
+  const {
+    SID, BAR_ATTR, POP_ID, RESCUE_TAG, I18N, CSS,
+    formatBranchLabel, statusCodeLabel, pickDefaultTargetBranch, parseCustomPrompts, normPathKey, pathToFileUri, resolveLocale, mkIcon,
+    buildCommitPrompt, buildMergePrompt, buildRescuePrompt,
+  } = H;
+
+  const B = `[${BAR_ATTR}="1"]`;
   const NATIVE_HDR_SEL = '[data-testid="new-chat-header"],[data-testid="new-conversation-header"],[data-testid="composer-context-bar"],[data-testid="workspace-selector-trigger"],[data-testid="branch-selector-trigger"]';
-
-  // 0:loading|1:originTitle|2:originBranch|3:liveBranch|4:same|5:diff|6:noOrigin|7:refresh|8:copy|9:copied|10:logTitle|11:noCommits|12:mergeTip|13:onTest|14:commitTip
-  const I18N = {
-    'zh-CN': '读取中…|创建会话时的分支|创建时分支|当前实时分支|一致|已变更|未记录|刷新分支|复制|已复制|最新提交记录|暂无提交|合并到 test (AI)|已在 test|提交当前工作区改动 (AI)',
-    'zh-TW': '讀取中…|建立會話時的分支|建立時分支|目前即時分支|一致|已變更|未記錄|重新整理|複製|已複製|最新提交記錄|暫無提交|合併到 test (AI)|已在 test|提交目前工作區變更 (AI)',
-    en: 'Loading...|Initial Branch|Initial|Live|Same|Changed|None|Refresh|Copy|Copied|Recent Commits|No commits|Merge to test (AI)|On test|Commit changes (AI)',
-    ja: '読込中…|作成時ブランチ|作成時|現在|一致|変更|なし|更新|コピー|済|最新コミット|なし|test へマージ|test 中|変更をコミット (AI)',
-    ko: '로딩…|생성 시 브랜치|생성 시|현재|일치|변경|없음|새로고침|복사|복사됨|최근 커밋|없음|test로 병합|test 중|변경 커밋 (AI)',
-    es: 'Cargando...|Rama inicial|Inicial|Actual|Igual|Cambiada|Sin datos|Actualizar|Copiar|Copiado|Commits|Sin commits|Fusionar a test|En test|Commit (IA)',
-    fr: 'Chargement...|Branche initiale|Initiale|Actuelle|Identique|Modifiée|Aucun|Actualiser|Copier|Copié|Commits|Aucun|Fusionner test|Sur test|Commit (IA)',
-    de: 'Lade...|Start-Branch|Start|Aktuell|Gleich|Geändert|Keine|Aktualisieren|Kopieren|Kopiert|Commits|Keine|In test mergen|Auf test|Commit (KI)',
-    tr: 'Yükleniyor...|Başlangıç dalı|Başlangıç|Anlık|Aynı|Değişti|Yok|Yenile|Kopyala|Kopyalandı|Commitler|Yok|test birleştir|test dalında|Commit (AI)',
-    vi: 'Đang tải...|Nhánh lúc tạo|Lúc tạo|Hiện tại|Giống|Đã đổi|Không|Làm mới|Chép|Đã chép|Commit mới|Trống|Gộp vào test|Ở test|Commit (AI)',
-    'pt-BR': 'Carregando...|Branch inicial|Inicial|Atual|Igual|Alterada|Nenhum|Atualizar|Copiar|Copiado|Commits|Nenhum|Mesclar test|Em test|Commit (IA)',
-  };
-
-  const B = `[${BAR_ATTR}="1"]`, P = `#${POP_ID}`, ELP = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', MF = 'var(--muted-foreground,#9ca3af)';
-  const CSS =
-    `@keyframes ag-gb-spin{to{transform:rotate(360deg)}}` +
-    `.surface-composer-card:has(>${B}):not(.agy-floating-composer-pill>*){--_gx:4px;padding-top:0!important}` +
-    `html[data-ag-cs-style] .surface-composer-card:has(>${B}){--_gx:8px}` +
-    `${B}{display:flex;align-items:center;gap:4px;width:calc(100% + var(--_gx,4px)*2);margin:0 calc(var(--_gx,4px)*-1);box-sizing:border-box;padding:5px 10px 4px;border-bottom:1px solid color-mix(in srgb,var(--border,var(--ag-cs-border-2,#8884)) 88%,transparent);font-size:13px;color:${MF}}` +
-    `${B} .gb-cp{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:calc(100% - 168px);height:28px;padding:0 10px 0 8px;border:0;border-radius:999px;background:0 0;color:inherit;font:inherit;cursor:pointer;transition:background .14s,color .14s}` +
-    `${B} .gb-cp:hover,${B} .gb-ic:hover:not(:disabled),${B} .gb-ic[aria-expanded="true"]{background:var(--secondary,#8883);color:var(--foreground,#f4f4f5)}` +
-    `${B} .ic-c,${B} .ic-ok,${B} .gb-cp:hover:not(.is-ok) .ic-b,${B} .gb-cp.is-ok .ic-b,${B} .gb-cp.is-ok .ic-c{display:none}` +
-    `${B} .gb-cp:hover:not(.is-ok) .ic-c,${B} .gb-cp.is-ok .ic-ok{display:inline-flex}${B} .gb-cp.is-ok .ic-ok{color:#4ade80}` +
-    `${B} .gb-ic{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:0 0;color:inherit;cursor:pointer;flex-shrink:0;transition:background .14s,color .14s}` +
-    `${B} .gb-ic:disabled{opacity:.38;cursor:not-allowed}${B} .gb-ic.is-spin svg{animation:ag-gb-spin .48s linear}` +
-    `${B} .gb-t{max-width:260px}${B} .gb-tag{padding:0 6px;height:18px;line-height:18px;border-radius:999px;font-size:11px;background:rgba(245,158,11,.18);color:#f59e0b}` +
-    `${B} .gb-t,${P} .gp-v,${P} .gp-st,${P} .gp-sub{${ELP}}` +
-    `${P}{position:fixed;z-index:2147482900;width:336px;max-width:calc(100vw - 24px);border-radius:12px;overflow:hidden;background:var(--popover,var(--background,#18181b));color:var(--foreground,#f4f4f5);border:1px solid var(--border,#fff2);box-shadow:0 14px 36px rgba(0,0,0,.44);backdrop-filter:blur(14px)}` +
-    `${P} .gp-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px 8px;border-bottom:1px solid var(--border,#ffffff14);font-size:12px;font-weight:600}` +
-    `${P} .gp-ht{display:inline-flex;align-items:center;gap:6px;min-width:0}${P} .gp-card{padding:8px 10px 10px;display:flex;flex-direction:column;gap:4px;max-height:260px;overflow-y:auto;font-size:12.5px}` +
-    `${P} .gp-kv{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:3px 4px;border-radius:7px}${P} .gp-k{color:${MF};flex-shrink:0;font-size:12px}` +
-    `${P} .gp-v{font-weight:500;background:0 0;border:0;color:inherit;font:inherit;padding:2px 6px;border-radius:6px;cursor:pointer;max-width:215px}` +
-    `${P} .gp-v:hover,${P} .gp-cm:hover{background:var(--secondary,#8883)}` +
-    `${P} .gp-st{padding:1px 7px;border-radius:999px;font-size:11px;font-weight:500;background:rgba(74,222,128,.14);color:#4ade80;max-width:130px}` +
-    `${P} .gp-st[data-diff="1"]{background:rgba(245,158,11,.16);color:#f59e0b}${P} .gp-empty{padding:10px 4px;text-align:center;font-size:12.5px;color:${MF}}` +
-    `${P} .gp-cm{display:flex;align-items:baseline;gap:8px;width:100%;padding:5px 7px;border:0;border-radius:7px;background:0 0;color:inherit;font:inherit;text-align:left;cursor:pointer}` +
-    `${P} .gp-sha{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:var(--primary,#818cf8);flex-shrink:0}${P} .gp-sub{flex:1;min-width:0}${P} .gp-tm{font-size:11px;color:${MF};flex-shrink:0}`;
-
-  const ICON_PATHS = {
-    branch: ['M5 5.5v5m6-4.5v1a2 2 0 0 1-2 2H5', 'M5 2.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Zm0 8a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Zm6-7.5a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Z'],
-    copy: ['M5.5 5.5h6.75A1.25 1.25 0 0 1 13.5 6.75v6.5a1.25 1.25 0 0 1-1.25 1.25H6.75A1.25 1.25 0 0 1 5.5 13.25V5.5Z', 'M3.75 10.5H3.5A1.25 1.25 0 0 1 2.25 9.25v-6A1.25 1.25 0 0 1 3.5 2h6a1.25 1.25 0 0 1 1.25 1.25v.25'],
-    check: ['M3.5 8.5 6.5 11.5 12.75 4.75'],
-    history: ['M3.2 5.2A5.5 5.5 0 1 1 2.7 9.5', 'M3 2.75v2.75h2.75', 'M8 5.2v3l2 1.2'],
-    refresh: ['M13.2 8a5.2 5.2 0 1 1-1.4-3.55L13.5 6', 'M13.5 2.8V6h-3.2'],
-    commit: ['M8 5.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8Z', 'M2 8h3.6M10.4 8H14'],
-    upload: ['M8 11V3.2M5 6.2 8 3.2l3 3', 'M3 10.5v1.8A1.2 1.2 0 0 0 4.2 13.5h7.6a1.2 1.2 0 0 0 1.2-1.2v-1.8'],
-    merge: ['M4.5 5.5v5M4.5 5.5a3.5 3.5 0 0 0 3.5 3.5h1.5', 'M4.5 2.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Zm0 8a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Zm7-3a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8Z'],
-  };
-
+  const STREAM_STOP_SEL = '[data-testid="stop-button"],[data-testid="cancel-button"],button[aria-label*="Stop generating" i],button[aria-label*="Stop response" i]';
   const isFn = (v) => typeof v === 'function';
-  const formatBranchLabel = (g) => (!g || typeof g !== 'object' ? '' : (g.detached ? (g.headSha ? `detached @${g.headSha}` : 'detached') : (g.branch || '')));
-
-  function resolveLocale(raw, win) {
-    if (raw && raw !== 'auto' && I18N[raw]) return raw;
-    const nav = String(win?.navigator?.language || '').toLowerCase();
-    for (const [k, v] of [['zh-tw', 'zh-TW'], ['zh-hk', 'zh-TW'], ['zh', 'zh-CN'], ['ja', 'ja'], ['ko', 'ko'], ['es', 'es'], ['fr', 'fr'], ['de', 'de'], ['tr', 'tr'], ['vi', 'vi'], ['pt', 'pt-BR']]) {
-      if (nav.startsWith(k)) return v;
-    }
-    return 'en';
-  }
-
-  function mkIcon(doc, kind, sz, cls) {
-    const svg = doc.createElementNS(SVG_NS, 'svg');
-    for (const [k, v] of [['width', sz], ['height', sz], ['viewBox', '0 0 16 16'], ['fill', 'none'], ['aria-hidden', 'true'], ['data-ag-icon-fallback', '1']]) svg.setAttribute(k, String(v));
-    if (cls) svg.setAttribute('class', cls);
-    for (const d of ICON_PATHS[kind] || []) {
-      const p = doc.createElementNS(SVG_NS, 'path');
-      p.setAttribute('d', d); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '1.5'); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
-      svg.appendChild(p);
-    }
-    return svg;
-  }
 
   async function copyText(doc, win, str) {
     if (!str) return false;
@@ -91,8 +26,12 @@
     } catch { return false; }
   }
 
+  function getComposerEditor(doc) {
+    return doc?.querySelector?.('[data-testid="agent-input-box"] [contenteditable="true"]') || doc?.querySelector?.('[aria-label="Message input"]');
+  }
+
   function insertComposerPrompt(doc, win, text) {
-    const ed = doc?.querySelector?.('[data-testid="agent-input-box"] [contenteditable="true"]') || doc?.querySelector?.('[aria-label="Message input"]');
+    const ed = getComposerEditor(doc);
     if (!ed) return false;
     ed.focus();
     try {
@@ -104,6 +43,12 @@
     try { const EV = win?.InputEvent || G.InputEvent; if (isFn(EV)) ed.dispatchEvent(new EV('beforeinput', { inputType: 'insertText', data: payload, bubbles: true, cancelable: true })); return true; } catch { return false; }
   }
 
+  function isConversationStreaming(doc) {
+    if (!doc?.querySelector) return false;
+    const stopBtn = doc.querySelector(STREAM_STOP_SEL);
+    return Boolean(stopBtn && !stopBtn.disabled && !stopBtn.hidden);
+  }
+
   function extractWorkspaceUris(box) {
     if (!box) return [];
     const fk = Object.keys(box).find((k) => k.startsWith('__reactFiber$'));
@@ -113,6 +58,32 @@
       if (Array.isArray(info?.workspaceFolders) && info.workspaceFolders.length) return info.workspaceFolders.map((x) => (typeof x === 'string' ? x : (x?.uri || x?.path || ''))).filter(Boolean);
     }
     return [];
+  }
+
+  function probeHostServices(doc) {
+    const rootEl = doc?.getElementById?.('root') || doc?.body?.firstElementChild;
+    if (!rootEl) return { pms: null, router: null, store: null, client: null };
+    const fk = Object.keys(rootEl).find((k) => k.startsWith('__reactContainer$') || k.startsWith('__reactFiber$'));
+    const raw = fk ? rootEl[fk] : null;
+    const start = raw?.current || raw?.stateNode?.current || raw;
+    if (!start) return { pms: null, router: null, store: null, client: null };
+    let pms = null, router = null, store = null, client = null;
+    const seen = new Set(), q = [start];
+    for (let i = 0; i < q.length && i < 9000; i++) {
+      const f = q[i];
+      if (!f || typeof f !== 'object' || seen.has(f)) continue;
+      seen.add(f);
+      const mp = f.memoizedProps, v = mp?.value;
+      if (!store && isFn(v?.store?.getState)) store = v.store;
+      if (!pms && v?.core?.projectManagementService) pms = v.core.projectManagementService;
+      if (!router && isFn(v?.navigate) && v?.state?.location) router = v;
+      if (!router && isFn(mp?.router?.navigate)) router = mp.router;
+      if (!client && isFn(v?.deleteCascadeTrajectory)) client = v;
+      if (pms && router && store && client) break;
+      if (f.child) q.push(f.child);
+      if (f.sibling) q.push(f.sibling);
+    }
+    return { pms, router, store, client };
   }
 
   function hasNativeHeader(card, win) {
@@ -131,10 +102,19 @@
     const win = opts.win || (typeof window !== 'undefined' ? window : null);
     let enabled = opts.composerGitBar === 'on' || opts.composerGitBar === true;
     let lang = opts.language || 'auto';
+    let customPrompts = parseCustomPrompts(opts.composerGitPrompts);
     let dead = false, ac = null, mo = null, tm = 0;
-    let lastKey = '', lastAt = 0, lastRenderSig = '', inflight = null, state = null;
-    let popEl = null, popTrigger = null, popKind = '';
+    let lastKey = '', lastAt = 0, lastRenderSig = '', inflight = null, state = null, statusState = null;
+    let popEl = null, popTrigger = null, popKind = '', rescueState = null;
     const originCache = new Map();
+    const popCache = new Map();
+    const getPopCache = (k, ttlMs = 15000) => { const e = popCache.get(k); return e && Date.now() - e.at < ttlMs ? e.val : null; };
+    const setPopCache = (k, val) => { popCache.set(k, { at: Date.now(), val }); };
+    const mkSkel = (n = 3) => {
+      const box = mk('div'); box.style.cssText = 'display:flex;flex-direction:column;gap:8px;padding:6px 2px';
+      for (let i = 0; i < n; i++) { const s = mk('div', 'gp-skel'); s.style.width = `${i === 0 ? 85 : i === 1 ? 68 : 54}%`; box.appendChild(s); }
+      return box;
+    };
 
     const loc = () => resolveLocale(lang, win);
     const txt = (i) => (I18N[loc()] || I18N.en).split('|')[i] || '';
@@ -143,6 +123,15 @@
       const br = opts.callDock || win?.__agPrismDockBridges?.callDock || G.__agPrismDockBridges?.callDock;
       return isFn(br) ? br(action, payload, win) : Promise.resolve({ ok: false, error: 'Bridge unavailable' });
     };
+
+    function isRescuingActive(git) {
+      if (!git?.operation) { rescueState = null; return false; }
+      if (String(getComposerEditor(doc)?.textContent || '').includes(RESCUE_TAG)) return true;
+      if (!rescueState || rescueState.op !== git.operation || normPathKey(rescueState.root) !== normPathKey(git.gitRootPath || git.path)) return false;
+      if (isConversationStreaming(doc) || Date.now() - rescueState.at < 8000) return true;
+      rescueState = null;
+      return false;
+    }
 
     async function fetchOriginBranch() {
       const ls = win?.__agPrismHostLsBridge || G.__agPrismHostLsBridge;
@@ -166,24 +155,89 @@
       popKind = '';
     };
 
-    function openCard(anchor, kind, iconName, titleText) {
+    function openCard(anchor, kind, iconName, titleText, extraRight) {
       if (popEl && popKind === kind) { closePopover(); return null; }
       closePopover();
       popTrigger = anchor; popKind = kind; anchor.setAttribute('aria-expanded', 'true');
       const pop = mk('div'); pop.id = POP_ID; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', titleText);
-      const hd = mk('div', 'gp-hd'), ht = mk('span', 'gp-ht'), badge = mk('span', 'gp-st', '');
+      const hd = mk('div', 'gp-hd'), ht = mk('span', 'gp-ht'), hr = mk('span', 'gp-hr'), badge = mk('span', 'gp-st', '');
       ht.append(mkIcon(doc, iconName, 15), mk('span', '', titleText)); badge.style.display = 'none';
-      hd.append(ht, badge);
-      const card = mk('div', 'gp-card'); card.appendChild(mk('div', 'gp-empty', txt(0)));
+      hr.appendChild(badge); if (extraRight) hr.appendChild(extraRight);
+      hd.append(ht, hr);
+      const card = mk('div', 'gp-card'); card.appendChild(mkSkel(3));
       pop.append(hd, card); doc.body.appendChild(pop);
       if (win) {
         const r = anchor.getBoundingClientRect(), cardEl = anchor.closest?.('.surface-composer') || anchor.closest?.('.surface-composer-card');
         const topEdge = cardEl ? Math.min(r.top, cardEl.getBoundingClientRect().top) : r.top;
-        const vw = win.innerWidth || 1280, vh = win.innerHeight || 800, pw = Math.min(336, vw - 24);
+        const vw = win.innerWidth || 1280, vh = win.innerHeight || 800, pw = Math.min(380, vw - 24);
         pop.style.left = `${Math.round(Math.max(12, Math.min(r.left + r.width / 2 - pw / 2, vw - pw - 12)))}px`;
         pop.style.bottom = `${Math.round(Math.max(12, vh - topEdge + 12))}px`;
       }
       popEl = pop; return { pop, card, badge };
+    }
+
+    function openDirtyPopover(anchor, git) {
+      const refBtn = mk('button', 'gp-btn', txt(7)); refBtn.type = 'button';
+      const ui = openCard(anchor, 'd', 'files', txt(16), refBtn);
+      if (!ui) return;
+      const draw = (res) => {
+        if (popEl !== ui.pop) return;
+        ui.card.textContent = '';
+        if (res?.ok) { statusState = res; syncDirtyBadgeInPlace(); }
+        const files = res?.ok && Array.isArray(res.files) ? res.files : [];
+        const parts = [];
+        if (res?.conflicted) parts.push(`${txt(45)}:${res.conflicted}`);
+        if (res?.staged) parts.push(`+${res.staged}`);
+        if (res?.modified) parts.push(`${txt(40)}:${res.modified}`);
+        if (res?.untracked) parts.push(`${txt(41)}:${res.untracked}`);
+        if (parts.length) { ui.badge.textContent = parts.join(' '); if (res.conflicted) ui.badge.setAttribute('data-diff', '1'); else ui.badge.removeAttribute('data-diff'); ui.badge.style.display = ''; }
+        else ui.badge.style.display = 'none';
+        if (!files.length) { ui.card.appendChild(mk('div', 'gp-empty', txt(17))); return; }
+        const repoRoot = String(git.gitRootPath || git.path || '').replace(/[\\/]+$/, '');
+        const omni = win?.__agPrismOmni || G.__agPrismOmni;
+        const openInPreview = (relPath) => {
+          const absPath = repoRoot ? `${repoRoot}/${String(relPath || '').replace(/^[\\/]+/, '')}` : relPath;
+          if (isFn(omni?.openFile)) {
+            closePopover();
+            void omni.openFile(absPath, { mode: 'workbench', rawUri: pathToFileUri(absPath) });
+            return true;
+          }
+          return false;
+        };
+        for (const f of files) {
+          const row = mk('div', 'gp-fr');
+          const c = f.code || 'M';
+          const code = mk('span', 'gp-fc', statusCodeLabel(c, txt));
+          code.setAttribute('data-c', c); code.title = `${statusCodeLabel(c, txt)} (${f.status || c})`;
+          const fp = mk('button', 'gp-fp', f.path); fp.type = 'button'; fp.title = f.path;
+          fp.addEventListener('click', () => {
+            if (c !== 'D' && openInPreview(f.path)) return;
+            void copyText(doc, win, f.path).then((ok) => {
+              if (ok) { fp.textContent = `${txt(9)}: ${f.path}`; setTimeout(() => { if (popEl === ui.pop) fp.textContent = f.path; }, 900); }
+            });
+          });
+          const viewBtn = mk('button', 'gp-btn', txt(18)); viewBtn.type = 'button';
+          viewBtn.setAttribute('data-testid', 'ag-prism-git-file-view-btn');
+          if (c === 'D' || !isFn(omni?.openFile)) viewBtn.disabled = true;
+          viewBtn.addEventListener('click', (e) => { e.stopPropagation(); openInPreview(f.path); });
+          const diffBtn = mk('button', 'gp-btn', 'Diff'); diffBtn.type = 'button';
+          diffBtn.setAttribute('data-testid', 'ag-prism-git-file-diff-btn');
+          if (!isFn(omni?.openGitDiff) || !repoRoot) diffBtn.disabled = true;
+          diffBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            closePopover();
+            void omni.openGitDiff(repoRoot, f.path, { untracked: Boolean(f.untracked) });
+          });
+          row.append(code, fp, viewBtn, diffBtn); ui.card.appendChild(row);
+        }
+      };
+      const load = (force) => {
+        if (!force && statusState?.ok) draw(statusState);
+        else { ui.card.textContent = ''; ui.card.appendChild(mkSkel(3)); }
+        void callRpc('git-status', { workspacePath: git.path, force }).then(draw).catch(() => { if (popEl === ui.pop) { ui.card.textContent = ''; ui.card.appendChild(mk('div', 'gp-empty', txt(17))); } });
+      };
+      refBtn.addEventListener('click', () => { void refreshContext(true); load(true); });
+      load(false);
     }
 
     function openOriginPopover(anchor, git) {
@@ -208,9 +262,9 @@
     function openLogPopover(anchor, git) {
       const ui = openCard(anchor, 'l', 'commit', txt(10));
       if (!ui) return;
-      const br = formatBranchLabel(git);
+      const br = formatBranchLabel(git), cKey = `log:${git.path}`;
       if (br) { ui.badge.textContent = br; ui.badge.style.display = ''; }
-      void callRpc('git-log', { workspacePath: git.path, limit: 8 }).then((res) => {
+      const draw = (res) => {
         if (popEl !== ui.pop) return;
         ui.card.textContent = '';
         const list = res?.ok && Array.isArray(res.commits) ? res.commits : [];
@@ -222,7 +276,327 @@
           row.addEventListener('click', () => { void copyText(doc, win, c.sha).then((ok) => { if (ok) { shaEl.textContent = txt(9); setTimeout(() => { if (popEl === ui.pop) shaEl.textContent = c.sha; }, 900); } }); });
           ui.card.appendChild(row);
         }
-      }).catch(() => { if (popEl === ui.pop) { ui.card.textContent = ''; ui.card.appendChild(mk('div', 'gp-empty', txt(11))); } });
+      };
+      const cached = getPopCache(cKey);
+      if (cached) draw(cached);
+      void callRpc('git-log', { workspacePath: git.path, limit: 8 }).then((res) => { if (res?.ok) setPopCache(cKey, res); draw(res); })
+        .catch(() => { if (!cached && popEl === ui.pop) { ui.card.textContent = ''; ui.card.appendChild(mk('div', 'gp-empty', txt(11))); } });
+    }
+
+    function openMergePopover(anchor, git) {
+      const ui = openCard(anchor, 'm', 'merge', txt(12));
+      if (!ui) return;
+      const curBr = formatBranchLabel(git), cKey = `br:${git.path}`;
+      const renderMerge = (res) => {
+        if (popEl !== ui.pop) return;
+        ui.card.textContent = '';
+        const rawList = res?.ok && Array.isArray(res.branches) ? res.branches : [];
+        const byName = new Map(rawList.map((b) => [b.name, b]));
+        if (curBr && !byName.has(curBr)) byName.set(curBr, { name: curBr, isCurrent: true, worktreePath: git.gitRootPath || git.path, isOtherWorktree: false });
+        const branches = [...byName.values()];
+
+        let srcVal = curBr || branches[0]?.name || '';
+        let tgtVal = pickDefaultTargetBranch(branches, srcVal);
+        let pickingSlot = ''; // '' | 's' | 't'
+
+        const stage = mk('div', 'gp-mg-stage');
+        ui.card.appendChild(stage);
+
+        const drawStage = () => {
+          stage.textContent = '';
+          if (pickingSlot) {
+            const top = mk('div', 'gp-mg-lbl');
+            const backBtn = mk('button', 'gp-btn', `← ${pickingSlot === 's' ? txt(13) : txt(14)}`); backBtn.type = 'button';
+            backBtn.addEventListener('click', () => { pickingSlot = ''; drawStage(); });
+            top.append(backBtn, mk('span', '', String(branches.length)));
+            const inp = mk('input', 'gp-br-in'); inp.type = 'text'; inp.placeholder = txt(34);
+            const listEl = mk('div', 'gp-br-list');
+            const drawList = () => {
+              listEl.textContent = '';
+              const q = inp.value.trim().toLowerCase(), cur = pickingSlot === 's' ? srcVal : tgtVal;
+              for (const b of branches) {
+                if (q && !b.name.toLowerCase().includes(q)) continue;
+                const opt = mk('button', 'gp-br-opt' + (b.name === cur ? ' is-cur' : '')); opt.type = 'button';
+                opt.appendChild(mk('span', 'gp-sub', b.name));
+                if (b.isOtherWorktree) opt.appendChild(mk('span', 'gp-wt-pill', `WT:${b.worktreeName || 'wt'}`));
+                opt.addEventListener('click', () => {
+                  if (pickingSlot === 's') srcVal = b.name; else tgtVal = b.name;
+                  pickingSlot = ''; drawStage();
+                });
+                listEl.appendChild(opt);
+              }
+            };
+            inp.addEventListener('input', drawList);
+            drawList();
+            stage.append(top, inp, listEl);
+            setTimeout(() => { try { inp.focus(); } catch {} }, 10);
+            return;
+          }
+
+          const sb = byName.get(srcVal), tb = byName.get(tgtVal);
+          const mkSlotCard = (slot, labelText, val, bInfo, testId) => {
+            const box = mk('div', 'gp-mg-box');
+            const lbl = mk('div', 'gp-mg-lbl'); lbl.appendChild(mk('span', '', labelText));
+            if (bInfo?.isOtherWorktree) lbl.appendChild(mk('span', 'gp-wt-pill', `WT: ${bInfo.worktreeName || 'wt'}`));
+            const btn = mk('button', 'gp-br-btn'); btn.type = 'button'; btn.setAttribute('data-testid', testId);
+            const chev = mk('span', '', '▾'); chev.style.opacity = '.6';
+            btn.append(mk('span', 'gp-br-val', val || '-'), chev);
+            btn.addEventListener('click', () => { pickingSlot = slot; drawStage(); });
+            box.append(lbl, btn);
+            return box;
+          };
+
+          const mid = mk('div', 'gp-br-mid');
+          const swapBtn = mk('button', 'gp-btn'); swapBtn.type = 'button'; swapBtn.style.cssText = 'display:inline-flex;align-items:center;gap:4px';
+          swapBtn.append(mkIcon(doc, 'swap', 13), mk('span', '', txt(32)));
+          swapBtn.addEventListener('click', () => { const tmp = srcVal; srcVal = tgtVal; tgtVal = tmp; drawStage(); });
+          mid.appendChild(swapBtn);
+
+          const warnEl = mk('div', 'gp-warn');
+          const same = !srcVal || !tgtVal || srcVal === tgtVal;
+          if (same) warnEl.textContent = txt(20);
+          else if (sb?.isOtherWorktree || tb?.isOtherWorktree) warnEl.textContent = txt(21);
+          else warnEl.style.display = 'none';
+
+          const runBtn = mk('button', 'gp-btn-pri', txt(19)); runBtn.type = 'button'; runBtn.setAttribute('data-testid', 'ag-prism-git-merge-confirm');
+          runBtn.disabled = same;
+          runBtn.addEventListener('click', () => {
+            if (same) return;
+            closePopover();
+            insertComposerPrompt(doc, win, buildMergePrompt({
+              source: srcVal, target: tgtVal, sourceWt: sb?.worktreePath || '', targetWt: tb?.worktreePath || '',
+              currentRoot: git.gitRootPath || git.path || '', isZh: loc().startsWith('zh'),
+            }));
+          });
+
+          stage.append(
+            mkSlotCard('s', txt(13), srcVal, sb, 'ag-prism-git-merge-source'),
+            mid,
+            mkSlotCard('t', txt(14), tgtVal, tb, 'ag-prism-git-merge-target'),
+            warnEl,
+            runBtn
+          );
+        };
+        drawStage();
+      };
+
+      const cached = getPopCache(cKey);
+      if (cached) renderMerge(cached);
+      void callRpc('git-branches', { workspacePath: git.path }).then((res) => {
+        if (res?.ok) setPopCache(cKey, res);
+        if (!cached) renderMerge(res);
+      }).catch(() => { if (!cached && popEl === ui.pop) { ui.card.textContent = ''; ui.card.appendChild(mk('div', 'gp-empty', txt(11))); } });
+    }
+
+    async function startNewChatForWorktree(wt, currentGit) {
+      const { pms, router } = probeHostServices(doc);
+      const wtUri = pathToFileUri(wt.path);
+      let projectId = '';
+      try { projectId = new URLSearchParams(win?.location?.search || '').get('project') || ''; } catch {}
+      if (!projectId && pms?.projectsStateProvider?.getState) {
+        const curKey = normPathKey(currentGit?.gitRootPath || currentGit?.path || ''), wtKey = normPathKey(wt.path);
+        for (const entry of pms.projectsStateProvider.getState() || []) {
+          const res = entry?.project?.projectResources?.resources || [];
+          const hit = res.some((r) => {
+            const u = r?.type?.case === 'folderUri' ? r.type.value : r?.type?.case === 'gitFolder' ? r.type.value?.folderUri : r?.folderUri || r?.uri || '';
+            const k = normPathKey(u); return k && (k === curKey || k === wtKey);
+          });
+          if (hit && entry?.project?.id) { projectId = entry.project.id; break; }
+        }
+      }
+      closePopover();
+      if (isFn(router?.navigate)) {
+        try {
+          await router.navigate({
+            to: '/',
+            search: (prev) => {
+              const next = { ...(prev && typeof prev === 'object' ? prev : {}) };
+              delete next.cascadeId; delete next.focused; delete next.tab; delete next.q;
+              if (projectId) next.project = projectId;
+              if (wtUri) next.ws = wtUri;
+              return next;
+            },
+          });
+          return;
+        } catch {}
+      }
+      const btn = doc?.querySelector?.('[data-testid="new-conversation-button"]');
+      if (btn && isFn(btn.click)) btn.click();
+    }
+
+    function openWorktreesPopover(anchor, git) {
+      const ui = openCard(anchor, 'w', 'worktree', txt(24));
+      if (!ui) return;
+      const ls = win?.__agPrismHostLsBridge || G.__agPrismHostLsBridge;
+      const loadWts = () => {
+        ui.card.textContent = ''; ui.card.appendChild(mk('div', 'gp-empty', txt(0)));
+        const { router, store, client } = probeHostServices(doc);
+        const stSnap = (() => { try { return store?.getState?.(); } catch { return null; } })();
+        const storeSums = stSnap?.trajectorySummaries?.summaries || stSnap?.conversation?.summaries || null;
+        const trajP = storeSums ? Promise.resolve({ trajectorySummaries: storeSums })
+          : (isFn(ls?.callLs) ? ls.callLs('getAllCascadeTrajectories', {}).catch(() => null) : Promise.resolve(null));
+        void Promise.all([callRpc('git-worktrees', { workspacePath: git.path }), trajP]).then(([wtRes, trajRes]) => {
+          if (popEl !== ui.pop) return;
+          ui.card.textContent = '';
+          const allWts = wtRes?.ok && Array.isArray(wtRes.worktrees) ? wtRes.worktrees : [];
+          const mainRootKey = normPathKey(allWts.find((w) => w.isMain)?.path || git.gitRootPath || git.path);
+          const wts = allWts.filter((w) => !w.isMain);
+          if (!wts.length) { ui.badge.style.display = 'none'; ui.card.appendChild(mk('div', 'gp-empty', txt(25))); return; }
+          ui.badge.textContent = String(wts.length); ui.badge.style.display = '';
+
+          const wtKeySet = new Set(wts.map((w) => normPathKey(w.path)));
+          const wtKeyByBranch = new Map();
+          for (const w of wts) { if (w.branch) wtKeyByBranch.set(w.branch, normPathKey(w.path)); }
+
+          const tasksByWt = new Map();
+          const addTask = (wtKey, task) => {
+            if (!wtKey) return;
+            let list = tasksByWt.get(wtKey);
+            if (!list) { list = []; tasksByWt.set(wtKey, list); }
+            if (!list.some((x) => x.id === task.id)) list.push(task);
+          };
+          const rawMap = trajRes?.trajectorySummaries;
+          const entries = Array.isArray(rawMap) ? rawMap.map((s) => [s?.cascadeId || s?.id || '', s]) : (rawMap && typeof rawMap === 'object' ? Object.entries(rawMap) : []);
+          for (const [cid, sum] of entries) {
+            if (!cid || !sum || typeof sum !== 'object' || sum.deleted) continue;
+            const wsList = sum.workspaces || sum.trajectoryMetadata?.workspaces || [];
+            const st = String(sum.status || sum.runState || '');
+            const title = String(sum.annotations?.title || sum.summary || sum.title || cid.slice(0, 8));
+            const task = { id: cid, title, running: /RUNNING|PENDING|IN_PROGRESS/i.test(st), waiting: /WAITING/i.test(st), steps: Number(sum.stepCount || 0) || 0, mod: String(sum.lastModifiedTime || sum.updateTime || '') };
+            let matchedPath = false;
+            const singleUris = [sum.workspaceUri, sum.workspacePath, sum.worktreePath, sum.trajectoryMetadata?.workspaceUri];
+            for (const u of singleUris) {
+              const k = normPathKey(u);
+              if (k && wtKeySet.has(k)) { addTask(k, task); matchedPath = true; }
+            }
+            for (const w of Array.isArray(wsList) ? wsList : []) {
+              const uris = typeof w === 'string' ? [w] : [w?.workspaceFolderAbsoluteUri, w?.gitRootAbsoluteUri, w?.worktreePath, w?.gitWorktreeUri, w?.uri, w?.path];
+              for (const u of uris) {
+                const k = normPathKey(u);
+                if (k && wtKeySet.has(k)) { addTask(k, task); matchedPath = true; }
+              }
+              if (!matchedPath && w && typeof w === 'object' && w.branchName && wtKeyByBranch.has(w.branchName)) {
+                const belongsRepo = uris.some((u) => { const k = normPathKey(u); return k && (k === mainRootKey || wtKeySet.has(k)); });
+                if (belongsRepo) addTask(wtKeyByBranch.get(w.branchName), task);
+              }
+            }
+          }
+
+          for (const wt of wts) {
+            const box = mk('div', 'gp-wt'), top = mk('div', 'gp-wt-top');
+            const label = wt.branch || (wt.head ? `detached @${wt.head}` : wt.name);
+            const nameEl = mk('span', 'gp-wt-n', `${wt.name} · ${label}`); nameEl.title = wt.path;
+            const newBtn = mk('button', 'gp-btn', `+ ${txt(26)}`); newBtn.type = 'button';
+            newBtn.setAttribute('data-testid', 'ag-prism-git-wt-new-chat');
+            newBtn.addEventListener('click', () => { void startNewChatForWorktree(wt, git); });
+
+            const tasks = (tasksByWt.get(normPathKey(wt.path)) || []).sort((a, b) => (b.running ? 1 : 0) - (a.running ? 1 : 0) || b.mod.localeCompare(a.mod));
+            const delBtn = mk('button', 'gp-btn-danger', txt(35)); delBtn.type = 'button';
+            delBtn.setAttribute('data-testid', 'ag-prism-git-wt-del-btn');
+            if (wt.isCurrent) { delBtn.disabled = true; delBtn.title = txt(36); }
+            let cfmEl = null;
+            delBtn.addEventListener('click', () => {
+              if (wt.isCurrent || cfmEl) return;
+              cfmEl = mk('div', 'gp-wt-cfm');
+              const msg = mk('span', '', txt(46).replace('{n}', String(tasks.length)));
+              const btns = mk('span', 'gp-hr');
+              const noB = mk('button', 'gp-btn', txt(48)); noB.type = 'button';
+              const yesB = mk('button', 'gp-btn-danger', txt(47)); yesB.type = 'button';
+              noB.addEventListener('click', () => { if (cfmEl) { cfmEl.remove(); cfmEl = null; } });
+              yesB.addEventListener('click', async () => {
+                yesB.disabled = true; noB.disabled = true;
+                if (tasks.length) {
+                  await Promise.all(tasks.map((tk) => (
+                    isFn(client?.deleteCascadeTrajectory) ? Promise.resolve(client.deleteCascadeTrajectory(tk.id)).catch(() => null)
+                      : (isFn(ls?.callLs) ? ls.callLs('deleteCascadeTrajectory', { cascadeId: tk.id }).catch(() => null) : Promise.resolve(null))
+                  )));
+                }
+                const rmRes = await callRpc('git-worktree-remove', { workspacePath: git.path, worktreePath: wt.path, force: true });
+                if (popEl !== ui.pop) return;
+                if (rmRes?.ok) { loadWts(); }
+                else { yesB.disabled = false; noB.disabled = false; msg.textContent = rmRes?.error || rmRes?.code || 'Failed'; }
+              });
+              btns.append(noB, yesB); cfmEl.append(msg, btns); box.appendChild(cfmEl);
+            });
+
+            top.append(nameEl, newBtn, delBtn); box.appendChild(top);
+
+            const runCnt = tasks.filter((t) => t.running || t.waiting).length, doneCnt = tasks.length - runCnt;
+            const metaLine = mk('div', 'gp-kv'); metaLine.style.padding = '0';
+            metaLine.append(mk('span', 'gp-k', tasks.length ? `${txt(27)} ${runCnt} · ${txt(28)} ${doneCnt}` : txt(29)), mk('span', 'gp-k', wt.dirtyCount > 0 ? `${wt.dirtyCount}Δ` : ''));
+            box.appendChild(metaLine);
+
+            if (tasks.length) {
+              const bar = mk('div', 'gp-wt-bar'), fill = mk('div', 'gp-wt-fill');
+              fill.style.width = `${Math.round((doneCnt / tasks.length) * 100)}%`; bar.appendChild(fill); box.appendChild(bar);
+              for (const tk of tasks.slice(0, 3)) {
+                const tr = mk('button', 'gp-tk'); tr.type = 'button';
+                const dot = mk('span', 'gb-dot'); dot.style.background = tk.running ? '#60a5fa' : tk.waiting ? '#f59e0b' : '#4ade80';
+                tr.append(dot, mk('span', 'gp-sub', tk.title), mk('span', 'gp-tm', tk.steps ? `${tk.steps}s` : ''));
+                tr.addEventListener('click', () => {
+                  closePopover();
+                  if (isFn(router?.navigate)) { try { router.navigate({ to: `/c/${tk.id}` }); return; } catch {} }
+                  if (win?.location) win.location.pathname = `/c/${tk.id}`;
+                });
+                box.appendChild(tr);
+              }
+            }
+            ui.card.appendChild(box);
+          }
+        }).catch(() => { if (popEl === ui.pop) { ui.card.textContent = ''; ui.card.appendChild(mk('div', 'gp-empty', txt(25))); } });
+      };
+      loadWts();
+    }
+
+    function openPromptsPopover(anchor, git) {
+      const ui = openCard(anchor, 'p', 'spark', txt(30));
+      if (!ui) return;
+      ui.card.textContent = '';
+      if (customPrompts.length) { ui.badge.textContent = `${customPrompts.length}/8`; ui.badge.style.display = ''; }
+      if (!customPrompts.length) {
+        const emp = mk('div', 'gp-empty');
+        emp.appendChild(mk('span', '', txt(31)));
+        const goBtn = mk('button', 'gp-btn-pri', txt(33)); goBtn.type = 'button'; goBtn.style.width = 'auto'; goBtn.style.padding = '5px 14px';
+        goBtn.setAttribute('data-testid', 'ag-prism-git-prompts-go-cfg');
+        goBtn.addEventListener('click', () => {
+          closePopover();
+          const shuttle = win?.__agPrismDockShuttle || G.__agPrismDockShuttle;
+          if (isFn(shuttle?.open)) {
+            shuttle.open({ tab: 'workspace', subTab: 'models', fieldId: 'composerGitPrompts' });
+            setTimeout(() => {
+              try {
+                const host = doc?.querySelector?.('[data-testid="ag-prism-dock-host"]');
+                const fold = host?.shadowRoot?.querySelector?.('[data-prism-key="composerGitPrompts"]');
+                if (fold && fold.tagName === 'DETAILS') fold.open = true;
+              } catch {}
+            }, 180);
+          } else {
+            (win?.__agPrismDock || G.__agPrismDock)?.open?.({ tab: 'workspace', subtab: 'models' });
+          }
+        });
+        emp.appendChild(goBtn); ui.card.appendChild(emp);
+        return;
+      }
+      const brLabel = formatBranchLabel(git);
+      for (const item of customPrompts) {
+        const row = mk('button', 'gp-pr'); row.type = 'button'; row.title = item.content.slice(0, 200);
+        row.append(mk('span', 'gp-sub', item.title), mkIcon(doc, 'spark', 13));
+        row.addEventListener('click', () => {
+          closePopover();
+          insertComposerPrompt(doc, win, item.content.replace(/\{\{branch\}\}/g, brLabel).replace(/\{\{path\}\}/g, git.gitRootPath || git.path || ''));
+        });
+        ui.card.appendChild(row);
+      }
+    }
+
+    function syncDirtyBadgeInPlace() {
+      const db = doc?.querySelector?.('[data-testid="ag-prism-git-dirty-btn"]');
+      if (!db) { renderBar(); return; }
+      const total = Number(statusState?.total || 0) || 0, err = Number(statusState?.conflicted || 0) > 0;
+      if (total <= 0) db.setAttribute('data-zero', '1'); else db.removeAttribute('data-zero');
+      if (err) db.setAttribute('data-err', '1'); else db.removeAttribute('data-err');
+      const numEl = db.querySelector('.gb-dirty-n');
+      if (numEl) numEl.textContent = String(total);
     }
 
     function renderBar() {
@@ -235,17 +609,19 @@
         if (existing) { try { existing.remove(); } catch {} }
         lastRenderSig = ''; return;
       }
-      const nextSig = `${brLabel}|${git.operation || ''}|${loc()}`;
-      if (existing && existing.parentElement === card && lastRenderSig === nextSig) return;
+      const rescuing = isRescuingActive(git);
+      const dirtyTotal = Number(statusState?.total || 0) || 0, dirtyErr = Number(statusState?.conflicted || 0) > 0 ? 1 : 0;
+      const nextSig = `${brLabel}|${git.operation || ''}|${rescuing ? 1 : 0}|${customPrompts.length}|${loc()}`;
+      if (existing && existing.parentElement === card && lastRenderSig === nextSig) { syncDirtyBadgeInPlace(); return; }
+      if (popEl && existing && existing.parentElement === card) { syncDirtyBadgeInPlace(); return; }
       lastRenderSig = nextSig;
 
       ensureStyle();
       const bar = existing && existing.parentElement === card ? existing : mk('div');
       bar.setAttribute(BAR_ATTR, '1'); bar.setAttribute('data-testid', 'ag-prism-composer-git-bar'); bar.textContent = '';
 
-      const cp = mk('button', 'gb-cp'); cp.type = 'button'; cp.setAttribute('data-testid', 'ag-prism-git-branch-label'); cp.title = `${brLabel} (${txt(8)})`;
+      const cp = mk('button', 'gb-cp'); cp.type = 'button'; cp.setAttribute('data-testid', 'ag-prism-git-branch-label');
       cp.append(mkIcon(doc, 'branch', 15, 'ic-b'), mkIcon(doc, 'copy', 15, 'ic-c'), mkIcon(doc, 'check', 15, 'ic-ok'), mk('span', 'gb-t', brLabel));
-      if (git.operation) cp.appendChild(mk('span', 'gb-tag', git.operation));
       let cpTm = 0;
       cp.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -253,36 +629,56 @@
       });
       bar.appendChild(cp);
 
+      const db = mk('button', 'gb-dirty'); db.type = 'button'; db.setAttribute('data-testid', 'ag-prism-git-dirty-btn');
+      db.setAttribute('aria-expanded', 'false'); db.title = txt(16);
+      if (dirtyTotal <= 0) db.setAttribute('data-zero', '1');
+      if (dirtyErr) db.setAttribute('data-err', '1');
+      db.append(mk('span', 'gb-dot'), mk('span', 'gb-dirty-n', String(dirtyTotal)));
+      db.addEventListener('click', (e) => { e.stopPropagation(); openDirtyPopover(db, git); });
+      bar.appendChild(db);
+
+      if (git.operation) {
+        const opBtn = mk('button', 'gb-tag'); opBtn.type = 'button'; opBtn.setAttribute('data-testid', 'ag-prism-git-rescue-btn');
+        opBtn.title = rescuing ? txt(23) : txt(22);
+        if (rescuing) { opBtn.disabled = true; opBtn.setAttribute('aria-busy', 'true'); opBtn.append(mk('span', 'gb-dot'), mk('span', '', `${git.operation} · ${txt(23)}`)); }
+        else opBtn.textContent = git.operation;
+        opBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (isRescuingActive(git)) { renderBar(); return; }
+          rescueState = { op: git.operation, root: git.gitRootPath || git.path || '', at: Date.now() };
+          closePopover();
+          insertComposerPrompt(doc, win, buildRescuePrompt(git.operation, brLabel, loc().startsWith('zh')));
+          renderBar();
+        });
+        bar.appendChild(opBtn);
+      }
+
+      const acts = mk('div', 'gb-acts');
       const addIc = (tid, ic, title, fn, opts2 = {}) => {
         const b = mk('button', 'gb-ic'); b.type = 'button'; b.setAttribute('data-testid', tid); b.title = title; b.setAttribute('aria-label', title);
         if (opts2.exp) b.setAttribute('aria-expanded', 'false');
-        if (opts2.dis) b.disabled = true;
         b.appendChild(mkIcon(doc, ic, 15));
         b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); });
-        bar.appendChild(b);
+        acts.appendChild(b);
       };
       addIc('ag-prism-git-origin-btn', 'history', txt(1), (b) => openOriginPopover(b, git), { exp: 1 });
-      addIc('ag-prism-git-refresh-btn', 'refresh', txt(7), (b) => { b.classList.remove('is-spin'); void b.offsetWidth; b.classList.add('is-spin'); setTimeout(() => b.classList.remove('is-spin'), 500); void refreshContext(true); });
       addIc('ag-prism-git-log-btn', 'commit', txt(10), (b) => openLogPopover(b, git), { exp: 1 });
-      addIc('ag-prism-git-commit-btn', 'upload', txt(14), () => {
-        closePopover();
-        const msg = loc().startsWith('zh')
-          ? `请检查当前分支 \`${brLabel}\` 的改动（git status/diff），过滤临时或无关文件，不确定先问我确认；确认后按 Conventional Commits（如 feat(scope): / fix(scope): / refactor(scope):）提交。`
-          : `Check \`${brLabel}\` (git status/diff), skip temp/unrelated files, ask if unsure, then commit using Conventional Commits (feat/fix/refactor(scope): summary).`;
-        insertComposerPrompt(doc, win, msg);
-      });
-      const onTest = brLabel === 'test';
-      addIc('ag-prism-git-merge-test-btn', 'merge', onTest ? txt(13) : txt(12), () => {
-        if (onTest) return;
-        closePopover();
-        const isZh = loc().startsWith('zh');
-        const msg = isZh
-          ? `请帮我将当前分支 \`${brLabel}\` 合并到 \`test\` 分支：先检查工作区状态，如有冲突请结合上下文分析并安全解决冲突，合并完成后验证并汇报结果。`
-          : `Please merge branch \`${brLabel}\` into \`test\`: check working tree status first, resolve any conflicts safely with context, and verify and report the result.`;
-        insertComposerPrompt(doc, win, msg);
-      }, { dis: onTest });
+      addIc('ag-prism-git-commit-btn', 'upload', txt(15), () => { closePopover(); insertComposerPrompt(doc, win, buildCommitPrompt(brLabel, loc().startsWith('zh'))); });
+      addIc('ag-prism-git-merge-btn', 'merge', txt(12), (b) => openMergePopover(b, git), { exp: 1 });
+      addIc('ag-prism-git-worktree-btn', 'worktree', txt(24), (b) => openWorktreesPopover(b, git), { exp: 1 });
+      addIc('ag-prism-git-prompts-btn', 'spark', txt(30), (b) => openPromptsPopover(b, git), { exp: 1 });
+      bar.appendChild(acts);
 
       if (bar.parentElement !== card) card.insertBefore(bar, card.firstChild);
+    }
+
+    async function refreshStatus(gitPath, force = false) {
+      if (!enabled || dead || !gitPath) return;
+      try {
+        const res = await callRpc('git-status', { workspacePath: gitPath, force });
+        if (!enabled || dead || !res?.ok) return;
+        statusState = res; syncDirtyBadgeInPlace();
+      } catch {}
     }
 
     async function refreshContext(force = false) {
@@ -297,6 +693,7 @@
         if (!enabled || dead || !res?.ok) return;
         state = { git: res.git || null, folders: Array.isArray(res.folders) ? res.folders : [], gitSig: res.gitSig || '' };
         lastAt = Date.now(); renderBar();
+        if (res.git?.available && res.git?.path) void refreshStatus(res.git.path, force);
       }).catch(() => {}).finally(() => { if (inflight === p) inflight = null; });
       inflight = p; return p;
     }
@@ -326,7 +723,7 @@
       if (tm) { clearTimeout(tm); tm = 0; }
       if (ac) { try { ac.abort(); } catch {} ac = null; }
       if (mo) { try { mo.disconnect(); } catch {} mo = null; }
-      lastRenderSig = ''; closePopover();
+      lastRenderSig = ''; rescueState = null; statusState = null; closePopover();
       try { for (const n of doc?.querySelectorAll?.(B) || []) n.remove(); } catch {}
       try { doc?.getElementById?.(SID)?.remove?.(); } catch {}
     }
@@ -336,6 +733,7 @@
       if (c && typeof c === 'object') {
         if ('composerGitBar' in c) enabled = c.composerGitBar === 'on' || c.composerGitBar === true;
         if ('language' in c || 'lang' in c) lang = c.language || c.lang || 'auto';
+        if ('composerGitPrompts' in c) customPrompts = parseCustomPrompts(c.composerGitPrompts);
       }
       if (enabled) { start(); renderBar(); void refreshContext(false); } else stop();
     }
@@ -349,9 +747,11 @@
   let inst = null;
   if (typeof document !== 'undefined') {
     const liveCfg = (G.__agPrism || G.__agClaudeStyle)?.getState?.()?.cfg || {};
-    inst = createComposerGitBarController({ composerGitBar: liveCfg.composerGitBar, language: liveCfg.language || liveCfg.lang || 'auto' });
+    inst = createComposerGitBarController({ composerGitBar: liveCfg.composerGitBar, composerGitPrompts: liveCfg.composerGitPrompts, language: liveCfg.language || liveCfg.lang || 'auto' });
   }
-  const api = inst ? Object.assign(inst, { createComposerGitBarController, formatBranchLabel }) : { createComposerGitBarController, formatBranchLabel };
+  const api = inst
+    ? Object.assign(inst, { createComposerGitBarController, formatBranchLabel, statusCodeLabel, pickDefaultTargetBranch, parseCustomPrompts, buildCommitPrompt, buildMergePrompt, buildRescuePrompt })
+    : { createComposerGitBarController, formatBranchLabel, statusCodeLabel, pickDefaultTargetBranch, parseCustomPrompts, buildCommitPrompt, buildMergePrompt, buildRescuePrompt };
   G.__agPrismComposerGitBar = api;
   if (typeof window !== 'undefined' && window && window !== G) window.__agPrismComposerGitBar = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
