@@ -23,6 +23,7 @@ import { loadGitFileDiff, parseUnifiedToRows, renderGitDiffHtml } from '../vendo
 const require = createRequire(import.meta.url);
 const {
   createComposerGitBarController,
+  resolveActiveCascadeId,
   formatBranchLabel,
   pickDefaultTargetBranch,
   getDefaultQuickPrompts,
@@ -246,4 +247,165 @@ test('omni-git-diff enforces path safety and renders unified + split HTML cleanl
   } finally {
     fs.rmSync(repo, { recursive: true, force: true });
   }
+});
+
+test('composerGitBar keeps stable bar with No Branch & only Quick Prompts enabled on new/projectless/non-git chats', async () => {
+  const makeEl = (tag) => {
+    const attrs = new Map();
+    const children = [];
+    let _text = '';
+    const el = {
+      tagName: tag.toUpperCase(),
+      nodeType: 1,
+      style: {},
+      className: '',
+      get textContent() { return _text; },
+      set textContent(v) { _text = String(v ?? ''); if (_text === '') children.length = 0; },
+      hidden: false,
+      disabled: false,
+      parentElement: null,
+      children,
+      classList: { add() {}, remove() {}, contains: () => false },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      hasAttribute(k) { return attrs.has(k); },
+      removeAttribute(k) { attrs.delete(k); },
+      addEventListener() {},
+      remove() {
+        if (this.parentElement) {
+          const i = this.parentElement.children.indexOf(this);
+          if (i >= 0) this.parentElement.children.splice(i, 1);
+          this.parentElement = null;
+        }
+      },
+      appendChild(c) { c.parentElement = this; children.push(c); return c; },
+      append(...nodes) { for (const n of nodes) this.appendChild(n); },
+      insertBefore(c, ref) {
+        c.parentElement = this;
+        const i = ref ? children.indexOf(ref) : -1;
+        if (i >= 0) children.splice(i, 0, c); else children.push(c);
+        return c;
+      },
+      get firstChild() { return children[0] || null; },
+      querySelector(sel) {
+        const mTid = sel.match(/^\[data-testid="([^"]+)"\]$/);
+        for (const c of children) {
+          if (sel === '.surface-composer-card' && c.className.includes('surface-composer-card')) return c;
+          if (sel === '[data-ag-prism-git-bar="1"]' && c.getAttribute('data-ag-prism-git-bar') === '1') return c;
+          if (mTid && c.getAttribute('data-testid') === mTid[1]) return c;
+          if (sel === '.gb-t' && c.className.includes('gb-t')) return c;
+          const nested = c.querySelector?.(sel);
+          if (nested) return nested;
+        }
+        return null;
+      },
+      querySelectorAll() { return []; },
+      closest() { return null; },
+    };
+    return el;
+  };
+
+  let curPath = '/';
+  let curUris = ['file:///c%3A/Dev/WorkSpace/demo'];
+  let inHome = true;
+
+  const card = makeEl('div');
+  card.className = 'surface-composer-card';
+  const box = makeEl('div');
+  box.setAttribute('data-testid', 'agent-input-box');
+  box.appendChild(card);
+  box.__reactFiber$test = { get memoizedProps() { return { workspaceInfo: { workspaceUris: curUris } }; }, return: null };
+  box.closest = (sel) => (inHome && sel.includes('.agy-home') ? { hidden: false } : null);
+
+  const head = makeEl('head');
+  const body = makeEl('body');
+  body.appendChild(box);
+  const doc = {
+    head, body,
+    createElement: makeEl,
+    createElementNS: (_ns, tag) => makeEl(tag),
+    getElementById: () => null,
+    addEventListener() {},
+    querySelector(sel) {
+      if (sel === '[data-testid="agent-input-box"]') return box;
+      return card.querySelector(sel);
+    },
+    querySelectorAll(sel) {
+      const hit = this.querySelector(sel);
+      return hit ? [hit] : [];
+    },
+  };
+  const win = {
+    location: { get pathname() { return curPath; } },
+    navigator: { language: 'zh-CN' },
+    addEventListener() {},
+  };
+
+  const assertDisabledShell = () => {
+    const bar = doc.querySelector('[data-ag-prism-git-bar="1"]');
+    assert.ok(bar, 'Git bar should stay visible for stable composer height');
+    const brBtn = bar.querySelector('[data-testid="ag-prism-git-branch-label"]');
+    assert.equal(brBtn.disabled, true);
+    assert.equal(brBtn.querySelector('.gb-t').textContent, 'No Branch');
+    for (const tid of [
+      'ag-prism-git-dirty-btn',
+      'ag-prism-git-origin-btn',
+      'ag-prism-git-log-btn',
+      'ag-prism-git-commit-btn',
+      'ag-prism-git-merge-btn',
+      'ag-prism-git-worktree-btn',
+    ]) {
+      assert.equal(bar.querySelector(`[data-testid="${tid}"]`).disabled, true, `${tid} must be disabled`);
+    }
+    assert.equal(bar.querySelector('[data-testid="ag-prism-git-prompts-btn"]').disabled, false, 'Quick prompts button must remain enabled');
+  };
+
+  let rpcCalls = 0;
+  const ctl = createComposerGitBarController({
+    composerGitBar: 'on',
+    doc,
+    win,
+    callDock: async (act) => {
+      if (act === 'git-context') {
+        rpcCalls += 1;
+        return { ok: true, git: { available: true, branch: 'main', path: 'c:/Dev/WorkSpace/demo' }, folders: [] };
+      }
+      return { ok: true, total: 0, files: [] };
+    },
+  });
+
+  // 1. Home with selected Git workspace: shows branch and full controls
+  assert.equal(resolveActiveCascadeId(box, doc, win), '');
+  await ctl.refresh();
+  assert.ok(rpcCalls >= 1);
+  const homeBar = doc.querySelector('[data-ag-prism-git-bar="1"]');
+  assert.ok(homeBar);
+  assert.equal(homeBar.querySelector('[data-testid="ag-prism-git-branch-label"]').disabled, false);
+  assert.equal(homeBar.querySelector('.gb-t').textContent, 'main');
+  assert.equal(homeBar.querySelector('[data-testid="ag-prism-git-commit-btn"]').disabled, false);
+
+  // 2. Home without project (uris = []): shows stable disabled shell with "No Branch" & Quick Prompts enabled
+  curUris = [];
+  await ctl.refresh();
+  assertDisabledShell();
+
+  // 3. Active conversation with Git project: enables full bar with live branch name
+  inHome = false;
+  curPath = '/c/11111111-1111-1111-1111-111111111111';
+  curUris = ['file:///c%3A/Dev/WorkSpace/demo'];
+  const callsBeforeConv = rpcCalls;
+  assert.equal(resolveActiveCascadeId(box, doc, win), '11111111-1111-1111-1111-111111111111');
+  await ctl.refresh();
+  assert.equal(rpcCalls, callsBeforeConv + 1);
+  const liveBar = doc.querySelector('[data-ag-prism-git-bar="1"]');
+  assert.equal(liveBar.querySelector('[data-testid="ag-prism-git-branch-label"]').disabled, false);
+  assert.equal(liveBar.querySelector('.gb-t').textContent, 'main');
+
+  // 4. Switch to projectless conversation (uris = []): keeps disabled shell with "No Branch" & Quick Prompts enabled
+  curPath = '/c/22222222-2222-2222-2222-222222222222';
+  curUris = [];
+  await ctl.refresh();
+  assertDisabledShell();
+
+  ctl.destroy();
 });

@@ -117,15 +117,46 @@
     return { pms, router, store, client };
   }
 
+  function isVisibleEl(el, win) {
+    if (!el || el.hidden || el.getAttribute?.('aria-hidden') === 'true') return false;
+    try {
+      const s = win?.getComputedStyle?.(el);
+      if (s && (s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0')) return false;
+    } catch {}
+    return true;
+  }
+
   function hasNativeHeader(card, win) {
     const pane = card?.closest?.('[data-testid="conversation-view"],main,section') || card?.parentElement?.parentElement;
     if (!pane?.querySelectorAll) return false;
     for (const el of pane.querySelectorAll(NATIVE_HDR_SEL)) {
-      if (el.closest?.(B) || el.hidden || el.getAttribute?.('aria-hidden') === 'true') continue;
-      try { const s = win?.getComputedStyle?.(el); if (s && (s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0')) continue; } catch {}
+      if (el.closest?.(B) || !isVisibleEl(el, win)) continue;
       return true;
     }
     return false;
+  }
+
+  function resolveActiveCascadeId(box, doc, win) {
+    if (!box) return '';
+    if (box.closest?.('.agy-home')) return '';
+    const pane = box.closest?.('[data-tiling-pane],[data-testid="conversation-view"],main,section') || box.parentElement?.parentElement;
+    const homeMarker = pane?.querySelector?.('[data-testid="home-greeting"], .agy-home');
+    if (homeMarker && isVisibleEl(homeMarker, win)) return '';
+    const cv = box.closest?.('[data-cascade-id], [data-testid="conversation-view"]');
+    const directId = String(cv?.getAttribute?.('data-cascade-id') || '').trim();
+    if (directId && directId !== 'conversation') return directId;
+    const tilingPane = box.closest?.('[data-tiling-pane]');
+    if (tilingPane) {
+      const paneId = String(tilingPane.querySelector?.('[data-cascade-id]')?.getAttribute?.('data-cascade-id') || '').trim();
+      if (paneId && paneId !== 'conversation') return paneId;
+      return '';
+    }
+    const pathMatch = String(win?.location?.pathname || '').match(/\/c\/([0-9a-zA-Z_-]{8,64})/);
+    if (pathMatch && pathMatch[1]) return pathMatch[1];
+    const ls = win?.__agPrismHostLsBridge || G.__agPrismHostLsBridge;
+    const lsCid = isFn(ls?.readCascadeId) ? String(ls.readCascadeId(box) || '').trim() : '';
+    if (lsCid && lsCid !== 'conversation') return lsCid;
+    return '';
   }
 
   function createComposerGitBarController(opts = {}) {
@@ -609,13 +640,14 @@
         emp.appendChild(goBtn); ui.card.appendChild(emp);
         return;
       }
-      const brLabel = formatBranchLabel(git);
+      const brLabel = git ? formatBranchLabel(git) : '';
+      const rootPath = git ? (git.gitRootPath || git.path || '') : '';
       for (const item of customPrompts) {
         const row = mk('button', 'gp-pr'); row.type = 'button'; row.title = item.content.slice(0, 200);
         row.append(mk('span', 'gp-sub', item.title), mkIcon(doc, 'spark', 13));
         row.addEventListener('click', () => {
           closePopover();
-          insertComposerPrompt(doc, win, item.content.replace(/\{\{branch\}\}/g, brLabel).replace(/\{\{path\}\}/g, git.gitRootPath || git.path || ''));
+          insertComposerPrompt(doc, win, item.content.replace(/\{\{branch\}\}/g, brLabel).replace(/\{\{path\}\}/g, rootPath));
         });
         ui.card.appendChild(row);
       }
@@ -624,6 +656,7 @@
     function syncDirtyBadgeInPlace() {
       const db = doc?.querySelector?.('[data-testid="ag-prism-git-dirty-btn"]');
       if (!db) { renderBar(); return; }
+      if (db.disabled) return;
       const total = Number(statusState?.total || 0) || 0, err = Number(statusState?.conflicted || 0) > 0;
       if (total <= 0) db.setAttribute('data-zero', '1'); else db.removeAttribute('data-zero');
       if (err) db.setAttribute('data-err', '1'); else db.removeAttribute('data-err');
@@ -631,19 +664,30 @@
       if (numEl) numEl.textContent = String(total);
     }
 
+    function clearGitState() {
+      state = null; statusState = null; lastKey = ''; lastAt = 0; inflight = null;
+      if (popKind && popKind !== 'p') closePopover();
+    }
+
     function renderBar() {
       if (!doc || !enabled) return;
       const box = doc.querySelector('[data-testid="agent-input-box"]');
       const card = box?.querySelector?.('.surface-composer-card') || box?.closest?.('.surface-composer-card');
       const existing = doc.querySelector(B);
-      const git = state?.git, brLabel = formatBranchLabel(git);
-      if (!card || !git || !brLabel || !git.available || hasNativeHeader(card, win)) {
+      if (!card || hasNativeHeader(card, win)) {
         if (existing) { try { existing.remove(); } catch {} }
+        if (popEl) closePopover();
         lastRenderSig = ''; return;
       }
-      const rescuing = isRescuingActive(git);
-      const dirtyTotal = Number(statusState?.total || 0) || 0, dirtyErr = Number(statusState?.conflicted || 0) > 0 ? 1 : 0;
-      const nextSig = `${brLabel}|${git.operation || ''}|${rescuing ? 1 : 0}|${customPrompts.length}|${loc()}`;
+      const uris = extractWorkspaceUris(box);
+      const git = state?.git, brLabel = formatBranchLabel(git);
+      const hasGit = Boolean(uris.length && git && brLabel && git.available);
+      if (!hasGit && popKind && popKind !== 'p') closePopover();
+
+      const rescuing = hasGit ? isRescuingActive(git) : false;
+      const dirtyTotal = hasGit ? (Number(statusState?.total || 0) || 0) : 0;
+      const dirtyErr = hasGit && Number(statusState?.conflicted || 0) > 0 ? 1 : 0;
+      const nextSig = `${hasGit ? brLabel : '__none__'}|${hasGit ? (git.operation || '') : ''}|${rescuing ? 1 : 0}|${customPrompts.length}|${loc()}`;
       if (existing && existing.parentElement === card && lastRenderSig === nextSig) { syncDirtyBadgeInPlace(); return; }
       if (popEl && existing && existing.parentElement === card) { syncDirtyBadgeInPlace(); return; }
       lastRenderSig = nextSig;
@@ -653,12 +697,18 @@
       bar.setAttribute(BAR_ATTR, '1'); bar.setAttribute('data-testid', 'ag-prism-composer-git-bar'); bar.textContent = '';
 
       const cp = mk('button', 'gb-cp'); cp.type = 'button'; cp.setAttribute('data-testid', 'ag-prism-git-branch-label');
-      cp.append(mkIcon(doc, 'branch', 15, 'ic-b'), mkIcon(doc, 'copy', 15, 'ic-c'), mkIcon(doc, 'check', 15, 'ic-ok'), mk('span', 'gb-t', brLabel));
-      let cpTm = 0;
-      cp.addEventListener('click', (e) => {
-        e.stopPropagation();
-        void copyText(doc, win, brLabel).then((ok) => { if (!ok) return; cp.classList.add('is-ok'); if (cpTm) clearTimeout(cpTm); cpTm = setTimeout(() => { cpTm = 0; cp.classList.remove('is-ok'); }, 1200); });
-      });
+      if (hasGit) {
+        cp.append(mkIcon(doc, 'branch', 15, 'ic-b'), mkIcon(doc, 'copy', 15, 'ic-c'), mkIcon(doc, 'check', 15, 'ic-ok'), mk('span', 'gb-t', brLabel));
+        let cpTm = 0;
+        cp.addEventListener('click', (e) => {
+          e.stopPropagation();
+          void copyText(doc, win, brLabel).then((ok) => { if (!ok) return; cp.classList.add('is-ok'); if (cpTm) clearTimeout(cpTm); cpTm = setTimeout(() => { cpTm = 0; cp.classList.remove('is-ok'); }, 1200); });
+        });
+      } else {
+        cp.disabled = true;
+        cp.setAttribute('data-empty', '1');
+        cp.append(mkIcon(doc, 'branch', 15, 'ic-b'), mk('span', 'gb-t', 'No Branch'));
+      }
       bar.appendChild(cp);
 
       const db = mk('button', 'gb-dirty'); db.type = 'button'; db.setAttribute('data-testid', 'ag-prism-git-dirty-btn');
@@ -666,10 +716,14 @@
       if (dirtyTotal <= 0) db.setAttribute('data-zero', '1');
       if (dirtyErr) db.setAttribute('data-err', '1');
       db.append(mk('span', 'gb-dot'), mk('span', 'gb-dirty-n', String(dirtyTotal)));
-      db.addEventListener('click', (e) => { e.stopPropagation(); openDirtyPopover(db, git); });
+      if (hasGit) {
+        db.addEventListener('click', (e) => { e.stopPropagation(); openDirtyPopover(db, git); });
+      } else {
+        db.disabled = true;
+      }
       bar.appendChild(db);
 
-      if (git.operation) {
+      if (hasGit && git.operation) {
         const opBtn = mk('button', 'gb-tag'); opBtn.type = 'button'; opBtn.setAttribute('data-testid', 'ag-prism-git-rescue-btn');
         opBtn.title = rescuing ? txt(23) : txt(22);
         if (rescuing) { opBtn.disabled = true; opBtn.setAttribute('aria-busy', 'true'); opBtn.append(mk('span', 'gb-dot'), mk('span', '', `${git.operation} · ${txt(23)}`)); }
@@ -689,16 +743,17 @@
       const addIc = (tid, ic, title, fn, opts2 = {}) => {
         const b = mk('button', 'gb-ic'); b.type = 'button'; b.setAttribute('data-testid', tid); b.title = title; b.setAttribute('aria-label', title);
         if (opts2.exp) b.setAttribute('aria-expanded', 'false');
+        if (opts2.disabled) b.disabled = true;
         b.appendChild(mkIcon(doc, ic, 15));
-        b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); });
+        if (!opts2.disabled) b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); });
         acts.appendChild(b);
       };
-      addIc('ag-prism-git-origin-btn', 'history', txt(1), (b) => openOriginPopover(b, git), { exp: 1 });
-      addIc('ag-prism-git-log-btn', 'commit', txt(10), (b) => openLogPopover(b, git), { exp: 1 });
-      addIc('ag-prism-git-commit-btn', 'upload', txt(15), () => { closePopover(); insertComposerPrompt(doc, win, buildCommitPrompt(brLabel, loc().startsWith('zh'))); });
-      addIc('ag-prism-git-merge-btn', 'merge', txt(12), (b) => openMergePopover(b, git), { exp: 1 });
-      addIc('ag-prism-git-worktree-btn', 'worktree', txt(24), (b) => openWorktreesPopover(b, git), { exp: 1 });
-      addIc('ag-prism-git-prompts-btn', 'spark', txt(30), (b) => openPromptsPopover(b, git), { exp: 1 });
+      addIc('ag-prism-git-origin-btn', 'history', txt(1), (b) => openOriginPopover(b, git), { exp: 1, disabled: !hasGit });
+      addIc('ag-prism-git-log-btn', 'commit', txt(10), (b) => openLogPopover(b, git), { exp: 1, disabled: !hasGit });
+      addIc('ag-prism-git-commit-btn', 'upload', txt(15), () => { closePopover(); insertComposerPrompt(doc, win, buildCommitPrompt(brLabel, loc().startsWith('zh'))); }, { disabled: !hasGit });
+      addIc('ag-prism-git-merge-btn', 'merge', txt(12), (b) => openMergePopover(b, git), { exp: 1, disabled: !hasGit });
+      addIc('ag-prism-git-worktree-btn', 'worktree', txt(24), (b) => openWorktreesPopover(b, git), { exp: 1, disabled: !hasGit });
+      addIc('ag-prism-git-prompts-btn', 'spark', txt(30), (b) => openPromptsPopover(b, hasGit ? git : null), { exp: 1, disabled: false });
       bar.appendChild(acts);
 
       if (bar.parentElement !== card) card.insertBefore(bar, card.firstChild);
@@ -715,14 +770,24 @@
 
     async function refreshContext(force = false) {
       if (!enabled || dead || !doc) return;
-      const uris = extractWorkspaceUris(doc.querySelector('[data-testid="agent-input-box"]'));
-      if (!uris.length) return;
+      const box = doc.querySelector('[data-testid="agent-input-box"]');
+      const uris = extractWorkspaceUris(box);
+      if (!uris.length) {
+        clearGitState();
+        renderBar();
+        return;
+      }
       const key = uris.join('|'), now = Date.now();
       if (!force && key === lastKey && now - lastAt < 12000 && state) { renderBar(); return; }
       if (!force && inflight && key === lastKey) return inflight;
+      if (key !== lastKey) {
+        state = null; statusState = null; lastAt = 0;
+        closePopover();
+        renderBar();
+      }
       lastKey = key;
       const p = callRpc('git-context', { workspacePaths: uris, force }).then((res) => {
-        if (!enabled || dead || !res?.ok) return;
+        if (!enabled || dead || lastKey !== key || !res?.ok) return;
         state = { git: res.git || null, folders: Array.isArray(res.folders) ? res.folders : [], gitSig: res.gitSig || '' };
         lastAt = Date.now(); renderBar();
         if (res.git?.available && res.git?.path) void refreshStatus(res.git.path, force);
@@ -745,7 +810,19 @@
       }
       const MO = win?.MutationObserver || G.MutationObserver;
       if (isFn(MO) && doc.body) {
-        mo = new MO((rs) => { for (const r of rs) for (const n of r.addedNodes || []) if (n.nodeType === 1 && !n.hasAttribute?.(BAR_ATTR) && n.id !== POP_ID) { sched(); return; } });
+        mo = new MO((rs) => {
+          for (const r of rs) {
+            for (const n of r.addedNodes || []) {
+              if (n.nodeType === 1 && !n.hasAttribute?.(BAR_ATTR) && n.id !== POP_ID) {
+                const box = doc.querySelector?.('[data-testid="agent-input-box"]');
+                const card = box?.querySelector?.('.surface-composer-card') || box?.closest?.('.surface-composer-card');
+                if (card && !card.querySelector?.(B)) renderBar();
+                sched();
+                return;
+              }
+            }
+          }
+        });
         mo.observe(doc.body, { childList: true, subtree: true });
       }
       void refreshContext(true);
@@ -783,8 +860,8 @@
     inst = createComposerGitBarController({ composerGitBar: liveCfg.composerGitBar, composerGitPrompts: liveCfg.composerGitPrompts, language: liveCfg.language || liveCfg.lang || 'auto' });
   }
   const api = inst
-    ? Object.assign(inst, { createComposerGitBarController, formatBranchLabel, statusCodeLabel, pickDefaultTargetBranch, getDefaultQuickPrompts, parseCustomPrompts, buildCommitPrompt, buildMergePrompt, buildRescuePrompt })
-    : { createComposerGitBarController, formatBranchLabel, statusCodeLabel, pickDefaultTargetBranch, getDefaultQuickPrompts, parseCustomPrompts, buildCommitPrompt, buildMergePrompt, buildRescuePrompt };
+    ? Object.assign(inst, { createComposerGitBarController, resolveActiveCascadeId, formatBranchLabel, statusCodeLabel, pickDefaultTargetBranch, getDefaultQuickPrompts, parseCustomPrompts, buildCommitPrompt, buildMergePrompt, buildRescuePrompt })
+    : { createComposerGitBarController, resolveActiveCascadeId, formatBranchLabel, statusCodeLabel, pickDefaultTargetBranch, getDefaultQuickPrompts, parseCustomPrompts, buildCommitPrompt, buildMergePrompt, buildRescuePrompt };
   G.__agPrismComposerGitBar = api;
   if (typeof window !== 'undefined' && window && window !== G) window.__agPrismComposerGitBar = api;
   if (typeof module === 'object' && module.exports) module.exports = api;

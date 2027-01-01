@@ -29,10 +29,11 @@
     `html[data-ag-cs-style] .surface-composer-card:has(>${B}){--_gx:8px}` +
     `${B}{display:flex;align-items:center;gap:4px;width:calc(100% + var(--_gx,4px)*2);margin:0 calc(var(--_gx,4px)*-1);box-sizing:border-box;padding:5px 10px 4px;border-bottom:1px solid color-mix(in srgb,var(--border,var(--ag-cs-border-2,#8884)) 88%,transparent);font-size:13px;color:${MF}}` +
     `${B} .gb-cp{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:240px;height:28px;padding:0 9px 0 8px;border:0;border-radius:999px;background:0 0;color:inherit;font:inherit;cursor:pointer;flex-shrink:1;transition:background .14s,color .14s}` +
+    `${B} .gb-cp:disabled,${B} .gb-dirty:disabled{opacity:.48;cursor:not-allowed}` +
     `${B} .gb-cp svg{width:15px;height:15px;flex-shrink:0}` +
-    `${B} .gb-cp:hover,${B} .gb-ic:hover:not(:disabled),${B} .gb-ic[aria-expanded="true"],${B} .gb-dirty:hover,${B} .gb-dirty[aria-expanded="true"]{background:var(--secondary,#8883);color:var(--foreground,#f4f4f5)}` +
-    `${B} .ic-c,${B} .ic-ok,${B} .gb-cp:hover:not(.is-ok) .ic-b,${B} .gb-cp.is-ok .ic-b,${B} .gb-cp.is-ok .ic-c{display:none}` +
-    `${B} .gb-cp:hover:not(.is-ok) .ic-c,${B} .gb-cp.is-ok .ic-ok{display:inline-flex}${B} .gb-cp.is-ok .ic-ok{color:#4ade80}` +
+    `${B} .gb-cp:hover:not(:disabled),${B} .gb-ic:hover:not(:disabled),${B} .gb-ic[aria-expanded="true"],${B} .gb-dirty:hover:not(:disabled),${B} .gb-dirty[aria-expanded="true"]{background:var(--secondary,#8883);color:var(--foreground,#f4f4f5)}` +
+    `${B} .ic-c,${B} .ic-ok,${B} .gb-cp:hover:not(:disabled):not(.is-ok) .ic-b,${B} .gb-cp.is-ok .ic-b,${B} .gb-cp.is-ok .ic-c{display:none}` +
+    `${B} .gb-cp:hover:not(:disabled):not(.is-ok) .ic-c,${B} .gb-cp.is-ok .ic-ok{display:inline-flex}${B} .gb-cp.is-ok .ic-ok{color:#4ade80}` +
     `${B} .gb-acts{display:inline-flex;align-items:center;gap:2px;flex-shrink:0}` +
     `${B} .gb-ic{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:7px;background:0 0;color:inherit;cursor:pointer;flex-shrink:0;transform:none!important;transition:background .14s,color .14s}` +
     `${B} .gb-ic:disabled{opacity:.38;cursor:not-allowed}` +

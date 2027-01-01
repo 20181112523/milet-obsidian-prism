@@ -16,6 +16,8 @@
     (isFn(typeof require !== 'undefined' ? require : null) ? require('./stage-bridge.js') : null);
 
   const MICA_ATTR = 'data-ag-wp-mica';
+  const MICA_READY_ATTR = 'data-ag-wp-mica-ready';
+  const MICA_INPUT_STYLE_ID = 'ag-prism-wp-mica-input-css';
   const MICA_VARS = ['--ag-wp-mica-top', '--ag-wp-mica-side', '--ag-wp-mica-aux', '--ag-wp-mica-input', '--ag-wp-mica-read'];
   const MICA_SHELL_SELS = [
     '.agy-shell>div.shrink-0.flex,.agy-inset-shell>div.shrink-0.flex:not(.absolute),.agy-shell>div.shrink-0.flex.bg-sidebar,.agy-inset-shell>div.shrink-0.flex.bg-sidebar:not(.absolute),[data-testid="title-menu-bar"]',
@@ -236,10 +238,12 @@
       const clearNodeVars = (n) => {
         if (!n?.style?.removeProperty) return;
         for (const p of MICA_VARS) if (!n.style.getPropertyValue || n.style.getPropertyValue(p)) n.style.removeProperty(p);
+        if (n.hasAttribute?.(MICA_READY_ATTR)) n.removeAttribute?.(MICA_READY_ATTR);
       };
       for (const n of micaApplied) clearNodeVars(n);
       micaApplied.clear();
       for (const sel of MICA_SHELL_SELS) for (const n of queryMicaNodes(sel)) clearNodeVars(n);
+      try { doc.getElementById?.(MICA_INPUT_STYLE_ID)?.remove?.(); } catch {}
       const html = doc.documentElement;
       if (!html) return;
       if (!html.hasAttribute || html.hasAttribute(MICA_ATTR)) html.removeAttribute?.(MICA_ATTR);
@@ -302,6 +306,35 @@
     };
     let lastMicaPolarity = '';
 
+    let lastInputStyleVal = '';
+    const syncMicaInputStyle = (v) => {
+      if (!doc?.head) return;
+      const val = (typeof v === 'string' && v && v !== 'none') ? v : '';
+      if (val === lastInputStyleVal && (val ? doc.getElementById?.(MICA_INPUT_STYLE_ID) : !doc.getElementById?.(MICA_INPUT_STYLE_ID))) return;
+      lastInputStyleVal = val;
+      const existing = doc.getElementById?.(MICA_INPUT_STYLE_ID) || null;
+      if (!val) { try { existing?.remove?.(); } catch {} return; }
+      const css = `html[${MICA_ATTR}="1"] :is(.surface-composer-card,[data-testid="subagent-tab-composer"]>div.rounded-xl){--ag-wp-mica-input:${val};}`;
+      if (existing) { existing.textContent = css; return; }
+      const st = doc.createElement?.('style');
+      if (!st) return;
+      st.id = MICA_INPUT_STYLE_ID;
+      st.setAttribute?.('data-ag-owned', '1');
+      st.textContent = css;
+      doc.head.appendChild(st);
+    };
+
+    const applyMicaNodeProp = (node, p, v) => {
+      if (!node?.style?.setProperty) return;
+      micaApplied.add(node);
+      if (!node.style.getPropertyValue || node.style.getPropertyValue(p) !== v) node.style.setProperty(p, v);
+      if (v && v !== 'none') {
+        if (node.getAttribute?.(MICA_READY_ATTR) !== '1') node.setAttribute?.(MICA_READY_ATTR, '1');
+      } else if (node.hasAttribute?.(MICA_READY_ATTR)) {
+        node.removeAttribute?.(MICA_READY_ATTR);
+      }
+    };
+
     function applyMicaRgba(data, rawW, rawH) {
       if (!data || data.length < 16) return false;
       const light = isDocLight(), warm = light && isDocWarmLight();
@@ -351,11 +384,8 @@
         lastMicaVars[p] = v;
         lastMicaNodes[i] = nodes.slice();
         lastMicaRgbs[i] = MICA_ZONE_SWATCHES[i].map((idx) => nextEma[idx].slice());
-        for (const node of nodes) {
-          if (!node?.style?.setProperty) continue;
-          micaApplied.add(node);
-          if (!node.style.getPropertyValue || node.style.getPropertyValue(p) !== v) node.style.setProperty(p, v);
-        }
+        if (i === 3) syncMicaInputStyle(v);
+        for (const node of nodes) applyMicaNodeProp(node, p, v);
         anyCommitted = true;
       }
       if (!anyCommitted && micaSampledOnce) return false;
@@ -367,6 +397,7 @@
 
     function reapplyCachedMicaNodes() {
       if (!micaSampledOnce) return;
+      if (lastMicaVars['--ag-wp-mica-input']) syncMicaInputStyle(lastMicaVars['--ag-wp-mica-input']);
       for (let i = 0; i < MICA_VARS.length; i++) {
         const p = MICA_VARS[i], v = lastMicaVars[p];
         if (!v) continue;
@@ -374,11 +405,7 @@
         if (nodes.length === 0) { lastMicaNodes[i] = null; continue; }
         if (sameNodes(lastMicaNodes[i], nodes) && nodes.every((n) => micaApplied.has(n))) continue;
         lastMicaNodes[i] = nodes.slice();
-        for (const node of nodes) {
-          if (!node?.style?.setProperty) continue;
-          micaApplied.add(node);
-          if (!node.style.getPropertyValue || node.style.getPropertyValue(p) !== v) node.style.setProperty(p, v);
-        }
+        for (const node of nodes) applyMicaNodeProp(node, p, v);
       }
     }
 
@@ -441,14 +468,11 @@
       for (let i = 0; i < MICA_VARS.length; i++) {
         const p = MICA_VARS[i], v = vals[i];
         lastMicaVars[p] = v;
+        if (i === 3) syncMicaInputStyle(v);
         const nodes = getMicaNodes(i);
         if (nodes.length === 0) { lastMicaNodes[i] = null; continue; }
         lastMicaNodes[i] = nodes.slice();
-        for (const node of nodes) {
-          if (!node?.style?.setProperty) continue;
-          micaApplied.add(node);
-          if (!node.style.getPropertyValue || node.style.getPropertyValue(p) !== v) node.style.setProperty(p, v);
-        }
+        for (const node of nodes) applyMicaNodeProp(node, p, v);
       }
       activeStaticUrls = createdUrls || [];
       micaSampledOnce = true; micaMode = 'static';

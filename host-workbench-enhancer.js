@@ -707,11 +707,11 @@ if (tailPre && !hasFollowingSiblingInResp(tailPre, lr)) streamingPres.add(tailPr
 }
 }
 const curLang = lastSyncedLang || String(getLang() || ''), isHot = anyConvRunning || Boolean(getDomBus()?.isBusy?.());
-const AF = 'data-ag-cs-code-folded', AS = 'data-ag-cs-code-sticky', AR = 'data-ag-cs-rich-pre';
+const AF = 'data-ag-cs-code-folded', AS = 'data-ag-cs-code-sticky', AR = 'data-ag-cs-rich-pre', AP = 'data-ag-cs-plain-pre';
 mut(() => {
 for (let i = 0; i < pres.length; i++) {
 const pre = pres[i];
-if (streamingPres.has(pre)) { if (ga(pre, AR) !== '1' && tagU(pre.firstElementChild) === 'DIV') setA(pre, AR, '1'); continue; }
+if (streamingPres.has(pre)) { if (ga(pre, AR) !== '1' && tagU(pre.firstElementChild) === 'DIV') { setA(pre, AR, '1'); if (ha(pre, AP)) ra(pre, AP); } continue; }
 const prevRec = preSyncCache.get(pre);
 const recValid = prevRec && prevRec.lang === curLang && ga(prevRec.header, AS) === '1' && (prevRec.lineCount < MIN_CODE_FOLD_LINES || (prevRec.btn && prevRec.btn.isConnected !== false && prevRec.btn.parentElement));
 if (recValid && prevRec.sealed) continue;
@@ -719,7 +719,8 @@ const prevBody = prevRec?.body, curCn = prevBody?.childNodes?.length || 0;
 if (recValid && prevBody && prevRec.cn === curCn && isHot && prevRec.stamp === getPreBodyStamp(prevBody)) continue;
 let hasDirectDiv = false;
 for (const c of pre.children || []) { if (tagU(c) === 'DIV') { hasDirectDiv = true; break; } }
-if (hasDirectDiv) setA(pre, AR, '1'); else if (ha(pre, AR)) ra(pre, AR);
+if (hasDirectDiv) { setA(pre, AR, '1'); if (ha(pre, AP)) ra(pre, AP); }
+else { if (ha(pre, AR)) ra(pre, AR); setA(pre, AP, '1'); }
 const ownCv = cl(pre, S_CV), lastResp = (ownCv && lastRespByConv.get(ownCv)) || defaultLastResp;
 const canSeal = Boolean(lastResp && !cl(pre, '[data-testid="artifact-view"]') && (!lastResp.contains?.(pre) || hasFollowingSiblingInResp(pre, lastResp)));
 if (recValid && prevBody && prevRec.cn === curCn && prevRec.stamp === getPreBodyStamp(prevBody)) { if (canSeal) prevRec.sealed = true; continue; }

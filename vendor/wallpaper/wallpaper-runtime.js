@@ -174,7 +174,13 @@
     const onWindowBlur = () => { if (rt.destroyed) return; if (isActiveSidecarIframe()) { rt.winBlurred = false; admireCtl.handleWindowBlur?.(); } else { rt.winBlurred = true; pauseStage(); } syncPlayback(); };
     const onWindowFocus = () => { if (!rt.destroyed) { rt.winBlurred = false; syncPlayback(); scheduleLayoutRefresh(40); } };
     const onWindowResize = () => { if (alive()) { if (isAnyHole()) dom.syncHoleAvoidance(); scheduleLayoutRefresh(48); rt.stageBridge?.resize?.(); dom.syncProceduralState(true); syncSceneViewport(); } };
-    const onRouteChange = () => { if (alive()) scheduleLayoutRefresh(60); };
+    const onRouteChange = () => {
+      if (!alive()) return;
+      const raf = getRaf();
+      const syncNow = () => { if (alive()) { refreshLayout(); if (rt.lastLayoutChanged) dom.applyCssVars({ batch: false }); } };
+      if (isFn(raf)) raf(syncNow);
+      else syncNow();
+    };
     const onComposerGeomDirty = () => { if (alive()) scheduleLayoutRefresh(32, true); };
     const onWindowMessage = (ev) => { if (!rt.destroyed && ev?.data?.type === 'wallpaper-studio-ready') curator.broadcastCuratorSync(true); };
     const onPerfOrRmChange = () => { if (alive()) { dom.applyCssVars({ batch: true }); syncPlayback(); rt.stageBridge?.syncLifecycle?.(shouldPauseDynamic()); notify(); } };
@@ -276,6 +282,21 @@
       const syncDockObs=()=>{if(!rt.dockObserver&&!rt.destroyed)rt.dockObserver=obs(doc.querySelector?.('[data-testid="ag-prism-dock-host"]'),['data-dock-open'],()=>{if(alive()){dom.syncDockOpenAttr?.();dom.applyCssVars({batch:true});rt.liveSceneCtl?.invalidateGeometry?.();}});};
       rt.bodyObserver=obs(doc.body,['data-has-browser-hole','data-has-drawer-browser-hole'],()=>{if(!rt.destroyed){syncDockObs();dom.syncHoleAvoidance();syncPlayback();}});
       syncDockObs();
+      const sceneRoot = doc.querySelector?.('[data-main-content-body]') || doc.querySelector?.('.agy-sheet') || null;
+      if (sceneRoot) {
+        const sm = new MO(() => {
+          if (!alive()) return;
+          const path = String(win?.location?.pathname || '');
+          const isConv = /^\/c\//.test(path) || Boolean(doc.querySelector?.('[data-testid="conversation-view"]'));
+          const isHome = !isConv && Boolean(doc.querySelector?.('.agy-home,[data-testid="home-greeting"]'));
+          const nextScene = isHome ? 'home' : isConv ? 'conv' : '';
+          if (!nextScene || hEl.getAttribute?.(C.WALLPAPER_SCENE_ATTR) === nextScene) return;
+          hEl.setAttribute?.(C.WALLPAPER_SCENE_ATTR, nextScene);
+          if (rt.layoutMetrics) rt.layoutMetrics = { ...rt.layoutMetrics, scene: nextScene };
+          scheduleLayoutRefresh(32, true);
+        });
+        try { sm.observe(sceneRoot, { childList: true, subtree: true }); rt.sceneObserver = sm; } catch {}
+      }
       try{rt.auraObserver=obs(doc.querySelector?.('[data-aura-phase]'),['data-aura-phase'],()=>{if(alive()){livingStage.syncAgentBreathing(shouldPauseDynamic()?null:curator.readAgentSignals());dom.syncProceduralState(false);}});}catch{}
     }
 
@@ -283,8 +304,8 @@
       dom.stopHoleTracking?.();dom.cancelParallaxRaf();dom.cancelCssBatchRaf?.();livingStage.teardownAll(false);clearPostIdle();
       for(const k of'pointerIdle layoutThrottle sceneFollowup postTransition coldReveal'.split(' '))clearT(`${k}Timer`);
       admireCtl.cleanup();
-      for(const o of[rt.htmlObserver,rt.bodyObserver,rt.auraObserver,rt.dockObserver,rt.resizeObserver])try{o?.disconnect?.();}catch{}
-      rt.htmlObserver=rt.bodyObserver=rt.auraObserver=rt.dockObserver=rt.resizeObserver=null;rt.observedResizeNodes.clear();
+      for(const o of[rt.htmlObserver,rt.bodyObserver,rt.auraObserver,rt.dockObserver,rt.sceneObserver,rt.resizeObserver])try{o?.disconnect?.();}catch{}
+      rt.htmlObserver=rt.bodyObserver=rt.auraObserver=rt.dockObserver=rt.sceneObserver=rt.resizeObserver=null;rt.observedResizeNodes.clear();
       if(rt.parallaxBound){rt.parallaxBound=false;try{doc.removeEventListener?.('pointermove',onDocPointerMove);}catch{}}
       if(rt.listenersBound){rt.listenersBound=false;toggleAllEv('removeEventListener');}
     }
