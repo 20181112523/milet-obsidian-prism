@@ -943,6 +943,25 @@
       return false;
     }
 
+    async function openGitDiff(repoPath, relPath, opts = {}) {
+      if (!enabled || isRemote()) return false;
+      const meta = await ensureServerMeta();
+      if (!meta?.baseUrl || !meta?.token) return false;
+      const vs = readVisualState();
+      const pairs = [
+        ['token', meta.token],
+        ['repo', String(repoPath || '').trim()],
+        ['file', String(relPath || '').trim()],
+        ['theme', vs.theme || 'dark'],
+        ['lang', vs.lang || 'en'],
+      ];
+      if (opts.untracked) pairs.push(['untracked', '1']);
+      const url = `${meta.baseUrl}/git-diff?${pairs.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`;
+      const baseName = getBaseName(relPath) || relPath || 'diff';
+      const preferredTabId = `prism-omni__gitdiff__${shortStableHash(`${repoPath}|${relPath}`)}`;
+      return openInHostNativeBrowserTab(url, { title: `Diff · ${baseName}`, preferredTabId });
+    }
+
     async function openFile(rawFilePath, opts = {}) {
       const parsed = parseFileUriToPath(rawFilePath);
       const cleanPath = parsed.filePath;
@@ -2264,6 +2283,7 @@ broadcastThemeAndLocaleSync();
       sync,
       openUrl,
       openFile,
+      openGitDiff,
       hitTestAtPoint,
       openInHostNativeBrowserTab,
       openInBuiltinBrowser: openInHostNativeBrowserTab,

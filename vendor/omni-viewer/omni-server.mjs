@@ -24,6 +24,7 @@ import {
 } from './omni-path-security.mjs';
 import { parseXlsxPreview } from './omni-office-xlsx.mjs';
 import { parseDocxPreview } from './omni-office-docx.mjs';
+import { loadGitFileDiff, renderGitDiffHtml } from './omni-git-diff.mjs';
 
 export { isBlockedUncPath, isSensitiveFilePath, detectPreviewKind, lookupMimeType, parseRawPathInput };
 
@@ -384,7 +385,7 @@ export class OmniServer {
       const u = new URL(rawUrl, `http://127.0.0.1:${this.port || 80}`);
       const pathname = u.pathname;
       const isSandboxRoute = pathname.startsWith('/sandbox/');
-      const isStreamOrViewer = pathname === '/stream' || pathname === '/viewer';
+      const isStreamOrViewer = pathname === '/stream' || pathname === '/viewer' || pathname === '/git-diff';
 
       if (!this._isTrustedOriginAndFetchSite(req, { isSandbox: isSandboxRoute, isViewerOrStream: isStreamOrViewer })) {
         return this._sendJson(res, 403, { ok: false, error: 'Cross-site request blocked' });
@@ -607,6 +608,26 @@ export class OmniServer {
             error: err?.message || 'Failed to parse Office document',
           });
         }
+      }
+
+      if (pathname === '/git-diff') {
+        const repoRaw = parseRawPathInput(u.searchParams.get('repo') || '');
+        if (repoRaw.blockedUnc || !repoRaw.cleanPath) return this._sendJson(res, 400, { ok: false, error: 'Invalid repo path' });
+        const relPath = String(u.searchParams.get('file') || '').trim();
+        const untracked = u.searchParams.get('untracked') === '1';
+        const theme = u.searchParams.get('theme') || 'dark';
+        const lang = u.searchParams.get('lang') || 'en';
+        const data = await loadGitFileDiff({ repoRoot: repoRaw.cleanPath, relPath, untracked, isSensitiveFilePath });
+        const html = renderGitDiffHtml({ filePath: relPath, data, theme, lang });
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'Referrer-Policy': 'no-referrer',
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+        });
+        res.end(html);
+        return;
       }
 
       if (pathname === '/viewer') {
