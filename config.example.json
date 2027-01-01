@@ -39,6 +39,7 @@
   "composerPasteCollapse": "500",
   "conversationExport": "off",
   "composerGitBar": "on",
+  "composerGitPrompts": "",
   "projectPartitions": "off",
   "smoothCaret": true,
   "scrollBottomMotion": "smooth",

@@ -123,10 +123,11 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
   }),
   defineSpec({
     id: 'inlineDiff', cacheFormat: 'minCode', channelNumber: 6, order: 60, tier: 'core', topLevelPack: true,
-    label: 'Inline Diff Preview', configKeys: ['inlineDiff', 'composerGitBar'],
+    label: 'Inline Diff Preview', configKeys: ['inlineDiff', 'composerGitBar', 'composerGitPrompts'],
     files: [
       'src/runtime/host-ls-bridge.js',
       'src/runtime/annotation-basket.js',
+      'src/runtime/composer-git-bar-helpers.js',
       'src/runtime/composer-git-bar.js',
       'vendor/inline-diff/inline-diff-i18n.js',
       'vendor/inline-diff/inline-diff-styles.js',
@@ -135,7 +136,7 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
       'vendor/inline-diff/inline-diff-client.js',
     ],
     mountGlobal: '__agPrismInlineDiff', bindingConst: 'INLINE_DIFF_BINDING',
-    probeHashKey: '', respectSkippedByLiveCfg: true, tracksSkippedNonHost: true, budgetBytes: 112 * 1024,
+    probeHashKey: '', respectSkippedByLiveCfg: true, tracksSkippedNonHost: true, budgetBytes: 144 * 1024,
     probeExpr: 'hasInlineDiff: Boolean(window.__agPrismInlineDiff && !window.__agPrismInlineDiff.getDebugState?.()?.destroyed && window.__agPrismComposerGitBar)',
     fieldOverrides: {
       sigField: 'lastInlineDiffHash', scriptSigField: 'lastInlineDiffScriptHash',
@@ -437,7 +438,7 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
       'vendor/prism-dock/dock-host-trigger.js',
     ],
     mountGlobal: '__agPrismDock', bindingConst: 'PRISM_DOCK_BINDING',
-    tracksSkippedNonHost: true, budgetBytes: 312 * 1024,
+    tracksSkippedNonHost: true, budgetBytes: 320 * 1024,
     probeLines: [
       'hasPrismDock: Boolean(window.__agPrismDock && !window.__agPrismDock.getState?.()?.destroyed)',
       "prismDockCodeHash: String((window.__agPrismDock || globalThis.__agPrismDock)?.__prismCodeHash || '')",

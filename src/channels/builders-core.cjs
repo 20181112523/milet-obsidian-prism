@@ -469,6 +469,7 @@ ${CHANNEL_OMNI_SIDEBAR_HOST_GUARD}
     const candidates = [
       'src/runtime/host-ls-bridge.js',
       'src/runtime/annotation-basket.js',
+      'src/runtime/composer-git-bar-helpers.js',
       'src/runtime/composer-git-bar.js',
       'vendor/inline-diff/inline-diff-i18n.js',
       'vendor/inline-diff/inline-diff-styles.js',
