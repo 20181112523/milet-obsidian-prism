@@ -155,6 +155,57 @@ describe('stats-dashboard-rpc', () => {
     assert.equal(typeof expr, 'string');
     assert.ok(expr.length > 4000, 'Expected non-empty stats dashboard bundle');
     assert.ok(expr.includes('__agPrismStatsDashboard'));
+    assert.ok(expr.includes('__agPrismStatsArchivedTab'));
     assert.ok(!expr.includes('innerHTML'), 'Bundle must contain 0 innerHTML');
+  });
+
+  it('groups archived user conversations by project and runs bounded batch deletion', async () => {
+    const archivedMod = require('../vendor/stats-dashboard/stats-tab-archived.js');
+    const projects = archivedMod.extractProjectsFromCatalog([
+      {
+        project: {
+          id: 'proj-alpha',
+          name: 'Alpha Repo',
+          projectResources: { resources: [{ type: { case: 'folderUri', value: 'file:///c%3A/Dev/Alpha' } }] },
+        },
+      },
+    ]);
+    assert.equal(projects.length, 1);
+
+    const summaries = {
+      'c-1': { archived: true, summary: 'Old Alpha Chat', projectId: 'proj-alpha', lastModifiedTime: 1700000010, stepCount: 6 },
+      'c-2': { annotations: { archived: true, title: 'Alpha via URI' }, workspaces: [{ workspaceFolderAbsoluteUri: 'file:///c%3A/Dev/Alpha' }], lastModifiedTime: 1700000020 },
+      'c-3': { archived: true, summary: 'Loose Repo Chat', workspaces: ['file:///c%3A/Dev/BetaRepo'], lastModifiedTime: 1700000015 },
+      'c-4': { archived: true, summary: 'No Project Chat', lastModifiedTime: 1700000005 },
+      'c-active': { archived: false, summary: 'Active Chat', projectId: 'proj-alpha' },
+      'c-sub': { archived: true, summary: 'Subagent', trajectoryMetadata: { parentConversationId: 'c-1' } },
+      'c-del': { archived: true, deleted: true, summary: 'Already Deleted' },
+    };
+
+    const { groups, allItems } = archivedMod.collectArchivedByProject({
+      projects,
+      summaries,
+      untitledLabel: '未命名',
+      unassignedLabel: '未归属项目',
+    });
+    assert.equal(allItems.length, 4);
+    assert.equal(groups.length, 3);
+    assert.equal(groups[0].id, 'proj-alpha');
+    assert.equal(groups[0].items.length, 2);
+    assert.equal(groups[0].items[0].cascadeId, 'c-2');
+    assert.equal(groups[1].name, 'BetaRepo');
+    assert.equal(groups[2].id, archivedMod.UNASSIGNED_ID);
+
+    const progress = [];
+    const batchRes = await archivedMod.runWithConcurrency(
+      ['c-1', 'c-2', 'c-3'],
+      2,
+      async (id) => ({ ok: id !== 'c-2' }),
+      (done, total) => progress.push([done, total])
+    );
+    assert.deepEqual(batchRes.succeeded.sort(), ['c-1', 'c-3']);
+    assert.deepEqual(batchRes.failed, ['c-2']);
+    assert.equal(progress.length, 3);
+    assert.deepEqual(progress[progress.length - 1], [3, 3]);
   });
 });

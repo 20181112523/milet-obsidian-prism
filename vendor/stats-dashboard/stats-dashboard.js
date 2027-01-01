@@ -6,7 +6,7 @@
   const WIN = typeof window !== 'undefined' ? window : G;
   const DOC = typeof document !== 'undefined' ? document : WIN?.document || null;
   const HOST_ATTR = 'data-ag-prism-stats-stage';
-  const TABS = Object.freeze(['overview', 'requests', 'quota', 'pricing', 'settings']);
+  const TABS = Object.freeze(['overview', 'requests', 'quota', 'archived', 'pricing', 'settings']);
   const NO_TR = [
     ['translate', 'no'], ['data-no-translate', 'true'], ['data-ag-localization-skip', 'true'],
     ['data-agy-no-translate', 'true'], ['data-antigravity-zh-skip', '1'],
@@ -15,11 +15,12 @@
 
   const getCharts = () => WIN?.__agPrismStatsCharts || G.__agPrismStatsCharts || null;
   const getTabsMod = () => WIN?.__agPrismStatsTabs || G.__agPrismStatsTabs || null;
+  const getArchivedTabMod = () => WIN?.__agPrismStatsArchivedTab || G.__agPrismStatsArchivedTab || null;
   const getCss = () => String(WIN?.__agPrismStatsCss || G.__agPrismStatsCss || '');
 
   function createStatsDashboardController() {
     let host = null, sr = null, scrollEl = null, wrapEl = null, navBtns = new Map(), refreshBtn = null, toastEl = null, toastTimer = 0;
-    let openState = false, loading = false, resizeBound = false, keyBound = false, sidebarClickBound = false;
+    let openState = false, loading = false, resizeBound = false, keyBound = false, sidebarClickBound = false, activeModalCloser = null;
     const state = {
       tab: 'overview',
       range: '',
@@ -106,6 +107,7 @@
     const onKeyDown = (e) => {
       if (openState && (e.key === 'Escape' || e.code === 'Escape')) {
         e.preventDefault?.();
+        if (typeof activeModalCloser === 'function') { activeModalCloser(); return; }
         close();
       }
     };
@@ -150,6 +152,7 @@
         overview: tr('概览', 'Overview'),
         requests: tr('请求事件', 'Requests'),
         quota: tr('额度', 'Quota'),
+        archived: tr('已归档', 'Archived'),
         pricing: tr('价格', 'Pricing'),
         settings: tr('设置', 'Settings'),
       };
@@ -168,7 +171,15 @@
         cls: 'st-icon-btn',
         title: tr('刷新数据', 'Refresh'),
         attrs: { type: 'button', 'aria-label': tr('刷新数据', 'Refresh') },
-        on: { click: () => void fetchSnapshot(true) },
+        on: {
+          click: () => {
+            if (state.tab === 'archived' && wrapEl?.firstChild?.__reloadArchived) {
+              void wrapEl.firstChild.__reloadArchived();
+            } else {
+              void fetchSnapshot(true);
+            }
+          },
+        },
       }, [
         mkSvg(DOC, 'svg', { viewBox: '0 0 24 24', width: 15, height: 15, fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, [
           mkSvg(DOC, 'path', { d: 'M21 12a9 9 0 1 1-2.64-6.36L21 8' }),
@@ -387,6 +398,22 @@
       }
       if (refreshBtn) refreshBtn.classList.toggle('is-spin', loading);
       while (wrapEl.firstChild) wrapEl.firstChild.remove();
+
+      if (state.tab === 'archived') {
+        const A = getArchivedTabMod();
+        if (A && typeof A.renderArchivedTab === 'function') {
+          wrapEl.appendChild(A.renderArchivedTab(DOC, state, C, tr, {
+            win: WIN,
+            showToast,
+            modalHost: sr,
+            onOpenModal: (closer) => { activeModalCloser = closer; },
+            onCloseModal: () => { activeModalCloser = null; },
+          }));
+        } else {
+          wrapEl.appendChild(C.mk(DOC, 'div', { cls: 'st-empty', text: tr('已归档模块未加载', 'Archived sessions module unavailable') }));
+        }
+        return;
+      }
 
       if (loading && !state.snapshot) {
         wrapEl.appendChild(C.mk(DOC, 'div', { cls: 'st-empty', text: tr('正在加载统计数据...', 'Loading telemetry statistics...') }));

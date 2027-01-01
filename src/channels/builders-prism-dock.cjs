@@ -192,6 +192,7 @@ function buildStatsDashboardBundleExpression(opts = null) {
       { rel: 'vendor/stats-dashboard/stats-styles.js' },
       { rel: 'vendor/stats-dashboard/stats-charts.js' },
       { rel: 'vendor/stats-dashboard/stats-tabs.js' },
+      { rel: 'vendor/stats-dashboard/stats-tab-archived.js' },
       { rel: 'vendor/stats-dashboard/stats-dashboard.js' },
     ],
   }, opts);
