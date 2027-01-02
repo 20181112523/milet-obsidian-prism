@@ -195,6 +195,7 @@ function createCh1Templates({
         sy('EffortSlider', !off(e?.effortSliderModule), e);
         if (off(e?.contextMenu)) sy('ContextMenu', 0);
         sy('InlineDiff', !off(e?.inlineDiff), e);
+        sy('ComposerGitBar', 1, e);
         for (const k of 'Thought|VisualAccents|Dock'.split('|')) sy(k, 1, e);
         sy('Omni', e?.omniModule !== 'off', e, P('OmniServerMeta') || null);
         sy('Sidebar', 1, e, P('SidebarMeta') || null);

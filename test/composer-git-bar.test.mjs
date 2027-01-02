@@ -32,6 +32,7 @@ const {
   buildMergePrompt,
   buildRescuePrompt,
 } = require('../src/runtime/composer-git-bar.js');
+const { renderPromptsCard, I18N: GIT_BAR_I18N } = require('../src/runtime/composer-git-bar-helpers.js');
 const { validateConfigEntry, reconcileConfigAliases } = require('../src/config/schema.cjs');
 
 function mkTmpRepo() {
@@ -163,17 +164,27 @@ test('parseWorktreePorcelain, listGitBranchesAndWorktrees, and inspectWorktreesS
 });
 
 test('prompt builders & composerGitPrompts schema enforce caps and skill alignment', () => {
-  const defaults = parseCustomPrompts('', 'zh-CN');
-  assert.equal(defaults.length, 8);
-  assert.equal(parseCustomPrompts('[]', 'zh-CN').length, 0);
-  const nonCjk = ['en', 'es', 'fr', 'de', 'tr', 'vi', 'pt-BR'];
-  for (const loc of ['zh-CN', 'zh-TW', 'ja', 'ko', ...nonCjk]) {
+  // Custom prompts are strictly separated from built-ins and preserved verbatim
+  assert.equal(parseCustomPrompts('').length, 0);
+  assert.equal(parseCustomPrompts('[]').length, 0);
+  const customVerbatim = parseCustomPrompts(JSON.stringify([{ title: 'My 混合 Prompt', content: 'Keep 中文 & EN as-is' }]));
+  assert.deepEqual(customVerbatim, [{ title: 'My 混合 Prompt', content: 'Keep 中文 & EN as-is' }]);
+
+  // Built-in quick prompts follow zh / en split (same as commit & merge) with builtin: true
+  const zhBuiltins = getDefaultQuickPrompts('zh-CN');
+  const twBuiltins = getDefaultQuickPrompts('zh-TW');
+  assert.equal(zhBuiltins.length, 8);
+  assert.deepEqual(twBuiltins, zhBuiltins);
+  assert.ok(zhBuiltins.every((item) => item.builtin === true));
+  assert.match(zhBuiltins[0].title, /Markdown 输出/);
+
+  for (const loc of ['en', 'ja', 'ko', 'es', 'fr', 'de', 'tr', 'vi', 'pt-BR']) {
     const list = getDefaultQuickPrompts(loc);
     assert.equal(list.length, 8);
-    if (nonCjk.includes(loc)) {
-      for (const item of list) {
-        assert.doesNotMatch(`${item.title}${item.content}`, /[\u4e00-\u9fff]/, `CJK leak in ${loc}`);
-      }
+    assert.ok(list.every((item) => item.builtin === true));
+    assert.equal(list[0].title, 'Markdown Output');
+    for (const item of list) {
+      assert.doesNotMatch(`${item.title}${item.content}`, /[\u4e00-\u9fff]/, `CJK leak in ${loc}`);
     }
   }
 
@@ -408,4 +419,78 @@ test('composerGitBar keeps stable bar with No Branch & only Quick Prompts enable
   assertDisabledShell();
 
   ctl.destroy();
+});
+
+test('renderPromptsCard supports custom/builtin tabs, readonly builtin badge, and 8-per-page pagination', () => {
+  const mkNode = (tag) => {
+    const attrs = new Map();
+    const listeners = new Map();
+    const children = [];
+    let _text = '';
+    const el = {
+      tagName: tag.toUpperCase(),
+      style: {},
+      className: '',
+      disabled: false,
+      children,
+      get textContent() { return _text; },
+      set textContent(v) { _text = String(v ?? ''); if (_text === '') children.length = 0; },
+      setAttribute(k, v) { attrs.set(k, String(v)); },
+      getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+      addEventListener(ev, fn) { listeners.set(ev, fn); },
+      click() { listeners.get('click')?.({ stopPropagation() {} }); },
+      appendChild(c) { children.push(c); return c; },
+      append(...ns) { for (const n of ns) children.push(n); },
+      findAll(pred, out = []) {
+        if (pred(el)) out.push(el);
+        for (const c of children) c.findAll?.(pred, out);
+        return out;
+      },
+      findOne(pred) { return this.findAll(pred)[0] || null; },
+    };
+    return el;
+  };
+  const doc = { createElement: mkNode, createElementNS: (_ns, t) => mkNode(t) };
+  const makeUi = () => ({ card: mkNode('div'), badge: mkNode('span') });
+  let curLang = 'zh-CN';
+  const txt = (i) => (GIT_BAR_I18N[curLang] || GIT_BAR_I18N.en).split('|')[i] || '';
+  const inserted = [];
+
+  // 1. Empty custom list defaults to Built-in tab with 8 zh prompts marked data-builtin="1"
+  const ui1 = makeUi();
+  renderPromptsCard({ doc, ui: ui1, customPrompts: [], loc: () => curLang, txt, onInsert: (it) => inserted.push(it), onOpenConfig() {} });
+  const tabIds = ui1.card.findAll((n) => n.getAttribute('role') === 'tab').map((n) => n.getAttribute('data-testid'));
+  assert.deepEqual(tabIds, ['ag-prism-git-prompts-tab-builtin', 'ag-prism-git-prompts-tab-custom']);
+  const biRows = ui1.card.findAll((n) => n.className === 'gp-pr');
+  assert.equal(biRows.length, 8);
+  assert.ok(biRows.every((r) => r.getAttribute('data-builtin') === '1'));
+  assert.equal(biRows[0].findOne((n) => n.className === 'gp-sub').textContent, 'Markdown 输出');
+  assert.equal(biRows[0].findOne((n) => n.className === 'gp-bi-tag').textContent, '内置');
+
+  // 2. Even with 11 custom prompts, Built-in tab is active by default (en); switching to Custom shows 8 on page 1, 3 on page 2
+  curLang = 'en';
+  const eleven = Array.from({ length: 11 }, (_, i) => ({ title: `Custom #${i + 1}`, content: `Body ${i + 1}` }));
+  const ui2 = makeUi();
+  renderPromptsCard({ doc, ui: ui2, customPrompts: eleven, loc: () => curLang, txt, onInsert: (it) => inserted.push(it), onOpenConfig() {} });
+  const enRows = ui2.card.findAll((n) => n.className === 'gp-pr');
+  assert.equal(enRows.length, 8);
+  assert.equal(enRows[0].findOne((n) => n.className === 'gp-sub').textContent, 'Markdown Output');
+  assert.equal(enRows[0].findOne((n) => n.className === 'gp-bi-tag').textContent, 'Built-in');
+
+  // Switch to Custom tab and verify 8-per-page pagination
+  ui2.card.findOne((n) => n.getAttribute('data-testid') === 'ag-prism-git-prompts-tab-custom').click();
+  assert.equal(ui2.badge.textContent, '11/16');
+  const p1Rows = ui2.card.findAll((n) => n.className === 'gp-pr');
+  assert.equal(p1Rows.length, 8);
+  assert.equal(p1Rows[0].findOne((n) => n.className === 'gp-sub').textContent, 'Custom #1');
+  const nextBtn = ui2.card.findOne((n) => n.getAttribute('data-testid') === 'ag-prism-git-prompts-next');
+  assert.ok(nextBtn && !nextBtn.disabled);
+  nextBtn.click();
+  const p2Rows = ui2.card.findAll((n) => n.className === 'gp-pr');
+  assert.equal(p2Rows.length, 3);
+  assert.equal(p2Rows[0].findOne((n) => n.className === 'gp-sub').textContent, 'Custom #9');
+  const prevBtn = ui2.card.findOne((n) => n.getAttribute('data-testid') === 'ag-prism-git-prompts-prev');
+  assert.ok(prevBtn && !prevBtn.disabled);
+  prevBtn.click();
+  assert.equal(ui2.card.findAll((n) => n.className === 'gp-pr').length, 8);
 });

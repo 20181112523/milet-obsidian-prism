@@ -27,8 +27,8 @@ const syTel=(c)=>{try{c?.win?.__agPrismTelemetry?.sync?.(gC(c));}catch{}try{c?.w
 const syNs=(c)=>{try{c?.win?.__agPrismNativeSkin?.sync?.(gC(c));}catch{}};
 const syGb=(c,ov)=>{try{c?.win?.__agPrismComposerGitBar?.sync?.({...gC(c),...(ov||{})});}catch{}};
 const dGp=(c)=>{const h=c?.win?.__agPrismComposerGitBarHelpers||(typeof globalThis!=='undefined'?globalThis.__agPrismComposerGitBarHelpers:null),lg=c?.lang||gC(c)?.language||'auto';if(Fn(h?.getDefaultQuickPrompts)){const rl=Fn(h.resolveLocale)?h.resolveLocale(lg,c?.win):lg;return h.getDefaultQuickPrompts(rl);}return[];};
-const pGp=(r,c)=>{if(r===void 0||r===null||(typeof r==='string'&&!r.trim()))return dGp(c);if(A(r))return r.filter((x)=>x&&typeof x==='object').map((x)=>({title:S(x.title||''),content:S(x.content||'')})).slice(0,16);if(typeof r==='string'){try{const a=JSON.parse(r);if(A(a))return pGp(a,c);}catch{}}return dGp(c);};
-const sGp=(a)=>JSON.stringify(a.map((x)=>({title:S(x.title||'').replace(/[\0\r\n]/g,'').trim().slice(0,32),content:S(x.content||'').replace(/\0/g,'').trim().slice(0,1000)})).filter((x)=>x.title&&x.content).slice(0,16));
+const pGp=(r)=>{if(r===void 0||r===null||(typeof r==='string'&&!r.trim()))return[];if(A(r))return r.filter((x)=>x&&typeof x==='object').map((x)=>({title:S(x.title||'').replace(/[\0\r\n]/g,'').trim().slice(0,32),content:S(x.content||'').replace(/\0/g,'').trim().slice(0,1000)})).filter((x)=>x.title&&x.content).slice(0,16);if(typeof r==='string'){try{const a=JSON.parse(r);if(A(a))return pGp(a);}catch{}}return[];};
+const sGp=(a)=>{const clean=a.map((x)=>({title:S(x.title||'').replace(/[\0\r\n]/g,'').trim().slice(0,32),content:S(x.content||'').replace(/\0/g,'').trim().slice(0,1000)})).filter((x)=>x.title&&x.content).slice(0,16);return clean.length?JSON.stringify(clean):'';};
 const pt=(c,p)=>{try{const r=c?.patchConfig?.(p);if(r?.catch)r.catch((e)=>sE(c,e));}catch(e){sE(c,e);}};
 const segR=(c,k,tk,os,cur,fn,lkV,onI,ov,desc)=>{
   const tl=tr(c,tk),kt=kO(c),ops=os.map(([v,lk])=>[v,tr(c,lk)]);
@@ -163,8 +163,8 @@ function renderWorkspace(ct,c){
   const sbOv=cfg.motionLevel==='off'?tr(c,'ovMotion'):(cfg.performanceMode==='performance'||cfg.performanceMode==='eco'?tr(c,'ovPerf'):'');
   const cOn=rB(cfg,'composerRestyle',true),phR=segR(c,'placeholderStyle','wsPlaceholderStyle',[['studio','wsStudio'],['host','wsHost']],cfg.placeholderStyle==='host'?'host':'studio');sDis(phR,!cOn);
   const gbOn=rOO(cfg,'composerGitBar','on')==='on';
-  let gpList=pGp(cfg.composerGitPrompts,c);
-  const gpCnt=M('span',{class:'micro-badge',text:`${gpList.length}/16`}),gpBody=M('div',{style:'display:flex;flex-direction:column;gap:6px;padding-top:8px'});
+  let gpList=pGp(cfg.composerGitPrompts),gpTab='builtin',gpPage=0;
+  const GP_PS=8,gpCnt=M('span',{class:'micro-badge',text:`${gpList.length}/16`}),gpBody=M('div',{style:'display:flex;flex-direction:column;gap:6px;padding-top:8px'});
   const gpSave=()=>{const raw=sGp(gpList);gpCnt.textContent=`${gpList.length}/16`;pt(c,{composerGitPrompts:raw});syGb(c,{composerGitPrompts:raw});};
   const openGpModal=(idx)=>{
     const isEdit=idx>=0&&idx<gpList.length,cur=isEdit?gpList[idx]:{title:'',content:''};
@@ -182,7 +182,8 @@ function renderWorkspace(ct,c){
             const tv=S(tIn.value||'').replace(/[\0\r\n]/g,'').trim().slice(0,32),bv=S(bIn.value||'').replace(/\0/g,'').trim().slice(0,1000);
             if(!tv){tIn.focus?.();return false;}
             if(!bv){bIn.focus?.();return false;}
-            if(isEdit)gpList[idx]={title:tv,content:bv};else if(gpList.length<16)gpList.push({title:tv,content:bv});
+            if(isEdit)gpList[idx]={title:tv,content:bv};
+            else if(gpList.length<16){gpList.push({title:tv,content:bv});gpPage=Math.floor((gpList.length-1)/GP_PS);}
             gpSave();drawGp();
             if(Fn(cls))cls(true);else c?.closeModal?.();
             c?.toast?.(tr(c,'saved')||'Saved','ok');
@@ -195,20 +196,55 @@ function renderWorkspace(ct,c){
   };
   const drawGp=()=>{
     kit.clr(gpBody);
+    const biList=dGp(c);
+    const tabs=M('div',{class:'prism-seg',role:'tablist','data-seg-count':'2',style:'align-self:flex-start'},[
+      ['builtin',`${tr(c,'wsGitPromptBuiltin')} (${biList.length})`],
+      ['custom',`${tr(c,'wsGitPromptCustom')} (${gpList.length}/16)`],
+    ].map(([id,lbl])=>M('button',{type:'button',class:`prism-seg-btn${gpTab===id?' is-active':''}`,role:'tab','aria-selected':gpTab===id?'true':'false','data-testid':`prism-ws-git-prompts-tab-${id}`,text:lbl,on:{click:(e)=>{e?.stopPropagation?.();if(gpTab!==id){gpTab=id;drawGp();}}}})));
+    gpBody.appendChild(tabs);
+    if(gpTab==='builtin'){
+      gpBody.appendChild(M('div',{class:'ctrl-desc',text:tr(c,'wsGitPromptsBuiltinHint')}));
+      biList.forEach((it)=>{
+        gpBody.appendChild(M('div',{'data-builtin':'1',style:'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--border,rgba(255,255,255,.1));border-radius:8px;background:rgba(128,128,128,.04)'},[
+          M('div',{style:'min-width:0;flex:1;display:flex;flex-direction:column;gap:2px'},[
+            M('div',{text:it.title,style:'font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'}),
+            M('div',{text:it.content,style:'font-size:11px;opacity:.68;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'}),
+          ]),
+          M('span',{class:'micro-badge',title:tr(c,'wsGitPromptReadonly'),text:tr(c,'wsGitPromptBuiltin'),style:'flex-shrink:0'}),
+        ]));
+      });
+      return;
+    }
     gpBody.appendChild(M('div',{class:'ctrl-desc',text:tr(c,'wsGitPromptsHint')}));
-    gpList.forEach((it,idx)=>{
-      gpBody.appendChild(M('div',{style:'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--border,rgba(255,255,255,.1));border-radius:8px;background:rgba(128,128,128,.06)'},[
-        M('div',{style:'min-width:0;flex:1;display:flex;flex-direction:column;gap:2px'},[
-          M('div',{text:it.title,style:'font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'}),
-          M('div',{text:it.content,style:'font-size:11px;opacity:.68;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'}),
-        ]),
-        M('div',{style:'display:flex;align-items:center;gap:4px;flex-shrink:0'},[
-          M('button',{type:'button',class:'dock-btn is-sm',text:tr(c,'swActionEdit'),on:{click:(e)=>{e?.stopPropagation?.();openGpModal(idx);}}}),
-          M('button',{type:'button',class:'dock-btn is-sm',text:tr(c,'wsGitPromptDel'),on:{click:(e)=>{e?.stopPropagation?.();gpList.splice(idx,1);gpSave();drawGp();}}}),
-        ]),
-      ]));
-    });
-    gpBody.appendChild(M('button',{type:'button',class:'prism-btn-ghost',text:`+ ${tr(c,'wsGitPromptAdd')}`,disabled:gpList.length>=16,style:'align-self:flex-start;font-size:12px;padding:4px 10px',on:{click:(e)=>{e?.stopPropagation?.();if(gpList.length<16)openGpModal(-1);}}}));
+    const totalPages=Math.max(1,Math.ceil(gpList.length/GP_PS));
+    if(gpPage>=totalPages)gpPage=totalPages-1;
+    if(!gpList.length){
+      gpBody.appendChild(M('div',{class:'ctrl-desc',style:'padding:8px 4px;opacity:.75',text:tr(c,'wsGitPromptsEmpty')}));
+    }else{
+      const start=gpPage*GP_PS,slice=gpList.slice(start,start+GP_PS);
+      slice.forEach((it,off)=>{
+        const idx=start+off;
+        gpBody.appendChild(M('div',{style:'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--border,rgba(255,255,255,.1));border-radius:8px;background:rgba(128,128,128,.06)'},[
+          M('div',{style:'min-width:0;flex:1;display:flex;flex-direction:column;gap:2px'},[
+            M('div',{text:it.title,style:'font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'}),
+            M('div',{text:it.content,style:'font-size:11px;opacity:.68;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'}),
+          ]),
+          M('div',{style:'display:flex;align-items:center;gap:4px;flex-shrink:0'},[
+            M('button',{type:'button',class:'dock-btn is-sm',text:tr(c,'swActionEdit'),on:{click:(e)=>{e?.stopPropagation?.();openGpModal(idx);}}}),
+            M('button',{type:'button',class:'dock-btn is-sm',text:tr(c,'wsGitPromptDel'),on:{click:(e)=>{e?.stopPropagation?.();gpList.splice(idx,1);if(gpPage>0&&gpPage*GP_PS>=gpList.length)gpPage-=1;gpSave();drawGp();}}}),
+          ]),
+        ]));
+      });
+    }
+    const foot=M('div',{style:'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px'},[
+      M('button',{type:'button',class:'prism-btn-ghost',text:`+ ${tr(c,'wsGitPromptAdd')}`,disabled:gpList.length>=16,style:'font-size:12px;padding:4px 10px',on:{click:(e)=>{e?.stopPropagation?.();if(gpList.length<16)openGpModal(-1);}}}),
+      totalPages>1?M('div',{style:'display:flex;align-items:center;gap:6px;font-size:11.5px'},[
+        M('button',{type:'button',class:'dock-btn is-sm',text:`\u2039 ${tr(c,'wsGitPromptPrev')}`,disabled:gpPage<=0,'data-testid':'prism-ws-git-prompts-prev',on:{click:(e)=>{e?.stopPropagation?.();if(gpPage>0){gpPage-=1;drawGp();}}}}),
+        M('span',{text:`${gpPage+1} / ${totalPages}`,style:'opacity:.78'}),
+        M('button',{type:'button',class:'dock-btn is-sm',text:`${tr(c,'wsGitPromptNext')} \u203a`,disabled:gpPage>=totalPages-1,'data-testid':'prism-ws-git-prompts-next',on:{click:(e)=>{e?.stopPropagation?.();if(gpPage<totalPages-1){gpPage+=1;drawGp();}}}}),
+      ]):null,
+    ].filter(Boolean));
+    gpBody.appendChild(foot);
   };
   drawGp();
   const gpFold=M('details',{'data-prism-key':'composerGitPrompts','data-testid':'prism-ws-git-prompts-fold',style:'padding:6px 2px 2px'},[

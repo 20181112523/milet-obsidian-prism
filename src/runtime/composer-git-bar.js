@@ -8,7 +8,7 @@
   if (!H) return;
   const {
     SID, BAR_ATTR, POP_ID, RESCUE_TAG, I18N, CSS,
-    formatBranchLabel, statusCodeLabel, pickDefaultTargetBranch, getDefaultQuickPrompts, parseCustomPrompts, normPathKey, pathToFileUri, resolveLocale, mkIcon,
+    formatBranchLabel, statusCodeLabel, pickDefaultTargetBranch, getDefaultQuickPrompts, parseCustomPrompts, renderPromptsCard, normPathKey, pathToFileUri, resolveLocale, mkIcon,
     buildCommitPrompt, buildMergePrompt, buildRescuePrompt,
   } = H;
 
@@ -165,7 +165,7 @@
     let enabled = opts.composerGitBar === 'on' || opts.composerGitBar === true;
     let lang = opts.language || 'auto';
     let rawPrompts = opts.composerGitPrompts;
-    let customPrompts = parseCustomPrompts(rawPrompts, resolveLocale(lang, win));
+    let customPrompts = parseCustomPrompts(rawPrompts);
     let dead = false, ac = null, mo = null, tm = 0;
     let lastKey = '', lastAt = 0, lastRenderSig = '', inflight = null, state = null, statusState = null;
     let popEl = null, popTrigger = null, popKind = '', rescueState = null;
@@ -614,14 +614,15 @@
     function openPromptsPopover(anchor, git) {
       const ui = openCard(anchor, 'p', 'spark', txt(30));
       if (!ui) return;
-      ui.card.textContent = '';
-      if (customPrompts.length) { ui.badge.textContent = `${customPrompts.length}/16`; ui.badge.style.display = ''; }
-      if (!customPrompts.length) {
-        const emp = mk('div', 'gp-empty');
-        emp.appendChild(mk('span', '', txt(31)));
-        const goBtn = mk('button', 'gp-btn-pri', txt(33)); goBtn.type = 'button'; goBtn.style.width = 'auto'; goBtn.style.padding = '5px 14px';
-        goBtn.setAttribute('data-testid', 'ag-prism-git-prompts-go-cfg');
-        goBtn.addEventListener('click', () => {
+      const brLabel = git ? formatBranchLabel(git) : '';
+      const rootPath = git ? (git.gitRootPath || git.path || '') : '';
+      renderPromptsCard({
+        doc, ui, customPrompts, loc, txt,
+        onInsert: (item) => {
+          closePopover();
+          insertComposerPrompt(doc, win, item.content.replace(/\{\{branch\}\}/g, brLabel).replace(/\{\{path\}\}/g, rootPath));
+        },
+        onOpenConfig: () => {
           closePopover();
           const shuttle = win?.__agPrismDockShuttle || G.__agPrismDockShuttle;
           if (isFn(shuttle?.open)) {
@@ -636,21 +637,8 @@
           } else {
             (win?.__agPrismDock || G.__agPrismDock)?.open?.({ tab: 'workspace', subtab: 'models' });
           }
-        });
-        emp.appendChild(goBtn); ui.card.appendChild(emp);
-        return;
-      }
-      const brLabel = git ? formatBranchLabel(git) : '';
-      const rootPath = git ? (git.gitRootPath || git.path || '') : '';
-      for (const item of customPrompts) {
-        const row = mk('button', 'gp-pr'); row.type = 'button'; row.title = item.content.slice(0, 200);
-        row.append(mk('span', 'gp-sub', item.title), mkIcon(doc, 'spark', 13));
-        row.addEventListener('click', () => {
-          closePopover();
-          insertComposerPrompt(doc, win, item.content.replace(/\{\{branch\}\}/g, brLabel).replace(/\{\{path\}\}/g, rootPath));
-        });
-        ui.card.appendChild(row);
-      }
+        },
+      });
     }
 
     function syncDirtyBadgeInPlace() {
@@ -843,7 +831,7 @@
         if ('composerGitBar' in c) enabled = c.composerGitBar === 'on' || c.composerGitBar === true;
         if ('language' in c || 'lang' in c) lang = c.language || c.lang || 'auto';
         if ('composerGitPrompts' in c) rawPrompts = c.composerGitPrompts;
-        customPrompts = parseCustomPrompts(rawPrompts, loc());
+        customPrompts = parseCustomPrompts(rawPrompts);
       }
       if (enabled) { start(); renderBar(); void refreshContext(false); } else stop();
     }
